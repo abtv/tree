@@ -32,7 +32,7 @@ The main process installs navigation and window-open guards for every web conten
 
 ### 16.2 About Dialog
 
-About Tree uses `src/renderer/about-dialog.ts` in both platform entry points. One eagerly mounted HTML dialog shares the editor's renderer and palette; opening does not create a BrowserWindow or load another document. The command panel opens it locally. The native menu sends an argument-free `aboutRequested` notification; the renderer reports open state through trusted, boolean-validated `setRendererModalOpen` IPC. Navigation and renderer loss reset the main-process state (§16.4). Escape, Close and a backdrop click close the dialog synchronously and restore focus and directed selection. Cmd+0 and second-instance activation surface the same main window without dismissing its dialog. The application icon is a bundled PNG.
+About Tree uses `src/renderer/about-dialog.ts`. One eagerly mounted HTML dialog shares the editor's renderer and palette; opening does not create a BrowserWindow or load another document. The command panel opens it locally. The native menu sends an argument-free `aboutRequested` notification; the renderer reports open state through trusted, boolean-validated `setRendererModalOpen` IPC. Navigation and renderer loss reset the main-process state (§16.4). Escape, Close and a backdrop click close the dialog synchronously and restore focus and directed selection. Cmd+0 and second-instance activation surface the same main window without dismissing its dialog. The application icon is a bundled PNG.
 
 The main process rebuilds the application menu on opening and closing. Main-window menu commands are disabled and guarded while About is open; blocked checkbox callbacks restore menu checks from the unchanged preferences. About, Quit and Appearance remain available.
 
@@ -91,7 +91,7 @@ The renderer should not gain unrestricted access to Node.js or filesystem APIs.
 
 Electron rejects a failed `ipcRenderer.invoke` with its own text around the main-process error: `Error invoking remote method '<channel>': Error: <reason>`. The preload calls every handler through one `invoke` helper in `src/electron/preload/index.ts`, which removes `Error invoking remote method '<channel>': ` and a following `Error: `, so a desktop request that fails with a plain `Error` rejects with the main-process message alone, and the renderer shows it as the reason of a save error or operation error. Another error class keeps its name, for example `SyntaxError: <reason>`. The channel is not part of the message, and there are no per-channel error codes. A rejection that is not an `Error` passes unchanged. contextBridge passes only the message to the renderer.
 
-The shared bottom status bar renders operation messages independently of document changes. In standard desktop notes it overlays the viewport and collapses when empty. Its message producers stay mounted. Browser controllers keep their own status owners and DOM nodes.
+The shared bottom status bar renders operation messages independently of document changes. In standard desktop notes it overlays the viewport and collapses when empty. Its message producers stay mounted.
 
 ### 17.1 Image Recognition
 

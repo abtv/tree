@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NodeResult } from '../application/node-result'
-import { hasGroupHeading, hasSavedResultsHeading, type GlobalSearchItem } from './global-search-session'
+import { hasSavedResultsHeading, type GlobalSearchItem } from './global-search-session'
 import { computeSearchResultWindow } from './search-result-window'
 
 const rows: readonly NodeResult[] = Array.from({ length: 60 }, (_, index) => ({
@@ -37,23 +37,6 @@ describe('Search thumbnail window', () => {
     })
   })
 
-  it('leaves room for group headings and a selection pinned outside the viewport', () => {
-    const grouped = rows.map((row, index) => ({ ...row, path: 'Group', parentId: `p-${index}` }))
-    const visible = computeSearchResultWindow(grouped, offsetAt, 750, 75 * 17, 26)
-    const pinned = computeSearchResultWindow(grouped, offsetAt, 750, 75 * 17, 0)
-    const countOptions = ({ start, end, pinnedIndex }: typeof visible): number => {
-      const indices = Array.from({ length: end - start }, (_, index) => start + index)
-      if (pinnedIndex !== undefined) indices.push(pinnedIndex)
-      return indices.reduce((count, index) => count + (hasGroupHeading(grouped, index) ? 2 : 1), 0)
-    }
-
-    expect(visible.start).toBeLessThanOrEqual(10)
-    expect(visible.end).toBeGreaterThanOrEqual(27)
-    expect(pinned.pinnedIndex).toBe(0)
-    expect(countOptions(visible)).toBe(40)
-    expect(countOptions(pinned)).toBe(40)
-  })
-
   it('reserves both headings when the first saved result is pinned outside the window', () => {
     const initial: readonly GlobalSearchItem[] = [
       { id: 'root', destination: 'root', text: 'Top level', path: null },
@@ -65,10 +48,17 @@ describe('Search thumbnail window', () => {
     expect(pinnedIndex).toBe(1)
     const mounted = [pinnedIndex!, ...Array.from({ length: end - start }, (_, index) => start + index)]
     const count = mounted.reduce(
-      (sum, index) =>
-        sum + 1 + Number(hasGroupHeading(initial, index)) + Number(hasSavedResultsHeading(initial, index)),
+      (sum, index) => sum + 1 + Number(index === 0) + Number(hasSavedResultsHeading(initial, index)),
       0,
     )
     expect(count).toBeLessThanOrEqual(40)
+  })
+
+  it('keeps a pinned first row and its heading within the row limit', () => {
+    const { start, end, pinnedIndex } = computeSearchResultWindow(rows, offsetAt, 750, 75 * 38, 0)
+    const mounted = [pinnedIndex!, ...Array.from({ length: end - start }, (_, index) => start + index)]
+
+    expect(pinnedIndex).toBe(0)
+    expect(mounted.reduce((sum, index) => sum + 1 + Number(index === 0), 0)).toBeLessThanOrEqual(40)
   })
 })

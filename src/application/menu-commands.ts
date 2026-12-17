@@ -6,10 +6,6 @@ export const dataMenuCommands = {
   'update-app': 'Update App',
   'export-notes': 'Export Notes…',
   'import-notes': 'Import Notes…',
-  'back-up-to-folder': 'Back Up to Folder…',
-  'stop-backing-up': 'Stop Backing Up',
-  'resume-backing-up': 'Resume Backing Up…',
-  'restore-from-folder': 'Restore from Folder…',
 } as const
 
 export type DataMenuCommandName = keyof typeof dataMenuCommands

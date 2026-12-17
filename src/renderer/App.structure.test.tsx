@@ -418,27 +418,25 @@ describe('standard desktop editing', () => {
   })
 })
 
-describe('Cmd+Backspace node deletion in Vim or the browser', () => {
-  it.each([
-    [false, false],
-    [true, false],
-    [false, true],
-    [true, true],
-  ])('deletes a middle sibling and focuses the next sibling (Vim %s, Shift %s)', async (vimEnabled, shiftKey) => {
-    const f = await createAppHarness({
-      vimEnabled,
-      browser: !vimEnabled,
-      document: { roots: [leaf('A', 'A'), leaf('B', 'B'), leaf('C', 'C')] },
-      location: { currentParentId: null, selectedNodeId: 'B' },
-    })
-    await f.focus(inputOf('B'), 0)
+// With Vim editing off, Cmd+Backspace keeps its native text deletion (`docs/PRODUCT.md` §8.1).
+describe('Cmd+Backspace node deletion', () => {
+  it.each([false, true])(
+    'deletes a middle sibling and focuses the next sibling in Vim (Shift %s)',
+    async (shiftKey) => {
+      const f = await createAppHarness({
+        vimEnabled: true,
+        document: { roots: [leaf('A', 'A'), leaf('B', 'B'), leaf('C', 'C')] },
+        location: { currentParentId: null, selectedNodeId: 'B' },
+      })
+      await f.focus(inputOf('B'), 0)
 
-    await f.press(focused(), 'Backspace', { metaKey: true, shiftKey })
+      await f.press(focused(), 'Backspace', { metaKey: true, shiftKey })
 
-    expect(f.snapshot().document.roots.map(({ id }) => id)).toEqual(['A', 'C'])
-    expect(f.snapshot().location.selectedNodeId).toBe('C')
-    expect(inputOf('C')).toHaveFocus()
-  })
+      expect(f.snapshot().document.roots.map(({ id }) => id)).toEqual(['A', 'C'])
+      expect(f.snapshot().location.selectedNodeId).toBe('C')
+      expect(inputOf('C')).toHaveFocus()
+    },
+  )
 
   // An empty node also checks that the press does not fall through to the plain Backspace of an empty node.
   it.each([
@@ -449,7 +447,6 @@ describe('Cmd+Backspace node deletion in Vim or the browser', () => {
   ])('keeps the node when Option joins the shortcut (Vim %s, Shift %s)', async (vimEnabled, shiftKey) => {
     const f = await createAppHarness({
       vimEnabled,
-      browser: !vimEnabled,
       document: { roots: [leaf('A', 'A'), leaf('B', ''), leaf('C', 'C')] },
       location: { currentParentId: null, selectedNodeId: 'B' },
     })
@@ -461,10 +458,9 @@ describe('Cmd+Backspace node deletion in Vim or the browser', () => {
     expect(inputOf('B')).toHaveFocus()
   })
 
-  it.each([false, true])('replaces the only root with a focused empty root (Vim %s)', async (vimEnabled) => {
+  it('replaces the only root with a focused empty root in Vim', async () => {
     const f = await createAppHarness({
-      vimEnabled,
-      browser: !vimEnabled,
+      vimEnabled: true,
       document: { roots: [leaf('only', 'Only')] },
       location: { currentParentId: null, selectedNodeId: 'only' },
     })
@@ -485,7 +481,6 @@ describe('Cmd+Backspace node deletion in Vim or the browser', () => {
     const original: Document = { roots: [leaf('projects', 'Projects', [leaf('work', 'Work')])] }
     const f = await createAppHarness({
       vimEnabled,
-      browser: !vimEnabled,
       document: original,
       location: { currentParentId: 'projects', selectedNodeId: 'work' },
     })

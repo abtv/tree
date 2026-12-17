@@ -29,16 +29,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-export async function renderApp(options: RealStoreOptions & { vimEnabled: boolean; desktopWorkspace?: boolean }) {
+export async function renderApp(options: RealStoreOptions & { vimEnabled: boolean }) {
   await document.fonts.load('15px "JetBrains Mono"')
-  const desktopWorkspace = options.desktopWorkspace ?? true
-  // The store has the desktop workspace exactly when App renders the desktop editor, as in the shipped builds.
-  const harness = await createRealStoreHarness({ ...options, services: { desktopWorkspace, ...options.services } })
+  // The store has the desktop workspace, as in the shipped app.
+  const harness = await createRealStoreHarness({
+    ...options,
+    services: { desktopWorkspace: true, ...options.services },
+  })
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   mounted = { root, container }
-  root.render(<App store={harness.store} initialVimEnabled={options.vimEnabled} desktopWorkspace={desktopWorkspace} />)
+  root.render(<App store={harness.store} initialVimEnabled={options.vimEnabled} />)
   return { ...harness, container }
 }
 

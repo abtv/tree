@@ -1,8 +1,82 @@
-# Desktop Notes Export and Import
+# Notes Archive, Export and Import
+
+## 24. Notes Archive
+
+### 24.2 Archive Format
+
+A notes archive is an independent copy of the notes in one file. Export Notes… writes it and Import Notes… reads it (§25). Nothing in §24 sends notes over the network. Notes leave the data directory only as a file that the user chose.
+
+The archive is one ZIP file with the layout of the desktop data directory:
+
+* `document.json` is the first entry. It holds the saved notes in the document schema as compact JSON, compressed with Deflate. Export omits Archive (§27.6).
+* Each referenced image follows as `attachments/<id>.png`, in ascending order of attachment ID, stored without further compression.
+* The archive contains no other entries, no directory entries and no preferences.
+
+Extracting an archive produces a folder that the desktop application opens as its data directory.
+
+An archive holds at most 65,535 entries (`document.json` and 65,534 images). `document.json` is at most 256 MiB, each image at most 25 MiB (the attachment limit of §17), and the complete ZIP file at most 2,147,483,647 bytes. Import applies the same byte limit to the sum of the uncompressed entry sizes. Archives never use ZIP64 records.
+
+Archives written by the former browser version of Tree have the same format and import like any other archive.
+
+### 24.3 Export
+
+Export includes the live notes and the images they reference. It excludes unreferenced images and images used only by deleted subtrees (§27.6). Export never changes the stored notes.
+
+Export runs in the background, and editing remains available. Changes made after the export started are not part of the archive.
+
+While it runs, an activity in the bottom status bar shows `Exporting Notes…`, then `Exporting Notes… 3 of 120 images`, with a **Cancel** button. Cancel stops the export immediately, closes the activity and produces no file.
+
+On success the bottom status bar shows `Exported “Tree Notes 2026-10-20.zip”.` without an **OK** button and closes after five seconds.
+
+Export skips a referenced image if it is missing, empty, above the attachment limits or cannot be decoded as a valid PNG (§17). The note and its image reference stay in the archive. The result adds `1 image could not be found and was not included.` (or the count of such images), and the panel stays until **OK**. Opening the notes shows the image error described in §16.1.
+
+Export produces no file and leaves the notes unchanged when:
+
+* pending edits cannot be saved: `Export failed. Your latest changes could not be saved: <reason>`;
+* there is no saved document: `Export failed. There are no saved notes to export.`;
+* the stored document is invalid: `Export failed. The saved notes are invalid, so they cannot be exported.`;
+* the notes exceed a limit of §24.2: `Export failed. Your notes have too many images to export as one archive.`, `Export failed. Your notes are too large to export as one archive.` or `Export failed. Your notes and images are too large to export as one archive.`;
+* the stored notes cannot be read: `Export failed. The notes could not be read: <reason>`;
+* the background export cannot start or stops for another reason: `Export failed. The export stopped unexpectedly.`
+
+A failure activity stays until **OK**. It remains visible alongside the save-failure message of §16.2 in the bottom status bar.
+
+**Known limitation.** Export can produce a ZIP within the size limit whose uncompressed entries exceed it. Import rejects that ZIP, contrary to §25.
+
+### 24.4 Import
+
+Import checks the chosen archive in the background while editing remains available. The panel of §24.3 shows `Importing Notes…`, then `Importing Notes… 3 of 120 images`, with **Cancel**.
+
+Tree accepts only an archive as export writes it (§24.2):
+
+* The ZIP end record is the last part of the file. Comments, extra fields, ZIP64 records, split archives and encryption reject the archive.
+* Each entry is Stored or Deflate and named exactly `document.json` or `attachments/<id>.png`, without a byte-order mark. The ID has at most 251 characters (the file-name limit of the desktop data directory) and uses only letters, digits, underscores and hyphens.
+* Any other name rejects the archive, as do directory entries and two names that differ only in letter case. An archive that the Finder or another tool re-packed, for example with an added folder level, `__MACOSX` or `.DS_Store`, is therefore rejected.
+* The limits of §24.2 apply to the declared sizes and to the bytes actually produced. Each entry must match the size and CRC-32 in the central directory. The local header must repeat the name, flags and compression method. It must also repeat the sizes and CRC-32 unless the ZIP data descriptor flag is set.
+* `document.json` must be a saved document, without a byte-order mark, that opens as described in §16.1.
+* Each image that the document references must be a PNG within the attachment limits of §17 that Tree can decode.
+
+Entries that the document does not reference are ignored and not stored. A referenced image that the archive does not contain does not reject it; its node shows the image error of §17.1.
+
+Before anything is replaced, a dialog **Replace Current Notes?** compares the archive with the current notes (§25.3):
+
+* `“Tree Notes 2026-10-20.zip” (2.5 MB) contains 1,234 nodes and 56 images.`
+* A line about the current notes, using the counts saved when the archive check ends.
+* When images are missing: `3 images that the notes use are not in the archive. Their nodes will show “Image could not be loaded.”`
+
+The dialog's buttons are **Export Current Notes First**, **Replace Notes** and **Cancel**. Cancel is the default button, and Escape also cancels, because replacing the notes is destructive (§1.3). Export Current Notes First runs the export of §24.3 with the dialog still open and shows its progress and result in the dialog; it is hidden when there are no valid stored notes.
+
+Cancel, at any point before Replace Notes, leaves the notes unchanged. A failure known to occur before the replacement shows `Import failed. <reason>` in the panel until **OK** and leaves the notes unchanged. The reason names the first problem found, for example:
+
+* `The file is not a Tree notes archive, or it is damaged.`
+* `The archive contains “__MACOSX/._document.json”, which a Tree notes archive cannot contain. Import the original file that Tree exported.`
+* `“attachments/a1.png” is damaged.` or `“attachments/a1.png” is not a usable image. <reason>`
+* `document.json does not contain valid Tree notes. <reason>`
+* `Your latest changes could not be saved: <reason>` or `Your notes could not be replaced: <reason>`
 
 ## 25. Desktop Notes Export and Import
 
-The desktop application exports and imports the notes archive of §24.2, so notes move between the desktop application and the browser version (§1.4) in both directions: an archive exported by either imports in the other.
+The desktop application exports and imports the notes archive of §24.
 
 ### 25.1 Menu Commands
 
@@ -18,7 +92,7 @@ Export Notes… opens a save panel named `Tree Notes YYYY-MM-DD.zip` with the lo
 
 Export otherwise follows §24.3: it runs in the background while editing remains available, shows its progress, Cancel and result in the bottom status bar, leaves out and counts missing or unusable images, and produces no file in the listed failure cases. The archive takes its name only when it is complete: Cancel, a failure or quitting leaves no archive and leaves an existing file of that name unchanged. A file that cannot be written gives `Export failed. The archive could not be saved: <reason>`.
 
-The desktop activity remains visible alongside save or operation errors in the bottom status bar. Dismissing a focused activity returns focus to the previously focused editor or control. An archive-limit refusal has no folder-backup suffix because desktop folder backup is not available.
+The desktop activity remains visible alongside save or operation errors in the bottom status bar. Dismissing a focused activity returns focus to the previously focused editor or control.
 
 ### 25.3 Import
 

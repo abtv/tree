@@ -121,20 +121,3 @@ Each time a typed, completed or displayed date is unexpected or awkward, with wh
 ### What would settle it
 
 Research that compares the observed problems with the current date model, followed by a Product Owner choice: keep, change, or simplify.
-
-## PD-014: Image to Text in the browser version
-
-Kind: product
-Status: Idea
-
-### Question
-
-Product Owner statement (2026-11-21): the browser version will need image text recognition for feature parity, later. Repository fact: Image to Text runs only on Apple Silicon macOS Electron (§15.1).
-
-### What we are watching
-
-Browser use with images whose text should be searchable.
-
-### What would settle it
-
-The Product Owner decides when to start. A browser recognition approach then needs research and an architecture decision, since it may add a dependency or a service.

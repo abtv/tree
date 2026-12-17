@@ -43,11 +43,10 @@ Each section number is listed once, with the file that holds its heading.
 | 4.2, 4.2.1, 4.2.2, 13.3, 13.3.1, 13.3.2, 13.3.3, 13.3.4 | [search.md](architecture/search.md) |
 | 8.8, 8.8.1, 8.8.3, 13.1 | [completion.md](architecture/completion.md) |
 | 13, 13.5, 13.5.1, 13.5.2, 13.5.4, 13.5.5, 13.5.6, 13.5.7, 13.5.8, 13.5.9, 13.9, 13.9.1, 13.9.2, 13.9.3, 13.10, 13.10.1, 13.10.2, 13.11 | [persistence.md](architecture/persistence.md) |
-| 13.8, 13.8.1, 13.8.2, 13.8.3, 13.8.4, 13.8.5 | [save-scheduling.md](architecture/save-scheduling.md) |
+| 13.8, 13.8.1, 13.8.2, 13.8.3, 13.8.4 | [save-scheduling.md](architecture/save-scheduling.md) |
 | 13.7, 14, 14.1, 14.2, 15, 15.1, 15.2 | [attachments-and-clipboard.md](architecture/attachments-and-clipboard.md) |
 | 16, 16.1, 16.2, 16.3, 16.4, 17, 17.1, 17.2, 17.2.1, 17.2.2 | [electron.md](architecture/electron.md) |
-| 13.12, 13.12.1, 13.12.2, 13.12.3, 13.13, 13.13.1, 13.13.2, 13.13.3, 13.13.4, 13.13.5 | [desktop-data.md](architecture/desktop-data.md) |
-| 13.14, 13.15, 13.15.1, 13.15.2, 13.15.3, 13.15.4, 13.15.5, 13.15.6, 13.16, 13.16.1, 13.16.2, 13.17, 13.17.1, 13.17.2, 13.17.3, 13.17.4, 13.18 | [browser.md](architecture/browser.md) |
+| 13.12, 13.12.1, 13.12.2, 13.12.3, 13.13, 13.13.1, 13.13.2, 13.13.3, 13.13.4, 13.13.5, 13.13.6 | [desktop-data.md](architecture/desktop-data.md) |
 
 ## Retired Numbers
 
@@ -62,3 +61,5 @@ A number whose content leaves the architecture is listed here with the document 
 | 4.2.3, 4.2.4, 4.2.5, 21.2 | Removed. Local search left the product (2026-12-15) with its search session, Find controls, editor search owner and the store's search interface (`PRODUCT.md` Retired Numbers, §20.2.31). §4.2.2 now owns the Search scheduler, and §13.3 owns Search. |
 | 13.2 | Removed. Finished-task visibility left the product (2026-11-22); `PRODUCT.md §2.5` owns the display of struck-through nodes. |
 | 8.8.2 | Removed with date recognition and highlighting. §8.8.1 covers the remaining emoji popup. |
+| 13.8.5, 13.14, 13.15, 13.15.1–13.15.6, 13.17, 13.17.1–13.17.4, 13.18 | Removed. The browser version left the product (2026-12-17) with its save status, installation, offline package and updates, folder backup and image cleanup; see [ADR 0047](decisions/0047-remove-the-browser-version.md). |
+| 13.16, 13.16.1, 13.16.2 | Removed with the browser version ([ADR 0047](decisions/0047-remove-the-browser-version.md)). §13.13.6 owns the shared archive code and the archive size gap. |

@@ -147,8 +147,6 @@ export default defineConfig({
       },
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
-        // Preserve the pre-relocation shared/Electron unit metric; browser adapters are covered by Chrome E2E.
-        'src/web/**',
         'src/**/*.test.{ts,tsx}',
         'src/**/*.d.ts',
         'src/renderer/test/**',

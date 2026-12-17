@@ -1,6 +1,6 @@
 # Only the Product Owner runs a release; agents never start one or any of its parts.
 # These prefixes cover the local version command, its Make shortcut, the command-line entry
-# points of the release and web-publication scripts, and the GitHub CLI release operations.
+# points of the release and publication scripts, and the GitHub CLI release operations.
 # A prefix rule matches argv tokens, so other spellings (another runner, a different working
 # directory) are not covered; the rule is a guardrail, not a sandbox.
 prefix_rule(
@@ -20,10 +20,10 @@ prefix_rule(
 )
 
 prefix_rule(
-    pattern = ["node", ["scripts/release-tag.mts", "scripts/release-draft.mts", "scripts/release-artifact.mts", "scripts/publication.mts", "scripts/web-release/cli.mts", "scripts/web-release/cli.mjs", "scripts/web-release/publish.mts", "scripts/web-release/publish.mjs", "scripts/web-release/status.mts", "scripts/web-release/verify-target.mts", "scripts/web-release/verify-target.mjs", "scripts/web-release/version.mts"]],
+    pattern = ["node", ["scripts/release-tag.mts", "scripts/release-draft.mts", "scripts/release-artifact.mts", "scripts/publication.mts"]],
     decision = "forbidden",
     justification = "Release and publication scripts run only in release CI or by the Product Owner.",
-    match = ["node scripts/release-tag.mts minor", "node scripts/release-draft.mts publish", "node scripts/web-release/publish.mts transfer"],
+    match = ["node scripts/release-tag.mts minor", "node scripts/release-draft.mts publish", "node scripts/publication.mts dispatch"],
     not_match = ["node scripts/check-docs.mts", "node scripts/fix-history.mts"],
 )
 

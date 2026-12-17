@@ -27,10 +27,10 @@
 #### 20.2.4 Modes and Escape
 
 * The editor starts in Normal mode, with a block caret on the current character.
-* When the current node is empty, Normal mode displays a non-blinking block caret at its only insertion position. This applies to plain and decorated editors, including the current-parent heading, in every appearance and in the browser version.
+* When the current node is empty, Normal mode displays a non-blinking block caret at its only insertion position. This applies to plain and decorated editors, including the current-parent heading, in every appearance.
 * Pressing `i` or `a` enters Insert mode, where text entry and all application commands behave normally; Insert mode uses the normal thin text caret.
 * Pressing `R` enters Replace mode, where printable input overwrites existing characters and appends after the end of the node.
-* The focused text editor in Replace shows a horizontal caret under the character to be replaced, or at the insertion point if there is no character. It uses the browser's normal thin caret if the browser does not support the horizontal shape.
+* The focused text editor in Replace shows a horizontal caret under the character to be replaced, or at the insertion point if there is no character. It uses the normal thin caret if the renderer does not support the horizontal shape.
 * Pressing `Escape` enters Normal mode from Insert, Replace, or either Visual mode. If a completion popup is open in Insert, the first `Escape` only dismisses it and preserves Insert mode, focus, text and caret; another `Escape` with no popup enters Normal. This deliberate Vim divergence lets users dismiss suggestions without interrupting typing (§20.12).
 * On an image-only node, `i`, `a`, or `A` followed by `Escape` with no typed text leaves the Normal caret on the sole image character.
 * Replace mode started on an active image commits the replacement text before the image; `Escape` then returns to Normal mode with the caret on the final replaced character and the image caret hidden.
@@ -315,7 +315,7 @@ Normal mode also supports:
 #### 20.2.27 Unsupported Keys, Composition and Selection Offsets
 
 * Unsupported unmodified keys do not edit text in Normal or Visual mode.
-* The browser's own editing commands do not change text in Normal or Visual mode. Examples are word deletion with Option+Backspace or Option+Delete and a character that Option types directly. Two cases are exceptions: a text composition, which includes a dead-key sequence such as Option+E, and Cut from the browser's own menu. Insert and Replace modes and standard editing keep these commands.
+* Native editing commands do not change text in Normal or Visual mode. Examples are word deletion with Option+Backspace or Option+Delete and a character that Option types directly. Two cases are exceptions: a text composition, which includes a dead-key sequence such as Option+E, and Cut from a native menu. Insert and Replace modes and standard editing keep these commands.
 * Native text formatting, such as `Cmd+B` and `Cmd+I`, never changes how a node looks, with or without Vim editing.
 * In Normal mode, `s` after a pending `y`, `d`, or `c` cancels that operator without changing the text, caret, register, or dot repeat. The next key starts a new command.
 * In character Visual mode, uppercase `S` is unsupported and leaves the selection and mode unchanged.

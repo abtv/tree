@@ -19,7 +19,7 @@ import { handleVimKey, handleVimNumberKey } from './vim-keyboard-handler'
 import { aliasVimKeyEvent } from './vim-key-aliases'
 import { normalLineCursor } from './vim-editing'
 import type { VimKeyboardState } from './vim-keyboard-types'
-import { APPLE_SHORTCUTS, isMappedPrimaryKey, type ShortcutProfile } from './shortcut-profile'
+import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import { prepareVimCommand, type VimTextCommandState } from './vim-session-finish'
 
 export type {
@@ -88,7 +88,6 @@ export function executeEditorContextMenuCommand(
 export interface EditorKeyboardHandlerDependencies {
   store: EditorStore
   standardActions?: boolean
-  nativePaste?: boolean
   node: TreeNode
   isComposing: (input: HTMLElement) => boolean
   setSelectAllNodeId: (nodeId: string | undefined) => void
@@ -104,7 +103,6 @@ export interface EditorKeyboardHandlerDependencies {
 export function createEditorKeyDownHandler({
   store,
   standardActions = false,
-  nativePaste = false,
   node,
   isComposing,
   setSelectAllNodeId,
@@ -178,9 +176,6 @@ export function createEditorKeyDownHandler({
     const selectingAll = primary && event.key.toLowerCase() === 'a'
     const copying = primary && event.key.toLowerCase() === 'c'
     const pasting = primary && event.key.toLowerCase() === 'v'
-    // Browser paste supplies clipboard data without a second permission request. The paste handler
-    // still owns the edit and resolves Vim sessions; Electron keeps its keydown-owned command.
-    if (pasting && nativePaste) return
     if (!selectingAll && !copying && !pasting) {
       setSelectAllNodeId(undefined)
       event.currentTarget.classList.remove('select-all')
@@ -252,8 +247,7 @@ export function createEditorKeyDownHandler({
      * commands above do: a Ctrl-modified key can never be the awaited character. Excludes the bare
      * `Control` keydown itself — pressing the modifier alone fires that event with `ctrlKey` already
      * true, before the combined key arrives, and it must not discard a command a following Ctrl+d/u/o/r
-     * press still needs to see pending. Where Ctrl is the primary modifier, its mapped application
-     * commands continue to the command chain below (PRODUCT §1.5).
+     * press still needs to see pending.
      */
     if (
       vim !== undefined &&
@@ -261,8 +255,7 @@ export function createEditorKeyDownHandler({
       !event.altKey &&
       event.ctrlKey &&
       event.key !== 'Control' &&
-      vim.mode !== 'insert' &&
-      !(primary && isMappedPrimaryKey(event.key))
+      vim.mode !== 'insert'
     ) {
       event.preventDefault()
       discardUnfinishedCommand(vim.commandState)
@@ -452,13 +445,7 @@ export function createEditorKeyDownHandler({
           (event.key === 'ArrowRight' && store.moveHorizontal('right', cursor)))
       if (moved) event.preventDefault()
       else store.endTextSession()
-    } else if (
-      shortcuts.platform === 'apple' &&
-      event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
-      APPLE_CTRL_CARET_KEYS.has(event.key.toLowerCase())
-    ) {
+    } else if (event.ctrlKey && !event.metaKey && !event.altKey && APPLE_CTRL_CARET_KEYS.has(event.key.toLowerCase())) {
       // macOS moves the caret natively for these keys, so they end the session as an arrow key does.
       store.endTextSession()
     }

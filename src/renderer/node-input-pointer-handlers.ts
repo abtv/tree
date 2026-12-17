@@ -24,13 +24,11 @@ import type { ClipboardEvent, FocusEvent, MouseEvent, SyntheticEvent } from 'rea
 import type { EditorStore } from '../application/editor-store'
 import type { TreeNode } from '../domain/document'
 import type { VimMode } from './vim-editing'
-import type { EditorServices } from '../application/editor-store-types'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 
 interface PointerHandlerDeps {
   standardActions?: boolean
   store: EditorStore
-  capturePasteClipboard?: ((data: DataTransfer) => EditorServices['readClipboard']) | undefined
   persistenceLocked: boolean
   commandState: VimCommandState
   session: VimEditSessionState
@@ -60,7 +58,6 @@ export function createPointerHandlers(
 > {
   const {
     store,
-    capturePasteClipboard,
     persistenceLocked,
     commandState,
     session,
@@ -251,12 +248,11 @@ export function createPointerHandlers(
       setSelectAllNodeId(undefined)
       event.preventDefault()
       prepareVimCommand(vimTextCommandState, 'text-edit', event.currentTarget)
-      const source = capturePasteClipboard?.(event.clipboardData)
       const selection = deps.standardActions ? getSelectionRange(event.currentTarget) : undefined
       const paste =
         selection && selection.end > selection.start
-          ? store.paste(node.id, selection.start, source, selection.end)
-          : store.paste(node.id, getCaret(event.currentTarget), source)
+          ? store.paste(node.id, selection.start, undefined, selection.end)
+          : store.paste(node.id, getCaret(event.currentTarget))
       void paste.catch((error: unknown) => store.reportError(error))
     },
     onSelect: (event: SyntheticEvent<HTMLElement>) => {

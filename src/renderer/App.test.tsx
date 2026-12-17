@@ -351,14 +351,13 @@ it.each(['insert', 'replace'])('preserves %s editing when background OCR complet
 })
 
 it.each(['colon', 'palette'])(
-  'dismisses transient status on %s while retaining persistent errors and mode',
+  'retains persistent errors and mode when the panel opened by %s closes',
   async (action) => {
-    const dismissTransientStatus = vi.fn()
     const store = await createSeededStore(
       { roots: [{ id: 'root', text: 'Task', children: [] }] },
       { currentParentId: null, selectedNodeId: 'root' },
     )
-    renderReact(<App store={store} initialVimEnabled={true} dismissTransientStatus={dismissTransientStatus} />)
+    renderReact(<App store={store} initialVimEnabled={true} />)
     await act(async () => {})
     act(() => store.reportError(new Error('Persistent error')))
 
@@ -369,36 +368,27 @@ it.each(['colon', 'palette'])(
     expect(screen.getByRole('combobox', { name: 'Command' })).toHaveFocus()
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
 
-    expect(dismissTransientStatus).toHaveBeenCalledOnce()
     expect(screen.getByRole('alert')).toHaveTextContent('Persistent error')
     expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
   },
 )
 
 // @requirement PRODUCT.md §20.2.28
-it.each([
-  [true, true, '', 'Find an action…'],
-  [true, false, '', 'Find an action…'],
-  [false, true, ':', null],
-  [false, false, '', 'Run Command'],
-] as const)(
-  'shows the command prompt for desktop %s and Vim editing %s',
-  async (desktop, vimEnabled, prefix, placeholder) => {
-    const store = await createSeededStore(
-      { roots: [{ id: 'root', text: 'Task', children: [] }] },
-      { currentParentId: null, selectedNodeId: 'root' },
-    )
-    renderReact(<App store={store} initialVimEnabled={vimEnabled} desktopWorkspace={desktop} />)
-    await act(async () => {})
+it.each([true, false])('shows the command palette prompt with Vim editing %s', async (vimEnabled) => {
+  const store = await createSeededStore(
+    { roots: [{ id: 'root', text: 'Task', children: [] }] },
+    { currentParentId: null, selectedNodeId: 'root' },
+  )
+  renderReact(<App store={store} initialVimEnabled={vimEnabled} />)
+  await act(async () => {})
 
-    fireEvent.keyDown(document.activeElement!, { key: 'P', metaKey: true, shiftKey: true })
+  fireEvent.keyDown(document.activeElement!, { key: 'P', metaKey: true, shiftKey: true })
 
-    const input = screen.getByRole('combobox', { name: 'Command' })
-    expect(input).toHaveFocus()
-    expect(input.closest('.command-input-line')).toHaveTextContent(new RegExp(`^${prefix}$`))
-    expect(input.getAttribute('placeholder')).toBe(placeholder)
-  },
-)
+  const input = screen.getByRole('combobox', { name: 'Command' })
+  expect(input).toHaveFocus()
+  expect(input.closest('.command-input-line')).toHaveTextContent(/^$/)
+  expect(input.getAttribute('placeholder')).toBe('Find an action…')
+})
 
 it('keeps update progress visible in the status bar', async () => {
   const store = await createSeededStore(
@@ -2706,28 +2696,6 @@ describe('App', () => {
 
       expect(screen.queryByRole('dialog', { name: 'Image preview' })).not.toBeInTheDocument()
       expect(node).toHaveFocus()
-    })
-
-    // @requirement PRODUCT.md §20.2.2
-    it('routes Cmd+Backspace and Cmd+Z through the browser store when Vim editing is disabled', async () => {
-      const store = await createSeededStore(
-        {
-          roots: [
-            { id: 'root', text: 'alpha', children: [] },
-            { id: 'sibling', text: 'beta', children: [] },
-          ],
-        },
-        { currentParentId: null, selectedNodeId: 'sibling' },
-      )
-      renderReact(<App initialVimEnabled={false} desktopWorkspace={false} store={store} />)
-
-      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Node 2' }), { key: 'Backspace', metaKey: true })
-
-      expect(screen.queryByRole('textbox', { name: 'Node 2' })).not.toBeInTheDocument()
-
-      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Node 1' }), { key: 'z', metaKey: true })
-
-      expect(screen.getByRole('textbox', { name: 'Node 2' })).toHaveValue('beta')
     })
   })
 

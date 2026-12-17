@@ -43,10 +43,6 @@ export default tseslint.config(
       // These tool configurations retain their existing JavaScript loaders/discovery.
       'eslint.config.mjs',
       'config/testing/stryker.config.mjs',
-      // Installed release workflows still call these compatibility entry points.
-      'scripts/web-release/cli.mjs',
-      'scripts/web-release/publish.mjs',
-      'scripts/web-release/verify-target.mjs',
     ],
     rules: {
       'no-restricted-syntax': [
@@ -74,18 +70,6 @@ export default tseslint.config(
     ],
     languageOptions: {
       globals: globals.node,
-    },
-  },
-  {
-    files: ['src/web/**/*.{ts,tsx}'],
-    languageOptions: {
-      globals: globals.browser,
-    },
-  },
-  {
-    files: ['e2e/web/**/*.{mts,mjs}'],
-    languageOptions: {
-      globals: globals.browser,
     },
   },
   {
@@ -124,7 +108,7 @@ export default tseslint.config(
     },
   },
   {
-    // ADR 0022: async fflate APIs start blob-URL workers that the browser CSP blocks, and fflate's
+    // ADR 0022: async fflate APIs start blob-URL workers that the renderer CSP blocks, and fflate's
     // archive readers trust local headers or scan for signatures. Tests may use them as oracles.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/**/*.test.ts', 'src/**/*-test-utils.ts'],
@@ -223,7 +207,6 @@ export default tseslint.config(
                 '../application/**',
                 '../infrastructure/**',
                 '../electron/**',
-                '../web/**',
                 '../renderer/**',
               ],
               message: 'The domain must not depend on UI, application orchestration, or infrastructure.',
@@ -234,19 +217,19 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/web/**/*.{ts,tsx}', 'src/shared/**/*.{ts,tsx}'],
+    files: ['src/shared/**/*.{ts,tsx}'],
     rules: {
       // Keep the fflate import restrictions above; this rule also covers dynamic imports.
       'no-restricted-syntax': [
         'error',
         ...[...nodeImports, 'electron'].map((source) => ({
           selector: `:matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration, ImportExpression)[source.value='${source}']`,
-          message: 'Browser and shared modules must not depend on Node or Electron APIs.',
+          message: 'Shared modules must not depend on Node or Electron APIs.',
         })),
         {
           selector:
             ':matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration, ImportExpression)[source.value=/^(electron\\/|.*\\/(electron|infrastructure\\/main)\\/)/]',
-          message: 'Browser and shared modules must not import desktop implementation modules.',
+          message: 'Shared modules must not import desktop implementation modules.',
         },
       ],
     },
@@ -263,7 +246,7 @@ export default tseslint.config(
               message: 'Shared contracts and parsers must remain independent of UI and archive libraries.',
             },
             {
-              regex: '(^|/)(web|renderer|application|infrastructure)(/|$)',
+              regex: '(^|/)(renderer|application|infrastructure)(/|$)',
               allowTypeImports: true,
               message: 'Shared contracts and parsers must not depend on runtime adapters or orchestration.',
             },

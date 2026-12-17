@@ -278,7 +278,7 @@ At the root level:
 
 In standard desktop editing, `Cmd+Backspace` and `Shift+Cmd+Backspace` use native text deletion. Neither removes the node or its children. Adding Option does nothing. Use **Delete branch** to remove a displayed node and its subtree.
 
-With Vim enabled or in the browser, `Cmd+Backspace` deletes the selected displayed node and its entire subtree. `Shift+Cmd+Backspace`, the delete-line key of other editors, does the same. With Option added, the shortcut does nothing, so a mistyped modifier cannot delete a branch.
+With Vim enabled, `Cmd+Backspace` deletes the selected displayed node and its entire subtree. `Shift+Cmd+Backspace`, the delete-line key of other editors, does the same. With Option added, the shortcut does nothing, so a mistyped modifier cannot delete a branch.
 
 This is different from normal `Backspace`, which is ordinary text editing except when the node is empty or the caret is at its beginning (see §8.2–§8.3).
 
@@ -299,7 +299,7 @@ Pressing `Backspace` on an empty leaf without an attachment deletes that node, s
 
 This applies to nodes on the displayed level. It does not apply to the editable current-parent heading, where `Backspace` is ordinary text editing.
 
-In standard desktop editing, an empty node with an attachment or children stays in place. Use Delete branch for explicit removal. In the browser and Vim Insert, Backspace on such a node still removes the node with its subtree and attachment.
+In standard desktop editing, an empty node with an attachment or children stays in place. Use Delete branch for explicit removal. In Vim Insert, Backspace on such a node still removes the node with its subtree and attachment.
 
 After the deletion:
 
@@ -384,11 +384,9 @@ The undo/redo history retains at most the 200 most recent entries. A history ent
 
 ## 11. Drag and Drop
 
-External drops are not accepted anywhere in the desktop window or browser page, including the node list, text fields, and dialogs. Dropping text, HTML, links, images, or files must not insert content, load resources, navigate, or import notes. This deliberately limits native drag-and-drop for security (§1.3); use clipboard paste or the explicit import commands to bring in content. Internal node movement described below is available.
+External drops are not accepted anywhere in the window, including the node list, text fields, and dialogs. Dropping text, HTML, links, images, or files must not insert content, load resources, navigate, or import notes. This deliberately limits native drag-and-drop for security (§1.3); use clipboard paste or the explicit import commands to bring in content. Internal node movement described below is available.
 
 Mouse drag-and-drop moves one node together with its subtree. Between-row gaps can reorder siblings or move the node to another parent. Dropping onto the middle of a node row makes the dragged node its last child. Dropping onto an ancestor breadcrumb segment or the root glyph appends to that destination and follows it, as specified in §2.2.
-
-On touch devices, holding the empty gutter beside a node or its trailing row margin starts the same drag after 200 ms. Holding text uses native text selection and its magnifier. The node dot and fold arrow keep the actions of §2.1 and §2.4. Touch dragging uses Tree's destinations and cancellation rules. Moving more than 4 pixels before activation or releasing early cancels the hold. Browser scrolling, text selection and callouts are disabled only on the empty drag surfaces, preserving native gestures over text and elsewhere.
 
 In standard desktop editing, dragging the grip at the left of a row starts immediately on primary press. When line numbers are visible, the number serves as the grip. The grip uses the same targets, feedback, cancellation and drop rules as a held press. The row menu button never starts a drag.
 

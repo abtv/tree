@@ -3,7 +3,7 @@
 Status: Accepted
 Date: 2026-09-13
 
-This decision concerns desktop editing commands. The minimal menu below is historical. [PRODUCT §9.3](../product/application.md#93-application-menu) owns the current native menu, and [PRODUCT §1.4](../product/browser.md#14-browser-version) defines browser keyboard paste.
+This decision concerns desktop editing commands. The minimal menu below is historical. [PRODUCT §9.3](../product/application.md#93-application-menu) owns the current native menu, and PRODUCT §1.4, which defined browser keyboard paste, was retired with the browser version ([ADR 0047](0047-remove-the-browser-version.md)).
 
 ## Context
 

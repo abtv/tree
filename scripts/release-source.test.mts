@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { releaseSourceState, requireReleaseSource, reserveReleaseSource } from './release-source.mts'
-import type { Request } from './web-release/types.mts'
-import { isNewWebVersion } from './web-release/version.mts'
-
-vi.mock('./web-release/version.mts', () => ({ isNewWebVersion: vi.fn().mockResolvedValue(true) }))
+import type { Request } from './github-api.mts'
 
 const sha = 'a'.repeat(40)
 const other = 'b'.repeat(40)
@@ -20,8 +17,8 @@ function fixture(tags: { name: string; commit: { sha: string } }[] = [], release
   })
 }
 
-describe('one immutable source for both release platforms', () => {
-  it('reserves before either platform publishes and reuses the same tag after either platform fails', async () => {
+describe('one immutable release source', () => {
+  it('reserves before publication and reuses the same tag after a failed publication', async () => {
     const request = fixture()
 
     await reserveReleaseSource('1.2.3', sha, request)
@@ -49,7 +46,7 @@ describe('one immutable source for both release platforms', () => {
     expect(await releaseSourceState('1.2.3', sha, fixture([], [{ tag_name }]))).toBe('unavailable')
   })
 
-  it('rejects missing tags before web publication', async () => {
+  it('rejects missing tags before publication', async () => {
     await expect(requireReleaseSource('1.2.3', sha, fixture())).rejects.toThrow('not reserved')
   })
 
@@ -65,31 +62,12 @@ describe('one immutable source for both release platforms', () => {
     expect(await releaseSourceState('1.2.3', sha, request)).toBe('unavailable')
   })
 
-  it('requires read-back confirmation before allowing either publication', async () => {
+  it('requires read-back confirmation before allowing publication', async () => {
     const request = fixture()
     const unconfirmed: Request = (path, options) =>
       options?.method === 'POST' ? Promise.resolve({}) : request(path, options)
 
     await expect(reserveReleaseSource('1.2.3', sha, unconfirmed)).rejects.toThrow('not reserved')
-  })
-
-  it('does not reserve a legacy web version for different desktop source', async () => {
-    const request = fixture()
-    vi.mocked(isNewWebVersion).mockRejectedValueOnce(new Error('Web release version belongs to another source commit'))
-
-    await expect(reserveReleaseSource('1.2.3', sha, request)).rejects.toThrow('another source')
-
-    expect(isNewWebVersion).toHaveBeenLastCalledWith('1.2.3', { request, token: undefined, sourceSha: sha })
-    expect(request.mock.calls.every(([, options]) => !options?.method)).toBe(true)
-  })
-
-  it('does not reserve an untagged version at or below the latest web release', async () => {
-    const request = fixture()
-    vi.mocked(isNewWebVersion).mockResolvedValueOnce(false)
-
-    await expect(reserveReleaseSource('1.2.3', sha, request)).rejects.toThrow('not newer than the web release')
-
-    expect(request.mock.calls.every(([, options]) => !options?.method)).toBe(true)
   })
 
   it('does not turn a stale-source retry into a release of current main', async () => {

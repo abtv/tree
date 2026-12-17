@@ -16,27 +16,20 @@ interface GlobalSearchSnapshot {
   readonly completedQuery: string
   readonly pending: boolean
   readonly selected: number
-  readonly selectedPart: 'node' | 'heading'
 }
-
-const firstResult = { selected: 0, selectedPart: 'node' } as const
 
 const closed: GlobalSearchSnapshot = {
   items: undefined,
   query: '',
   completedQuery: '',
   pending: false,
-  ...firstResult,
+  selected: 0,
 }
 
 export function startsSearchGroup(items: readonly GlobalSearchItem[], index: number): boolean {
   const item = items[index]!
   const previous = items[index - 1]
   return item.path !== previous?.path || item.parentId !== previous?.parentId
-}
-
-export function hasGroupHeading(items: readonly GlobalSearchItem[], index: number): boolean {
-  return items[index]!.path !== null && startsSearchGroup(items, index)
 }
 
 export function hasSavedResultsHeading(items: readonly GlobalSearchItem[], index: number): boolean {
@@ -109,29 +102,15 @@ export class GlobalSearchSession {
     this.edit(query)
   }
 
-  public moveResult(direction: -1 | 1, includeHeadings = true): void {
-    const { items, selected, selectedPart, pending } = this.snapshot
+  public moveResult(direction: -1 | 1): void {
+    const { items, selected, pending } = this.snapshot
     if (pending || !items?.length) return
-    if (includeHeadings && direction === 1 && selectedPart === 'heading') {
-      this.set({ ...this.snapshot, selectedPart: 'node' })
-      return
-    }
-    if (includeHeadings && direction === -1 && selectedPart === 'node' && hasGroupHeading(items, selected)) {
-      this.set({ ...this.snapshot, selectedPart: 'heading' })
-      return
-    }
-    const next = moveSuggestionIndex(selected, direction, items.length)
-    this.set({
-      ...this.snapshot,
-      selected: next,
-      selectedPart: includeHeadings && direction === 1 && hasGroupHeading(items, next) ? 'heading' : 'node',
-    })
+    this.set({ ...this.snapshot, selected: moveSuggestionIndex(selected, direction, items.length) })
   }
 
   /** Close before the adapter finishes buffered edits: that can synchronously refresh the document. */
   public takeResult(
     index = this.snapshot.selected,
-    part = this.snapshot.selectedPart,
   ):
     | { id: string; kind: 'node'; firstMatch?: number }
     | { kind: 'destination'; destination: SearchDestination }
@@ -142,12 +121,10 @@ export class GlobalSearchSession {
       this.close()
       return { kind: 'destination', destination: item.destination }
     }
-    const target = part === 'heading' ? item?.parentId : item?.id
-    if (target === undefined) return undefined
+    if (item === undefined) return undefined
     this.close()
-    // A path heading opens the parent, whose own text the match offset does not describe.
-    const firstMatch = part === 'heading' ? undefined : item?.firstMatch
-    return { id: target, kind: 'node', ...(firstMatch === undefined ? {} : { firstMatch }) }
+    const { firstMatch } = item
+    return { id: item.id, kind: 'node', ...(firstMatch === undefined ? {} : { firstMatch }) }
   }
 
   private search(query: string, change: 'edit' | 'refresh'): void {
@@ -170,7 +147,7 @@ export class GlobalSearchSession {
         ...this.snapshot,
         items,
         completedQuery: request.completedQuery,
-        ...firstResult,
+        selected: 0,
         pending: false,
       })
     })

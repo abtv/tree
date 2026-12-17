@@ -1,7 +1,9 @@
 # ADR 0023: Browser Folder Backup
 
-Status: Accepted
+Status: Superseded by ADR 0047
 Date: 2026-10-20
+
+[ADR 0047](0047-remove-the-browser-version.md) removed the browser version and its folder backup.
 
 ## Context
 

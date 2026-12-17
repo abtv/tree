@@ -27,34 +27,13 @@ function fixture() {
 }
 
 describe('global Search session', () => {
-  it('uses parent identity for adjacent headings with identical displayed paths', () => {
+  // @requirement PRODUCT.md §20.14.7
+  it('hands over where the query first matches a chosen node', () => {
     const { session, requests } = fixture()
     session.edit('note')
-    requests[0]!.publish([
-      { id: 'a', text: 'First note', path: 'Project', parentId: 'first' },
-      { id: 'b', text: 'Second note', path: 'Project', parentId: 'second' },
-    ])
+    requests[0]!.publish([{ id: 'a', text: 'First note', path: 'Project', parentId: 'parent', firstMatch: 6 }])
 
-    session.moveResult(1)
-
-    expect(session.getSnapshot()).toMatchObject({ selected: 1, selectedPart: 'heading' })
-    expect(session.takeResult()).toEqual({ id: 'second', kind: 'node' })
-  })
-
-  // @requirement PRODUCT.md §20.14.7
-  it('hands over where the query first matches a chosen node, and nothing for its path heading', () => {
-    const results = [{ id: 'a', text: 'First note', path: 'Project', parentId: 'parent', firstMatch: 6 }]
-    const node = fixture()
-    node.session.edit('note')
-    node.requests[0]!.publish(results)
-
-    expect(node.session.takeResult(0, 'node')).toEqual({ id: 'a', kind: 'node', firstMatch: 6 })
-
-    const heading = fixture()
-    heading.session.edit('note')
-    heading.requests[0]!.publish(results)
-
-    expect(heading.session.takeResult(0, 'heading')).toEqual({ id: 'parent', kind: 'node' })
+    expect(session.takeResult(0)).toEqual({ id: 'a', kind: 'node', firstMatch: 6 })
   })
 
   it('reuses the completed result list and selection when only repeated terms or spacing change', () => {

@@ -31,7 +31,7 @@ Dragging a node moves its image together with the node.
 ### 15.1 Image Text Recognition
 
 On Apple Silicon macOS Electron, Tree recognizes English text in images so that
-Search can find them. Recognition is unavailable in the browser, Linux and Intel
+Search can find them. Recognition is unavailable on Linux and Intel
 Electron. Apple Vision processes the image locally without model downloads, network
 calls, telemetry or task creation. Recognized text never becomes visible node text.
 

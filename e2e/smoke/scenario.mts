@@ -15,9 +15,7 @@ export interface SmokeDriver {
       | 'Space'
       | 'Tab'
       | 'Shift+Tab'
-      | 'Shift+ArrowRight'
       | 'Backspace'
-      | 'Alt+Backspace'
       | 'ArrowUp'
       | 'ArrowDown'
       | 'Primary+z'
@@ -50,49 +48,6 @@ export interface SmokeDriver {
   quitAndReopen: () => Promise<SmokeDriver>
 }
 
-// Browser-only coverage: Electron has no Tree menu.
-export async function browserEditing(driver: SmokeDriver) {
-  const editor = '.node-input:focus'
-  const url = 'https://example.com'
-  const text = `Link ${url}`
-  await driver.press(editor, '0')
-  await driver.press(editor, 'i')
-  await driver.fill(editor, '')
-  await driver.type(editor, text)
-  await driver.waitFor(`return document.activeElement?.isContentEditable === true &&
-    document.activeElement.textContent === ${JSON.stringify(text)} &&
-    document.activeElement.querySelector('a')?.getAttribute('href') === ${JSON.stringify(url)}`)
-
-  await driver.press(editor, 'Escape')
-  await driver.waitFor(`return document.querySelector('.vim-mode')?.textContent === 'NORMAL' &&
-    document.activeElement?.matches('.node-input') && document.activeElement.isContentEditable === true &&
-    document.activeElement.textContent === ${JSON.stringify(text)}`)
-  // The browser's own word deletion must not edit a Normal-mode field; the text check below proves it.
-  await driver.press(editor, 'Alt+Backspace')
-  await driver.press(editor, '0')
-  await driver.press(editor, 'i')
-  await driver.type(editor, 'X')
-  await driver.waitFor(`return document.querySelector('.vim-mode')?.textContent === 'INSERT' &&
-    document.activeElement?.isContentEditable === true && document.activeElement.textContent === ${JSON.stringify('X' + text)} &&
-    getSelection()?.isCollapsed && getSelection()?.anchorOffset === 1 &&
-    document.activeElement.querySelector('a')?.getAttribute('href') === ${JSON.stringify(url)}`)
-
-  // Select the next character through native keyboard input, then borrow focus for the menu.
-  await driver.press(editor, 'Shift+ArrowRight')
-  await driver.waitFor(`return getSelection()?.toString() === 'L'`)
-  await driver.click('#tree-menu-button')
-  await driver.waitFor(`return document.querySelector('#tree-menu')?.matches(':popover-open') === true &&
-    document.querySelector('#tree-menu')?.contains(document.activeElement)`)
-  await driver.press(':focus', 'Escape')
-  await driver.waitFor(`return document.querySelector('#tree-menu')?.matches(':popover-open') === false &&
-    document.activeElement?.matches('.node-input') && getSelection()?.toString() === 'L' &&
-    document.querySelector('.vim-mode')?.textContent === 'INSERT'`)
-  await driver.type(editor, 'Y')
-  await driver.waitFor(`return document.activeElement?.textContent === ${JSON.stringify('XYink ' + url)} &&
-    document.activeElement.querySelector('a')?.getAttribute('href') === ${JSON.stringify(url)} &&
-    getSelection()?.isCollapsed && getSelection()?.anchorOffset === 2`)
-}
-
 const first = '.node-row .node-input'
 const focused = '.node-input:focus'
 const editorText = '(element => element?.value ?? element?.textContent)'
@@ -103,7 +58,7 @@ const rendered = `return Array.from(document.querySelectorAll('.node-row')).some
   Array.from(document.querySelectorAll('.node-row')).some(row =>
   row.getAttribute('data-depth') === '1' && ${editorText}(row.querySelector('.node-input')) === ${JSON.stringify(childText)})`
 
-export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
+export async function happyPath(driver: SmokeDriver) {
   await driver.waitFor(`return !!document.querySelector(${JSON.stringify(first)})`)
   await driver.fill(first, parentText)
   await driver.waitFor(selectedText(parentText))
@@ -117,7 +72,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await driver.waitFor(selectedText(parentText))
   await driver.press(focused, 'ArrowDown')
   await driver.waitFor(emptySibling)
-  // Structural undo/redo cannot be satisfied by the browser's native text history.
+  // Structural undo/redo cannot be satisfied by the editor's native text history.
   await driver.press(focused, 'Backspace')
   await driver.waitFor(`return document.querySelectorAll('.node-row').length === ${initialRows} &&
     ${textAt(focused)} === ${JSON.stringify(parentText)}`)
@@ -152,7 +107,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await driver.waitFor(`return window.treeApi.load().then(state => state.document.roots.some(root =>
     root.text === ${JSON.stringify(parentText)} && root.children.some(child => child.text === ${JSON.stringify(savedChildText)})))`)
 
-  // Replace keeps the edit in its renderer buffer, outside both platforms' idle autosaves.
+  // Replace keeps the edit in its renderer buffer, outside the idle autosave.
   await driver.enableVim()
   await driver.waitFor(`return document.querySelector('.vim-mode')?.textContent === 'NORMAL'`)
   await driver.press(focused, '$')
@@ -188,7 +143,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await restored.waitFor(`return ${textAt('.current-parent .node-input')} === ${JSON.stringify(parentText)} &&
     document.querySelectorAll('.node-row').length === 1 &&
     ${textAt(focused)} === ${JSON.stringify('Vim ' + childText)}`)
-  // Safari reserves Cmd+, for its settings; exercise the equivalent Vim navigation.
+  // Return through the Vim jump list.
   await restored.press(focused, 'Control+o')
   await restored.waitFor(`return !document.querySelector('.current-parent') &&
     document.querySelectorAll('.node-row').length === ${initialRows + 1} &&
@@ -234,7 +189,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   const selectedResult = (text: string) =>
     `return document.querySelector('${popup} [aria-selected="true"] .recent-node-text')?.textContent === ${JSON.stringify(text)}`
 
-  // Vim Normal `/` opens Search with an empty query. The Electron and Chrome suites cover the primary shortcut.
+  // Vim Normal `/` opens Search with an empty query. The Electron suite covers the primary shortcut.
   await restored.press(focused, '/')
   await restored.waitFor(`return document.activeElement?.matches('${query}') && document.activeElement.value === ''`)
   await restored.fill(query, parentText)
@@ -272,7 +227,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await restored.waitFor(selectedResult(parentText))
   await restored.press(query, 'Enter')
 
-  // Search enters the matching parent and selects its heading on both targets.
+  // Search enters the matching parent and selects its heading.
   await restored.waitFor(`return !document.querySelector('${popup}') &&
     !!document.querySelector('.current-parent .node-input:focus') &&
     ${textAt(focused)} === ${JSON.stringify(parentText)} &&
@@ -298,12 +253,8 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
 
   await restored.press(focused, '/')
   const expectedEntries = [
-    ...(desktop
-      ? [
-          [null, 'Top level'],
-          [null, 'Archive'],
-        ]
-      : []),
+    [null, 'Top level'],
+    [null, 'Archive'],
     ['Marked', parentText],
     ['Starred', treeChild],
   ]

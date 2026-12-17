@@ -9,22 +9,22 @@ describe('menu commands', () => {
     const listener = vi.fn()
     source.subscribe(listener)
     const exportNotes = vi.fn()
-    const backUp = vi.fn()
-    source.update([{ name: 'export-notes', description: 'Save a backup', enabled: true, run: exportNotes }])
+    const importNotes = vi.fn()
+    source.update([{ name: 'export-notes', description: 'Move notes', enabled: true, run: exportNotes }])
     const before = source.getSnapshot()
 
-    source.update([{ name: 'back-up-to-folder', description: 'Save a backup', enabled: true, run: backUp }])
+    source.update([{ name: 'import-notes', description: 'Move notes', enabled: true, run: importNotes }])
     await source.getSnapshot()[0]!.run({} as never, {} as never)
 
-    expect(source.getSnapshot()[0]!.name).toBe('back-up-to-folder')
-    expect(backUp).toHaveBeenCalledOnce()
+    expect(source.getSnapshot()[0]!.name).toBe('import-notes')
+    expect(importNotes).toHaveBeenCalledOnce()
     expect(exportNotes).not.toHaveBeenCalled()
     expect(before[0]!.name).toBe('export-notes')
     expect(listener).toHaveBeenCalledTimes(2)
 
-    source.update([{ name: 'back-up-to-folder', description: 'Back up to Work Notes', enabled: true, run: backUp }])
+    source.update([{ name: 'import-notes', description: 'Import Work Notes', enabled: true, run: importNotes }])
 
-    expect(source.getSnapshot()[0]!.description).toBe('Back up to Work Notes')
+    expect(source.getSnapshot()[0]!.description).toBe('Import Work Notes')
     expect(listener).toHaveBeenCalledTimes(3)
   })
 
@@ -56,11 +56,11 @@ describe('menu commands', () => {
   })
 
   // @requirement PRODUCT.md §20.2.28
-  it('publishes stable snapshots, current availability and state-dependent backup actions', () => {
+  it('publishes stable snapshots, current availability and state-dependent update actions', () => {
     const source = new MenuCommands()
     const listener = vi.fn()
     const stop = source.subscribe(listener)
-    const entry = { name: 'back-up-to-folder' as const, enabled: true, run: vi.fn() }
+    const entry = { name: 'update-app' as const, enabled: true, run: vi.fn() }
 
     source.update([entry])
     const before = source.getSnapshot()
@@ -74,9 +74,9 @@ describe('menu commands', () => {
 
     expect(source.getSnapshot()[0]?.enabled).toBe(false)
 
-    source.update([{ ...entry, name: 'stop-backing-up' }])
+    source.update([{ ...entry, name: 'download-update' }])
 
-    expect(source.getSnapshot().map((command) => command.name)).toEqual(['stop-backing-up'])
+    expect(source.getSnapshot().map((command) => command.name)).toEqual(['download-update'])
 
     stop()
     source.update([])

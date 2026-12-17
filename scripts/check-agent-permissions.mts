@@ -76,8 +76,6 @@ const ownerOnlyCommands = [
   'node scripts/release-draft.mts publish',
   'node scripts/release-artifact.mts verify',
   'node scripts/publication.mts dispatch',
-  'node scripts/web-release/cli.mts prepare',
-  'node scripts/web-release/publish.mts transfer',
   'gh release create v1.0.0',
   'gh workflow run release-new-app-version.yml',
 ]
@@ -89,7 +87,7 @@ for (const command of ownerOnlyCommands) {
 
 // Named host checks need both a Bash allowance and a sandbox exclusion in Claude Code, and the
 // exclusion must not extend to lookalike names.
-for (const name of ['test:mutation', 'test:safari']) {
+for (const name of ['test:mutation']) {
   for (const suffix of ['', ' -- --help']) {
     const command = `npm run ${name}${suffix}`
     if (claudeDecision(claude, command) !== 'allow') issues.push(`Claude Code must allow ${command}`)

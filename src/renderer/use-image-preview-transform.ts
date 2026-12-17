@@ -62,28 +62,11 @@ export function useImagePreviewTransform(vimEnabled: boolean, shortcuts: Shortcu
       pan(...direction)
     }
     const onResize = () => setTransform((value) => constrainPreview(value, geometry()))
-    // Safari delivers trackpad pinches as gesture events rather than Ctrl+wheel.
-    let gestureScale = 1
-    const onGestureStart = (event: Event) => {
-      event.preventDefault()
-      gestureScale = 1
-    }
-    const onGestureChange = (event: Event) => {
-      event.preventDefault()
-      const gesture = event as Event & { scale: number; clientX: number; clientY: number }
-      if (!Number.isFinite(gesture.scale) || gesture.scale <= 0) return
-      zoom(gesture.scale / gestureScale, gesture.clientX, gesture.clientY)
-      gestureScale = gesture.scale
-    }
     surface.addEventListener('wheel', onWheel, { passive: false })
-    surface.addEventListener('gesturestart', onGestureStart, { passive: false })
-    surface.addEventListener('gesturechange', onGestureChange, { passive: false })
     document.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('resize', onResize)
     return () => {
       surface.removeEventListener('wheel', onWheel)
-      surface.removeEventListener('gesturestart', onGestureStart)
-      surface.removeEventListener('gesturechange', onGestureChange)
       document.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('resize', onResize)
     }

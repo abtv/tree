@@ -1,7 +1,7 @@
 import type { EditorStore } from '../application/editor-store'
 import { prepareVimCommand, type VimTextCommandState } from './vim-session-finish'
 
-// Application commands that several input paths reach: the command panel, shortcuts and the browser menu. Each function holds the command's body and its preparation, so every path gives one result
+// Application commands that several input paths reach: the command panel, shortcuts and the native menu. Each function holds the command's body and its preparation, so every path gives one result
 // (`docs/PRODUCT.md` §20.7).
 
 /**

@@ -52,4 +52,4 @@ A requirement in this document that deliberately differs from the guidelines tak
 The desktop application menu starts with **About Tree**, **Check for Updates…** and
 the current download or installation action (§26). Only local development adds a separator and the Claude answers items (§28) where macOS applications place their settings. A separator precedes Quit Tree. About Tree opens the About dialog, which §9.4 defines.
 
-Outside Apple platforms, §1.5 maps the Cmd and Option shortcuts to Ctrl and Alt.
+Cmd is the primary modifier on every platform, including the Linux test container, where only native menu accelerators use Ctrl.

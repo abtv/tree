@@ -129,7 +129,6 @@ the column's right edge. Number, disclosure, bullet and text remain separate.
   another digit is needed.
 
 This explicit Control shortcut follows the keyboard-first model (§1.3).
-Browsers may reserve Ctrl+L for their address bar; the command panel remains available.
 
 ### 2.2 Location Path
 
@@ -139,9 +138,7 @@ A thin location bar at the top of the application displays the current location.
 
 On desktop, the location bar leaves the path empty at the root. Below the root it starts with a house button followed by the ancestors. The editable heading completes the path while any part of its text area remains in view. When the heading scrolls fully above the content area, its name appears as the last segment in the bar. Scrolling back restores the single heading. Archive keeps its section and path in the bar (§27.6).
 
-In the browser, the outline-root glyph represents the implicit document container. It appears alone at the root. Below the root it precedes every ancestor and the current parent, which always appears as the final segment.
-
-The root control is vertically centered in the bar and has a `Top level` tooltip. The document container has no text label in the bar. The `›` separator appears between text segments and, in the browser, after the root glyph when a path follows it.
+The root control is vertically centered in the bar and has a `Top level` tooltip. The document container has no text label in the bar. The `›` separator appears between text segments.
 
 The location path represents the current parent regardless of the selected child. Clicking the root control returns to the root nodes. Clicking an ancestor segment displays that ancestor's immediate children.
 
@@ -275,8 +272,6 @@ Only the presentation changes. The text stays `---`: it is edited, searched, cop
 ## 3. Initial State
 
 When no saved document exists, the desktop application creates and displays one empty root node with the caret in it.
-
-The browser version (§1.4) creates and saves a welcome document only when it has no saved document. It selects the first root, `Welcome to Tree — edit this line`. The second root, `A project`, is expanded to show `First step` and `Second step`.
 
 Empty nodes follow §19.
 

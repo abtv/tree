@@ -28,38 +28,21 @@ The application uses:
 
 Do not change the core technology stack without explicit Product Owner approval.
 
-### 2.1 Platform Entry Points and Browser Build
+### 2.1 Platform Entry Points
 
-Platform entry points live in `src/electron/main/`, `src/electron/preload/` and `src/web/`. Shared domain, application, renderer, contracts and infrastructure are directly under `src/`. Browser build and server tools live in `scripts/web/`.
-
-The browser entry detects Apple device identity through `src/web/device.ts` and injects the Apple or non-Apple shortcut profile (§8.7) into `App`. `src/web/services.ts` uses the same device module to decide whether Vim editing is available (PRODUCT.md §1.4). These are separate decisions: the shortcut profile does not determine the editing policy.
-
-The browser implementation under `src/web/` reuses the React renderer, application store and domain through a browser `TreeApi` adapter, using IndexedDB and Web Locks. A separate Vite build writes a standalone static package to `out/web/` with the same browser adapter and storage identity; the host serves files without a Node.js runtime. The package is published at <https://tree-editor.github.io> through the verified release pipeline (§2.3); its browser compatibility and storage constraints are in [Browser version](../../src/web/README.md).
+Platform entry points live in `src/electron/main/` and `src/electron/preload/`. Shared domain, application, renderer, contracts and infrastructure are directly under `src/`. The Linux Docker test container that runs Electron smoke, E2E and memory tests lives in `scripts/linux/`.
 
 ### 2.3 Validation and Release Pipeline
 
 The validation workflow's jobs and release gate are listed under
 [GitHub Actions](../DEVELOPMENT_REFERENCE.md#github-actions). Its successful
-main run dispatches demo publication and, only for a new version, the combined
-Web/macOS release. Dispatch consumers authenticate the exact successful validation
-run and attempt through GitHub; signed provenance retains that validation identity
-across release retries. The shared release gate reserves an immutable version tag
-before either platform starts, and Web preflight and transfer recheck the reservation.
-Tag eligibility and recovery after main advances follow
+main run dispatches demo publication and, only for a new version, the macOS
+release. Dispatch consumers authenticate the exact successful validation run and
+attempt through GitHub (`scripts/github-api.mts`). `scripts/publication.mts`
+owns the release gate, the dispatch and the reservation of an immutable version
+tag, which `release-new-app-version.yml` performs before it calls the macOS
+release workflow. Tag eligibility and recovery after main advances follow
 [macOS releases](../releasing.md#create-a-release).
-A gated, short-lived GitHub
-App token writes package/provenance paths to the separate hosting
-repository. After the gate, a separate OIDC signing job attests the complete
-manifest, including independently authenticated retained assets. The publisher
-replaces the whole `site/` tree, removing unlisted bytes. The target workflow
-obtains verifier code from source main at an independently resolved immutable SHA;
-it never executes target scripts. It verifies the detached attestation and hashes,
-source run/SHA/attempt and current heads. A separate Pages/OIDC write job deploys
-the read-only verifier's artifact. The App has no Workflows write permission.
-This protects against a stolen target publisher token; the parties that remain
-trusted are listed in [`docs/SECURITY.md`, Browser publication](../SECURITY.md#browser-publication). Browser-local
-documents never enter this pipeline. Setup and trust boundaries are described in
-[Browser publication](../../deployment/github-pages/README.md).
 
 ---
 
@@ -219,11 +202,6 @@ src/
 │   ├── main/
 │   ├── native/
 │   └── preload/
-├── web/
-│   ├── archive/
-│   ├── backup/
-│   ├── public/
-│   └── workers/
 ├── shared/
 └── test/
 ```

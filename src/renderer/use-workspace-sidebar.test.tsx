@@ -6,9 +6,7 @@ import { APPLE_SHORTCUTS } from './shortcut-profile'
 import { useWorkspaceSidebar } from './use-workspace-sidebar'
 
 interface Props {
-  available?: boolean
   canChange?: boolean
-  hasSidebar?: boolean
   sidebarHidden?: boolean
   paneFocusable?: boolean
 }
@@ -24,12 +22,10 @@ function setup(initial: Props = {}) {
     return unregister
   })
   const hook = renderHook(
-    ({ available = true, canChange = true, hasSidebar = true, sidebarHidden = false, paneFocusable = true }: Props) =>
+    ({ canChange = true, sidebarHidden = false, paneFocusable = true }: Props) =>
       useWorkspaceSidebar({
         shortcuts: APPLE_SHORTCUTS,
-        available,
         canChange,
-        hasSidebar,
         sidebarHidden,
         paneFocusable,
         toggle,
@@ -66,8 +62,8 @@ afterEach(() => {
 
 // @requirement PRODUCT.md §27.4
 describe('the sidebar menu state', () => {
-  it('reports whether the sidebar can change, exists and is hidden, whether its pane is focusable, and each change', () => {
-    const f = setup({ canChange: true, hasSidebar: true, sidebarHidden: false, paneFocusable: true })
+  it('reports whether the sidebar can change and is hidden, whether its pane is focusable, and each change', () => {
+    const f = setup({ canChange: true, sidebarHidden: false, paneFocusable: true })
 
     expect(f.onMenuStateChange).toHaveBeenLastCalledWith({
       available: true,
@@ -76,7 +72,7 @@ describe('the sidebar menu state', () => {
       paneFocusable: true,
     })
 
-    f.hook.rerender({ canChange: false, hasSidebar: true, sidebarHidden: true, paneFocusable: false })
+    f.hook.rerender({ canChange: false, sidebarHidden: true, paneFocusable: false })
 
     expect(f.onMenuStateChange).toHaveBeenLastCalledWith({
       available: false,
@@ -84,23 +80,7 @@ describe('the sidebar menu state', () => {
       sidebarHidden: true,
       paneFocusable: false,
     })
-
-    f.hook.rerender({ canChange: true, hasSidebar: false, sidebarHidden: true, paneFocusable: false })
-
-    expect(f.onMenuStateChange).toHaveBeenLastCalledWith({
-      available: true,
-      hasSidebar: false,
-      sidebarHidden: true,
-      paneFocusable: false,
-    })
-    expect(f.onMenuStateChange).toHaveBeenCalledTimes(3)
-  })
-
-  it('reports nothing and registers no menu commands on a host without the desktop workspace', () => {
-    const f = setup({ available: false })
-
-    expect(f.onMenuStateChange).not.toHaveBeenCalled()
-    expect(f.registerMenuCommands).not.toHaveBeenCalled()
+    expect(f.onMenuStateChange).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -116,19 +96,6 @@ describe('the sidebar menu command', () => {
     f.hook.unmount()
 
     expect(f.unregister).toHaveBeenCalledOnce()
-  })
-
-  it('does nothing while the window has no sidebar, and follows a sidebar that appears later', () => {
-    const f = setup({ hasSidebar: false })
-
-    f.menu('toggle-sidebar')
-
-    expect(f.toggle).not.toHaveBeenCalled()
-
-    f.hook.rerender({ hasSidebar: true })
-    f.menu('toggle-sidebar')
-
-    expect(f.toggle).toHaveBeenCalledOnce()
     expect(f.registerMenuCommands).toHaveBeenCalledOnce()
   })
 })
@@ -144,15 +111,6 @@ describe('Ctrl+Cmd+S', () => {
     expect(f.toggle).toHaveBeenCalledOnce()
     expect(first.defaultPrevented).toBe(true)
     expect(repeated.defaultPrevented).toBe(true)
-  })
-
-  it('does nothing and leaves the key alone while the window has no sidebar', () => {
-    const f = setup({ hasSidebar: false })
-
-    const event = press(SIDEBAR)
-
-    expect(f.toggle).not.toHaveBeenCalled()
-    expect(event.defaultPrevented).toBe(false)
   })
 
   it('leaves a key inside a dialog to the dialog', () => {
@@ -241,7 +199,7 @@ describe('the pane focus keys and menu items', () => {
 // @requirement PRODUCT.md §27
 describe('Cmd+W', () => {
   it('is claimed and does nothing, before a focused editor sees it', () => {
-    const f = setup({ hasSidebar: false })
+    const f = setup()
     const editor = document.createElement('textarea')
     document.body.append(editor)
     const seen = vi.fn()
@@ -252,14 +210,6 @@ describe('Cmd+W', () => {
     expect(event.defaultPrevented).toBe(true)
     expect(seen).not.toHaveBeenCalled()
     expect(f.toggle).not.toHaveBeenCalled()
-  })
-
-  it('is left alone on a host without the desktop workspace', () => {
-    setup({ available: false })
-
-    const event = press(CLOSE)
-
-    expect(event.defaultPrevented).toBe(false)
   })
 
   it('stops being claimed after unmount', () => {

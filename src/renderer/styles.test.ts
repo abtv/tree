@@ -3,7 +3,6 @@ import { expect, it } from 'vitest'
 import styles from './styles.css?raw'
 import desktopStyles from './desktop-workspace.css?raw'
 import grayStyles from './gray.css?raw'
-import browserStyles from '../web/styles.css?raw'
 
 // @requirement PRODUCT.md §2.2
 it('keeps the location toolbar outside the scrolling content area, with an opaque background', () => {
@@ -119,7 +118,6 @@ it.each([
   ['shared', styles, '.location-bar {'],
   ['desktop', desktopStyles, '.marks-pane {'],
   ['Gray', grayStyles, ":root[data-appearance='gray'] {"],
-  ['browser', browserStyles, '#tree-menu {'],
 ])('reads the %s stylesheet source', (_, source, rule) => {
   expect(source).toContain(rule)
 })
@@ -128,7 +126,6 @@ it.each([
   ['shared', styles],
   ['desktop', desktopStyles],
   ['Gray', grayStyles],
-  ['browser', browserStyles],
 ])('declares %s color values only as custom properties', (_, source) => {
   expect(colorLiterals(source)).toEqual([])
 })
@@ -151,7 +148,7 @@ it('gives links a font declaration that no other text uses, so each link is its 
   expect(rule).toMatch(/font-feature-settings:\s*'kern' 0/)
 
   // A rule that gave note text the same declaration would merge a row and its links into one run again.
-  const declarations = [styles, desktopStyles, grayStyles, browserStyles].flatMap((source) =>
+  const declarations = [styles, desktopStyles, grayStyles].flatMap((source) =>
     Array.from(source.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/font-feature-settings\s*:/g)),
   )
 

@@ -173,7 +173,7 @@ describe('Archive cuts', () => {
     expect(ready(store).document.trash).toEqual([emptyParent])
   })
 
-  it('keeps ordinary history, no deletion archive and no Archive view on the browser host', async () => {
+  it('keeps ordinary history, no deletion archive and no Archive view without the desktop workspace', async () => {
     const { store } = await open()
     const views = vi.fn()
     store.subscribeWorkspaceView(views)
@@ -504,7 +504,7 @@ describe('opening a marked node', () => {
     expect(ready(store).location).toEqual({ currentParentId: 'x', selectedNodeId: 'x' })
   })
 
-  it('ignores a node that no longer exists and the browser host', async () => {
+  it('ignores a node that no longer exists and a store without the desktop workspace', async () => {
     const desktop = await open({ desktopWorkspace: true, loaded: loadMarked() })
     const browser = await open({ loaded: loadMarked() })
     const before = ready(desktop.store)
@@ -897,7 +897,7 @@ describe('the sidebar width across a restart', () => {
     expect(store.getTabColumnWidth()).toBe(260)
   })
 
-  it('keeps and saves no width on the browser host', async () => {
+  it('keeps and saves no width without the desktop workspace', async () => {
     const loaded: PersistedEditorState = {
       version: 7,
       document,
@@ -1006,7 +1006,7 @@ describe('the hidden sidebar across a restart', () => {
     expect(store.getSidebarView()).toEqual({ hidden: false, showsEmpty: false })
   })
 
-  it('keeps and saves no hidden sidebar on the browser host', async () => {
+  it('keeps and saves no hidden sidebar without the desktop workspace', async () => {
     const loaded: PersistedEditorState = {
       version: 7,
       document,

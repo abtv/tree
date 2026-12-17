@@ -47,17 +47,13 @@ export async function settleApp(): Promise<void> {
   await act(async () => vi.advanceTimersByTimeAsync(32))
 }
 
-export async function createAppHarness(options: RealStoreOptions & { vimEnabled: boolean; browser?: boolean }) {
-  // App renders the desktop editor by default, so the store has the desktop workspace as the Electron services do.
-  // The browser editor has none.
-  const desktopWorkspace = options.browser !== true
+export async function createAppHarness(options: RealStoreOptions & { vimEnabled: boolean }) {
+  // App renders the desktop editor, so the store has the desktop workspace as the Electron services do.
   const harness = await createRealStoreHarness({
     ...options,
-    services: { desktopWorkspace, ...options.services },
+    services: { desktopWorkspace: true, ...options.services },
   })
-  const rendered = render(
-    <App store={harness.store} initialVimEnabled={options.vimEnabled} desktopWorkspace={desktopWorkspace} />,
-  )
+  const rendered = render(<App store={harness.store} initialVimEnabled={options.vimEnabled} />)
   await settleApp()
 
   const press = async (element: HTMLElement, key: string, modifiers: KeyboardEventInit = {}): Promise<void> => {

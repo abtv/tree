@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { BOUNDARY_SECTIONS, checkCoverage, parseSections, runChecks } from './check-requirement-coverage.mts'
+import { checkCoverage, parseSections, runChecks } from './check-requirement-coverage.mts'
 
 const roots: string[] = []
 afterEach(() => {
@@ -18,8 +18,7 @@ function check(
 }
 
 describe('requirement section parsing', () => {
-  it('requires browser shortcut mapping to have real-boundary coverage', () => {
-    expect(BOUNDARY_SECTIONS.has('1.5')).toBe(true)
+  it('requires a boundary section to have real-boundary coverage', () => {
     expect(
       check(
         '## 1. Overview\n### 1.5 Keyboard mapping\nRule',
@@ -212,7 +211,7 @@ describe('requirement coverage across specification files', () => {
 })
 
 describe('repository discovery', () => {
-  it('scans source, E2E, performance and browser checks while ignoring production files and other extensions', () => {
+  it('scans source, E2E, performance and script checks while ignoring production files and other extensions', () => {
     const root = mkdtempSync(join(tmpdir(), 'tree-requirements-'))
 
     roots.push(root)
@@ -227,10 +226,10 @@ describe('repository discovery', () => {
     write('e2e/nested/two.spec.ts', '// @requirement PRODUCT.md §2\n')
     write('perf/three.spec.ts', '// @requirement PRODUCT.md §3\n')
     write('e2e/four.txt', '// @requirement PRODUCT.md §4\n')
-    write('scripts/web/build.mts', '// @requirement PRODUCT.md §4\n')
-    write('e2e/web/package.spec.mts', '// @requirement PRODUCT.md §5\n')
-    write('e2e/web/theme.spec.mjs', '// @requirement PRODUCT.md §6\n')
-    write('perf/web/export.spec.mts', '// @requirement PRODUCT.md §6\n')
+    write('scripts/linux/container.mts', '// @requirement PRODUCT.md §4\n')
+    write('e2e/smoke/package.spec.mts', '// @requirement PRODUCT.md §5\n')
+    write('e2e/smoke/theme.spec.mjs', '// @requirement PRODUCT.md §6\n')
+    write('perf/electron/export.spec.mts', '// @requirement PRODUCT.md §6\n')
     write('scripts/release/rules.test.mts', '// @requirement PRODUCT.md §7\n')
 
     expect(runChecks({ rootDirectory: root, exemptions: new Map(), boundarySections: new Set(['2']) })).toEqual({

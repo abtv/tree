@@ -8,7 +8,6 @@ import { MAX_DOCUMENT_DEPTH_ERROR, type TreeNode } from '../domain/document'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { createRealStoreHarness, type RealStoreOptions } from './test/real-store-harness'
 import { useNodeInputBindings } from './use-node-input-bindings'
-import { OTHER_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import type { VimMode } from './vim-editing'
 import { getCaret, setCaret } from './editor-dom'
 import * as revealModule from './viewport-reveal'
@@ -61,9 +60,7 @@ it('reveals the text line of the first match of an opened Search result', async 
   })
 })
 
-async function fixture(
-  options: RealStoreOptions & { mode?: VimMode; vimEnabled?: boolean; shortcuts?: ShortcutProfile } = {},
-) {
+async function fixture(options: RealStoreOptions & { mode?: VimMode; vimEnabled?: boolean } = {}) {
   const harness = await createRealStoreHarness(options)
   const { store } = harness
   const preview = vi.fn()
@@ -84,7 +81,6 @@ async function fixture(
       setImageCaretNodeId,
       onPreviewAttachment: preview,
       onFoldCommand: (command, id) => store.applyFold(command, id),
-      ...(options.shortcuts === undefined ? {} : { shortcuts: options.shortcuts }),
     })
     return { ...binding, vimMode, selection, imageCaretNodeId, setVimMode }
   })
@@ -308,14 +304,12 @@ describe('useNodeInputBindings', () => {
     },
   )
 
-  // @requirement PRODUCT.md §1.5
   it.each([false, true])(
-    'keeps the popup through a bare Control keydown and cycles it with Ctrl+N and Ctrl+P on the other profile (Vim %s)',
+    'keeps the popup through a bare Control keydown and cycles it with Ctrl+N and Ctrl+P (Vim %s)',
     async (vimEnabled) => {
       const f = await fixture({
         mode: 'insert',
         vimEnabled,
-        shortcuts: OTHER_SHORTCUTS,
         document: { roots: [node('node', ''), node('peer', 'Other')] },
       })
       f.input().focus()
@@ -341,26 +335,6 @@ describe('useNodeInputBindings', () => {
       expect(f.node().text).toBe(':peng')
     },
   )
-
-  // @requirement PRODUCT.md §1.5
-  it('dismisses the popup with a Ctrl shortcut but not with Cmd on the other profile', async () => {
-    const f = await fixture({
-      mode: 'insert',
-      shortcuts: OTHER_SHORTCUTS,
-      document: { roots: [node('node', 'Plan '), node('peer', 'Other')] },
-    })
-    f.input().focus()
-
-    f.type('Plan :peng')
-    f.press('a', { metaKey: true })
-
-    expect(f.result.current.completionPopup).toBeDefined()
-
-    f.press('a', { ctrlKey: true })
-
-    expect(f.result.current.completionPopup).toBeUndefined()
-    expect(f.node().text).toBe('Plan :peng')
-  })
 
   // @requirement PRODUCT.md §20.2.4
   // @requirement PRODUCT.md §20.12

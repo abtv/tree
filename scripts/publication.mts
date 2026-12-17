@@ -1,11 +1,32 @@
 import { appendFile, readFile } from 'node:fs/promises'
 import { setTimeout } from 'node:timers/promises'
-import { api, verifyValidation } from './web-release/github.mts'
-import { currentVersion, isNewWebVersion } from './web-release/version.mts'
+import { api, verifyValidation, type Request, type WorkflowRun } from './github-api.mts'
+import { packageVersion } from './release-version.mts'
 import { releaseSourceState, reserveReleaseSource } from './release-source.mts'
-import type { Request, WorkflowRun } from './web-release/types.mts'
 
 const root = '/repos/abtv/tree'
+
+export async function currentVersion() {
+  return packageVersion(await Promise.all(['package.json', 'package-lock.json'].map((path) => readFile(path, 'utf8'))))
+    .version
+}
+
+/** Rejects a validation run whose release checks did not all succeed, or did not all run for a release. */
+export function validateGate(
+  results: Record<string, { result: string | undefined; outputs?: { ready?: string | undefined } }>,
+) {
+  for (const key of ['check', 'audit', 'version', 'smoke']) {
+    if (results[key]?.result !== 'success') throw new Error(`Release check ${key} did not succeed`)
+  }
+
+  const ready = results.version?.outputs?.ready
+  if (ready !== undefined && ready !== '' && ready !== 'true' && ready !== 'false')
+    throw new Error('Invalid release readiness')
+  const expected = ready === 'true' ? 'success' : 'skipped'
+  for (const key of ['electron', 'memory']) {
+    if (results[key]?.result !== expected) throw new Error(`Release check ${key} did not match release readiness`)
+  }
+}
 
 export async function dispatchedSource(
   env: NodeJS.ProcessEnv = process.env,
@@ -39,12 +60,8 @@ export async function dispatchedSource(
 }
 
 export async function releaseNeeded(version: string, sha: string, request: Request = api, token?: string) {
-  const state = await releaseSourceState(version, sha, request, token)
-  if (state === 'unavailable') return false
-  // Rerunning validation of the reserved source must regenerate expired artifacts,
-  // including when Web finished but the desktop branch still needs recovery.
-  if (state === 'reserved') return true
-  return isNewWebVersion(version, { request, token, sourceSha: sha })
+  // A reserved source is released again so a rerun of its validation can recover a failed publication.
+  return (await releaseSourceState(version, sha, request, token)) !== 'unavailable'
 }
 
 export async function dispatchPublications(
@@ -87,6 +104,8 @@ if (import.meta.main) {
         process.env.GITHUB_STEP_SUMMARY!,
         ready ? `New release: ${version}\n` : 'No new release version\n',
       )
+    } else if (command === 'gate') {
+      validateGate(JSON.parse(process.env.RELEASE_RESULTS!))
     } else if (command === 'dispatch') {
       const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH!, 'utf8'))
       if (
@@ -112,7 +131,7 @@ if (import.meta.main) {
         api,
         process.env.GH_TOKEN,
       )
-    } else throw new Error('Usage: publication.mts verify|reserve|version|dispatch')
+    } else throw new Error('Usage: publication.mts verify|reserve|version|gate|dispatch')
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1

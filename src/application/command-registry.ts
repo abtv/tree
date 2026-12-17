@@ -13,10 +13,6 @@ export type CommandAppearance = (typeof appearanceCommands)[number][1]
 
 export interface CommandCapabilities {
   imageToText?: boolean
-  alwaysOnTop: boolean
-  vim: boolean
-  /** The desktop workspace: Archive in the main view and the sidebar (`docs/PRODUCT.md` §27). */
-  desktopWorkspace?: boolean
 }
 
 export interface CommandServices {
@@ -64,6 +60,8 @@ export interface ApplicationCommand {
   shortcutLabel?: string
   shortcut?: CommandShortcut
   requires?: keyof CommandCapabilities
+  /** A workspace command (`docs/PRODUCT.md` §27): it applies only while the workspace accepts commands. */
+  workspace?: true
   enabled?: boolean
   active(context: CommandContext): boolean
   run(services: CommandServices, context: CommandContext): Promise<void>
@@ -116,7 +114,7 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     label: 'Archive',
     aliases: [],
     description: 'Show Archive',
-    requires: 'desktopWorkspace',
+    workspace: true,
     active: () => false,
     run: async (services) => {
       await services.showArchive?.()
@@ -174,7 +172,7 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     aliases: [],
     description: 'Hide or show the sidebar',
     shortcut: { key: 'S', withControl: true },
-    requires: 'desktopWorkspace',
+    workspace: true,
     active: (context) => context.tabColumnHidden === true,
     run: async (services) => {
       await services.workspaceMenu?.('toggle-sidebar')
@@ -191,7 +189,7 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     aliases: [],
     description,
     shortcut,
-    requires: 'desktopWorkspace',
+    workspace: true,
     active: () => false,
     run: async (services) => {
       await services.workspaceMenu?.(name)
@@ -207,7 +205,6 @@ export const commandRegistry: readonly ApplicationCommand[] = [
   },
   {
     name: 'toggle-always-on-top',
-    requires: 'alwaysOnTop',
     aliases: [],
     description: 'Float the window above other windows',
     active: (context) => context.alwaysOnTop,
@@ -215,7 +212,6 @@ export const commandRegistry: readonly ApplicationCommand[] = [
   },
   {
     name: 'toggle-vim-editing',
-    requires: 'vim',
     aliases: [],
     description: 'Use Vim editing',
     active: (context) => context.vimEnabled,
@@ -254,13 +250,7 @@ export function rememberCommand(history: readonly string[], name: string): strin
 const alphabeticalCommands = [...commandRegistry].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 
 export function availableCommands(capabilities: CommandCapabilities): readonly ApplicationCommand[] {
-  return alphabeticalCommands
-    .filter((command) => command.requires === undefined || capabilities[command.requires])
-    .map((command) =>
-      command.name === 'search-all-nodes' && !capabilities.desktopWorkspace
-        ? { ...command, description: 'Search all nodes' }
-        : command,
-    )
+  return alphabeticalCommands.filter((command) => command.requires === undefined || capabilities[command.requires])
 }
 
 export function matchCommands(

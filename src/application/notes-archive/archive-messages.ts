@@ -13,12 +13,10 @@ export function exportFailureMessage(error: unknown): string {
 /** A desktop export that could not write its file, as opposed to reading the notes (PRODUCT §25.2). */
 export const archiveNotSavedMessage = (error: unknown) => `The archive could not be saved: ${reason(error)}`
 
-/** The reason an import or folder restore failed: an archive rule's own message, otherwise the cause. */
-export function importFailureMessage(error: unknown, fromFolder = false): string {
+/** The reason an import failed: an archive rule's own message, otherwise the cause. */
+export function importFailureMessage(error: unknown): string {
   if (error instanceof NotesArchiveError) return error.message
-  return fromFolder
-    ? `The notes could not be restored: ${reason(error)}`
-    : `The archive could not be imported: ${reason(error)}`
+  return `The archive could not be imported: ${reason(error)}`
 }
 
 const count = (value: number, singular: string, plural: string) =>
@@ -38,8 +36,6 @@ export const exportProgressText = (imagesDone: number, imageCount: number) =>
   progressText('Exporting', imagesDone, imageCount)
 export const importProgressText = (imagesDone: number, imageCount: number) =>
   progressText('Importing', imagesDone, imageCount)
-export const restoreProgressText = (imagesDone: number, imageCount: number) =>
-  progressText('Restoring', imagesDone, imageCount)
 
 /** The import confirmation's status while the current notes are replaced (PRODUCT §24.4). */
 export const REPLACING_NOTES_TEXT = 'Replacing Notes…'
@@ -78,32 +74,7 @@ export interface ImportConfirmationText {
   readonly missing: string | undefined
 }
 
-export function importConfirmationText(
-  fileName: string,
-  fileBytes: number,
-  incoming: IncomingNotes,
-  current: NotesCounts | 'none' | 'invalid',
-  restoring = false,
-): ImportConfirmationText {
-  const action = restoring ? 'Restoring' : 'Importing'
-  return {
-    incoming: `“${fileName}” (${fileSizeText(fileBytes)}) contains ${notesText(incoming)}.`,
-    current:
-      current === 'none'
-        ? 'There are no saved notes in this browser.'
-        : current === 'invalid'
-          ? `The notes saved in this browser are invalid and cannot be opened. ${action} replaces them.`
-          : `Your current notes have ${notesText(current)}. ${action} replaces them, and this cannot be undone.`,
-    missing:
-      incoming.missingImageCount === 0
-        ? undefined
-        : incoming.missingImageCount === 1
-          ? `1 image that the notes use is not in the ${restoring ? 'folder' : 'archive'}. Its node will show “Image could not be loaded.”`
-          : `${incoming.missingImageCount.toLocaleString('en-US')} images that the notes use are not in the ${restoring ? 'folder' : 'archive'}. Their nodes will show “Image could not be loaded.”`,
-  }
-}
-
-/** Desktop replacement preserves the old files rather than deleting them (§25.3). */
+/** Replacement preserves the old files rather than deleting them (§25.3). */
 export function desktopImportConfirmationText(
   fileName: string,
   fileBytes: number,
@@ -111,7 +82,13 @@ export function desktopImportConfirmationText(
   current: NotesCounts | 'none' | 'invalid',
 ): ImportConfirmationText {
   return {
-    ...importConfirmationText(fileName, fileBytes, incoming, current),
+    incoming: `“${fileName}” (${fileSizeText(fileBytes)}) contains ${notesText(incoming)}.`,
+    missing:
+      incoming.missingImageCount === 0
+        ? undefined
+        : incoming.missingImageCount === 1
+          ? '1 image that the notes use is not in the archive. Its node will show “Image could not be loaded.”'
+          : `${incoming.missingImageCount.toLocaleString('en-US')} images that the notes use are not in the archive. Their nodes will show “Image could not be loaded.”`,
     current:
       current === 'none'
         ? 'There are no saved notes.'

@@ -67,13 +67,11 @@ import { useCompletion } from './use-completion'
 import { EditorComposition } from './editor-composition'
 import { blockNativeEdits } from './native-edit-guard'
 import type { CompletionPopupPresentation } from './CompletionPopup'
-import type { EditorServices } from '../application/editor-store-types'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 
 interface UseNodeInputBindingsOptions {
   standardActions?: boolean
   store: EditorStore
-  capturePasteClipboard?: ((data: DataTransfer) => EditorServices['readClipboard']) | undefined
   focus?: FocusIntent | undefined
   onPreviewAttachment: (attachmentId: string) => void
   persistenceLocked?: boolean
@@ -135,7 +133,6 @@ export interface NodeInputBindingsResult {
 export function useNodeInputBindings({
   standardActions = false,
   store,
-  capturePasteClipboard,
   focus,
   onPreviewAttachment,
   persistenceLocked = false,
@@ -1272,7 +1269,6 @@ export function useNodeInputBindings({
           {
             standardActions,
             store,
-            capturePasteClipboard,
             persistenceLocked,
             commandState: vimCommandState.current,
             session: vimSession.current,
@@ -1293,7 +1289,6 @@ export function useNodeInputBindings({
           standardActions,
           store,
           shortcuts,
-          nativePaste: capturePasteClipboard !== undefined,
           node,
           isComposing: composition.owns,
           setSelectAllNodeId,
@@ -1336,7 +1331,6 @@ export function useNodeInputBindings({
       }),
     [
       decorateCompletionBindings,
-      capturePasteClipboard,
       composition,
       applyCaretState,
       commandNodeVisual,

@@ -5,7 +5,7 @@ import { EditorStore } from '../application/editor-store'
 import { createVimCommandState } from './vim-command-state'
 import type { VimMode } from './vim-editing'
 import { useCommandPanel } from './use-command-panel'
-import { APPLE_SHORTCUTS, OTHER_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
+import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import { MenuCommands, type MenuCommandSource } from '../application/menu-commands'
 import type { TreeApi } from '../shared/ipc'
 
@@ -22,7 +22,12 @@ async function setup(
   shortcuts: ShortcutProfile = APPLE_SHORTCUTS,
   menuCommands?: MenuCommandSource,
   getCommandHistory = async (): Promise<string[]> => [],
-  workspace?: Parameters<typeof useCommandPanel>[0]['workspace'],
+  workspace: Parameters<typeof useCommandPanel>[0]['workspace'] = {
+    ready: true,
+    sidebarHidden: false,
+    paneFocusable: true,
+    run: () => undefined,
+  },
 ) {
   const historyWrite = vi.fn(async () => undefined)
   const appearanceWrite = vi.fn<TreeApi['setAppearance']>(async () => undefined)
@@ -51,7 +56,7 @@ async function setup(
   const save = vi.fn(async () => undefined)
   const store = new EditorStore(
     {
-      desktopWorkspace: workspace !== undefined,
+      desktopWorkspace: true,
       load: async () => null,
       save,
       readClipboard: async () => ({ kind: 'text', text: '' }),
@@ -307,9 +312,9 @@ describe('command panel owner', () => {
     expect(launch).toHaveBeenCalledOnce()
 
     fireEvent.keyDown(editor, { key: ':' })
-    act(() => source.update([{ name: 'resume-backing-up', enabled: true, run: launch }]))
+    act(() => source.update([{ name: 'import-notes', enabled: true, run: launch }]))
 
-    expect(screen.getByLabelText('Commands').textContent).toContain('resume-backing-up')
+    expect(screen.getByLabelText('Commands').textContent).toContain('import-notes')
     expect(screen.getByLabelText('Commands').textContent).not.toContain('export-notes')
   })
 
@@ -565,46 +570,39 @@ describe('command panel owner', () => {
   })
 })
 
-describe('command panel shortcuts per platform profile', () => {
-  // @requirement PRODUCT.md §1.5
+describe('command panel shortcuts', () => {
+  // @requirement PRODUCT.md §20.2.28
   it.each([
-    ['Cmd+Shift+P on other', OTHER_SHORTCUTS, { metaKey: true }, false],
-    ['Ctrl+Shift+P on other', OTHER_SHORTCUTS, { ctrlKey: true }, true],
-    ['Ctrl+Meta+Shift+P on other', OTHER_SHORTCUTS, { ctrlKey: true, metaKey: true }, false],
-    ['Ctrl+Alt+Shift+P on other', OTHER_SHORTCUTS, { ctrlKey: true, altKey: true }, false],
-    ['Cmd+Shift+P on Apple', APPLE_SHORTCUTS, { metaKey: true }, true],
-    ['Ctrl+Shift+P on Apple', APPLE_SHORTCUTS, { ctrlKey: true }, false],
-    ['Cmd+Ctrl+Shift+P on Apple', APPLE_SHORTCUTS, { metaKey: true, ctrlKey: true }, false],
-  ])('%s opens the panel: %s', async (_name, profile, modifiers, opens) => {
-    const { editor } = await setup('normal', true, false, profile)
+    ['Cmd+Shift+P', { metaKey: true }, true],
+    ['Ctrl+Shift+P', { ctrlKey: true }, false],
+    ['Cmd+Ctrl+Shift+P', { metaKey: true, ctrlKey: true }, false],
+  ])('%s opens the panel: %s', async (_name, modifiers, opens) => {
+    const { editor } = await setup('normal', true, false)
 
     fireEvent.keyDown(editor, { key: 'P', shiftKey: true, ...modifiers })
 
     expect(screen.queryByLabelText('Command') !== null).toBe(opens)
   })
 
-  // @requirement PRODUCT.md §1.5
-  it.each([OTHER_SHORTCUTS, APPLE_SHORTCUTS])(
-    'moves the open panel selection with Ctrl+N and Ctrl+P',
-    async (profile) => {
-      const { editor } = await setup('normal', true, false, profile)
+  // @requirement PRODUCT.md §20.2.28
+  it('moves the open panel selection with Ctrl+N and Ctrl+P', async () => {
+    const { editor } = await setup('normal', true, false)
 
-      fireEvent.keyDown(editor, { key: ':' })
-      const command = screen.getByLabelText('Command')
+    fireEvent.keyDown(editor, { key: ':' })
+    const command = screen.getByLabelText('Command')
 
-      expect(screen.getByLabelText('Selected row').textContent).toBe('0')
+    expect(screen.getByLabelText('Selected row').textContent).toBe('0')
 
-      fireEvent.keyDown(command, { key: 'n', ctrlKey: true })
+    fireEvent.keyDown(command, { key: 'n', ctrlKey: true })
 
-      expect(screen.getByLabelText('Selected row').textContent).toBe('1')
+    expect(screen.getByLabelText('Selected row').textContent).toBe('1')
 
-      fireEvent.keyDown(command, { key: 'n', ctrlKey: true })
+    fireEvent.keyDown(command, { key: 'n', ctrlKey: true })
 
-      expect(screen.getByLabelText('Selected row').textContent).toBe('2')
+    expect(screen.getByLabelText('Selected row').textContent).toBe('2')
 
-      fireEvent.keyDown(command, { key: 'p', ctrlKey: true })
+    fireEvent.keyDown(command, { key: 'p', ctrlKey: true })
 
-      expect(screen.getByLabelText('Selected row').textContent).toBe('1')
-    },
-  )
+    expect(screen.getByLabelText('Selected row').textContent).toBe('1')
+  })
 })

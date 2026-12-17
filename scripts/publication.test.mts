@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { dispatchedSource, dispatchPublications, releaseNeeded } from './publication.mts'
-import { isNewWebVersion } from './web-release/version.mts'
-import { waitForDeployment } from './web-release/status.mts'
-import type { Request } from './web-release/types.mts'
+import { dispatchedSource, dispatchPublications, releaseNeeded, validateGate } from './publication.mts'
+import type { Request } from './github-api.mts'
 
 const sha = 'a'.repeat(40)
-vi.mock('./web-release/version.mts', () => ({ isNewWebVersion: vi.fn() }))
 const env = {
   GITHUB_EVENT_NAME: 'workflow_dispatch',
   GITHUB_REPOSITORY: 'abtv/tree',
@@ -35,9 +32,55 @@ function fixture(overrides = {}) {
   })
 }
 
+describe('release gates', () => {
+  const success = {
+    ...Object.fromEntries(['check', 'audit', 'smoke', 'electron', 'memory'].map((key) => [key, { result: 'success' }])),
+    version: { result: 'success', outputs: { ready: 'true' } },
+  }
+
+  it.each(['false', '', undefined])('allows skipped release suites without a release (%s)', (ready) => {
+    expect(() =>
+      validateGate({
+        ...success,
+        version: { result: 'success', outputs: { ready } },
+        electron: { result: 'skipped' },
+        memory: { result: 'skipped' },
+      }),
+    ).not.toThrow()
+    expect(() =>
+      validateGate({
+        ...success,
+        version: { result: 'success', outputs: { ready } },
+        electron: { result: 'skipped' },
+        memory: { result: 'failure' },
+      }),
+    ).toThrow()
+  })
+
+  it('requires every release check including cross-platform smoke to succeed', () => {
+    expect(() => validateGate(success)).not.toThrow()
+
+    for (const key of Object.keys(success)) {
+      for (const result of ['failure', 'cancelled', 'skipped', undefined]) {
+        expect(() => validateGate({ ...success, [key]: { result } })).toThrow()
+      }
+
+      const missing: Parameters<typeof validateGate>[0] = { ...success }
+      delete missing[key]
+
+      expect(() => validateGate(missing)).toThrow()
+    }
+  })
+
+  it('rejects an invalid readiness value', () => {
+    expect(() => validateGate({ ...success, version: { result: 'success', outputs: { ready: 'yes' } } })).toThrow(
+      'readiness',
+    )
+  })
+})
+
 describe('verified publication dispatch', () => {
-  it('does not release later same-version commits when web publication is behind macOS', async () => {
-    vi.mocked(isNewWebVersion).mockResolvedValue(true)
+  it('does not release later same-version commits of another source', async () => {
     const request = vi.fn<Request>(async (path) =>
       path.includes('/tags?') ? [{ name: 'v1.2.3', commit: { sha: 'b'.repeat(40) } }] : [],
     )
@@ -46,7 +89,6 @@ describe('verified publication dispatch', () => {
   })
 
   it('starts a macOS release after the version-bump push failed validation', async () => {
-    vi.mocked(isNewWebVersion).mockResolvedValue(true)
     const request = vi.fn<Request>(async (path) => {
       if (path.includes('/tags?')) return [{ name: 'v1.2.2' }]
       if (path.includes('/releases?')) return []
@@ -57,22 +99,19 @@ describe('verified publication dispatch', () => {
   })
 
   it.each([
-    [false, 'v1.2.3', true],
-    [false, 'v1.2.4', false],
-    [true, 'v1.2.3', true],
-    [true, 'v1.2.2', true],
-    [false, 'v1.2.2', false],
-  ])('checks both platform release states (web=%s, mac=%s)', async (web, tag, expected) => {
-    vi.mocked(isNewWebVersion).mockResolvedValue(web)
+    ['v1.2.3', true],
+    ['v1.2.4', false],
+    ['v1.2.2', true],
+  ])('releases only a reserved or new version (latest tag %s)', async (tag, expected) => {
     const request = vi.fn<Request>(async (path) => (path.includes('/tags?') ? [{ name: tag, commit: { sha } }] : []))
 
     expect(await releaseNeeded('1.2.3', sha, request)).toBe(expected)
   })
 
   it('fails closed when release state cannot be read', async () => {
-    vi.mocked(isNewWebVersion).mockRejectedValueOnce(new Error('unavailable'))
-
-    await expect(releaseNeeded('1.2.3', sha, vi.fn().mockResolvedValue([]))).rejects.toThrow('unavailable')
+    await expect(releaseNeeded('1.2.3', sha, vi.fn().mockRejectedValue(new Error('unavailable')))).rejects.toThrow(
+      'unavailable',
+    )
   })
   it('uses immutable successful validation identity independently of release attempts', async () => {
     const request = fixture()
@@ -132,73 +171,5 @@ describe('verified publication dispatch', () => {
       dispatchPublications({ run_id: '42', run_attempt: '1', sha, version: '1.2.3' }, true, request),
     ).rejects.toThrow('publish-demo')
     expect(request).toHaveBeenCalledTimes(2)
-  })
-
-  it('reports the exact failed target run without requesting write access', async () => {
-    const target = {
-      ...run,
-      repository: { full_name: 'tree-editor/tree-editor.github.io' },
-      path: '.github/workflows/deploy-web-app.yml',
-    }
-    const request = vi.fn<Request>().mockResolvedValue({ workflow_runs: [{ ...target, conclusion: 'failure' }] })
-
-    await expect(waitForDeployment(sha, request)).rejects.toThrow(
-      'https://github.com/tree-editor/tree-editor.github.io/actions/runs/42',
-    )
-    expect(request.mock.calls.every(([, options]) => options === undefined)).toBe(true)
-    request.mockResolvedValue({ workflow_runs: [target] })
-    expect(await waitForDeployment(sha, request)).toContain('/42')
-  })
-
-  it('bounds public hosting polling below the anonymous hourly request budget', async () => {
-    const request = vi.fn<Request>().mockResolvedValue({ workflow_runs: [] })
-    const wait = vi.fn().mockResolvedValue(undefined)
-
-    await expect(waitForDeployment(sha, request, wait)).rejects.toThrow('has not finished')
-
-    expect(request).toHaveBeenCalledTimes(20)
-    expect(wait).toHaveBeenCalledTimes(20)
-    expect(wait).toHaveBeenCalledWith(30000)
-  })
-
-  describe('with the source token', () => {
-    const target = {
-      ...run,
-      repository: { full_name: 'tree-editor/tree-editor.github.io' },
-      path: '.github/workflows/deploy-web-app.yml',
-    }
-    const denial = (status: number, rateLimited = false) => Object.assign(new Error('denied'), { status, rateLimited })
-
-    it('polls deployments outside the anonymous budget shared by runner addresses', async () => {
-      const request = vi.fn<Request>().mockResolvedValue({ workflow_runs: [target] })
-
-      expect(await waitForDeployment(sha, request, vi.fn(), 'source')).toContain('/42')
-
-      expect(request).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`head_sha=${sha}`), { token: 'source' })
-    })
-
-    it.each([401, 403, 404])('continues anonymously when GitHub refuses the token with %s', async (status) => {
-      const request = vi
-        .fn<Request>()
-        .mockRejectedValueOnce(denial(status))
-        .mockResolvedValueOnce({ workflow_runs: [] })
-        .mockResolvedValue({ workflow_runs: [target] })
-      const wait = vi.fn().mockResolvedValue(undefined)
-
-      expect(await waitForDeployment(sha, request, wait, 'source')).toContain('/42')
-
-      expect(request.mock.calls.map(([, options]) => options)).toEqual([{ token: 'source' }, undefined, undefined])
-    })
-
-    it.each([
-      ['a rate limit', denial(403, true)],
-      ['a server failure', denial(502)],
-    ])('does not hide %s behind anonymous reads', async (_name, error) => {
-      const request = vi.fn<Request>().mockRejectedValue(error)
-
-      await expect(waitForDeployment(sha, request, vi.fn(), 'source')).rejects.toBe(error)
-
-      expect(request).toHaveBeenCalledOnce()
-    })
   })
 })

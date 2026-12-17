@@ -96,7 +96,7 @@ const importedHead = serializeState(
   { expandedIds: [] },
 )
 
-/** Writes the archive exactly as the browser version exports it. */
+/** Writes the archive exactly as the former browser version exported it. */
 async function writeBrowserArchive(path: string, head = importedHead): Promise<Uint8Array> {
   const chunks: Uint8Array[] = []
   await exportNotesArchive(
@@ -168,6 +168,7 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
     await closeApp(app)
   })
 
+  // @requirement PRODUCT.md §24.3
   // @requirement PRODUCT.md §25.2
   test('omits a damaged image and can prepare the exported notes for import', async ({ userDataDir }) => {
     const roots = ['broken', 'stream', 'good'].map((id) => ({
@@ -227,6 +228,7 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
     await closeApp(app)
   })
 
+  // @requirement PRODUCT.md §24.2
   // @requirement PRODUCT.md §25
   // @requirement PRODUCT.md §25.2
   test('exports through the save panel, keeps an existing file on cancel and replaces it once complete', async ({
@@ -304,6 +306,7 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
     await closeApp(app)
   })
 
+  // @requirement PRODUCT.md §24.4
   // @requirement PRODUCT.md §25.3
   // @requirement PRODUCT.md §25.4
   test('imports a browser archive into another profile and opens it after the window reloads', async ({

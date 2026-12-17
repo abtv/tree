@@ -44,7 +44,7 @@ At or below 100 visible rows, the list renders every row, including inline desce
 
 ### 20.3 Typography
 
-Desktop uses the proportional system font for notes, paths, and action names. Keyboard shortcuts, line numbers, and Vim indicators use JetBrains Mono. The browser uses JetBrains Mono throughout. The bundled
+Desktop uses the proportional system font for notes, paths, and action names. Keyboard shortcuts, line numbers, and Vim indicators use JetBrains Mono. The bundled
 font is distributed under the SIL Open Font License 1.1; the application source remains under the
 project's MIT license.
 
@@ -57,8 +57,6 @@ Text is drawn character by character: the typeface's ligatures and contextual al
 ### 20.4 Immediate Interaction
 
 The application does not animate its own interface. Navigation, entering and leaving a node, expanding and collapsing a node inline, creating and deleting nodes, reordering, selection, Vim mode changes, and error states all apply immediately: no transition, easing, or fade stands between the user's action and its visible result.
-
-The browser version suppresses the browser's fading tap highlight on editor and menu controls, including node dots on iPhone and iPad. The controls' other feedback applies immediately.
 
 This deepens the Responsiveness commitment in §1.1: even a smooth, well-performing animation still spends a fixed delay before the user can act on its result, and that delay cannot be removed by animation quality alone.
 
@@ -102,9 +100,8 @@ The dark appearance uses a palette adapted from the Emacs port of the Zenburn co
 * The gutter dots of node rows are light warm gray, so they stay quiet beside the text.
 * The outer ring of a node with children is a darker warm beige than the surface and its disclosure chevron is a mid warm gray, so both stay visible on the cream surface.
 * Links are a muted blue.
-* The browser content area of the light appearance carries a faint dot grid with a 20px pitch, like dotted notebook paper; the grid scrolls with the content, stays beneath the location bar and status bar, and is absent from the dark appearance.
 
-The Gray appearance adapts Dayfox from [Nightfox](https://github.com/EdenEast/nightfox.nvim), via its [Ghostty palette](https://github.com/mbadolato/iTerm2-Color-Schemes/blob/master/ghostty/Dayfox), with a custom `#dddddd` background, dark violet text, muted gray-violet controls and no dot grid or depth coloring.
+The Gray appearance adapts Dayfox from [Nightfox](https://github.com/EdenEast/nightfox.nvim), via its [Ghostty palette](https://github.com/mbadolato/iTerm2-Color-Schemes/blob/master/ghostty/Dayfox), with a custom `#dddddd` background, dark violet text, muted gray-violet controls and no depth coloring.
 
 White uses the Gray palette and styling with a pure white (`#ffffff`) document and window background. Tints derived from the background use the white surface.
 

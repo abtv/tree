@@ -2,7 +2,6 @@ import { memo, useCallback, useContext } from 'react'
 import { BranchActions } from './standard-actions'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { TreeNode } from '../domain/document'
-import { TouchDragSurface } from './TouchDragSurface'
 import { nodeFlagsLabel } from './node-flags'
 
 /** A node whose whole text is this string is drawn as a horizontal line. */
@@ -127,7 +126,6 @@ export const NodeRow = memo(function NodeRow({
       ref={rowRef === undefined ? undefined : attach}
       style={style}
     >
-      {readOnly ? null : <TouchDragSurface />}
       {horizontalRule ? (
         <span aria-hidden="true" className="node-rule">
           <span className="node-rule-text">{node.text}</span>

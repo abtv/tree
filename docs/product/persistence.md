@@ -6,7 +6,7 @@ The application automatically saves changes.
 
 There is no Save button.
 
-Tree ignores the retired `document.keywords` list and any keyword in old workspace tabs. The next save, export, import or folder backup omits both the list and the retired tabs. Opening the document does not trigger a migration write. Note text stays intact. Active folder backups still run on their normal schedule (§24.5), including at startup.
+Tree ignores the retired `document.keywords` list and any keyword in old workspace tabs. The next save, export or import omits both the list and the retired tabs. Opening the document does not trigger a migration write. Note text stays intact.
 
 ### 16.1 Automatic Save Policy
 
@@ -19,7 +19,7 @@ A save is performed when:
 * an image is inserted;
 * a hyperlink is inserted;
 * ten words have been inserted since the last successful save;
-* changes are pending and the document has stayed unchanged for the idle interval. This interval is ten seconds on desktop and shorter in the browser (§1.4).
+* changes are pending and the document has stayed unchanged for the idle interval. This interval is ten seconds.
 
 Editing the characters of an existing hyperlink is a text edit, not a new hyperlink insertion; it follows the word-volume, idle, and quit triggers rather than saving immediately for each changed URL.
 Deleting text beside a hyperlink also does not trigger an immediate save when the hyperlink still covers the same URL.
@@ -51,8 +51,6 @@ The document must persist between application restarts.
 Every Tree release must open valid notes saved in any document format used by an earlier release. Users can upgrade directly from any earlier release, skipping any number of application releases and document format versions. Tree must preserve the notes when it migrates them and use the current document format on the next save. The one exception is Agenda, removed by [ADR 0040](../decisions/0040-remove-agenda.md): a document opens without the Agenda notes and day folds that an earlier release saved, and the next save omits them.
 
 Tree no longer saves workspace tabs. Notes that an earlier desktop release saved with tabs open at their saved current parent and selected node, which always belong to the live notes, also when the Archive tab was active. Tree ignores the saved tab list, also a damaged one, and the next save omits it. Dropping the tabs changes no document format, so earlier releases still open notes saved by this release.
-
-The browser keeps a single saved document per profile and origin (§1.4, §24).
 
 The desktop application keeps recent document generations. Each save preserves the document it replaces as a retained generation. When a generation written more than 30 seconds ago exists, Tree retains the newest such generation and the generations written after it. An abrupt termination can lose only work newer than the newest surviving generation. Spreading generations over time reduces the chance that a power loss removes every copy, but it does not guarantee it: a power loss can still lose recently flushed data because the storage device's own cache is not forced to stable media.
 

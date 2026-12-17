@@ -188,11 +188,6 @@ export function useNodeListDrag({
       if (!event.isPrimary) return
       const handle = event.target instanceof Element && event.target.closest('.branch-grip')
       if (event.target instanceof Element && event.target.closest('.branch-more')) return
-      if (event.pointerType === 'touch') {
-        if (!handle && (!(event.target instanceof Element) || !event.target.closest('.node-touch-drag-surface'))) return
-        event.preventDefault()
-        if (listRef.current !== null) setCapture(listRef.current, event.pointerId)
-      }
       if (event.button === 2) event.preventDefault()
       if (
         event.target instanceof Element &&
@@ -217,13 +212,12 @@ export function useNodeListDrag({
         dispatch({ type: 'hold', pointerId: event.pointerId })
       }
     },
-    [dragFreeze, locked, listRef],
+    [dragFreeze, locked],
   )
 
   const onRowPointerLeave = useCallback(
     (nodeId: string, event: ReactPointerEvent<HTMLDivElement>): void => {
       if (resolved.phase !== 'pending' || resolved.source?.nodeId !== nodeId) return
-      if (event.pointerType === 'touch') return
       // Chromium resets the hovered element when the window loses focus and reports the reset
       // with no buttons pressed. That is not the held pointer leaving the row, so the pending
       // hold survives; a real leave still cancels while the primary button is held.
@@ -234,7 +228,7 @@ export function useNodeListDrag({
   )
 
   const onListPointerMove = useCallback(
-    (event: Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerId' | 'pointerType'>): void => {
+    (event: Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerId'>): void => {
       if (resolved.phase === 'idle' || resolved.source === undefined) return
       if (event.pointerId !== resolved.source.pointerId) return
       if (resolved.phase === 'pending') {
@@ -252,7 +246,8 @@ export function useNodeListDrag({
         const inside =
           event.clientY >= bounds.top &&
           event.clientY < bounds.bottom &&
-          (event.pointerType === 'touch' || (event.clientX >= bounds.left && event.clientX <= bounds.right))
+          event.clientX >= bounds.left &&
+          event.clientX <= bounds.right
         if (!inside) cancelDrag()
         return
       }
@@ -345,8 +340,8 @@ export function useNodeListDrag({
     if (event.pointerId === freeze?.pointerId) cancelDrag()
   }
 
-  // The suppression belongs to the drag's own release. A release that produces no click, as a touch drag does,
-  // must not swallow the click of a later press, wherever that press lands.
+  // The suppression belongs to the drag's own release. A release that produces no click, such as one outside
+  // the list, must not swallow the click of a later press, wherever that press lands.
   useEffect(() => {
     const expire = (): void => {
       suppressClickRef.current = false

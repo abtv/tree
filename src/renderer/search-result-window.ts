@@ -1,12 +1,12 @@
-import { hasGroupHeading, hasSavedResultsHeading, type GlobalSearchItem } from './global-search-session'
+import { hasSavedResultsHeading, type GlobalSearchItem } from './global-search-session'
 import { computeListWindow, type ListWindow, type OffsetLookup } from './list-window'
 
 const MOUNTED_ROW_LIMIT = 40
 const OVERSCAN_ENTRIES = 2
 const THUMBNAIL_OVERSCAN_ENTRIES = 4
 
-// Allow one extra partially intersecting row, the clipped partner at each edge,
-// and both options of a selected entry pinned outside the rendered range.
+// Allow one extra partially intersecting row, a heading at each edge,
+// and the heading rows of a selected entry pinned outside the rendered range.
 export const SEARCH_RESULT_VIEWPORT_ROWS = MOUNTED_ROW_LIMIT - 1 - 2 - 2
 
 export function computeSearchResultWindow(
@@ -15,7 +15,6 @@ export function computeSearchResultWindow(
   viewportStart: number,
   viewportHeight: number,
   selected: number,
-  desktopSections = false,
 ): ListWindow {
   const visible = computeListWindow({
     count: items.length,
@@ -25,10 +24,7 @@ export function computeSearchResultWindow(
     overscan: 0,
     focusedIndex: selected,
   })
-  const rowCount = (index: number): number =>
-    1 +
-    Number(desktopSections ? index === 0 : hasGroupHeading(items, index)) +
-    Number(hasSavedResultsHeading(items, index))
+  const rowCount = (index: number): number => 1 + Number(index === 0) + Number(hasSavedResultsHeading(items, index))
   const pin = visible.pinnedIndex
   let remaining = MOUNTED_ROW_LIMIT - (pin === undefined ? 0 : rowCount(pin))
   let hasVisibleThumbnails = false

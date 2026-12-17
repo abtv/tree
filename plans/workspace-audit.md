@@ -12,4 +12,4 @@ Awaiting owner acceptance. The three approved working tasks are delivered. Two b
 
 ## Owner involvement
 
-Automate W1 save and restart, W2 navigation and scale, W3 Search and tab choice. Docker, Electron and unit tests are available. The browser suite runs in offline Docker Chromium. No planned changes to native input mapping or display scale. One final owner round after the three commits to check W2 with a physical keyboard in `npm run dev` (h/l, counted j/k and gg/G across headings, images and rows in notes and Deleted Nodes), accept the result and confirm there are no remaining items in this batch.
+Automate W1 save and restart, W2 navigation and scale, W3 Search and tab choice. Docker, Electron and unit tests are available. No planned changes to native input mapping or display scale. One final owner round after the three commits to check W2 with a physical keyboard in `npm run dev` (h/l, counted j/k and gg/G across headings, images and rows in notes and Deleted Nodes), accept the result and confirm there are no remaining items in this batch.

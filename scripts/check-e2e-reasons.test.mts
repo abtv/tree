@@ -141,7 +141,7 @@ describe('repository discovery', () => {
     write('e2e/electron/nested/b.spec.ts', "test('b', { tag: '@render' }, async () => {})\n")
     write('e2e/electron/_diagnostic.spec.ts', "test('d', async () => {})\n")
     write('e2e/electron/fixtures.ts', "test('helper', async () => {})\n")
-    write('e2e/web/c.spec.mts', "test('c', async () => {})\n")
+    write('e2e/smoke/c.spec.mts', "test('c', async () => {})\n")
     write(BASELINE_PATH, JSON.stringify({ 'e2e/electron/a.spec.ts': 1 }))
 
     expect(runChecks({ rootDirectory: root })).toEqual({

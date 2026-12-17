@@ -50,9 +50,9 @@ Check existing approvals first. In Codex follow [execution rules](DEVELOPMENT_RE
 
 Use the approved command directly whenever it suffices, starting with its exact prefix. Avoid environment assignments and inserted options such as `npm --prefix`. Use supported trailing arguments or a separate file copy for results. For routine checks or manual review use an existing approved workflow if it meets the task's requirements, including profile isolation and native interaction. Write a custom script only when those workflows are insufficient. Explain the missing capability and why new permission is needed before requesting it. Preserve isolation, validation and existing denials.
 
-### Browser and Electron commands
+### Container and Electron commands
 
-Run the full built-browser suite with `npm run test:web:chromium` without arguments. Follow [Chromium container tests](DEVELOPMENT_REFERENCE.md#chromium-container-tests). Only the owner runs `make setup`. Never build, pull or install replacement dependencies for this workflow or substitute raw Docker commands. If preparation is missing or stale, report the required owner action and continue independent work.
+Run container tests only through their `npm run test:*:linux` and memory scripts. Follow [Linux container tests](DEVELOPMENT_REFERENCE.md#linux-container-tests). Only the owner runs `make setup`. Never build, pull or install replacement dependencies for this workflow or substitute raw Docker commands. If preparation is missing or stale, report the required owner action and continue independent work.
 
 In Codex request host execution from the first invocation for this container suite and Electron E2E. Use `npm run test:e2e -- <spec>` for focused runs, `npm run test:e2e:visible -- <spec>` for visible runs and the [diagnostic workflow](DEVELOPMENT.md#e2e-diagnostics-and-fixtures) for diagnostics.
 
@@ -197,7 +197,7 @@ Record important technical decisions in `docs/decisions/`. Set `Status` to `Acce
 
 Use “Selecting the test level” for coverage changes. Also apply the subsections for navigation and carets, visual changes, reported defects and real boundaries when those risks are present.
 
-Before implementing a behavior change, find its setup and assertions across `src/`, `e2e/` (Electron, browser, and smoke), `perf/`, and relevant tests under `scripts/`. Search by the affected behavior, commands, selectors, and fixtures; nearby tests and import-based selection alone do not establish the affected scope. Check expectations against the requirements, update stale expectations, and add missing coverage. Record the affected scenarios and gaps in existing task evidence; no separate inventory document is required.
+Before implementing a behavior change, find its setup and assertions across `src/`, `e2e/` (Electron and smoke), `perf/`, and relevant tests under `scripts/`. Search by the affected behavior, commands, selectors, and fixtures; nearby tests and import-based selection alone do not establish the affected scope. Check expectations against the requirements, update stale expectations, and add missing coverage. Record the affected scenarios and gaps in existing task evidence; no separate inventory document is required.
 
 Every user-visible behavior described in `docs/PRODUCT.md` must be covered by at least one automated test. Behaviors that cross a process, persistence, or platform boundary — the Electron shell, preload/IPC, persistence, attachments, clipboard, drag-and-drop, and global shortcuts — must also have an end-to-end test, in addition to any unit test for the underlying rule.
 
@@ -276,7 +276,7 @@ End-to-end and performance fixtures must own the Electron processes they launch.
 
 ## 10. Validation
 
-Use the highest applicable [risk tier](DEVELOPMENT.md#risk-based-validation). For all changes apply “Validation evidence” below and the [result record](DEVELOPMENT.md#validation-evidence-and-reuse). For documentation alone use the Minimal Risk row, record that no runtime costs changed and skip runtime procedures. Otherwise apply “Test scheduling and audits” for tests or audits and “Selecting performance checks” for affected costs. Check [local E2E rules](DEVELOPMENT.md#local-affected-spec-e2e-validation) for runtime changes and changed specs, including web changes. For failures use “Validation failures” and [failure handling](DEVELOPMENT.md#failure-handling).
+Use the highest applicable [risk tier](DEVELOPMENT.md#risk-based-validation). For all changes apply “Validation evidence” below and the [result record](DEVELOPMENT.md#validation-evidence-and-reuse). For documentation alone use the Minimal Risk row, record that no runtime costs changed and skip runtime procedures. Otherwise apply “Test scheduling and audits” for tests or audits and “Selecting performance checks” for affected costs. Check [local E2E rules](DEVELOPMENT.md#local-affected-spec-e2e-validation) for runtime changes and changed specs. For failures use “Validation failures” and [failure handling](DEVELOPMENT.md#failure-handling).
 
 ### Test scheduling and audits
 

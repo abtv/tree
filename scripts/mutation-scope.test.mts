@@ -6,7 +6,7 @@ afterEach(() => {
   vi.resetModules()
 })
 
-const shards = ['domain', 'application', 'renderer', 'web', 'shared', 'electron', 'infrastructure']
+const shards = ['domain', 'application', 'renderer', 'shared', 'electron', 'infrastructure']
 
 it.each(shards)('selects only the configured %s mutation scope', async (shard) => {
   vi.stubEnv('TREE_MUTATION_SHARD', shard)
@@ -55,8 +55,8 @@ it('includes new production layers without mutating tests, declarations, or test
 
   expect(files).toEqual(
     expect.arrayContaining([
-      'src/web/main.tsx',
-      'src/web/storage-persistence.ts',
+      'src/application/editor-store.ts',
+      'src/renderer/vim-editing.ts',
       'src/shared/png-validation.ts',
       'src/electron/main/ipc-security.ts',
       'src/infrastructure/main/notes-replacement.ts',
@@ -68,7 +68,7 @@ it('includes new production layers without mutating tests, declarations, or test
 it('lets the scheduled workflow select the scope from the Stryker configuration', () => {
   const workflow = readFileSync(new URL('../.github/workflows/run-mutation-testing.yml', import.meta.url), 'utf8')
 
-  expect(workflow).toContain('shard: [renderer, web, shared, electron, infrastructure]')
+  expect(workflow).toContain('shard: [renderer, shared, electron, infrastructure]')
   expect(workflow).toContain('TREE_MUTATION_SHARD: ${{ matrix.shard }}')
   expect(workflow).not.toContain('--mutate')
 })

@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [renderer, web, shared, electron, infrastructure]
+        shard: [renderer, shared, electron, infrastructure]
 
     steps:
       - name: Check out repository

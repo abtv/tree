@@ -15,7 +15,7 @@ import type { VimCaretState } from './vim-caret-transition'
 import { clearPending, setVisualRange } from './vim-command-state'
 import { setNormalCaret } from './editor-dom'
 import * as editorDom from './editor-dom'
-import { APPLE_SHORTCUTS, OTHER_SHORTCUTS } from './shortcut-profile'
+import { APPLE_SHORTCUTS } from './shortcut-profile'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
@@ -96,30 +96,6 @@ function handler(store: EditorStore, node: TreeNode, composing = false) {
     }),
   }
 }
-
-it('leaves browser Cmd+V to the native paste event without changing a pending Vim session', () => {
-  const store = createStore()
-  const node: TreeNode = { id: 'node', text: 'hello', children: [] }
-  const input = document.createElement('textarea')
-  input.value = node.text
-  const { vim } = createVimKeyboardDouble({ mode: 'replace' })
-  const event = keyEvent(input, 'v', { metaKey: true })
-
-  createEditorKeyDownHandler({
-    store,
-    node,
-    nativePaste: true,
-    vim,
-    isComposing: () => false,
-    setSelectAllNodeId: vi.fn(),
-    onPreviewAttachment: vi.fn(),
-    shiftFocusedNode: vi.fn(),
-  })(event)
-
-  expect(event.preventDefault).not.toHaveBeenCalled()
-  expect(vim.finishReplace).not.toHaveBeenCalled()
-  expect(store.paste).not.toHaveBeenCalled()
-})
 
 function vimHandler(
   store: EditorStore,
@@ -591,38 +567,35 @@ it('preserves caret, register and dot change when no number exists to the right'
   expect(f.vim.register.current).toEqual({ kind: 'text', value: 'saved' })
 })
 
-it.each([APPLE_SHORTCUTS, OTHER_SHORTCUTS])(
-  'routes Normal Ctrl counters before application shortcuts (%o)',
-  (shortcuts) => {
-    const store = createStore()
-    const node: TreeNode = { id: 'node', text: '10', children: [] }
-    const input = document.createElement('textarea')
-    input.value = node.text
-    input.setSelectionRange(0, 0)
-    const { vim } = createVimKeyboardDouble({ mode: 'normal' })
-    const selectAll = vi.fn()
-    const handle = createEditorKeyDownHandler({
-      store,
-      node,
-      vim,
-      shortcuts,
-      isComposing: () => false,
-      setSelectAllNodeId: selectAll,
-      onPreviewAttachment: vi.fn(),
-      shiftFocusedNode: vi.fn(),
-    })
+it('routes Normal Ctrl counters before application shortcuts', () => {
+  const store = createStore()
+  const node: TreeNode = { id: 'node', text: '10', children: [] }
+  const input = document.createElement('textarea')
+  input.value = node.text
+  input.setSelectionRange(0, 0)
+  const { vim } = createVimKeyboardDouble({ mode: 'normal' })
+  const selectAll = vi.fn()
+  const handle = createEditorKeyDownHandler({
+    store,
+    node,
+    vim,
+    shortcuts: APPLE_SHORTCUTS,
+    isComposing: () => false,
+    setSelectAllNodeId: selectAll,
+    onPreviewAttachment: vi.fn(),
+    shiftFocusedNode: vi.fn(),
+  })
 
-    const increment = keyEvent(input, 'a', { ctrlKey: true })
-    handle(increment)
-    handle(keyEvent(input, 'x', { ctrlKey: true }))
+  const increment = keyEvent(input, 'a', { ctrlKey: true })
+  handle(increment)
+  handle(keyEvent(input, 'x', { ctrlKey: true }))
 
-    expect(increment.preventDefault).toHaveBeenCalled()
-    expect(store.replaceTextRange).toHaveBeenNthCalledWith(1, 'node', 0, 2, '11')
-    expect(store.replaceTextRange).toHaveBeenNthCalledWith(2, 'node', 0, 2, '9')
-    expect(store.cut).not.toHaveBeenCalled()
-    expect(selectAll).not.toHaveBeenCalledWith('node')
-  },
-)
+  expect(increment.preventDefault).toHaveBeenCalled()
+  expect(store.replaceTextRange).toHaveBeenNthCalledWith(1, 'node', 0, 2, '11')
+  expect(store.replaceTextRange).toHaveBeenNthCalledWith(2, 'node', 0, 2, '9')
+  expect(store.cut).not.toHaveBeenCalled()
+  expect(selectAll).not.toHaveBeenCalledWith('node')
+})
 
 async function pendingReplaceFixture() {
   const fixture = await textFixture({ id: 'node', text: 'abcd', children: [] }, 'replace')

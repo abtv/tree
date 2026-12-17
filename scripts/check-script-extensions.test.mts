@@ -7,10 +7,10 @@ const source = 'export const value = 1\n'
 it.each([
   'new-config.mjs',
   'scripts/nested/helper.mjs',
-  'e2e/web/example.spec.mjs',
-  'perf/web/example.spec.mjs',
+  'e2e/smoke/example.spec.mjs',
+  'perf/electron/example.spec.mjs',
   'nested/eslint.config.mjs',
-  'scripts/web-release/nested/cli.mjs',
+  'scripts/linux/nested/cli.mjs',
 ])('rejects an unapproved JavaScript module at %s', async (filePath) => {
   const [result] = await eslint.lintText(source, { filePath })
 
@@ -32,12 +32,9 @@ it('rejects an empty unapproved JavaScript module', async () => {
 it.each([
   'eslint.config.mjs',
   'config/testing/stryker.config.mjs',
-  'scripts/web-release/cli.mjs',
-  'scripts/web-release/publish.mjs',
-  'scripts/web-release/verify-target.mjs',
   'scripts/nested/helper.mts',
-  'e2e/web/example.spec.mts',
-  'perf/web/example.spec.mts',
+  'e2e/smoke/example.spec.mts',
+  'perf/electron/example.spec.mts',
 ])('allows an approved exception or TypeScript module at %s', async (filePath) => {
   const [result] = await eslint.lintText(source, { filePath })
 

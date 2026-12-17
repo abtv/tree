@@ -2,7 +2,7 @@
 import { expect, launchTree, node, seedDocument, test } from './fixtures'
 import { expectExternalDropBlocked } from '../external-drop'
 
-// The window-capture guard is mode-independent; `e2e/web/external-drop.spec.mts` checks both modes in Chrome.
+// The window-capture guard is mode-independent.
 test.describe('external drops', () => {
   // @requirement PRODUCT.md §11
   test(

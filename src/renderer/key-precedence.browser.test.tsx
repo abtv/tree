@@ -12,7 +12,7 @@ import { renderApp } from './test/browser-harness'
 type Role = 'owner' | 'observer'
 
 /**
- * Every `keydown` registration in the renderer and the browser entry, by module: each literal
+ * Every `keydown` registration in the renderer, by module: each literal
  * `addEventListener('keydown', …)` and each event-name array containing `'keydown'` that a module registers in a loop.
  */
 const LISTENERS: { module: string; registrations: number; role: Role; covers: string }[] = [
@@ -33,21 +33,20 @@ const LISTENERS: { module: string; registrations: number; role: Role; covers: st
   { module: 'renderer/AttachmentPreview.tsx', registrations: 2, role: 'owner', covers: 'the image preview' },
   { module: 'renderer/use-image-preview-transform.ts', registrations: 1, role: 'owner', covers: 'preview zoom' },
   { module: 'renderer/use-popup-navigation.ts', registrations: 1, role: 'owner', covers: 'Vim popup buttons' },
-  { module: 'web/menu-focus.ts', registrations: 1, role: 'owner', covers: 'the browser menu' },
   { module: 'renderer/use-node-input-bindings.ts', registrations: 2, role: 'observer', covers: 'pointer state' },
   { module: 'renderer/active-line-highlight.ts', registrations: 1, role: 'observer', covers: 'the typed caret' },
   { module: 'renderer/viewport-reveal.ts', registrations: 1, role: 'observer', covers: 'a deferred reveal' },
   { module: 'renderer/use-left-command-key.ts', registrations: 1, role: 'observer', covers: 'the left Cmd key' },
   { module: 'renderer/use-scroll-restoration.ts', registrations: 1, role: 'observer', covers: 'user scrolling' },
-  { module: 'web/services.ts', registrations: 1, role: 'observer', covers: 'the save status' },
 ]
 
-const sources = import.meta.glob(
-  ['./**/*.{ts,tsx}', '../web/**/*.{ts,tsx}', '!./**/*.test.{ts,tsx}', '!../web/**/*.test.{ts,tsx}', '!./test/**'],
-  { query: '?raw', import: 'default', eager: true },
-) as Record<string, string>
+const sources = import.meta.glob(['./**/*.{ts,tsx}', '!./**/*.test.{ts,tsx}', '!./test/**'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>
 
-it('declares every keydown listener of the renderer and the browser entry', () => {
+it('declares every keydown listener of the renderer', () => {
   // A module that names the event only in another form appears with zero registrations and fails the comparison. An
   // extra registration in another form inside a module that is already declared is not detected.
   const registered = Object.entries(sources)

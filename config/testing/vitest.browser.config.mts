@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 // The browser tier of docs/DEVELOPMENT.md §8 and docs/decisions/0033-browser-component-test-tier.md: renderer
 // components with the real store in headless Chrome, without Electron. Use the installed Chrome on macOS and
-// Playwright's full Chromium elsewhere, as config/testing/playwright.web.config.ts does.
+// Playwright's full Chromium elsewhere, because Google Chrome has no Linux arm64 build.
 const channel = process.platform === 'darwin' ? 'chrome' : 'chromium'
 
 export default defineConfig({

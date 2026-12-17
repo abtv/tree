@@ -3,7 +3,7 @@
 Status: Accepted
 Date: 2026-09-20
 
-The platform limits below describe the suite at adoption. The full local suite still requires a macOS display. The Linux functional subset uses Xvfb, as described in [Development Reference §1](../DEVELOPMENT_REFERENCE.md#chromium-container-tests).
+The platform limits below describe the suite at adoption. The full local suite still requires a macOS display. The Linux functional subset uses Xvfb, as described in [Development Reference §1](../DEVELOPMENT_REFERENCE.md#linux-container-tests).
 
 ## Context
 

@@ -26,7 +26,7 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0020](0020-agenda-derived-projection-and-runtime-view-state.md) | Agenda Derived Projection and Runtime View State | Superseded by ADR 0035 | 2026-10-09 |
 | [0021](0021-worker-owned-e2e-application-reuse.md) | Worker-Owned E2E Application Reuse | Accepted | 2026-10-11 |
 | [0022](0022-notes-archive-format-and-worker.md) | Notes Archive Format, fflate and Archive Worker | Accepted | 2026-10-20 |
-| [0023](0023-browser-folder-backup.md) | Browser Folder Backup | Accepted | 2026-10-20 |
+| [0023](0023-browser-folder-backup.md) | Browser Folder Backup | Superseded by ADR 0047 | 2026-10-20 |
 | [0024](0024-desktop-notes-archive.md) | Desktop Notes Archive: Worker Thread, Shared Archive Code and Crash-Safe Replacement | Accepted | 2026-10-23 |
 | [0025](0025-apple-vision-image-to-text.md) | Apple Vision Image to Text | Accepted | 2026-11-11 |
 | [0026](0026-on-device-summarization.md) | On-Device Summarization | Superseded by ADR 0031 | 2026-11-12 |
@@ -50,5 +50,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0044](0044-deleted-nodes-outline.md) | Separate Deleted Nodes Navigation from Archive Changes | Accepted | 2026-12-12 |
 | [0045](0045-archive-format.md) | Protect Large Archives with Document Format 10 | Accepted | 2026-12-13 |
 | [0046](0046-replace-workspace-tabs-with-panes.md) | Replace Workspace Tabs with Panes | Accepted | 2026-12-16 |
+| [0047](0047-remove-the-browser-version.md) | Remove the Browser Version | Accepted | 2026-12-17 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

@@ -46,7 +46,7 @@ it('keeps platform imports available to infrastructure', async () => {
   expect(result!.messages).toEqual([])
 })
 
-it.each(['../electron/main/bootstrap', '../web/services'])(
+it.each(['../electron/main/bootstrap', '../renderer/editor-dom'])(
   'keeps platform source %s out of the domain',
   async (source) => {
     const [result] = await eslint.lintText(`export * from '${source}'`, { filePath: 'src/domain/example.ts' })
@@ -56,15 +56,13 @@ it.each(['../electron/main/bootstrap', '../web/services'])(
 )
 
 it.each([
-  ['src/web/example.ts', '../electron/main/ipc-security'],
-  ['src/web/nested/example.ts', '../../infrastructure/main/clipboard'],
-  ['src/web/nested/example.test.ts', '../../electron/main/ipc-security'],
   ['src/shared/example.ts', '../electron/main/ipc-security'],
   ['src/shared/nested/example.ts', '../../infrastructure/main/clipboard'],
-  ['src/web/example.tsx', 'node:fs/promises'],
-  ['src/web/example.ts', 'fs'],
+  ['src/shared/nested/example.test.ts', '../../electron/main/ipc-security'],
+  ['src/shared/example.tsx', 'node:fs/promises'],
+  ['src/shared/example.ts', 'fs'],
   ['src/shared/example.ts', 'electron'],
-  ['src/web/example.ts', 'electron/main'],
+  ['src/shared/example.ts', 'electron/main'],
 ])('rejects desktop imports in %s from %s', async (filePath, source) => {
   for (const statement of [`import '${source}'`, `export * from '${source}'`, `void import('${source}')`]) {
     const [result] = await eslint.lintText(statement, { filePath })
@@ -73,23 +71,28 @@ it.each([
   }
 })
 
-it.each(['../web/services', '../renderer/editor-dom', '../application/editor-store', 'react', 'fflate'])(
-  'keeps shared parsers independent of %s',
-  async (source) => {
-    const [result] = await eslint.lintText(`export * from '${source}'`, { filePath: 'src/shared/example.ts' })
+it.each([
+  '../infrastructure/renderer/electron-services',
+  '../renderer/editor-dom',
+  '../application/editor-store',
+  'react',
+  'fflate',
+])('keeps shared parsers independent of %s', async (source) => {
+  const [result] = await eslint.lintText(`export * from '${source}'`, { filePath: 'src/shared/example.ts' })
 
-    expect(result!.messages).toContainEqual(expect.objectContaining({ ruleId: 'no-restricted-imports', severity: 2 }))
-  },
-)
+  expect(result!.messages).toContainEqual(expect.objectContaining({ ruleId: 'no-restricted-imports', severity: 2 }))
+})
 
-it('allows shared parsers in both platforms and keeps browser archive restrictions', async () => {
-  for (const filePath of ['src/web/example.ts', 'src/electron/main/example.ts']) {
+it('allows shared parsers in both processes and keeps archive restrictions', async () => {
+  for (const filePath of ['src/renderer/example.ts', 'src/electron/main/example.ts']) {
     const [result] = await eslint.lintText("export * from '../shared/clipboard-links'", { filePath })
 
     expect(result!.messages).toEqual([])
   }
 
-  const [result] = await eslint.lintText("export { unzip } from 'fflate'", { filePath: 'src/web/example.ts' })
+  const [result] = await eslint.lintText("export { unzip } from 'fflate'", {
+    filePath: 'src/infrastructure/archive/example.ts',
+  })
 
   expect(result!.messages).toContainEqual(expect.objectContaining({ ruleId: 'no-restricted-imports', severity: 2 }))
 })

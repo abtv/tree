@@ -2,7 +2,7 @@
 
 ## 27. Workspace
 
-The desktop window has one main view and a sidebar that holds the marks pane (§27.4). The main view shows the notes or Archive (§27.6). The browser version has neither Archive nor a sidebar (§1.4); the browser keeps its own tab shortcuts.
+The desktop window has one main view and a sidebar that holds the marks pane (§27.4). The main view shows the notes or Archive (§27.6).
 
 Workspace tabs left the product on 2026-12-16 ([ADR 0046](../decisions/0046-replace-workspace-tabs-with-panes.md)). Notes saved with tabs open at their saved place (§16.1). Tree has no tab shortcuts: `Cmd+T`, `Cmd+1` through `Cmd+9` and Vim `gt` and `gT` do nothing. `Cmd+Shift+[`, `Cmd+Shift+]`, `Ctrl+Tab` and `Ctrl+Shift+Tab` move focus between the panes (§27.4). `Cmd+W` does nothing either: closing the main window quits Tree (§9.2), so a habitual `Cmd+W` must neither close the window nor end a mode.
 
@@ -40,7 +40,7 @@ The sidebar at the left edge of the window holds the **marks pane**: a read-only
 
 ### 27.6 Archive
 
-On desktop, deleting whole nodes keeps their complete branches and images in Archive. The newest deletion appears first. Branches removed by one command keep their prior sibling order. Archive has no entry limit. Adding branches never removes older ones. Deleting an empty leaf without an image, joining nodes or editing text adds no entry. Browser deletions do not add entries.
+On desktop, deleting whole nodes keeps their complete branches and images in Archive. The newest deletion appears first. Branches removed by one command keep their prior sibling order. Archive has no entry limit. Adding branches never removes older ones. Deleting an empty leaf without an image, joining nodes or editing text adds no entry.
 
 Standard desktop editing uses the same branch register, clipboard export, history and placement as Vim. **Cut branch** acts as one `dd`, **Copy branch** as one `yy`, and **Paste branch** as `p` (§20.2.21). The register survives switching editing modes. In Archive the row menu offers only Cut branch and Copy branch. It explains that cutting immediately removes the branch and that the user must paste it into notes before closing Tree. Until then the user can undo the cut. Pasting in Archive is unavailable. Feedback follows §20.2.7.
 
@@ -71,4 +71,4 @@ When a user tries to enter Insert or Replace, type, paste or run a blocked editi
 
 Undo and Redo use the shared session history (§10). When invoked in Archive for a change confined to deleted branches, they keep Archive shown and preserve the notes place. Undo selects the first restored branch. Redo selects the surviving neighbor, heading or empty view as the original cut did. The outline keeps its folds. A step that also changes notes leaves Archive and shows the change in notes. A command with no history entry leaves Archive shown. Undo and Redo invoked in notes stay in notes.
 
-Deleted branches save with the notes and survive a restart (§16.1). Whether Archive is shown is not saved: Tree always opens the notes. A copy of the desktop data folder includes the removed branches and their images. Export Notes omits the deleted branches and images referenced only by them (§24.3, §25.2). The browser offers no Archive. A folder backup copies any preserved deleted branches already in the saved document under the ordinary backup rules (§24.5).
+Deleted branches save with the notes and survive a restart (§16.1). Whether Archive is shown is not saved: Tree always opens the notes. A copy of the desktop data folder includes the removed branches and their images. Export Notes omits the deleted branches and images referenced only by them (§24.3, §25.2).

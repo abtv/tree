@@ -5,7 +5,7 @@
 
 ## 1. Project Overview
 
-Tree provides a macOS desktop application and a published browser version, built with:
+Tree is a macOS desktop application built with:
 
 * Electron
 * React
@@ -33,11 +33,11 @@ Apple Silicon Electron development also requires Xcode Command Line Tools (`xcru
 swiftc --version`). `make dev` and `npm run build` compile the Apple Vision helper
 when its source or build script changes. Swift's module cache stays inside the project
 under `.scratch/image-to-text/swift-cache/` so compilation can run in the workspace
-sandbox. No model download is required. Browser and
-Linux builds skip this native compilation. The Apple Silicon macOS Electron smoke includes real
+sandbox. No model download is required. Linux builds skip this native
+compilation. The Apple Silicon macOS Electron smoke includes real
 image recognition; the release verifier repeats it from the signed DMG and ZIP.
 
-Both platform entry points use the shared inline About dialog in
+The renderer uses the inline About dialog in
 `src/renderer/about-dialog.ts`, as specified in PRODUCT §9.4.
 Its icon and links are bundled with the renderer; no native About-panel resource
 needs to be installed in the Electron bundle.
@@ -70,9 +70,8 @@ the dependent release jobs. The agent owns note writing and review under
 presence and format, not meaning.
 
 The Electron end-to-end suite does not need Playwright browser binaries. The browser
-component tests in `npm run check`, browser E2E tests and Chromium smoke checks
-use the installed Google Chrome on macOS and Playwright's Chromium elsewhere.
-The prepared Linux container and CI install Chromium separately. On macOS with
+component tests in `npm run check` use the installed Google Chrome on macOS and
+Playwright's Chromium elsewhere. CI installs Chromium separately. On macOS with
 Google Chrome installed, browser downloads can be skipped:
 
 ```bash
@@ -94,27 +93,24 @@ less frequent checks.
 | Command | Purpose | Underlying workflow |
 | --- | --- | --- |
 | `make` | Show help | No tests or preparation |
-| `make setup` | Prepare the Docker test image; owner only, requires network | [Chromium dependency preparation](DEVELOPMENT_REFERENCE.md#chromium-container-tests) |
+| `make setup` | Prepare the Docker test image; owner only, requires network | [Linux container preparation](DEVELOPMENT_REFERENCE.md#linux-container-tests) |
 | `make dev` | Electron development mode | `npm run dev` |
-| `make dev-web` | Web development server | `npm run dev:web` |
 | `make build` | Build the Electron application | `npm run build` |
 | `make test-quick` | [Focused checks for local changes](#quick-local-checks) | `npm run test:e2e:changed -- --quick` |
 | `make test-quick-list` | Preview the focused commands without building or running tests | `npm run test:e2e:changed -- --quick --list` |
 | `make test-unit` | Unit and property tests with coverage | `npm run test:coverage` |
-| `make test-smoke` | All macOS smoke checks and Linux smoke checks in Docker | `npm run build`, `npm run test:safari`, `npm run test:smoke:electron`, `npm run test:smoke:chromium`, `npm run test:smoke:safari`, `npm run test:smoke:linux` |
-| `make test-e2e` | Local Electron E2E and web E2E in offline Docker Chromium | `npm run test:e2e`, `npm run test:web:chromium` |
+| `make test-smoke` | macOS Electron smoke check and Linux Electron smoke check in Docker | `npm run build`, `npm run test:smoke:electron`, `npm run test:smoke:linux` |
+| `make test-e2e` | Local Electron E2E | `npm run test:e2e` |
 | `make test-memory` | Linux Electron memory tests in Docker | `npm run test:e2e:memory` |
-| `make test-perf` | Domain, Electron, web, and Safari comparison benchmarks | `npm run test:performance`, `npm run test:perf`, `npm run test:perf:safari` |
+| `make test-perf` | Domain and Electron benchmarks | `npm run test:performance`, `npm run test:perf` |
 | `make test-property` | Property tests with increased repetitions | `npm run test:property` |
 | `make test-mutation` | Check whether tests detect deliberately introduced bugs | `npm run test:mutation` |
 | `make release [patch\|minor\|major]` | Bump the version and commit locally; patch by default | `npm run release -- <bump>` |
 
 Combined targets run their listed workflows sequentially and stop at the first
-failure. They include the required builds: `test:safari` builds the web package
-before the remaining local smoke checks. The combined smoke and performance
-targets require macOS, Chrome, and Safari with Remote Automation enabled by the
-owner. Smoke and E2E also require Docker and the prepared image. No target changes
-Safari settings or prepares the image automatically. Run resource-intensive test
+failure. They include the required builds. The combined smoke target requires
+macOS, Docker and the prepared image. No target prepares the image
+automatically. Run resource-intensive test
 targets separately to avoid concurrent workloads affecting measurements.
 
 The ordinary unit suite already includes property tests; `test-property` selects
@@ -125,7 +121,7 @@ the Electron build but excludes E2E, smoke, and timing suites.
 
 Test and development targets never run `setup` automatically. Agents continue
 using the named npm workflows and their existing permissions, including
-`npm run test:web:chromium` and `npm run test:smoke:linux` for container tests. No general Make/Docker permission
+`npm run test:smoke:linux`, `npm run test:e2e:linux` and `npm run test:e2e:memory` for container tests. No general Make/Docker permission
 is required or added for these owner-facing shortcuts.
 
 ### Electron development
@@ -135,12 +131,6 @@ The application should provide a development command:
 ```bash
 npm run dev
 ```
-
-The preserved browser version has separate development, static build, preview
-and isolated Chrome commands. See [Browser version](../src/web/README.md)
-for their exact invocations, local URLs, storage identity and scope limits.
-Local build/check commands do not publish. The source main-push pipeline and
-one-time access setup are in [Browser publication](../deployment/github-pages/README.md).
 
 Successful persistence operations are quiet during normal development. To enable detailed persistence operation and path logging while investigating a failure, run:
 
@@ -186,11 +176,11 @@ npm run typecheck
 
 The node, renderer, end-to-end, and scripts projects compile with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParameters`, and `noFallthroughCasesInSwitch`.
 
-Prefer `.mts` over `.mjs` for new Node scripts, browser E2E and performance specs, and their helpers and tests, and migrate an existing `.mjs` script when substantially changing its implementation. This also applies to temporary Node scripts. Keep `.mjs` when a tool requires JavaScript or an existing entry point must remain compatible; document the reason beside the exception. An unrelated edit does not require an extension migration. Existing tool configuration files retain their extensions unless their migration is part of the task.
+Prefer `.mts` over `.mjs` for new Node scripts and their helpers and tests, and migrate an existing `.mjs` script when substantially changing its implementation. This also applies to temporary Node scripts. Keep `.mjs` when a tool requires JavaScript or an existing entry point must remain compatible; document the reason beside the exception. An unrelated edit does not require an extension migration. Existing tool configuration files retain their extensions unless their migration is part of the task.
 
 Maintained Node scripts and their tests use `.mts` to declare TypeScript ES modules explicitly. Node 24 runs them directly by stripping erasable types; no build step or extra runner is required. Use explicit extensions in relative imports and type-only imports for types. `config/typescript/tsconfig.scripts.json` enables `erasableSyntaxOnly` and checks the scripts through `npm run typecheck:scripts`, included in `npm run typecheck` and `npm run check`. It uses the repository's ESNext/Bundler resolution to include shared `.ts` helpers; Node execution still requires real import paths and does not read tsconfig settings. The imported JavaScript tool configuration and compatibility launchers are checked as well.
 
-Browser specs and helpers in `e2e/web/` and `perf/web/` use `.mts` and are checked by `config/typescript/tsconfig.e2e.json` alongside the Electron suites and the native Node comparison runner `perf/comparisons/safari-electron.mts`. ESLint and Stryker configurations retain `.mjs` for their existing loaders and configuration discovery. The three `.mjs` launchers in `scripts/web-release/` preserve installed workflow entry points and delegate to `.mts` implementations.
+The smoke specs and helpers in `e2e/smoke/` use `.mts` and are checked by `config/typescript/tsconfig.e2e.json` alongside the Electron suites. ESLint and Stryker configurations retain `.mjs` for their existing loaders and configuration discovery.
 
 When type checking is required by §9, type errors must be fixed before the corresponding validation can pass.
 
@@ -206,7 +196,7 @@ npm run lint
 
 New code must follow the project's linting rules.
 
-ESLint rejects `.mjs` modules outside the five explicit tool-configuration and release-compatibility exceptions in `eslint.config.mjs`. This applies to new files as well as tracked files in the linted source tree; generated output, dependencies and `.scratch/` retain their normal exclusions. Use `.mts` for temporary scripts too, as required by §6. A necessary new exception must have a documented reason and an explicit allowlist entry. `scripts/check-script-extensions.test.mts` checks both rejection and permitted paths. The lint step of `npm run check` enforces this rule locally and in CI.
+ESLint rejects `.mjs` modules outside the two explicit tool-configuration exceptions in `eslint.config.mjs`. This applies to new files as well as tracked files in the linted source tree; generated output, dependencies and `.scratch/` retain their normal exclusions. Use `.mts` for temporary scripts too, as required by §6. A necessary new exception must have a documented reason and an explicit allowlist entry. `scripts/check-script-extensions.test.mts` checks both rejection and permitted paths. The lint step of `npm run check` enforces this rule locally and in CI.
 
 ESLint rejects static imports and re-exports of React, React DOM, Electron, and Node.js built-ins in `src/application/`, including nested modules and tests. Application services receive platform capabilities through interfaces instead.
 
@@ -231,7 +221,7 @@ For a [verifier's temporary browser component test](AGENT_ROLES.md#scenario-spec
 
 The selector runs edited tests, nearby tests named after the module (including property tests and split suites such as `App.structure` and `editor-store-archive-view`), and selected interaction checks from `scripts/quick-test-scope.mts`. For example, a command-panel hook change selects its own tests, the app-level Vim regression tests and the headless Chromium component tests. For files without a match it looks for tests that import the file directly. It runs unit, Chromium and hidden Electron checks in order and stops at the first failure. Only a selected Electron spec triggers a build. The quick command never requests desktop access.
 
-Markdown is ignored. A run with no tests or unmatched paths exits with status 2 after running any selected tests. Preview only reports the selection. Deleted files, shared fixtures and checks outside these suites can require separate commands. A quick pass covers only the printed selection. Use [§9](#9-full-validation) for required validation, including real integrations, browser E2E, native desktop checks and screenshot comparisons where applicable.
+Markdown is ignored. A run with no tests or unmatched paths exits with status 2 after running any selected tests. Preview only reports the selection. Deleted files, shared fixtures and checks outside these suites can require separate commands. A quick pass covers only the printed selection. Use [§9](#9-full-validation) for required validation, including real integrations, native desktop checks and screenshot comparisons where applicable.
 
 ### Unit tests
 
@@ -255,7 +245,7 @@ npm run test:coverage
 
 Coverage uses the V8 provider and reports statements, branches, functions, and lines for sources under `src/`. Browser component tests and end-to-end tests run separately and do not contribute to this report. Coverage output is written to `coverage/`, which is not committed.
 
-The unit coverage metric covers shared and Electron source and excludes their composition roots (`src/electron/main/index.ts` and `src/renderer/main.tsx`). Their import-time global wiring is exercised through the end-to-end suite; lifecycle orchestration is extracted into testable modules and remains included in unit coverage. Browser source under `src/web/` retains its pre-relocation exclusion from this metric; its unit tests still run, and browser E2E exercises the browser adapter and composition.
+The unit coverage metric covers shared and Electron source and excludes their composition roots (`src/electron/main/index.ts` and `src/renderer/main.tsx`). Their import-time global wiring is exercised through the end-to-end suite; lifecycle orchestration is extracted into testable modules and remains included in unit coverage.
 
 Tests should primarily cover domain and application behavior.
 
@@ -271,26 +261,9 @@ For desktop geometry, import `./test/desktop-layout` from the renderer browser t
 
 ### Choosing test coverage
 
-Browser E2E uses `primaryKey` from `e2e/web/fixtures.mts` for the host's Cmd or
-Ctrl shortcuts. Dual-profile checks override the browser platform identity and
-press the corresponding modifier. `pressPaste(page, modifier)` supplies the CDP
-native paste command for either mapping. These synthetic events verify application
-dispatch and default prevention; they do not establish real-keyboard delivery of
-browser-reserved shortcuts.
-
-A headed macOS Chrome probe on 2026-10-18 delivered Playwright's `Meta+N` to an
-unhandled page without creating another browser page target. This confirms that
-this automation path did not invoke Chrome's new-window accelerator; it does not
-establish real-keyboard routing on any platform. Keep application default-prevention
-assertions separate from browser-accelerator claims.
-
-The Chrome E2E target uses Playwright Test specs in `e2e/web/` and the separate
-`config/testing/playwright.web.config.ts`. Electron specs, launch helpers and screenshot baselines
-live in `e2e/electron/`, selected by `config/testing/playwright.config.ts`. Each target discovers
-only its own directory.
-Browser commands, selection arguments, isolated contexts, restart profiles,
-server cleanup and report paths are described in
-[Browser checks](../src/web/README.md#browser-checks).
+Electron specs, launch helpers and screenshot baselines live in `e2e/electron/`,
+selected by `config/testing/playwright.config.ts`. The smoke check lives in
+`e2e/smoke/`, selected by `config/testing/playwright.smoke.config.ts`.
 
 `AGENTS.md` §9 and procedure §9 own the test-level and redundancy policy. Apply it by separating rule variants from the real interaction being verified:
 
@@ -345,7 +318,7 @@ Electron end-to-end tests live in `e2e/electron/` and run with:
 npm run test:e2e
 ```
 
-This command builds the application and runs Playwright against the production build in `out/`. Tests use real Electron with a test-owned `--user-data-dir`, so persistence and attachments are exercised without touching developer data. A fresh process is the default; eligible hidden tests reuse a worker's application as described below. Hidden runs default to six workers locally and four in CI. The hosted macOS workflow overrides the default for each shard ([ADR 0034](decisions/0034-macos-electron-e2e-shards.md)). Selected long-running suites distribute their independent tests across the configured workers. Visible runs stay serial. Parallel execution is safe because each worker cleans only its own `tree-e2e-p<pid>-` applications, the machine-global `Cmd+0` shortcut is stubbed for every launch except the serial `e2e/electron/shortcut.spec.ts`, and the shared system clipboard is serialized through a cross-process lock. The execution model and its rationale are recorded in `docs/decisions/0012-parallel-e2e-execution.md`. Use Playwright's `--workers` option when a local or CI environment needs a different concurrency limit. The complete local regression and screenshot run requires macOS with a display; the Linux functional subset runs under Xvfb as described in [Development Reference §1](DEVELOPMENT_REFERENCE.md#chromium-container-tests). Never run two Playwright invocations concurrently.
+This command builds the application and runs Playwright against the production build in `out/`. Tests use real Electron with a test-owned `--user-data-dir`, so persistence and attachments are exercised without touching developer data. A fresh process is the default; eligible hidden tests reuse a worker's application as described below. Hidden runs default to six workers locally and four in CI. The hosted macOS workflow overrides the default for each shard ([ADR 0034](decisions/0034-macos-electron-e2e-shards.md)). Selected long-running suites distribute their independent tests across the configured workers. Visible runs stay serial. Parallel execution is safe because each worker cleans only its own `tree-e2e-p<pid>-` applications, the machine-global `Cmd+0` shortcut is stubbed for every launch except the serial `e2e/electron/shortcut.spec.ts`, and the shared system clipboard is serialized through a cross-process lock. The execution model and its rationale are recorded in `docs/decisions/0012-parallel-e2e-execution.md`. Use Playwright's `--workers` option when a local or CI environment needs a different concurrency limit. The complete local regression and screenshot run requires macOS with a display; the Linux functional subset runs under Xvfb as described in [Development Reference §1](DEVELOPMENT_REFERENCE.md#linux-container-tests). Never run two Playwright invocations concurrently.
 
 Ordinary local runs use hidden windows and a process-private clipboard even with one worker. They reject native clipboard keys, real global shortcut requests, dialogs, external programs and popup menus. The test entry resets private data when a shared renderer drains. Tests using clipboard data for setup still exercise production IPC. Actual OS formats, selection and global registration require the separate native run.
 
@@ -377,9 +350,9 @@ Codex rules, process inspection and live tool checks for these workflows are in 
 
 Use `npm run test:e2e:timing` to rebuild and measure the complete hidden local E2E suite. It writes the Playwright JSON report to `test-results/e2e-timing.json` and prints wall time, summed test time, duration buckets, per-file and editing-mode totals, the slowest tests, launch counts, launch phases, worker slot totals, retry counts, reset attempts, native clipboard lock request times and fixture teardown time. Each clipboard sample measures the entire call, including requests that fail or find the lock already held. Launch share uses summed test time, so it cannot predict wall savings under parallelism. A clean timing sample must contain at least one test, with one passing attempt per case and no runner errors, retries, failures or skips. Wall time covers Playwright execution, excluding the build and report summary; test totals include retry attempts. Each `launchTree` call records cleanup, Electron launch, first-window retrieval, and post-launch assertion durations as test annotations. The summary checks that these phases account for total launch time within 10%. Preserve the JSON report outside `test-results/` before another run when comparing measurements, and run timing and other Playwright invocations sequentially.
 
-The default local E2E configuration excludes the desktop-only cases above and `e2e/electron/shared-application-memory.spec.ts`. All reset/recovery tests remain in `e2e/electron/shared-application.spec.ts`. Run the Linux memory suite with `npm run test:e2e:memory` (or `make test-memory`), without arguments, using the prepared local Docker image described under [Chromium container tests](DEVELOPMENT_REFERENCE.md#chromium-container-tests). CI builds Electron and invokes the memory configuration directly under Xvfb. It uses one worker and no retries. The `memory` project retains the hidden shared/fresh controls. The `memory-regressions` project selects only `@memory` cases from the existing perf specs and the detector self-checks: fresh footprint, sustained structural edits without reload, expansion/collapse, and canceled search across query refinement. Those cases keep the perf fixture's visible window under Xvfb; they contain no timing budgets. `scripts/memory-selection.test.mts` checks the exact discovered cases and rejects skipped coverage. Direct diagnostics through `test:e2e:diagnose` remain available on the host; `TREE_E2E_MEMORY_BURST_SIZE` changes shared/fresh measurement length, not the fixed container command or its budgets.
+The default local E2E configuration excludes the desktop-only cases above and `e2e/electron/shared-application-memory.spec.ts`. All reset/recovery tests remain in `e2e/electron/shared-application.spec.ts`. Run the Linux memory suite with `npm run test:e2e:memory` (or `make test-memory`), without arguments, using the prepared local Docker image described under [Linux container tests](DEVELOPMENT_REFERENCE.md#linux-container-tests). CI builds Electron and invokes the memory configuration directly under Xvfb. It uses one worker and no retries. The `memory` project retains the hidden shared/fresh controls. The `memory-regressions` project selects only `@memory` cases from the existing perf specs and the detector self-checks: fresh footprint, sustained structural edits without reload, expansion/collapse, and canceled search across query refinement. Those cases keep the perf fixture's visible window under Xvfb; they contain no timing budgets. `scripts/memory-selection.test.mts` checks the exact discovered cases and rejects skipped coverage. Direct diagnostics through `test:e2e:diagnose` remain available on the host; `TREE_E2E_MEMORY_BURST_SIZE` changes shared/fresh measurement length, not the fixed container command or its budgets.
 
-The `Run Electron memory tests` workflow owns these measurements on Ubuntu: weekly on Sunday at 04:00 UTC, on manual dispatch, and as a reusable prerequisite for a new release version in `Test and build app`. Release runs reuse the caller's dependency audit. The publication gate requires memory success alongside browser and Electron E2E success; missing, failed, cancelled or skipped memory results block a release. Non-release pushes and pull requests skip the release suites. The workflow uploads the JSON report, both sample attachments and failure traces. `npm run check:full` retains the ordinary regression configuration and does not run these long controls. For related infrastructure changes, run the memory command locally as well as the required validation tier. These measurements remain required before broader reuse adoption under ADR 0021.
+The `Run Electron memory tests` workflow owns these measurements on Ubuntu: weekly on Sunday at 04:00 UTC, on manual dispatch, and as a reusable prerequisite for a new release version in `Test and build app`. Release runs reuse the caller's dependency audit. The publication gate requires memory success alongside Electron E2E success; missing, failed, cancelled or skipped memory results block a release. Non-release pushes and pull requests skip the release suites. The workflow uploads the JSON report, both sample attachments and failure traces. `npm run check:full` retains the ordinary regression configuration and does not run these long controls. For related infrastructure changes, run the memory command locally as well as the required validation tier. These measurements remain required before broader reuse adoption under ADR 0021.
 
 For a matched full-suite timing pair, run `npm run test:e2e:diagnose -- --shared-reset=reload --json-output=.scratch/<task>/adopted.json --workers=6 --reporter=dot,json`, then `npm run test:e2e:diagnose -- --shared-reset=fresh --json-output=.scratch/<task>/fresh.json --workers=6 --reporter=dot,json`. Use distinct report names for subsequent pairs, keeping runtime inputs, host and worker count unchanged. `node scripts/e2e-timing.mts <report>` summarizes either report. Inspect `tree-memory-evidence` separately in the JSON report. Reset timing counts attempted reused launches, including intentionally rejected attempts, rather than successful resets. Fresh regression controls still contain deliberate shared reset/recovery probes. Run the shared/fresh memory controls separately with `npm run test:e2e -- --config=config/testing/playwright.memory.config.ts --project=memory`.
 
@@ -493,7 +466,7 @@ The same event-sequence fidelity applies wherever handler behavior depends on pl
 
 [ADR 0021](decisions/0021-worker-owned-e2e-application-reuse.md) records the bounded shared-application isolation model. Adoption is complete for navigation and eligible Tab structure, Vim text-editing and Vim navigation/selection cases. The global fixture default remains fresh. Each additional opted-in owner must prove its reset contract, while fresh-process boundary coverage and both editing modes remain.
 
-Standard editing is the first-run default. Where Vim editing is available, Tree remembers the user's choice across restarts ([§20.2.1](product/vim.md#2021-toggle-and-preference)). When the browser version detects an iPhone, iPad or Android device, it uses standard editing, hides the Vim controls and ignores the saved preference without overwriting it ([§1.4](product/browser.md#14-browser-version)).
+Standard editing is the first-run default. Tree remembers the user's choice across restarts ([§20.2.1](product/vim.md#2021-toggle-and-preference)).
 
 Run each E2E case in one mode by default. Run a case in both modes only when it asserts a mode difference on the target platform. Consider both the behavior and the dispatch or rendering path the case exercises. A shared command name, similar final text or a difference elsewhere in the flow is insufficient. Check the outcome of mode-sensitive setup such as typing, even when the assertion needs only one mode.
 
@@ -501,7 +474,7 @@ On desktop, standard editing has its own branch controls, protects branches duri
 
 `launchTree` writes the Vim preference from the Playwright option fixture `editingMode` (`'vim'` by default) unless the test passes `vimPreference` itself. `describeForEachEditingMode(title, body)` in `e2e/electron/fixtures.ts` runs a describe body once per mode, names each block `<title> [vim editing]` or `<title> [standard editing]`, and hands the body a `screenshotName` function that gives each mode its own baseline (`name-vim.png`, `name-standard.png`). Tests whose behavior exists only in Vim sit in a separate `Vim editing only` describe block of the same file, outside the helper.
 
-Every spec file under `e2e/` (Electron, browser and smoke) declares one category on its first line, as `// @editing-modes: <category>`, and `npm run check:e2e-modes` enforces it:
+Every spec file under `e2e/` (Electron and smoke) declares one category on its first line, as `// @editing-modes: <category>`, and `npm run check:e2e-modes` enforces it:
 
 * `both` — tests with mode-dependent assertions run through `describeForEachEditingMode`. Independent cases may stay outside that describe helper in the same file and run once. The check fails a `both` file that never calls the helper, and any other file that does.
 * `vim` — the behavior under test exists only in Vim editing.
@@ -566,17 +539,15 @@ This local command runs `npm run check`, the serial timing guards, the hidden El
 
 Neither `check` nor `check:full` establishes parity with GitHub Actions. `check`
 does not run smoke or E2E tests; `check:full` adds local Electron E2E but not the
-browser E2E suite, smoke checks, or the Linux Electron container subset. For a
+smoke checks or the Linux Electron container subset. For a
 changed shared UI flow, select its smoke scenarios and Electron coverage under
-procedure §9, and run the full browser suite as required under
-[Local affected-spec E2E validation](#local-affected-spec-e2e-validation). For all smoke targets, the owner uses `make test-smoke` and an agent runs the
+procedure §9. For all smoke targets, the owner uses `make test-smoke` and an agent runs the
 npm workflows that this target lists in §4, one command at a time. Use
-`npm run test:web:chromium` for browser E2E and `npm run test:e2e:linux` for the
-Linux Electron subset when those targets are required. Record the source revision,
+`npm run test:e2e:linux` for the Linux Electron subset when that target is required. Record the source revision,
 uncommitted changes and actual targets checked; a green aggregate command alone
 does not establish that a changed scenario ran.
 
-Chromium container tests, GitHub Actions with its scroll-rendering, smoke-check and naming subsections, and build and test configuration are in [Development Reference §1, Validation Infrastructure](DEVELOPMENT_REFERENCE.md#1-validation-infrastructure); README screenshot maintenance and demo video generation are in [Development Reference §2, README Media](DEVELOPMENT_REFERENCE.md#2-readme-media).
+Linux container tests, GitHub Actions with its scroll-rendering, smoke-check and naming subsections, and build and test configuration are in [Development Reference §1, Validation Infrastructure](DEVELOPMENT_REFERENCE.md#1-validation-infrastructure); README screenshot maintenance and demo video generation are in [Development Reference §2, README Media](DEVELOPMENT_REFERENCE.md#2-readme-media).
 
 The `Enforce agent attribution policy` workflow runs `scripts/check-attribution.mts` when a pull request opens or reopens, or its head branch is updated. Editing only the description does not trigger a new check. The check rejects agent co-authorship or "generated with/by" lines in the description or commits, as required by `AGENTS.md` §12. It covers commits made without the local hook (§3). Direct pushes to `main` do not trigger this workflow. See [GitHub’s default pull request events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request).
 
@@ -597,15 +568,13 @@ Use [changed formatting](#changed-formatting) for scoped formatting and [perform
 
 ### Performance commands
 
-For selected Electron performance scenarios, use `npm run test:perf -- <specs>` and optionally `--grep <pattern>`. Use `npm run test:perf -- --project=electron` for the full Electron performance suite. Without the project filter the runner also includes the browser scenarios of §12. Record the affected cost and scenario selection or why timing checks are unnecessary. Run selected serial timing guards through `npm run test:performance`. `npm run check` includes functional and bounded-memory guards only.
+For selected Electron performance scenarios, use `npm run test:perf -- <specs>` and optionally `--grep <pattern>`. Use `npm run test:perf -- --project=electron` for the full Electron performance suite. Record the affected cost and scenario selection or why timing checks are unnecessary. Run selected serial timing guards through `npm run test:performance`. `npm run check` includes functional and bounded-memory guards only.
 
 ### Local affected-spec E2E validation
 
 For contained changes below High Risk, run affected E2E specs locally and leave full functional coverage to the [Linux and macOS CI jobs](DEVELOPMENT_REFERENCE.md#github-actions). Without [`--quick`](#quick-local-checks), `npm run test:e2e:changed` builds the application and runs Playwright with `--only-changed=HEAD`. It includes staged, unstaged and untracked nonignored changes before commit, then follows test imports. Preview its selection without a build with `npm run test:e2e:changed -- --list`. After committing, compare with the task's starting commit using `npm run test:e2e:changed -- --only-changed=<starting-commit>`. The referenced commit must exist locally. Additional spec arguments restrict the selected set rather than adding missing specs.
 
 The selector does not infer test coverage through the Electron production build, preload/IPC or product-requirement mapping. For each affected behavior, explicitly select its owning specs with `npm run test:e2e -- <specs>` when they are absent from the changed selection. The default selector omits native desktop tests even when their file is selected. For affected desktop paths, run the same specs under the system configuration on a free Mac (§8). Record the actual specs and cases exercised. Playwright can exit successfully with no selected cases; this is a selection result, not a passing boundary test. Documentation-only tasks do not acquire an E2E requirement merely because this command exists.
-
-Browser E2E has no affected-spec selection. A change to `src/web/`, `e2e/web/`, or shared interface code that the browser build displays requires the full browser suite before the commit: run `npm run test:web:chromium`. When it is unclear whether the browser build is affected, run the suite. The suite is short enough that selection saves little, and a selected subset cannot detect a stale expectation in a spec that the change did not edit.
 
 Shared fixture or interaction infrastructure, startup/shutdown, process/IPC, filesystem/persistence, clipboard/attachments, native shortcuts, security, dependencies/toolchain and scale-sensitive changes still require both local and system functional validation under the High Risk row. Unbounded functional impact also requires broader coverage. Electron performance scope is selected separately. `test:e2e:changed` filters neither CI nor the serial visible performance suite. A regression outside the locally exercised scope may first appear in the next weekly, manual or release-candidate CI run. Screenshot comparisons are the exception: the hosted macOS job skips them ([Screenshot Rendering Scale](#screenshot-rendering-scale)), so a pixel regression outside the locally exercised specs appears only in the next full local run. Run the full local suite when a pixel-affecting change cannot be bounded to selected specs.
 
@@ -738,7 +707,7 @@ Use inspection and the first necessary operation as evidence rather than launchi
 
 When access is missing, use an already authorized supported alternative if it satisfies the same requirement. Follow the tool's approval mechanism when additional permission is necessary; never bypass a denial, broaden permissions, or weaken role restrictions to complete the check. Report the blocked requirement and supported next action early, and continue work that does not depend on it. The Product Owner should be asked only when their action or decision is needed under `AGENTS.md` §14.
 
-Per-tool configuration of Claude Code and Codex, including the mutation-testing and Safari allowances, is in [Development Reference §3, Agent Tool Configuration](DEVELOPMENT_REFERENCE.md#3-agent-tool-configuration).
+Per-tool configuration of Claude Code and Codex, including the mutation-testing allowance, is in [Development Reference §3, Agent Tool Configuration](DEVELOPMENT_REFERENCE.md#3-agent-tool-configuration).
 
 ### Verification planning
 
@@ -829,7 +798,7 @@ Requirement traceability uses a standalone comment directly above a test or suit
 ```
 
 `npm run check:requirements` scans `src/**/*.test.*`, `scripts/**/*.test.*`,
-`e2e/**/*.{ts,mts,mjs}` and `perf/**/*.{ts,mts,mjs}`, including both Electron and Chrome specs.
+`e2e/**/*.{ts,mts,mjs}` and `perf/**/*.{ts,mts,mjs}`, including the Electron and smoke specs.
 The specification is the index `docs/PRODUCT.md` plus every file under `docs/product/`.
 The checker scans each file separately and orders the sections by number before it
 applies its rules, so a section may be stored in any file. It requires a marker for
@@ -1008,13 +977,13 @@ Property tests explore with a random seed on every run, locally and in CI, so ea
 
 Write every run count as `propertyRuns(base)` from `src/test/property-runs.ts`. `TREE_PROPERTY_RUNS` multiplies all of them (default 1). `npm run test:property` runs the property files at a factor of 20, and `.github/workflows/run-property-tests.yml` runs it nightly. A property whose every run builds the typed doubles passes a `maxScale` (`propertyRuns(base, maxScale)`), because Vitest retains every `vi.fn` it creates and thousands of runs exhaust the worker heap; do not create `vi.fn` inside a generated event. A property-test failure is a candidate defect: replay it, then fix it under the defect-first workflow.
 
-Mutation testing checks whether the suite catches faults that coverage alone cannot reveal: Stryker changes one expression at a time in `src/domain`, `src/application`, `src/web`, `src/shared`, `src/electron`, `src/infrastructure`, and the selected pure renderer modules listed in `config/testing/stryker.config.mjs`, then reruns the tests that cover it. Renderer mutation targets have no React, DOM, or Electron imports. Tests, type declarations, and test helpers are excluded from mutation targets. For its score, Stryker counts killed and timed-out mutants as detected and survived or uncovered mutants as undetected. Runtime and compile errors are excluded from the score. A timeout, including a test timeout reported as a kill, is not evidence that an assertion detected a defect.
+Mutation testing checks whether the suite catches faults that coverage alone cannot reveal: Stryker changes one expression at a time in `src/domain`, `src/application`, `src/shared`, `src/electron`, `src/infrastructure`, and the selected pure renderer modules listed in `config/testing/stryker.config.mjs`, then reruns the tests that cover it. Renderer mutation targets have no React, DOM, or Electron imports. Tests, type declarations, and test helpers are excluded from mutation targets. For its score, Stryker counts killed and timed-out mutants as detected and survived or uncovered mutants as undetected. Runtime and compile errors are excluded from the score. A timeout, including a test timeout reported as a kill, is not evidence that an assertion detected a defect.
 
-`npm run test:mutation` runs the full configured scope when no shard is selected. For local layer runs, use `npm run test:mutation -- --shard application`, replacing `application` with `domain`, `renderer`, `web`, `shared`, `electron`, or `infrastructure` as needed. The adapter also accepts `--shard=application`; it removes that selector and passes the remaining arguments literally to Stryker. Missing, unknown, or repeated shard arguments fail before Stryker starts. The CI selector `TREE_MUTATION_SHARD` remains supported; matching CLI/environment selectors are accepted and conflicting selectors fail. The adapter preserves Stryker's exit status, including a failed score threshold, and returns a nonzero status if the child cannot launch or is interrupted.
+`npm run test:mutation` runs the full configured scope when no shard is selected. For local layer runs, use `npm run test:mutation -- --shard application`, replacing `application` with `domain`, `renderer`, `shared`, `electron`, or `infrastructure` as needed. The adapter also accepts `--shard=application`; it removes that selector and passes the remaining arguments literally to Stryker. Missing, unknown, or repeated shard arguments fail before Stryker starts. The CI selector `TREE_MUTATION_SHARD` remains supported; matching CLI/environment selectors are accepted and conflicting selectors fail. The adapter preserves Stryker's exit status, including a failed score threshold, and returns a nonzero status if the child cannot launch or is interrupted.
 
 A narrower file run is `npm run test:mutation -- --mutate src/domain/document-operations.ts`. Pass several files as one comma-separated `--mutate` value; a repeated `--mutate` flag keeps only the last one. Runs are incremental: `reports/stryker-incremental.json` lets a later run retest only mutants whose code or covering tests changed, and `--force` retests everything. The console prints the score table; read surviving mutants in `reports/mutation/mutation.html`. Runtime depends on scope and environment; mutation testing is not part of `npm run check` or `npm run check:full`.
 
-`thresholds.break` in `config/testing/stryker.config.mjs` is 93, below the full-run score of 94.97% recorded when it was set for the domain and application scope (93.86% on 2026-10-02 with the renderer modules added; timeout classification moves a module's score by a few points between runs). Those historical scores do not establish a baseline for the expanded scope. Raise the threshold only after a measured full run is higher; never lower it to pass a run. `.github/workflows/run-mutation-testing.yml` runs weekly and on manual dispatch, split into five parallel shards (renderer modules, web, shared, electron, infrastructure) with `--concurrency 4`, and uploads one HTML report per shard. Domain and application mutation runs remain available locally but are omitted from CI because of their cost. The score threshold applies to each shard separately. New shard runtimes and scores require measurement; the workflow retains its 90-minute job limit. Existing source comments explain some equivalent or defensive survivors; do not assume an unexplained survivor is equivalent.
+`thresholds.break` in `config/testing/stryker.config.mjs` is 93, below the full-run score of 94.97% recorded when it was set for the domain and application scope (93.86% on 2026-10-02 with the renderer modules added; timeout classification moves a module's score by a few points between runs). Those historical scores do not establish a baseline for the expanded scope. Raise the threshold only after a measured full run is higher; never lower it to pass a run. `.github/workflows/run-mutation-testing.yml` runs weekly and on manual dispatch, split into four parallel shards (renderer modules, shared, electron, infrastructure) with `--concurrency 4`, and uploads one HTML report per shard. Domain and application mutation runs remain available locally but are omitted from CI because of their cost. The score threshold applies to each shard separately. New shard runtimes and scores require measurement; the workflow retains its 90-minute job limit. Existing source comments explain some equivalent or defensive survivors; do not assume an unexplained survivor is equivalent.
 
 The 93% acceptance threshold applies to the full configured scope and each named CI layer shard. An arbitrary selection of files has a different mix of code and is a diagnostic scope, not a separately calibrated 93% gate. Keep the configured threshold when running a focused check and report its score and nonzero exit status honestly; a focused failure does not establish that the full scope or shard fails, and a focused pass does not establish that either passes.
 
@@ -1025,7 +994,7 @@ Use a separate `--incrementalFile` for each scope being compared. A shared incre
 Read the weekly report when the score drops. Treat a survivor as a question about a missing assertion, not a target to chase: kill it with an assertion on behavior, or leave an equivalent mutant (one that cannot change observable behavior) with a Stryker disable comment stating why. Keep Vitest and its Stryker runner compatible; when upgrading either, confirm that a forced whole-file run still kills known observable mutants.
 
 Run ordinary Vitest validation after Stryker has finished and removed its sandbox.
-The pure completion lifecycle owner `completion-controller.ts` is also in the renderer mutation scope. `config/testing/stryker.config.mjs` owns the complete module list. The scheduled workflow sets `TREE_MUTATION_SHARD` to `renderer`, `web`, `shared`, `electron`, or `infrastructure`; the configuration filters that list by layer while retaining all exclusions. With the variable unset or empty, the full scope runs, including domain and application. Unknown shard names fail configuration loading. `scripts/mutation-scope.test.mts` guards that the selectable shards partition the full scope and that the workflow uses the intended scheduled subset through this selector rather than a separate module list.
+The pure completion lifecycle owner `completion-controller.ts` is also in the renderer mutation scope. `config/testing/stryker.config.mjs` owns the complete module list. The scheduled workflow sets `TREE_MUTATION_SHARD` to `renderer`, `shared`, `electron`, or `infrastructure`; the configuration filters that list by layer while retaining all exclusions. With the variable unset or empty, the full scope runs, including domain and application. Unknown shard names fail configuration loading. `scripts/mutation-scope.test.mts` guards that the selectable shards partition the full scope and that the workflow uses the intended scheduled subset through this selector rather than a separate module list.
 The temporary `.stryker-tmp/` tree contains Stryker's working copies. The normal
 unit test configuration excludes it, and Stryker is configured to remove it on
 exit. Before replaying a mutant manually, read the source recorded in its report
@@ -1040,13 +1009,13 @@ would instead test `a || (b && c)`, a different program. A passing synthetic sea
 is evidence about its cases, not proof of equivalence; use the recorded invariants
 to justify an equivalent disposition and name unsupported inputs separately.
 
-Electron performance tests live in `perf/electron/` and form the `electron` project of `config/testing/perf.config.ts`. Browser scenarios against the built static package live in `perf/web/` and form the `web` project. Cross-platform comparison runners live in `perf/comparisons/`; shared result recording stays in `perf/results.ts`. Select their scope using procedure §10 and the commands in §9; a High Risk classification alone does not require a run. `npm run test:perf` builds both targets and runs both projects; the full Electron suite runs as part of an explicitly selected `npm run check:full`, or on its own with:
+Electron performance tests live in `perf/electron/` and form the `electron` project of `config/testing/perf.config.ts`; shared result recording stays in `perf/results.ts`. Select their scope using procedure §10 and the commands in §9; a High Risk classification alone does not require a run. `npm run test:perf` builds the application and runs the project; the full Electron suite runs as part of an explicitly selected `npm run check:full`, or on its own with:
 
 ```bash
 npm run test:perf -- --project=electron
 ```
 
-`make test-perf` combines domain timing guards, both performance projects, and the Safari/Electron comparison. For selected Electron specs, use `npm run test:perf -- --project=electron <specs>`. For the browser archive scenarios, use `npm run test:perf -- --project=web` ([Browser archive performance](../src/web/README.md#browser-archive-performance)).
+`make test-perf` combines domain timing guards and the Electron performance project. For selected Electron specs, use `npm run test:perf -- --project=electron <specs>`.
 
 Known Electron/macOS issue (observed on macOS 26.6.2, November 2026): the idle main-process delay guard in `perf/electron/notes-archive.spec.ts` can fail on Electron 45.2.1 and 45.2.3. Native sampling traced the wait to Chromium's window-occlusion checker calling AppKit's ordered-window query. The same failure reproduces on the unchanged commit before the windowing-threshold reduction; selecting Electron 44.10.1 removed this measured main delay in controlled runs. Electron 45.2.3 produced both passing and failing runs. These observations do not establish behavior on other systems, physical keyboard latency, or a validated production downgrade.
 
@@ -1061,24 +1030,18 @@ Push or merge the version commit to main normally. `Test and build app` runs the
 listed under [GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions). After success, publication is dispatched only
 when the version is eligible for that source commit; eligibility, tag reservation, same-version
 skips and recovery after main advances follow [macOS releases, Create a release](releasing.md#create-a-release).
-The combined `Release new app version` verifies the completed main validation run, SHA and
-attempt, reserves the common immutable tag, then runs independent Web and macOS branches. The Web job waits for deployment
-and verifies hosted bytes. The macOS branch reserves an owned draft, signs its installer,
+`Release new app version` verifies the completed main validation run, SHA and
+attempt, reserves the immutable tag, then runs the macOS branch. It reserves an owned draft, signs its installer,
 checks the applications extracted from both the DMG and update ZIP on a fresh runner without signing secrets,
 and uploads the original signer artifact from a separate runner after SHA-256 verification.
 That runner publishes the complete release only after GitHub asset digests match the signer outputs.
-It does not rerun standard validation. A failed target deployment requires manual retry through the target-run link; App
-permissions remain unchanged. See [macOS releases](releasing.md) and
-[Browser publication](../deployment/github-pages/README.md) for recovery and trust details.
+It does not rerun standard validation. See [macOS releases](releasing.md) for recovery and trust details.
 
 Version precedence and the skip of obsolete versions and superseded main commits follow [macOS releases, Create a release](releasing.md#create-a-release). A new candidate creates an immutable tag at the checked SHA and a draft, then builds, signs and notarizes the DMG and verifies the packaged application. Reservation, upload and automatic publication are serialized across versions. The owner selects releases through the local version command. Full release, retry and signing details are in [macOS releases](releasing.md).
 
 Only the Product Owner runs a release; agents do not run it, and both coding tools deny its commands ([Development Reference §3](DEVELOPMENT_REFERENCE.md#3-agent-tool-configuration)). Keep the `v*` tag ruleset restricting updates and deletions. Manual tag pushes no longer trigger macOS builds. Local timing and functional suites remain governed by change risk; the CI release gate is listed under [GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions). The memory suite's detection limits are described under [What the memory suite can detect](#what-the-memory-suite-can-detect).
 
 ### Performance measurements
-
-Optional [local Safari comparisons](../src/web/README.md#local-safari-performance-comparisons)
-are separate from the automatic validation workflows and ordinary Electron suite.
 
 Local timing guards run serially through `npm run test:performance`. `config/testing/vitest.config.mts` excludes `*.performance.test.ts` from coverage.
 The Electron performance scenarios measure startup, typing, state/persistence work, and sustained renderer-memory growth at several document scales and print one JSON line per scenario. Unlike the e2e suite, the performance fixtures keep the application window visible: the typing scenarios measure paint latency for a presented window, and the same-machine baselines are recorded that way, so hidden e2e window mode is intentionally not applied to `perf/`. Every scenario also records its metrics through `perf/results.ts` into a JSON artifact (default `test-results/perf-results.json`, overridable with `PERF_RESULTS`). Set `PERF_BASELINE` to a previously recorded artifact to compare against it: the run fails when the baseline lacks a recorded scenario or metric, or when a metric regresses beyond `PERF_REGRESSION_TOLERANCE` (default `1.5`). If a custom `PERF_RESULTS` path is required, keep it under `test-results/`. Re-record the baseline when adding a scenario or metric. The comparison is meaningful on the same machine, so baselines are captured locally and never committed. For an ordinary comparison, copy the previous report to the task’s scratch directory before running the approved command. Playwright clears `test-results/` at startup and writes the new report at its default path. Two consecutive runs on one machine without a code change already exceed the default tolerance on a few single-sample and frame-quantized metrics, so a baseline comparison is a diagnostic for a targeted before-and-after check, not a pass or fail gate. For a report without a failing comparison, use `scripts/perf-report.mts` with the current and baseline result artifacts. The absolute ceilings in the specs remain the local gate. The recorded budgets, measured baselines, and scenario parameters are owned by the `perf/` suite; they are not restated here.

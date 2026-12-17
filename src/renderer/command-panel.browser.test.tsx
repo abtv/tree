@@ -31,12 +31,12 @@ async function renderEditor(rich = false) {
   return { editor, container, mode, cancel }
 }
 
-// @requirement PRODUCT.md §1.4
-it('a host menu can borrow focus without finishing a Replace session', async () => {
+// @requirement PRODUCT.md §27.4
+it('a host surface can borrow focus without finishing a Replace session', async () => {
   const { editor, container, mode } = await renderEditor()
   const button = document.createElement('button')
   button.setAttribute('data-editor-focus-borrow', '')
-  button.textContent = 'Synthetic host menu'
+  button.textContent = 'Synthetic host surface'
   button.style.cssText = 'position:fixed;right:16px;top:70px;z-index:100'
   container.append(button)
   setCaret(editor, 2)

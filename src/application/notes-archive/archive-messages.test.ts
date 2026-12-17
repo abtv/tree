@@ -7,30 +7,14 @@ import {
   exportProgressText,
   exportResultText,
   fileSizeText,
-  importConfirmationText,
   desktopImportConfirmationText,
   importFailureMessage,
   importProgressText,
-  restoreProgressText,
 } from './archive-messages'
 
 describe('notes archive wording', () => {
   it('promotes a rounded size to megabytes at the unit boundary', () => {
     expect(fileSizeText(999_950)).toBe('1 MB')
-  })
-
-  it('names the folder when exactly one restored image is missing', () => {
-    const message = importConfirmationText(
-      'Backup',
-      1000,
-      { nodeCount: 1, imageCount: 0, missingImageCount: 1 },
-      'none',
-      true,
-    )
-
-    expect(message.missing).toBe(
-      '1 image that the notes use is not in the folder. Its node will show “Image could not be loaded.”',
-    )
   })
 
   // @requirement PRODUCT.md §25.3
@@ -49,10 +33,9 @@ describe('notes archive wording', () => {
     const rule = new NotesArchiveError('The archive is encrypted.')
 
     expect(exportFailureMessage(rule)).toBe('The archive is encrypted.')
-    expect(importFailureMessage(rule, true)).toBe('The archive is encrypted.')
+    expect(importFailureMessage(rule)).toBe('The archive is encrypted.')
     expect(exportFailureMessage(new Error('EACCES'))).toBe('The notes could not be read: EACCES')
     expect(importFailureMessage('lost')).toBe('The archive could not be imported: lost')
-    expect(importFailureMessage(new Error('EIO'), true)).toBe('The notes could not be restored: EIO')
     expect(archiveNotSavedMessage(new Error('ENOSPC: no space left'))).toBe(
       'The archive could not be saved: ENOSPC: no space left',
     )
@@ -83,25 +66,9 @@ describe('notes archive wording', () => {
     )
   })
 
-  it('reports import and restore progress like export progress', () => {
+  it('reports import progress like export progress', () => {
     expect(importProgressText(0, 0)).toBe('Importing Notes…')
     expect(importProgressText(2, 3000)).toBe('Importing Notes… 2 of 3,000 images')
-    expect(restoreProgressText(0, 0)).toBe('Restoring Notes…')
-    expect(restoreProgressText(1, 1)).toBe('Restoring Notes… 1 of 1 image')
-  })
-
-  // @requirement PRODUCT.md §24.6
-  it('names the folder and what restoring replaces', () => {
-    const incoming = { nodeCount: 2, imageCount: 0, missingImageCount: 2 }
-
-    expect(importConfirmationText('Tree Backup', 1500, incoming, { nodeCount: 1, imageCount: 0 }, true)).toEqual({
-      incoming: '“Tree Backup” (1.5 KB) contains 2 nodes and 0 images.',
-      current: 'Your current notes have 1 node and 0 images. Restoring replaces them, and this cannot be undone.',
-      missing: '2 images that the notes use are not in the folder. Their nodes will show “Image could not be loaded.”',
-    })
-    expect(importConfirmationText('Tree Backup', 1, incoming, 'invalid', true).current).toBe(
-      'The notes saved in this browser are invalid and cannot be opened. Restoring replaces them.',
-    )
   })
 
   it('formats file sizes in decimal units', () => {
@@ -119,18 +86,19 @@ describe('notes archive wording', () => {
     const incoming = { nodeCount: 1234, imageCount: 1, missingImageCount: 0 }
 
     expect(
-      importConfirmationText('Tree Notes 2026-10-20.zip', 2_450_000, incoming, { nodeCount: 1, imageCount: 0 }),
+      desktopImportConfirmationText('Tree Notes 2026-10-20.zip', 2_450_000, incoming, { nodeCount: 1, imageCount: 0 }),
     ).toEqual({
       incoming: '“Tree Notes 2026-10-20.zip” (2.5 MB) contains 1,234 nodes and 1 image.',
-      current: 'Your current notes have 1 node and 0 images. Importing replaces them, and this cannot be undone.',
+      current:
+        'Your current notes have 1 node and 0 images. Importing replaces them and moves them to the Replaced Notes folder.',
       missing: undefined,
     })
-    expect(importConfirmationText('a.zip', 10, { ...incoming, missingImageCount: 1 }, 'none')).toMatchObject({
-      current: 'There are no saved notes in this browser.',
+    expect(desktopImportConfirmationText('a.zip', 10, { ...incoming, missingImageCount: 1 }, 'none')).toMatchObject({
       missing: '1 image that the notes use is not in the archive. Its node will show “Image could not be loaded.”',
     })
-    expect(importConfirmationText('a.zip', 10, { ...incoming, missingImageCount: 1500 }, 'invalid')).toMatchObject({
-      current: 'The notes saved in this browser are invalid and cannot be opened. Importing replaces them.',
+    expect(
+      desktopImportConfirmationText('a.zip', 10, { ...incoming, missingImageCount: 1500 }, 'invalid'),
+    ).toMatchObject({
       missing:
         '1,500 images that the notes use are not in the archive. Their nodes will show “Image could not be loaded.”',
     })

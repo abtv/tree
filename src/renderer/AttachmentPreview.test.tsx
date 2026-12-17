@@ -7,7 +7,6 @@ import { attachmentImageCache } from '../infrastructure/renderer/electron-servic
 import { searchThumbnailCache } from '../infrastructure/renderer/search-thumbnail-cache'
 import './test/setup'
 import { AttachmentImage, AttachmentThumbnail, ImagePreview } from './AttachmentPreview'
-import { OTHER_SHORTCUTS } from './shortcut-profile'
 
 afterEach(cleanup)
 
@@ -429,16 +428,9 @@ describe('AttachmentThumbnail', () => {
 })
 
 describe('ImagePreview', () => {
-  async function transformFixture(vimEnabled = false, otherPlatform = false) {
+  async function transformFixture(vimEnabled = false) {
     const onClose = vi.fn()
-    const rendered = render(
-      <ImagePreview
-        attachmentId="image"
-        onClose={onClose}
-        vimEnabled={vimEnabled}
-        {...(otherPlatform ? { shortcuts: OTHER_SHORTCUTS } : {})}
-      />,
-    )
+    const rendered = render(<ImagePreview attachmentId="image" onClose={onClose} vimEnabled={vimEnabled} />)
     const image = await screen.findByAltText('Attached image preview')
     Object.defineProperties(image, {
       naturalWidth: { value: 2000 },
@@ -449,9 +441,9 @@ describe('ImagePreview', () => {
     return { image, overlay, onClose, ...rendered }
   }
 
-  it.each([false, true])('zooms with the platform primary modifier and pans with arrows (other=%s)', async (other) => {
-    const { image, onClose } = await transformFixture(false, other)
-    const primary = other ? { ctrlKey: true } : { metaKey: true }
+  it('zooms with Cmd and pans with arrows', async () => {
+    const { image, onClose } = await transformFixture(false)
+    const primary = { metaKey: true }
 
     fireEvent.keyDown(document, { key: '=', ...primary })
 
@@ -511,17 +503,8 @@ describe('ImagePreview', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('supports cumulative Safari gesture scales and removes listeners on close', async () => {
-    const { image, overlay, unmount } = await transformFixture()
-
-    fireEvent(overlay, new Event('gesturestart', { cancelable: true }))
-    for (const scale of [1.5, 2]) {
-      const event = new Event('gesturechange', { cancelable: true })
-      Object.assign(event, { scale, clientX: window.innerWidth / 2, clientY: window.innerHeight / 2 })
-      fireEvent(overlay, event)
-    }
-
-    expect(image.style.transform).toBe('translate(0px, 0px) scale(2)')
+  it('removes listeners on close', async () => {
+    const { unmount } = await transformFixture()
 
     unmount()
     const event = new KeyboardEvent('keydown', { key: '+', metaKey: true, cancelable: true })

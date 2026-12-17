@@ -1,7 +1,5 @@
-import { api } from './web-release/github.mts'
-import type { Request } from './web-release/types.mts'
+import { api, type Request } from './github-api.mts'
 import { compareVersions, parseVersion } from './release-version.mts'
-import { isNewWebVersion } from './web-release/version.mts'
 
 const root = '/repos/abtv/tree'
 type Tag = { name: string; commit: { sha: string } }
@@ -53,10 +51,6 @@ export async function reserveReleaseSource(version: string, sha: string, request
   const state = await releaseSourceState(version, sha, request, token)
   if (state === 'unavailable') throw new Error('Release version belongs to another source or is obsolete')
   if (state === 'new') {
-    // Legacy web releases may predate the shared tag reservation.
-    if (!(await isNewWebVersion(version, { request, token, sourceSha: sha }))) {
-      throw new Error('Unreserved version is not newer than the web release')
-    }
     // Never update a ref. A competing reservation fails closed; retry reconciles it.
     await request(`${root}/git/refs`, {
       token,

@@ -24,8 +24,6 @@ When a valid HTTP or HTTPS URL is pasted, the URL is stored as a clickable hyper
 
 Only `http` and `https` URLs are hyperlinks. Invalid URLs and other schemes are pasted as ordinary text.
 
-In the browser version, both primary-modifier click and Vim Normal `Enter` open hyperlinks in a new browsing context without an opener reference or an HTTP referrer. The destination must not be able to navigate the Tree page through `window.opener`.
-
 ---
 
 ## 13. Plain Text Paste
@@ -52,7 +50,7 @@ Result:
 abcXYZdef
 ```
 
-* Pasted valid HTTP(S) URLs receive hyperlink behavior at the inserted range immediately, including browser native paste without HTML hyperlink metadata in standard editing and Vim Insert. No subsequent edit is required.
+* Pasted valid HTTP(S) URLs receive hyperlink behavior at the inserted range immediately, including native paste without HTML hyperlink metadata in standard editing and Vim Insert. No subsequent edit is required.
 * Plain-text paste recognizes complete whitespace-delimited HTTP(S) URLs within surrounding text, including later lines of a multiline node and text inserted from a Vim register. Surrounding text and whitespace remain unchanged. Explicit hyperlink ranges from rich clipboard content are authoritative.
 * A URL typed by hand becomes a hyperlink in any node while it is being typed: as soon as the whitespace-delimited word under the edit is a valid HTTP(S) URL, that word is underlined, colored as a link, and clickable, and the caret and focus stay where they were so typing continues without interruption. Typing more characters at its end extends the link.
 * A word that is not (or no longer) a valid URL is ordinary text, so a prefix such as `http:/` is plain until the typed word becomes a valid URL.

@@ -470,12 +470,12 @@ describe('scratch dependencies', () => {
   it('checks Markdown outside the central live-document list', () => {
     const root = createTemporaryRoot()
 
-    writeFile(root, 'src/web/README.md', 'Read `.scratch/task/evidence.md`.')
+    writeFile(root, 'src/renderer/README.md', 'Read `.scratch/task/evidence.md`.')
     writeFile(root, 'docs/notes/new.md', 'Read `.scratch/task/results.json`.')
 
     expect(runChecks({ rootDirectory: root }).issues).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('src/web/README.md:1:'),
+        expect.stringContaining('src/renderer/README.md:1:'),
         expect.stringContaining('docs/notes/new.md:1:'),
       ]),
     )
@@ -588,15 +588,15 @@ describe('extractTestTitles', () => {
 describe('parseConformanceCitations', () => {
   it('attributes names to the nearest preceding path in the same cell', () => {
     const content =
-      '| row | `e2e/a.spec.ts`: “one”, “two”; `src/b.test.ts`: “three”; `e2e/web/c.spec.mts`: “four” | “not a citation” |'
+      '| row | `e2e/a.spec.ts`: “one”, “two”; `src/b.test.ts`: “three”; `e2e/smoke/c.spec.mts`: “four” | “not a citation” |'
 
     expect(parseConformanceCitations(content)).toEqual({
-      citedPaths: ['e2e/a.spec.ts', 'src/b.test.ts', 'e2e/web/c.spec.mts'],
+      citedPaths: ['e2e/a.spec.ts', 'src/b.test.ts', 'e2e/smoke/c.spec.mts'],
       citations: [
         { path: 'e2e/a.spec.ts', name: 'one' },
         { path: 'e2e/a.spec.ts', name: 'two' },
         { path: 'src/b.test.ts', name: 'three' },
-        { path: 'e2e/web/c.spec.mts', name: 'four' },
+        { path: 'e2e/smoke/c.spec.mts', name: 'four' },
       ],
     })
   })
@@ -774,7 +774,7 @@ describe('agent instruction routing', () => {
       'docs/AGENT_ROLES.md',
       'docs/releasing.md',
       'docs/SECURITY_AUDIT.md',
-      'deployment/github-pages/README.md',
+      'assets/icons/README.md',
       '.agents/skills/example/SKILL.md',
       '.agents/skills/example/references/notes.md',
     ]) {
@@ -785,7 +785,7 @@ describe('agent instruction routing', () => {
       [
         '.agents/skills/example/SKILL.md: link target not found: MISSING.md',
         '.agents/skills/example/references/notes.md: link target not found: MISSING.md',
-        'deployment/github-pages/README.md: link target not found: MISSING.md',
+        'assets/icons/README.md: link target not found: MISSING.md',
         'docs/AGENT_ROLES.md: link target not found: MISSING.md',
         'docs/SECURITY_AUDIT.md: link target not found: MISSING.md',
         'docs/releasing.md: link target not found: MISSING.md',
@@ -1453,18 +1453,18 @@ describe('architecture files under docs/architecture', () => {
   })
 
   it('accepts a source file named by its file name, by a path ending, or by its repository path', () => {
-    const sourcePaths = ['src/renderer/NodeList.tsx', 'src/shared/png-validation.ts', 'scripts/web/build.mts']
+    const sourcePaths = ['src/renderer/NodeList.tsx', 'src/shared/png-validation.ts', 'scripts/linux/container.mts']
     const content = [
       '## 8. UI Layer',
       '`NodeList.tsx` renders rows. `shared/png-validation.ts` owns the checks.',
-      '`scripts/web/build.mts` builds the package and `src/renderer/NodeList.tsx` is named in full.',
+      '`scripts/linux/container.mts` runs the container and `src/renderer/NodeList.tsx` is named in full.',
     ].join('\n')
 
     expect(findMissingSourceFiles({ content, displayPath: 'docs/architecture/a.md', sourcePaths })).toEqual([])
   })
 
   it('reports a source file name that no source file matches, once, with its line', () => {
-    const sourcePaths = ['src/renderer/NodeList.tsx', 'src/web/other/styles.css']
+    const sourcePaths = ['src/renderer/NodeList.tsx', 'src/electron/other/styles.css']
     const content = [
       '## 8. UI Layer',
       '`NodeList.tsx` and `node-list.ts` render rows.',
@@ -1481,7 +1481,7 @@ describe('architecture files under docs/architecture', () => {
     const content = [
       '## 13. Persistence',
       '`data/command-history.json`, `document.json.bak`, `sw.js`, `EditorStore.enter`, `tree:get-vim-enabled`,',
-      '`src/web/public/` and `*.property.test.ts` are not source file names.',
+      '`src/renderer/test/` and `*.property.test.ts` are not source file names.',
       '<!-- `hidden.ts` -->',
       '```text',
       '`fenced.ts`',

@@ -27,8 +27,7 @@ Each section number is listed once, with the file that holds its heading.
 | 20.2.26, 20.14, 20.14.2, 20.14.3, 20.14.5, 20.14.7 | [search.md](product/search.md) |
 | 20.12 | [completion.md](product/completion.md) |
 | 22, 22.1, 22.2 | [non-functional.md](product/non-functional.md) |
-| 1.4, 1.5, 24, 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7 | [browser.md](product/browser.md) |
-| 25, 25.1, 25.2, 25.3, 25.4 | [desktop-data.md](product/desktop-data.md) |
+| 24, 24.2, 24.3, 24.4, 25, 25.1, 25.2, 25.3, 25.4 | [desktop-data.md](product/desktop-data.md) |
 | 27, 27.4, 27.6 | [Workspace, sidebar and Archive](product/workspace.md) |
 | 28, 28.1, 28.2, 28.3, 28.4, 28.5 | [claude-answers.md](product/claude-answers.md) |
 
@@ -50,6 +49,8 @@ A number whose content leaves the specification is listed here with the document
 | 20.2.32 | Removed. Vim Leader sequences (`Space` followed by keys), the read-only Leader reference (`<Leader>hh`) and the desktop `Cmd+T` Search shortcut left the product (2026-12-11); see [ADR 0043](decisions/0043-remove-vim-leader-and-help.md). The same actions remain in the command panel, the menus and their shortcuts, and `Space` acts as `l` (§20.2.33). |
 | 20.2.31 | Removed. Local search left the product (2026-12-15) with its Find panel, Vim `/query` line, match highlighting and counts, `n`/`N`, `Cmd+G`/`Cmd+Shift+G`, the Find commands and the folds a search opened. Search (§20.14) is the only search: `Cmd+F` and Vim Normal `/` open it. §20.2.26 keeps the local Vim register. |
 | 27.1, 27.2, 27.3, 27.5 | Removed. Workspace tabs left the product (2026-12-16) with opening, closing, choosing and dragging tabs, per-tab places, the fixed `Top level` row, starred and marked tab groups, Close Tab, Show Next Tab and Show Previous Tab; see [ADR 0046](decisions/0046-replace-workspace-tabs-with-panes.md). §27 states how those keys now behave and §16.1 how notes saved with tabs open. |
-| 1.4.1 | [macOS releases](releasing.md): release identity, tag reservation, and retries. [Development Reference, GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions): validation gates before publication. [Security Policy](SECURITY.md#browser-publication): signed manifest and publisher trust. [Automatic browser publication](../deployment/github-pages/README.md): asset retention, limits, and the cancellation rule. |
+| 1.4.1 | Removed with §1.4. Automatic browser publication left with the browser version (2026-12-17); see [ADR 0047](decisions/0047-remove-the-browser-version.md). [macOS releases](releasing.md) owns release identity, tag reservation and retries. |
 | 20.9, 20.9.1–20.9.3, 20.10, 20.11 | Removed. Dates and natural language are ordinary note text. §20.12 owns emoji suggestions and popup behavior. |
 | 20.16, 20.16.1, 20.16.5 | Removed. Tree no longer marks or suggests keywords. §16 covers older documents. |
+| 1.4, 24.1, 24.5, 24.6, 24.7 | Removed. The browser version left the product (2026-12-17) with its static hosting, browser menu, device editing policy, browser storage, installation and storage protection, folder backup, Restore from Folder, offline access and app updates; see [ADR 0047](decisions/0047-remove-the-browser-version.md). §24 keeps the notes archive, and the desktop application still imports archives that the browser version exported. |
+| 1.5 | Removed with the browser version (2026-12-17): no host selected the Ctrl keyboard modifiers outside Apple platforms. Cmd is the primary modifier everywhere (§1.3); see [ADR 0047](decisions/0047-remove-the-browser-version.md). |

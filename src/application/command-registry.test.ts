@@ -25,8 +25,8 @@ describe('command registry', () => {
 
   it('cannot restore unsupported image recognition from command history', () => {
     const history = ['reindex-all-images']
-    const unsupported = availableCommands({ alwaysOnTop: false, vim: true, imageToText: false })
-    const supported = availableCommands({ alwaysOnTop: true, vim: true, imageToText: true })
+    const unsupported = availableCommands({ imageToText: false })
+    const supported = availableCommands({ imageToText: true })
 
     expect(matchCommands('image', history, unsupported)).toEqual([])
     expect(matchCommands('image', history, supported).map((command) => command.name)).toEqual(['reindex-all-images'])
@@ -97,35 +97,34 @@ describe('command registry', () => {
   })
 
   // @requirement PRODUCT.md §20.2.28
-  it.each([
-    [true, true, 13],
-    [false, true, 12],
-    [false, false, 11],
-    [true, false, 12],
-  ])('filters capabilities before matching and history ordering (%s, %s)', (alwaysOnTop, vim, count) => {
-    const commands = availableCommands({ alwaysOnTop, vim })
+  it('filters capabilities before matching and history ordering', () => {
+    const commands = availableCommands({})
 
-    expect(commands).toHaveLength(count)
+    expect(commands).toHaveLength(17)
 
     const history = ['toggle-always-on-top', 'toggle-vim-editing', 'set-appearance-dark']
     const matches = (query: string) => matchCommands(query, history, commands).map((command) => command.name)
 
-    expect(matches('toggle-always-on-top')).toEqual(alwaysOnTop ? ['toggle-always-on-top'] : [])
-    expect(matches('top')).toEqual(alwaysOnTop ? ['toggle-always-on-top'] : [])
-    expect(matches('vim')).toEqual(vim ? ['toggle-vim-editing'] : [])
+    expect(matches('toggle-always-on-top')).toEqual(['toggle-always-on-top'])
+    expect(matches('top')).toEqual(['toggle-always-on-top'])
+    expect(matches('vim')).toEqual(['toggle-vim-editing'])
     expect(matches('')).toEqual([
-      ...(alwaysOnTop ? ['toggle-always-on-top'] : []),
-      ...(vim ? ['toggle-vim-editing'] : []),
+      'toggle-always-on-top',
+      'toggle-vim-editing',
       'set-appearance-dark',
       'about-tree',
+      'focus-next-pane',
+      'focus-previous-pane',
       'quit',
       'search-all-nodes',
       'set-appearance-auto',
       'set-appearance-gray',
       'set-appearance-light',
       'set-appearance-white',
+      'show-archive',
       'toggle-line-numbers',
       'toggle-mark-node',
+      'toggle-sidebar',
       'toggle-star-node',
     ])
     expect(history).toEqual(['toggle-always-on-top', 'toggle-vim-editing', 'set-appearance-dark'])
@@ -147,10 +146,9 @@ describe('command registry', () => {
 
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
-  it('lists the desktop workspace commands only on the desktop and delegates them to their services', async () => {
+  it('marks the workspace commands and delegates them to their services', async () => {
     const workspaceNames = ['show-archive', 'toggle-sidebar', 'focus-previous-pane', 'focus-next-pane']
-    const desktop = availableCommands({ alwaysOnTop: true, vim: true, desktopWorkspace: true })
-    const browser = availableCommands({ alwaysOnTop: false, vim: true })
+    const desktop = availableCommands({})
     const workspaceMenu = vi.fn(async () => undefined)
     const showArchive = vi.fn(async () => undefined)
 
@@ -166,11 +164,13 @@ describe('command registry', () => {
       'focus-next-pane',
       'focus-previous-pane',
     ])
-    expect(matchCommands('archive', workspaceNames, browser)).toEqual([])
-    expect(matchCommands('sidebar', workspaceNames, browser)).toEqual([])
-    expect(matchCommands('pane', workspaceNames, browser)).toEqual([])
+    expect(desktop.filter((command) => command.workspace === true).map((command) => command.name)).toEqual([
+      'focus-next-pane',
+      'focus-previous-pane',
+      'show-archive',
+      'toggle-sidebar',
+    ])
     expect(desktop.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search')
-    expect(browser.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search all nodes')
   })
 
   // The tab commands are gone, so a saved history drops them as it drops any unknown name.

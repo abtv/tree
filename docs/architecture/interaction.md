@@ -29,7 +29,7 @@ A top-level React error boundary wraps the application in `src/renderer/ErrorBou
 
 ### 8.7 Shortcut Profile
 
-`shortcut-profile.ts` is the renderer's single answer to "is this key event a primary-modifier shortcut". Two constant profiles, `apple` (Cmd) and `other` (Ctrl), also supply the bare-modifier key name, the left-modifier key code, the macOS-only context-menu click test, the word-motion modifier and shortcut labels. It has no React, DOM or Electron imports. `App` takes an optional `shortcutPlatform` prop (default `apple`, like `vimAvailable`), resolves the constant profile and passes it down as a dependency. Every module that tests for the primary modifier or shows a shortcut label receives it; a check that ignores a key with any modifier needs no profile:
+`shortcut-profile.ts` is the renderer's single answer to "is this key event a primary-modifier shortcut". Its constant `APPLE_SHORTCUTS` profile (Cmd) also supplies the bare-modifier key name, the left-modifier key code, the Ctrl+click context-menu test, the word-motion modifier and shortcut labels. It has no React, DOM or Electron imports. `App` passes the profile down as a dependency. Every module that tests for the primary modifier or shows a shortcut label receives it; a check that ignores a key with any modifier needs no profile:
 
 * the input bindings with the Vim keyboard handler, the standard shortcut handlers, the pointer handlers and the left Command key hook;
 * the row text keys;
@@ -39,7 +39,7 @@ A top-level React error boundary wraps the application in `src/renderer/ErrorBou
 * the workspace sidebar hook and workspace keys;
 * the outline of Archive, its navigation and its whole-branch cut command.
 
-A module whose profile parameter is optional defaults to `apple`. The Electron entry point passes nothing. No module-level mutable state exists, and no key event allocates.
+A module whose profile parameter is optional defaults to `APPLE_SHORTCUTS`. Tests can inject a profile double. No module-level mutable state exists, and no key event allocates.
 
 Performance assessment (PRODUCT.md §22.1): each primary-modifier test is one constant-time predicate call on a constant profile. The profile causes no state, writes, syncs or retained memory.
 
@@ -73,9 +73,9 @@ History itself is never walked. Documents that share a node index hold the same 
 
 ### 8.12 Key Precedence
 
-No single dispatcher owns the keyboard; under §20 one would add more machinery than the guards below. Modules register `keydown` listeners on `window`, `document` or `globalThis`, either directly or through an array of event names. A key event reaches them in this order: window capture, document capture, the React root's capture handler in `App.tsx` (which consumes no key), the focused element, React bubble handlers, document bubble, then window bubble. Within one target and phase, listeners run in registration order, which changes when an effect registers again, so no rule depends on that order, with one exception: the renderer input lock registers its window-capture listener when the entry point creates the lock (`src/renderer/main.tsx`, or `installAppUpdates` in `src/web/app-updates.ts`), before the App renders, so it runs before every App listener. Each owner yields through explicit guards:
+No single dispatcher owns the keyboard; under §20 one would add more machinery than the guards below. Modules register `keydown` listeners on `window`, `document` or `globalThis`, either directly or through an array of event names. A key event reaches them in this order: window capture, document capture, the React root's capture handler in `App.tsx` (which consumes no key), the focused element, React bubble handlers, document bubble, then window bubble. Within one target and phase, listeners run in registration order, which changes when an effect registers again, so no rule depends on that order, with one exception: the renderer input lock registers its window-capture listener when the entry point creates the lock (`src/renderer/main.tsx`), before the App renders, so it runs before every App listener. Each owner yields through explicit guards:
 
-* `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` reports an open native `<dialog>` (About, Claude Tool Access, the import, backup and quit-without-saving confirmations) or an `aria-modal` dialog (Global Search, the image preview). Global Search, Ctrl+L, the sidebar toggle and the browser view commands do nothing while it is true. The sidebar shortcut listener still claims `Ctrl+Cmd+S` (`preventDefault`) before `toggleSidebar` in `App.tsx` refuses the action.
+* `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` reports an open native `<dialog>` (About, Claude Tool Access, the import and quit-without-saving confirmations) or an `aria-modal` dialog (Global Search, the image preview). Global Search, Ctrl+L and the sidebar toggle do nothing while it is true. The sidebar shortcut listener still claims `Ctrl+Cmd+S` (`preventDefault`) before `toggleSidebar` in `App.tsx` refuses the action.
 * The command panel and Archive are not blocking surfaces. Global Search receives the open command panel through its `blocked` prop; `toggleSidebar` in `App.tsx` refuses while the command panel, the image preview or the quit prompt is open. The workspace keys and Ctrl+L also ignore a key whose target is inside `[role="dialog"]`.
 * An owner that acts calls `preventDefault` and stops propagation (`stopImmediatePropagation`, `stopPropagation`, or React `stopPropagation` in the React root handler). Some owners only call `preventDefault`; later listeners that must yield check `event.defaultPrevented` (`AttachmentPreview.tsx`, `use-image-preview-transform.ts`, `use-popup-navigation.ts`).
 
@@ -92,13 +92,12 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 | `QuitWithoutSavingPrompt.tsx` | document capture, while shown | Escape, Tab wrap |
 | `AttachmentPreview.tsx`, `use-image-preview-transform.ts` | document capture and window bubble, while open | Escape, Tab trap, zoom and pan |
 | `use-popup-navigation.ts` | document capture, Vim only | `h`/`j`/`k`/`l` and Escape on popup buttons |
-| `src/web/menu-focus.ts` | document capture, browser only | Escape in the open menu |
 
 The focused marks pane list reads its own keys in a React handler on the list (`marks-pane-keys.ts`), after the document-capture owners above: Search and the command panel open first when their keys apply, and the pane opens them itself for `/` and `:` that they leave, such as Vim `:` while the tree keeps Insert mode.
 
-`use-node-input-bindings.ts` (two listeners), `active-line-highlight.ts`, `viewport-reveal.ts`, `use-left-command-key.ts`, `use-scroll-restoration.ts` and the save status in `src/web/services.ts` observe keys and never consume them.
+`use-node-input-bindings.ts` (two listeners), `active-line-highlight.ts`, `viewport-reveal.ts`, `use-left-command-key.ts` and `use-scroll-restoration.ts` observe keys and never consume them.
 
-`key-precedence.browser.test.tsx` declares every registration with its role and fails when a module adds or removes one, in either form. It runs Escape, `Cmd+F` and `/` in Vim editing against the notes, the command panel, Search, the image preview, the quit prompt and About with real key events. The other owned keys (Ctrl+L, `Cmd+W`, the pane focus keys, a drag's Escape, popup navigation, preview zoom and pan, the browser menu, the input lock) are tested in their own module tests and specs.
+`key-precedence.browser.test.tsx` declares every registration with its role and fails when a module adds or removes one, in either form. It runs Escape, `Cmd+F` and `/` in Vim editing against the notes, the command panel, Search, the image preview, the quit prompt and About with real key events. The other owned keys (Ctrl+L, `Cmd+W`, the pane focus keys, a drag's Escape, popup navigation, preview zoom and pan, the input lock) are tested in their own module tests and specs.
 
 Keys are not the only way the browser edits a node editor, because rich fields and textareas stay natively editable in every Vim mode (§8.4.1). `blockNativeEdits` in `src/renderer/native-edit-guard.ts` is a document-capture `beforeinput` listener that `use-node-input-bindings.ts` registers. Outside Insert and Replace it rejects every edit the browser is about to make in a `.node-input`, and in every mode it rejects native formatting, whose markup a node never stores. Two edits stay: those of a text composition, which the browser does not let a page cancel, and a native cut, which has already written the clipboard and which the cut handler records as an edit (PRODUCT.md §20.2.27). One listener covers every source: keys the Vim handler leaves to the browser, such as Option combinations and `Cmd+B`, menu actions and system text services. Consuming those keys at `keydown` is rejected: it would also take browser shortcuts and native caret motion, and it would miss edits that start without a key. `native-edit-guard.browser.test.tsx` presses the keys in Chromium against rich fields and textareas.
 

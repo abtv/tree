@@ -3,7 +3,7 @@
 Status: Accepted
 Date: 2026-10-20
 
-[ADR 0024](0024-desktop-notes-archive.md) later moved the writer and inflater into shared infrastructure and extended the `fflate` dependency to the desktop application.
+[ADR 0024](0024-desktop-notes-archive.md) later moved the writer and inflater into shared infrastructure and extended the `fflate` dependency to the desktop application. [ADR 0047](0047-remove-the-browser-version.md) removed the browser version with its IndexedDB archive worker; the archive format remains.
 
 ## Context
 

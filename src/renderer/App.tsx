@@ -5,7 +5,6 @@ import { displayedNodes, locateNode, nodePath, requireNode, type TreeNode } from
 import { COLLAPSED_EXPANSION_STATE, isNodeExpanded } from '../application/expansion-state'
 import { OPERATION_ERROR_PREFIX, SAVE_ERROR_PREFIX, SAVE_LOCKED_MESSAGE } from '../domain/product-messages'
 import { AttachmentImage, ImagePreview } from './AttachmentPreview'
-import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import { attachmentImageCache } from '../infrastructure/renderer/electron-services'
 import type { VimFoldCommand } from './vim-keyboard-types'
 import { AlwaysOnTopToggle } from './AlwaysOnTopToggle'
@@ -34,9 +33,8 @@ import { SCROLL_VIEWPORT_CLASS } from './scroll-viewport'
 import { useScrollRestoration } from './use-scroll-restoration'
 import { useLeftCommandKey } from './use-left-command-key'
 import type { VimMode } from './vim-editing'
-import type { EditorServices } from '../application/editor-store-types'
 import { blockingSurfaceOpen } from './blocking-surface'
-import { shortcutProfile, type ShortcutPlatform } from './shortcut-profile'
+import { APPLE_SHORTCUTS } from './shortcut-profile'
 import type { DesktopDataOperations } from '../application/notes-archive/desktop-data-operations'
 import { DesktopDataActivity } from './DataActivityPanel'
 import { usePopupNavigation } from './use-popup-navigation'
@@ -58,73 +56,51 @@ interface AppProps {
   startupPreferences?: EditingPreferences
   onContentReady?: () => void
   onQuitDialogChange?: () => void
-  platformStatus?: React.ReactNode
-  dismissTransientStatus?: () => void
   showAbout?: () => void
-  /** Connects the host's own Search control, such as the browser menu button; returns the disconnect function. */
-  registerSearchCommand?: (open: () => void) => () => void
   menuCommands?: import('../application/menu-commands').MenuCommandSource
   store: EditorStore
   /** The saved Vim editing preference, read before the first render so no frame shows the wrong mode. */
   initialVimEnabled?: boolean
   initialLineNumbers?: boolean
-  /** Platforms that do not offer Vim also omit its command-panel entry. */
-  vimAvailable?: boolean
-  /** Whether the host can float its window above other applications. */
-  alwaysOnTopAvailable?: boolean
-  /** The desktop workspace: Archive and the sidebar (`docs/PRODUCT.md` §27); the browser has neither. */
-  desktopWorkspace?: boolean
   /** Connects the native workspace menu commands; returns the disconnect function. */
   registerWorkspaceCommands?: (run: (command: WorkspaceMenuCommand) => void) => () => void
   /** Reports which native workspace menu commands apply. */
   onWorkspaceMenuStateChange?: (state: WorkspaceMenuState) => void
-  capturePasteClipboard?: (data: DataTransfer) => EditorServices['readClipboard']
-  /** The platform whose primary-modifier convention shortcuts follow (`docs/ARCHITECTURE.md` §8). */
-  shortcutPlatform?: ShortcutPlatform
-  /** Decoded attachment images; the browser adapter supplies a smaller memory budget. */
-  attachmentImages?: AttachmentImageCache
   dataOperations?: DesktopDataOperations
   updateFeedback?: import('./update-feedback').UpdateFeedback
 }
 
+const shortcuts = APPLE_SHORTCUTS
+const attachmentImages = attachmentImageCache
+
 export function App({
-  platformStatus,
-  dismissTransientStatus,
   showAbout,
-  registerSearchCommand,
   store,
   initialVimEnabled = false,
   startupPreferences,
   onContentReady,
   initialLineNumbers = false,
-  vimAvailable = true,
-  alwaysOnTopAvailable = true,
-  desktopWorkspace = true,
   registerWorkspaceCommands,
   onWorkspaceMenuStateChange,
-  capturePasteClipboard,
-  shortcutPlatform = 'apple',
-  attachmentImages = attachmentImageCache,
   dataOperations,
   updateFeedback,
   menuCommands,
   onQuitDialogChange,
 }: AppProps): React.JSX.Element {
-  const shortcuts = shortcutProfile(shortcutPlatform)
   const { lineNumbers, applyLineNumbers } = useLineNumbers(initialLineNumbers, store)
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
   const sidebarView = useSyncExternalStore(store.subscribeTabColumn, store.getSidebarView)
   const markedItems = useStableMarkedNodeItems(state.status === 'ready' ? state.document : undefined)
-  // The sidebar holds the marks pane on desktop; it hides itself while nothing is marked (`docs/PRODUCT.md` §27.4).
-  const showsSidebar = desktopWorkspace && marksPaneShown({ ...sidebarView, markedCount: markedItems.length })
+  // The sidebar holds the marks pane; it hides itself while nothing is marked (`docs/PRODUCT.md` §27.4).
+  const showsSidebar = marksPaneShown({ ...sidebarView, markedCount: markedItems.length })
   // Focus can move into a shown pane that lists items; the empty pane has nothing to choose.
   const paneFocusable = showsSidebar && markedItems.length > 0
   const [previewAttachmentId, setPreviewAttachmentId] = useState<string>()
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const archiveShown = useSyncExternalStore(store.subscribeWorkspaceView, store.isArchiveOpen)
   const archiveVisited = useSyncExternalStore(store.subscribeWorkspaceView, store.wasArchiveOpened)
-  const trashOpen = desktopWorkspace && archiveShown
-  const hasTrash = desktopWorkspace && archiveVisited
+  const trashOpen = archiveShown
+  const hasTrash = archiveVisited
   const deletedRoots = state.status === 'ready' ? state.document.trash : undefined
   const historyFocus = state.status === 'ready' && state.focus.revealLine === 'history'
   const trashStore = useMemo(() => (hasTrash ? createOutlineStore() : undefined), [hasTrash])
@@ -200,7 +176,7 @@ export function App({
     (command: VimFoldCommand, nodeId: string): void => store.applyFold(command, nodeId),
     [store],
   )
-  const standardEnabled = desktopWorkspace && !vimEnabled
+  const standardEnabled = !vimEnabled
   const {
     bindings: nodeInputBindings,
     shiftFocusedNode,
@@ -218,7 +194,6 @@ export function App({
     store,
     focus,
     onPreviewAttachment: setPreviewAttachmentId,
-    capturePasteClipboard,
     persistenceLocked,
     vimEnabled,
     vimMode,
@@ -298,7 +273,7 @@ export function App({
   }, [])
   const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
   const showArchive = (): void => {
-    if (!desktopWorkspace || state.status !== 'ready' || trashOpen) return
+    if (state.status !== 'ready' || trashOpen) return
     const cursor = prepareForPlaceChange() ?? state.focus.cursor
     store.openArchive(cursor)
   }
@@ -313,16 +288,13 @@ export function App({
   const workspaceReady = state.status === 'ready' && !updateBlocked
   const workspaceCommand = useRef<(command: WorkspaceMenuCommand) => void>(() => undefined)
   const panelWorkspace = useMemo(
-    () =>
-      desktopWorkspace
-        ? {
-            ready: workspaceReady,
-            sidebarHidden: !showsSidebar,
-            paneFocusable,
-            run: (command: WorkspaceMenuCommand) => workspaceCommand.current(command),
-          }
-        : undefined,
-    [desktopWorkspace, workspaceReady, showsSidebar, paneFocusable],
+    () => ({
+      ready: workspaceReady,
+      sidebarHidden: !showsSidebar,
+      paneFocusable,
+      run: (command: WorkspaceMenuCommand) => workspaceCommand.current(command),
+    }),
+    [workspaceReady, showsSidebar, paneFocusable],
   )
   const { textTarget, setArchiveRange } = useStandardTextTarget(standardEnabled, trashOpen)
   const standardCommand = useRef<((command: OutlineCommand) => void) | null>(null)
@@ -342,8 +314,6 @@ export function App({
     },
     menuCommands: menuCommands ?? dataOperations?.menuCommands,
     workspace: panelWorkspace,
-    vimAvailable,
-    alwaysOnTopAvailable,
     shortcuts,
     store,
     vimEnabled,
@@ -357,7 +327,6 @@ export function App({
     beforeOpen: () => {
       updateFeedback?.dismissError()
       dataOperations?.dismissTransientStatus()
-      dismissTransientStatus?.()
       if (trashOpen) {
         outlineControls.current?.prepareOverlay()
         return
@@ -376,7 +345,7 @@ export function App({
   const workspaceChangeable = (fromPanel = false): boolean =>
     (fromPanel ? workspaceReady : canChangeWorkspace) && !blockingSurfaceOpen()
   const toggleSidebar = (fromPanel = false): void => {
-    if (desktopWorkspace && workspaceChangeable(fromPanel)) store.toggleSidebar()
+    if (workspaceChangeable(fromPanel)) store.toggleSidebar()
   }
   // Choosing a marks pane item opens the node as the current parent and focuses the tree (`docs/PRODUCT.md` §27.4).
   // The pane gets stable callbacks, so it renders only when its items or highlight change.
@@ -441,9 +410,7 @@ export function App({
   const resizeSidebar = useCallback((width: number) => store.setTabColumnWidth(width), [store])
   useWorkspaceSidebar({
     shortcuts,
-    available: desktopWorkspace,
     canChange: canChangeWorkspace && !globalSearchOpen,
-    hasSidebar: desktopWorkspace,
     sidebarHidden: !showsSidebar,
     paneFocusable,
     toggle: () => toggleSidebar(),
@@ -461,7 +428,6 @@ export function App({
   const blankPress = useMemo(() => createBlankPressFocus(), [])
   const refreshActiveLine = useActiveLineHighlight(activeLineRoot)
   useEffect(() => window.treeApi.onSearchMenuCommand?.(() => openGlobalSearch.current?.()), [])
-  useEffect(() => registerSearchCommand?.(() => openGlobalSearch.current?.()), [registerSearchCommand])
   useLayoutEffect(() => {
     const apply = (): void => {
       const nextValue = preferences.vim.getSnapshot()
@@ -589,7 +555,7 @@ export function App({
         )}
       </>
     ),
-    [attachmentImages, nodeInputBindings, recordImageSize],
+    [nodeInputBindings, recordImageSize],
   )
   const commandList = commandPanel.open ? (
     <CommandPanel
@@ -602,10 +568,9 @@ export function App({
   ) : null
   const commandInput = (
     <label className="command-input-line">
-      {vimEnabled && !desktopWorkspace ? <span aria-hidden="true">:</span> : null}
       <input
         ref={bindCommandInput}
-        placeholder={desktopWorkspace ? 'Find an action…' : vimEnabled ? undefined : 'Run Command'}
+        placeholder="Find an action…"
         value={commandPanel.input}
         onChange={(event) => commandPanel.changeInput(event.target.value)}
         aria-label="Command"
@@ -624,8 +589,7 @@ export function App({
     </label>
   )
 
-  const desktopPalette = desktopWorkspace && commandPanel.open
-  const commandOverlay = desktopPalette ? (
+  const commandOverlay = commandPanel.open ? (
     <div
       className="action-palette"
       role="dialog"
@@ -647,9 +611,7 @@ export function App({
         <span>Esc Close</span>
       </footer>
     </div>
-  ) : (
-    commandList
-  )
+  ) : null
 
   if (state.status === 'loading')
     return (
@@ -697,17 +659,10 @@ export function App({
           <div className="status-notifications">
             {operationError}
             {dataOperations === undefined ? null : <DesktopDataActivity operations={dataOperations} />}
-            {platformStatus}
           </div>
           <div className="status-controls">
-            {commandPanel.open && !desktopPalette ? commandInput : commandPanel.message}
-            {commandPanel.open && !desktopPalette ? (
-              <span className="command-count">
-                {commandPanel.matches.length} of {commandPanel.total}
-              </span>
-            ) : (
-              updateStatus
-            )}
+            {commandPanel.message}
+            {updateStatus}
           </div>
         </StatusBar>
       </div>
@@ -768,37 +723,34 @@ export function App({
         />
       )}
       {/* Electron processes drag regions in document order. Exclude the controls after the column and the bar. */}
-      {desktopWorkspace && (
-        <button
-          type="button"
-          className="sidebar-toggle"
-          aria-label={sidebarAction}
-          aria-expanded={showsSidebar}
-          disabled={!canChangeWorkspace || globalSearchOpen}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => toggleSidebar()}
-        >
-          <svg aria-hidden="true" width="20" height="16" viewBox="0 0 20 16" fill="none">
-            <g stroke="currentColor" strokeWidth="1.5">
-              <rect x=".75" y=".75" width="18.5" height="14.5" rx="3" />
-              <path d="M7 .75v14.5" />
-            </g>
-            <path
-              d="M3.5 4.75h.75M3.5 8h.75M3.5 11.25h.75"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-          </svg>
-          <span aria-hidden="true" className="status-tooltip">
-            {sidebarAction} {shortcuts.format({ key: 'S', withControl: true })}
-          </span>
-        </button>
-      )}
+      <button
+        type="button"
+        className="sidebar-toggle"
+        aria-label={sidebarAction}
+        aria-expanded={showsSidebar}
+        disabled={!canChangeWorkspace || globalSearchOpen}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => toggleSidebar()}
+      >
+        <svg aria-hidden="true" width="20" height="16" viewBox="0 0 20 16" fill="none">
+          <g stroke="currentColor" strokeWidth="1.5">
+            <rect x=".75" y=".75" width="18.5" height="14.5" rx="3" />
+            <path d="M7 .75v14.5" />
+          </g>
+          <path
+            d="M3.5 4.75h.75M3.5 8h.75M3.5 11.25h.75"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </svg>
+        <span aria-hidden="true" className="status-tooltip">
+          {sidebarAction} {shortcuts.format({ key: 'S', withControl: true })}
+        </span>
+      </button>
       <GlobalSearchPopup
         openRef={openGlobalSearch}
-        onOpenChange={desktopWorkspace ? setGlobalSearchOpen : undefined}
-        desktopWorkspace={desktopWorkspace}
+        onOpenChange={setGlobalSearchOpen}
         // Search follows the main view: Archive searches its deleted branches (`docs/PRODUCT.md` §20.14).
         store={trashOpen && trashStore ? trashStore : store}
         attachmentImages={attachmentImages}
@@ -897,9 +849,9 @@ export function App({
       </div>
       <CompletionPopup presentation={completionPopup} accept={acceptCompletion} />
       {commandOverlay}
-      <StatusBar overlay={desktopWorkspace && !vimEnabled && !trashOpen}>
+      <StatusBar overlay={!vimEnabled && !trashOpen}>
         <div className="status-notifications">
-          {desktopWorkspace && <NoteSizeStatus shortcuts={shortcuts} />}
+          <NoteSizeStatus shortcuts={shortcuts} />
           {trashOpen && !!deletedRoots?.length && <ReadOnlyNotice ref={showReadOnlyNotice} />}
           <BranchStatus />
           {state.saveError === undefined ? null : (
@@ -920,23 +872,14 @@ export function App({
             </span>
           ) : null}
           {dataOperations === undefined ? null : <DesktopDataActivity operations={dataOperations} />}
-          {platformStatus}
         </div>
         <div className="status-controls">
-          {commandPanel.open && !desktopPalette ? (
-            commandInput
-          ) : commandPanel.message !== undefined ? (
+          {commandPanel.message !== undefined ? (
             <span className="command-error" role="status">
               {commandPanel.message}
             </span>
           ) : null}
-          {commandPanel.open && !desktopPalette ? (
-            <span className="command-count">
-              {commandPanel.matches.length} of {commandPanel.total}
-            </span>
-          ) : (
-            updateStatus
-          )}
+          {updateStatus}
           {trashOpen ? (
             <div ref={setOutlineStatusTarget} style={{ display: 'contents' }} />
           ) : vimEnabled ? (
@@ -1002,11 +945,9 @@ export function App({
       >
         {content}
       </StandardTools>
-      {desktopWorkspace && alwaysOnTopAvailable && (
-        <div className="window-pin">
-          <AlwaysOnTopToggle alwaysOnTop={alwaysOnTop} onToggle={toggleAlwaysOnTop} />
-        </div>
-      )}
+      <div className="window-pin">
+        <AlwaysOnTopToggle alwaysOnTop={alwaysOnTop} onToggle={toggleAlwaysOnTop} />
+      </div>
     </main>
   )
 }

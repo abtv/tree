@@ -37,31 +37,28 @@ make release major
 
 The `Test and build app` main workflow runs the release gate listed under
 [GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions). After success it dispatches the versioned release, whose
-shared gate reserves the immutable `v<version>` tag at the checked commit before
-Web and macOS branches run independently. The macOS branch calls
-`publish-macos-release.yml`.
+gate reserves the immutable `v<version>` tag at the checked commit with
+`node scripts/publication.mts reserve` and then calls `publish-macos-release.yml`.
+A release publishes only the macOS application.
 Desktop preflight rechecks the upstream repository, workflow path, push event,
 main branch, SHA, run attempt and successful `Check release version` gate through
 the GitHub API. Failed, canceled, forked or superseded runs cannot reserve a
 release. No upstream artifacts or default-branch checkout supply release bytes:
 every downstream desktop job checks out the exact validated source SHA.
 
-A new lightweight `v<version>` tag is reserved by the shared gate only for a version
+A new lightweight `v<version>` tag is reserved by the gate only for a version
 higher than all existing valid SemVer tags and releases, or the first version.
 Build metadata does not change precedence.
-It must also exceed the latest transferred Web version, including legacy Web-only
-releases without a tag. Web transfer rechecks it against the exact hosting parent
-before writing.
-Eligibility compares the checked package version and SHA with the shared version
-tag and platform release state, not the previous push. If a version-bump push fails
+Eligibility compares the checked package version and SHA with the version
+tag and release state, not the previous push. If a version-bump push fails
 validation before tag reservation, a later successful push can release that same
 version without another bump.
 The macOS branch creates its owned draft using that same tag and source SHA.
 Drafts reserve their numbers too. Later same-version commits and older versions skip
-all release suites and publication, even if Web is behind. An obsolete version or
+all release suites and publication. An obsolete version or
 superseded main commit is skipped without writes. New reservations require the source still to be current
-main. The combined release concurrency group serializes shared tag reservation and
-both platforms; the desktop group also serializes draft reservations and uploads.
+main. The release concurrency group serializes tag reservation and publication;
+the desktop group also serializes draft reservations and uploads.
 Arbitrary external tag pushes and manual draft publication are outside that lock.
 
 After a failed build, select **Re-run failed jobs** in `Release new app version`. It reuses only
@@ -138,13 +135,11 @@ Local E2E and timing suites follow the development change-risk rules. No depende
 
 If E2E or another validation prerequisite fails, select **Re-run failed jobs** in `Test and build app`.
 Successful prerequisite results and their outputs are reused for the same source SHA.
-The release gate reruns, downloads the successful browser job's package by immutable
-artifact ID, verifies its original run/SHA/attempt and file hashes, and records the
-current validation attempt before preserving the release package. Missing or expired
-artifacts block release; rerun their producer and dependent jobs, or all jobs.
-No new version or tag is needed. A newer main commit still supersedes the candidate.
+The release gate (`node scripts/publication.mts gate`) reruns and requires the check,
+audit, version and smoke jobs to succeed, and the Electron and memory jobs to match
+release readiness. No new version or tag is needed. A newer main commit still supersedes the candidate.
 If only the final publication-dispatch job fails after the release gate succeeded,
-rerun all jobs so the successful gate and release package belong to the new attempt.
+rerun all jobs so the successful gate belongs to the new attempt.
 
 Production fuses disable RunAsNode, NODE_OPTIONS, Node CLI inspection and extra
 file-protocol privileges, and require ASAR integrity and ASAR-only loading.
@@ -205,7 +200,7 @@ through the v26 loader. Local packaging now requires credentials as well.
 The stable bundle identifier is `io.github.abtv.tree`. The existing PNG icon is
 converted by electron-builder. The application ASAR includes only compiled `out/main`,
 `out/preload` and `out/renderer` files and production packages; the archive worker
-remains included and separate web builds are excluded. React and React DOM are
+remains included. React and React DOM are
 build dependencies bundled into the renderer; their licenses and the scheduler
 license are copied into `Resources/licenses`. The Apple Vision executable is copied
 from `out/native` to `Contents/Helpers/tree-image-to-text`, signed as nested code,

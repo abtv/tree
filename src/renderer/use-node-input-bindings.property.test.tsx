@@ -17,11 +17,7 @@ import {
   type SequenceSpec,
 } from './test/vim-sequence-model'
 import { useNodeInputBindings } from './use-node-input-bindings'
-import { shortcutProfile, type ShortcutPlatform } from './shortcut-profile'
 import type { VimMode } from './vim-editing'
-
-/** The profile under test; set per `describe.each` case. */
-let platform: ShortcutPlatform = 'apple'
 
 // These sequences run the production hook against a real EditorStore. Its focus effects, deferred
 // projection, and command handlers apply the caret themselves, so a competing or omitted
@@ -84,7 +80,6 @@ async function assertHookSequence(
       setImageCaretNodeId,
       onPreviewAttachment: preview,
       onFoldCommand: (command, id) => store.applyFold(command, id),
-      shortcuts: shortcutProfile(platform),
     })
     return { ...binding, vimMode, imageCaretNodeId }
   })
@@ -122,7 +117,7 @@ async function assertHookSequence(
     act(() => tasks.splice(0).forEach((task) => task()))
     syncView()
   }
-  // `primary` presses the platform's primary modifier; `ctrlKey` is the Vim Ctrl key on both profiles.
+  // `primary` presses Cmd; `ctrlKey` is the Vim Ctrl key.
   const press = (
     key: string,
     { primary = false, ...modifiers }: { primary?: boolean; ctrlKey?: boolean; shiftKey?: boolean } = {},
@@ -137,7 +132,7 @@ async function assertHookSequence(
         altKey: false,
         preventDefault: () => undefined,
         ...modifiers,
-        ...(primary ? (platform === 'apple' ? { metaKey: true } : { ctrlKey: true }) : {}),
+        ...(primary ? { metaKey: true } : {}),
       } as never),
     )
     syncView()
@@ -245,16 +240,8 @@ async function assertHookSequence(
 
 const stepArbitrary: fc.Arbitrary<Step> = fc.record({ event: sequenceEventArbitrary, flush: fc.boolean() })
 
-// The model holds on both profiles: the history shortcut is Cmd+Z on Apple platforms and Ctrl+Z elsewhere,
-// while Ctrl+R stays the Vim redo (PRODUCT §1.5).
-describe.each(['apple', 'other'] as const)('production hook sequences against an independent model (%s)', (profile) => {
-  beforeEach(() => {
-    platform = profile
-  })
-  afterEach(() => {
-    platform = 'apple'
-  })
-
+// The history shortcut is Cmd+Z, while Ctrl+R stays the Vim redo.
+describe('production hook sequences against an independent model', () => {
   it('keeps an upward image destination actionable while its focus work is still queued', async () => {
     await assertHookSequence(
       [

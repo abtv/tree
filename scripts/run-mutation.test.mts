@@ -16,7 +16,7 @@ it('keeps the full scope by default and forwards Stryker arguments literally', (
   })
 })
 
-it.each(['domain', 'application', 'renderer', 'web', 'shared', 'electron', 'infrastructure'])(
+it.each(['domain', 'application', 'renderer', 'shared', 'electron', 'infrastructure'])(
   'supports both spellings of the %s shard',
   (shard) => {
     for (const args of [['--shard', shard], [`--shard=${shard}`]]) {
@@ -28,7 +28,7 @@ it.each(['domain', 'application', 'renderer', 'web', 'shared', 'electron', 'infr
   },
 )
 
-it.each(['domain', 'application', 'renderer', 'web', 'shared', 'electron', 'infrastructure', ''])(
+it.each(['domain', 'application', 'renderer', 'shared', 'electron', 'infrastructure', ''])(
   'preserves the CI selector %j without mutating the parent',
   (shard) => {
     const env = { TREE_MUTATION_SHARD: shard, PATH: 'original' }

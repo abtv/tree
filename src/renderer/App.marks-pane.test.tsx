@@ -440,11 +440,3 @@ it('does nothing for the focus keys while the pane is hidden or empty', async ()
   expect(within(pane() as HTMLElement).getByText('No marked nodes')).toBeInTheDocument()
   expect(document.activeElement).toBe(input)
 })
-
-// @requirement PRODUCT.md §1.4
-it('shows no sidebar in the browser', async () => {
-  await createAppHarness({ vimEnabled: true, document: marked, browser: true })
-
-  expect(pane()).toBeNull()
-  expect(screen.queryByRole('button', { name: /Sidebar$/ })).toBeNull()
-})

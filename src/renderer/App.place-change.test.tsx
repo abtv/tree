@@ -5,9 +5,9 @@ import type { Document } from '../domain/document'
 import { createAppHarness, settleApp } from './test/app-harness'
 
 // Every change of place prepares the editor the same way before it happens (`docs/PRODUCT.md` §20.7): opening
-// Archive, a Search result and the Search destination `Top level` on desktop, and the in-place Search result of the
-// browser. Opening Archive changes the view and returns to Normal mode (§27.6); in-place navigation keeps Insert
-// mode, as it does when the user enters or leaves a node (§20.2.5).
+// Archive, a Search result and the Search destination `Top level`. Opening Archive changes the view and returns to
+// Normal mode (§27.6); in-place navigation keeps Insert mode, as it does when the user enters or leaves a node
+// (§20.2.5).
 
 type Harness = Awaited<ReturnType<typeof createAppHarness>>
 
@@ -26,15 +26,9 @@ const document_: Document = {
   trash: [{ id: 'deleted', text: 'Deleted', children: [] }],
 }
 
-type Platform = 'desktop' | 'browser'
 type Entry = 'Search Archive' | 'Search result' | 'Search Top level'
 
-const entries: [Platform, Entry][] = [
-  ['desktop', 'Search Archive'],
-  ['desktop', 'Search result'],
-  ['desktop', 'Search Top level'],
-  ['browser', 'Search result'],
-]
+const entries: Entry[] = ['Search Archive', 'Search result', 'Search Top level']
 
 const QUERIES: Readonly<Record<Entry, string>> = {
   'Search Archive': 'archive',
@@ -46,10 +40,9 @@ const editor = (id: string) => document.querySelector<HTMLElement>(`.node-row[da
 // Archive shows its own mode badge, so the status bar is read by class rather than by the notes badge's label.
 const vimMode = () => document.querySelector('.status-controls .vim-mode')?.textContent
 
-async function setUp(platform: Platform, vimEnabled: boolean): Promise<Harness> {
+async function setUp(vimEnabled: boolean): Promise<Harness> {
   const f = await createAppHarness({
     vimEnabled,
-    browser: platform === 'browser',
     document: document_,
     location: { currentParentId: 'project', selectedNodeId: 'one' },
   })
@@ -77,8 +70,8 @@ function expectPlaceChanged(f: Harness, entry: Entry): void {
 }
 
 // @requirement PRODUCT.md §20.7
-it.each(entries)('records the caret being left and gives focus to the new place: %s %s', async (platform, entry) => {
-  const f = await setUp(platform, false)
+it.each(entries)('records the caret being left and gives focus to the new place: %s', async (entry) => {
+  const f = await setUp(false)
   await f.focus(editor('one'), 4)
   const recorders = {
     archive: vi.spyOn(f.store, 'openArchive'),
@@ -101,27 +94,26 @@ it.each(entries)('records the caret being left and gives focus to the new place:
 // @requirement PRODUCT.md §20.7
 // @requirement PRODUCT.md §20.2.5
 // @requirement PRODUCT.md §27.6
-it.each(
-  entries.flatMap(([platform, entry]) =>
-    (['INSERT', 'REPLACE', 'VISUAL'] as const).map((mode) => [platform, entry, mode]),
-  ),
-)('finishes the Vim session on %s %s from %s before the change', async (platform, entry, mode) => {
-  const f = await setUp(platform as Platform, true)
-  const input = editor('one')
-  if (mode === 'INSERT') {
-    await f.press(input, 'i')
-    await f.input(input, 'Xapple one', 1)
-  } else if (mode === 'REPLACE') await f.press(input, 'R')
-  else {
-    await f.press(input, 'v')
-    await f.press(input, 'l')
-  }
-  expect(vimMode()).toBe(mode)
+it.each(entries.flatMap((entry) => (['INSERT', 'REPLACE', 'VISUAL'] as const).map((mode) => [entry, mode] as const)))(
+  'finishes the Vim session on %s from %s before the change',
+  async (entry, mode) => {
+    const f = await setUp(true)
+    const input = editor('one')
+    if (mode === 'INSERT') {
+      await f.press(input, 'i')
+      await f.input(input, 'Xapple one', 1)
+    } else if (mode === 'REPLACE') await f.press(input, 'R')
+    else {
+      await f.press(input, 'v')
+      await f.press(input, 'l')
+    }
+    expect(vimMode()).toBe(mode)
 
-  await changePlace(f, entry as Entry)
+    await changePlace(f, entry)
 
-  expectPlaceChanged(f, entry as Entry)
-  const changesView = entry === 'Search Archive'
-  expect(vimMode()).toBe(mode === 'INSERT' && !changesView ? 'INSERT' : 'NORMAL')
-  if (mode === 'INSERT') expect(f.node('one').text).toBe('Xapple one')
-})
+    expectPlaceChanged(f, entry)
+    const changesView = entry === 'Search Archive'
+    expect(vimMode()).toBe(mode === 'INSERT' && !changesView ? 'INSERT' : 'NORMAL')
+    if (mode === 'INSERT') expect(f.node('one').text).toBe('Xapple one')
+  },
+)

@@ -22,6 +22,6 @@
     "../../e2e/**/*.mts",
     "../../perf/**/*.ts",
     "../../perf/**/*.mts",
-    "../../src/web/file-system-access.d.ts"
+    "../../src/renderer/tree-api.d.ts"
   ]
 }

@@ -19,12 +19,9 @@ it('loads script libraries with native Node type stripping and no transpilation 
     './scripts/e2e-diagnose.mts',
     // It imports Tree's runner from the application source, a `.ts` file.
     './scripts/verify-claude-answers.mts',
-    './scripts/web/static-server.mts',
-    './scripts/web/container-entry.mts',
-    './scripts/web/linux-smoke.mts',
-    './scripts/web-release/prepare.mts',
-    './scripts/web-release/publish.mts',
-    './scripts/web-release/verify-target.mts',
+    './scripts/linux/container-entry.mts',
+    './scripts/linux/smoke.mts',
+    './scripts/publication.mts',
   ]
 
   const result = spawnSync(
@@ -53,18 +50,4 @@ it('loads the check of Claude answers with the Node flags of its package script 
   expect(result.status, result.stderr).toBe(0)
   // Without the flag, Node warns that the application source, a `.ts` file, names no module type.
   expect(result.stderr).toBe('')
-})
-
-it.each(['cli', 'publish', 'verify-target'])('preserves the installed %s.mjs release entry point', (name) => {
-  const run = (extension: string) =>
-    spawnSync(process.execPath, [`scripts/web-release/${name}.${extension}`], { cwd: root, encoding: 'utf8' })
-  const legacy = run('mjs')
-  const migrated = run('mts')
-
-  expect(legacy.error).toBeUndefined()
-  expect(migrated.error).toBeUndefined()
-  expect(migrated.status).toBe(1)
-  expect(legacy.status).toBe(migrated.status)
-  expect(legacy.stdout).toBe(migrated.stdout)
-  expect(legacy.stderr).toBe(migrated.stderr)
 })

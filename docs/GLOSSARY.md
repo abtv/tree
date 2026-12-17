@@ -30,8 +30,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Automatic save** (product) — A save that a save trigger starts, without a user command. `PRODUCT.md §16.1`, `ARCHITECTURE.md §13.8`. *Avoid:* autosave. *In code:* `EditorSaveScheduler`, `save-policy.ts`.
 
-**Browser version** (product) — Tree running in a web browser, with its notes in browser storage. `PRODUCT.md §1.4`, `PRODUCT.md §24`. *Avoid:* web app, web version. *In code:* `src/web/`.
-
 **Bullet** (product) — The circular control to the left of the text of a node: a solid dot, with an outer ring when the node has children. `PRODUCT.md §2.1`. *Avoid:* circular indicator, circular marker, enter control.
 
 **Caret** (product) — The text insertion position in a node, or the active character in Vim Normal mode. `PRODUCT.md §2`, `PRODUCT.md §20.2.4`. *Avoid:* cursor, text cursor. "Cursor" names only the shape of the pointer. *In code:* `FocusIntent.cursor` and other `cursor` offsets.
@@ -44,7 +42,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Claude answers** (product) — The experimental feature available only in local desktop development that asks the locally installed Claude Code about the selected node and inserts the answer into the notes. `PRODUCT.md §28`, `ARCHITECTURE.md §17.2`, ADR 0036, ADR 0037. *UI:* `Claude Answers (Experimental)`. *In code:* `createAgentRunner`, `EditorStore.evaluateWithAgent`.
 
-**Command panel** (product) — The surface that lists and runs application commands: the action palette on desktop, and an input in the status bar in the browser. `PRODUCT.md §20.2.28`, `ARCHITECTURE.md §8.6.1`. *Avoid:* command palette, command line. *In code:* `CommandPanel.tsx`.
+**Command panel** (product) — The surface that lists and runs application commands: the action palette. `PRODUCT.md §20.2.28`, `ARCHITECTURE.md §8.6.1`. *Avoid:* command palette, command line. *In code:* `CommandPanel.tsx`.
 
 **Completion** (product) — An emoji suggestion that replaces the typed shortcode on acceptance. `PRODUCT.md §20.12`, `ARCHITECTURE.md §8.8.1`. *Avoid:* completion for the state of a struck-through node. *In code:* `completion-controller.ts`.
 
@@ -78,11 +76,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Fold** (product) — A group that can be hidden: the children of a node. A fold is expanded or collapsed. `PRODUCT.md §20.2.15`. *Avoid:* open and close, except for the Vim keys. *In code:* `NodeFoldCommand`.
 
-**Folder backup** (product) — The automatic copy of the notes that the browser version keeps in a folder the user chose. `PRODUCT.md §24.5`, `ARCHITECTURE.md §13.17`, ADR 0023. *Avoid:* "backup" alone. *In code:* `FolderBackup`.
-
-**Global search** (product) — The only search in Tree. It covers the nodes of the main view: live nodes from the notes, deleted branches from Archive, with additional destinations on desktop. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* node search, local search, Find. *UI:* `Search…` on desktop, `Search All Nodes…` in the browser. *In code:* `GlobalSearchSession`, `node-search.ts`.
-
-**Head** (architecture) — The single record in browser storage that holds the saved editor state. It is the browser counterpart of the desktop `document.json`. `ARCHITECTURE.md §13.16.1`. *In code:* `HEAD_KEY`.
+**Global search** (product) — The only search in Tree. It covers the nodes of the main view: live nodes from the notes, deleted branches from Archive, and the `Top level` and `Archive` destinations. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* node search, local search, Find. *UI:* `Search…`. *In code:* `GlobalSearchSession`, `node-search.ts`.
 
 **History entry** (domain) — One unit of undo: one text-editing session or one structural command. `PRODUCT.md §10`. *Avoid:* undo entry, history transaction, snapshot. *In code:* `HistoryEntry`.
 

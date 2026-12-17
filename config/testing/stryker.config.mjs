@@ -32,7 +32,6 @@ const config = {
     'src/renderer/list-window.ts',
     'src/renderer/completion-controller.ts',
     'src/renderer/shortcut-profile.ts',
-    'src/web/**/*.{ts,tsx}',
     'src/shared/**/*.ts',
     'src/electron/**/*.ts',
     'src/infrastructure/**/*.ts',

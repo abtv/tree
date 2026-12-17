@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { APPLE_SHORTCUTS, OTHER_SHORTCUTS } from './shortcut-profile'
+import { APPLE_SHORTCUTS } from './shortcut-profile'
 import { isCloseShortcut, isSidebarShortcut, paneFocusStep, type WorkspaceKeyEvent } from './workspace-keys'
 
 function key(init: Partial<WorkspaceKeyEvent> & Pick<WorkspaceKeyEvent, 'key' | 'code'>): WorkspaceKeyEvent {
@@ -67,7 +67,6 @@ describe('the close shortcut', () => {
   it.each([
     ['Cmd+W on macOS', APPLE_SHORTCUTS, key({ key: 'w', code: 'KeyW', metaKey: true })],
     ['Cmd+W with Caps Lock', APPLE_SHORTCUTS, key({ key: 'W', code: 'KeyW', metaKey: true })],
-    ['Ctrl+W elsewhere', OTHER_SHORTCUTS, key({ key: 'w', code: 'KeyW', ctrlKey: true })],
   ])('matches %s', (_, shortcuts, event) => {
     expect(isCloseShortcut(event, shortcuts)).toBe(true)
   })

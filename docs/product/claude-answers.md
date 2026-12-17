@@ -2,7 +2,7 @@
 
 ## 28. Claude Answers
 
-Claude answers are available only in local desktop development (`npm run dev`). Production builds, including local previews (`npm run start`), packaged applications and the browser version (§1.4) have no Claude menu items. `Cmd+P` does nothing there. Production ignores any saved opt-in without changing it, rejects direct requests and never starts Claude Code.
+Claude answers are available only in local desktop development (`npm run dev`). Production builds, including local previews (`npm run start`) and packaged applications, have no Claude menu items. `Cmd+P` does nothing there. Production ignores any saved opt-in without changing it, rejects direct requests and never starts Claude Code.
 
 The rest of this section applies to local desktop development. Tree can ask the locally installed Claude Code about a node and insert the answer into the notes.
 

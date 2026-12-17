@@ -34,8 +34,6 @@ export function useCommandPanel(options: {
   openSearch?: () => void
   store: EditorStore
   vimEnabled: boolean
-  vimAvailable?: boolean
-  alwaysOnTopAvailable?: boolean
   getVimState(): Pick<VimTextCommandState, 'mode' | 'commandState'> | undefined
   isEditorComposing(target: EventTarget | null): boolean
   alwaysOnTop: boolean
@@ -47,19 +45,16 @@ export function useCommandPanel(options: {
   shortcuts?: ShortcutProfile
   menuCommands?: MenuCommandSource | undefined
   /**
-   * The desktop workspace commands (`docs/PRODUCT.md` §27); the browser passes none. `ready` mirrors whether the
-   * menu offers them, `sidebarHidden` whether the sidebar is not shown, so the command reads Show sidebar,
-   * `paneFocusable` whether the pane focus commands have items to reach, and `run` performs one after the panel has
-   * closed.
+   * The workspace commands (`docs/PRODUCT.md` §27). `ready` mirrors whether the menu offers them, `sidebarHidden`
+   * whether the sidebar is not shown, so the command reads Show sidebar, `paneFocusable` whether the pane focus
+   * commands have items to reach, and `run` performs one after the panel has closed.
    */
-  workspace?:
-    | {
-        readonly ready: boolean
-        readonly sidebarHidden: boolean
-        readonly paneFocusable: boolean
-        run(command: WorkspaceMenuCommand): void
-      }
-    | undefined
+  workspace: {
+    readonly ready: boolean
+    readonly sidebarHidden: boolean
+    readonly paneFocusable: boolean
+    run(command: WorkspaceMenuCommand): void
+  }
 }) {
   const { store, vimEnabled, getVimState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
@@ -72,12 +67,10 @@ export function useCommandPanel(options: {
   const menuCommands = options.menuCommands ?? emptyMenuCommands
   const menuEntries = useSyncExternalStore(menuCommands.subscribe, menuCommands.getSnapshot)
   const workspace = options.workspace
-  const workspaceReady = workspace?.ready === true
-  const tabColumnHidden = workspace?.sidebarHidden === true
-  const paneFocusable = workspace?.paneFocusable === true
+  const workspaceReady = workspace.ready
+  const tabColumnHidden = workspace.sidebarHidden
+  const paneFocusable = workspace.paneFocusable
   const [open, setOpen] = useState(false)
-  const vimAvailable = options.vimAvailable ?? true
-  const alwaysOnTopAvailable = options.alwaysOnTopAvailable ?? true
   const [input, setInput] = useState('')
   const [selectedName, setSelectedName] = useState<string>()
   const [message, setMessage] = useState<string>()
@@ -99,15 +92,10 @@ export function useCommandPanel(options: {
   const commands = useMemo(
     () =>
       [
-        ...availableCommands({
-          vim: vimAvailable,
-          alwaysOnTop: alwaysOnTopAvailable,
-          imageToText: imageToTextAvailable,
-          desktopWorkspace: workspace !== undefined,
-        }).map((command) =>
+        ...availableCommands({ imageToText: imageToTextAvailable }).map((command) =>
           command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
             ? { ...command, enabled: canStar }
-            : command.requires === 'desktopWorkspace'
+            : command.workspace === true
               ? {
                   ...command,
                   enabled:
@@ -119,22 +107,12 @@ export function useCommandPanel(options: {
         ...standardPanelCommands(options.standard),
         ...menuEntries,
       ].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
-    [
-      vimAvailable,
-      alwaysOnTopAvailable,
-      imageToTextAvailable,
-      menuEntries,
-      options.standard,
-      canStar,
-      workspace,
-      workspaceReady,
-      paneFocusable,
-    ],
+    [imageToTextAvailable, menuEntries, options.standard, canStar, workspaceReady, paneFocusable],
   )
-  const paletteCommands = useMemo(() => {
-    if (workspace === undefined) return commands
-    return commands.map((command) => ({ ...command, label: actionLabel(command) }))
-  }, [workspace, commands])
+  const paletteCommands = useMemo(
+    () => commands.map((command) => ({ ...command, label: actionLabel(command) })),
+    [commands],
+  )
   const matches = useMemo(() => matchCommands(input, history, paletteCommands), [input, history, paletteCommands])
   const selected = open ? selectedCommandIndex(matches, selectedName) : 0
   useEffect(() => {
@@ -216,7 +194,7 @@ export function useCommandPanel(options: {
             searchAllNodes: async () => openSearch?.(),
             workspaceMenu: async (workspaceCommand) => {
               // Closing the panel has already restored the editor.
-              workspace?.run(workspaceCommand)
+              workspace.run(workspaceCommand)
             },
             quit: () => quitTree(store),
             setVimEnabled: applyVimEnabled,

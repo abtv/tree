@@ -25,17 +25,19 @@ it('retains empty feedback and shows only one delayed pending label', () => {
   })
   const input = screen.getByRole('searchbox')
 
+  const optionTexts = () => screen.getAllByRole('option').map((option) => option.textContent)
   fireEvent.change(input, { target: { value: 'x' } })
   act(() => vi.advanceTimersByTime(199))
 
-  expect(screen.getByText('No marked or starred nodes')).toBeInTheDocument()
+  // The destinations of the initial list stay until the search completes.
+  expect(optionTexts()).toEqual(['Top level', 'Archive'])
   expect(screen.queryByText('Searching…')).toBeNull()
   expect(screen.getByText('↑↓ Select ↵ Open Esc Close')).toBeInTheDocument()
 
   act(() => vi.advanceTimersByTime(1))
 
   expect(screen.getAllByText('Searching…')).toHaveLength(1)
-  expect(screen.getByText('No marked or starred nodes')).toBeInTheDocument()
+  expect(optionTexts()).toEqual(['Top level', 'Archive'])
 
   act(() => publish([]))
 
@@ -67,7 +69,8 @@ it('cancels pending feedback on clear, close and reopen', () => {
   act(() => vi.advanceTimersByTime(300))
 
   expect(screen.queryByText('Searching…')).toBeNull()
-  expect(screen.getAllByRole('option')).toHaveLength(8)
+  // Two destinations lead the eight starred nodes.
+  expect(screen.getAllByRole('option')).toHaveLength(10)
 
   fireEvent.change(input, { target: { value: 'again' } })
   fireEvent.keyDown(input, { key: 'Escape' })
@@ -146,15 +149,16 @@ it('names the list parts once per result list instead of rescanning it while the
 
   markReads = 0
   const input = screen.getByRole('searchbox')
-  for (let step = 0; step < 5; step += 1) fireEvent.keyDown(input, { key: 'ArrowDown' })
+  // Past the two destinations to the sixth starred node.
+  for (let step = 0; step < 7; step += 1) fireEvent.keyDown(input, { key: 'ArrowDown' })
 
   expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Star 5')
-  // Mounted rows still read their own mark; a rescan per move would read all 2000 items five times.
+  // Mounted rows still read their own mark; a rescan per move would read all 2000 items seven times.
   expect(markReads).toBeLessThan(starred.length)
 })
 
 // @requirement PRODUCT.md §20.14.7
-it.each([true, false])('opens a node with the live caret (desktop: %s)', (desktopWorkspace) => {
+it('opens a node with the live caret', () => {
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
   vi.mocked(store.initialSearchResults).mockReturnValue([{ id: 'note', text: 'Note', path: null, firstMatch: 2 }])
   render(
@@ -168,7 +172,6 @@ it.each([true, false])('opens a node with the live caret (desktop: %s)', (deskto
         beforeOpen={vi.fn()}
         // Leaving Help, for example, can move the live caret after Search opened.
         beforeVisit={() => editor.setSelectionRange(4, 4)}
-        desktopWorkspace={desktopWorkspace}
       />
     </>,
   )
@@ -182,8 +185,8 @@ it.each([true, false])('opens a node with the live caret (desktop: %s)', (deskto
 
   openAndChoose(/^Note/)
 
-  // The store decides how the desktop main view opens it, so the popup sends the same command either way:
-  // the result, the caret of the place being left and where the query first matches the result's text.
+  // The popup sends the result, the caret of the place being left and where the query first matches the
+  // result's text; the store decides how the main view opens it.
   expect(store.openSearchResult).toHaveBeenCalledExactlyOnceWith('note', 4, 2)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
@@ -204,7 +207,6 @@ it('leads destination rows with their icon, before the title', () => {
         isEditorComposing={() => false}
         beforeOpen={vi.fn()}
         beforeVisit={vi.fn()}
-        desktopWorkspace
       />
     </>,
   )
@@ -237,7 +239,6 @@ it('keeps every group divider while selection moves through the desktop list', (
         isEditorComposing={() => false}
         beforeOpen={vi.fn()}
         beforeVisit={vi.fn()}
-        desktopWorkspace
       />
     </>,
   )
@@ -267,7 +268,7 @@ it('keeps every group divider while selection moves through the desktop list', (
   expect(dividers()).toEqual([false, false, true, true])
 })
 
-function setupDestinations(desktopWorkspace: boolean) {
+function setupDestinations() {
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
   vi.mocked(store.initialSearchResults).mockReturnValue([])
   vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
@@ -286,7 +287,6 @@ function setupDestinations(desktopWorkspace: boolean) {
         beforeOpen={vi.fn()}
         beforeVisit={vi.fn()}
         visitDestination={visitDestination}
-        desktopWorkspace={desktopWorkspace}
       />
     </>,
   )
@@ -298,7 +298,7 @@ function setupDestinations(desktopWorkspace: boolean) {
 
 // @requirement PRODUCT.md §20.14.3
 it('lists destinations that match every term before node results and opens one', () => {
-  const { visitDestination } = setupDestinations(true)
+  const { visitDestination } = setupDestinations()
   const input = screen.getByRole('searchbox')
 
   fireEvent.change(input, { target: { value: 'top' } })
@@ -320,8 +320,8 @@ it('lists destinations that match every term before node results and opens one',
 })
 
 // @requirement PRODUCT.md §20.14.3
-it('omits destinations that miss a term or case, and in the browser', () => {
-  setupDestinations(true)
+it('omits destinations that miss a term or case', () => {
+  setupDestinations()
   const input = screen.getByRole('searchbox')
 
   fireEvent.change(input, { target: { value: 'top zzz' } })
@@ -331,12 +331,6 @@ it('omits destinations that miss a term or case, and in the browser', () => {
   expect(screen.getByText('Results')).toBeInTheDocument()
 
   fireEvent.change(input, { target: { value: 'TOP' } })
-
-  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Top notes'])
-
-  cleanup()
-  setupDestinations(false)
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'top' } })
 
   expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Top notes'])
 })
@@ -373,7 +367,7 @@ function setup(empty = false) {
 }
 
 // @requirement PRODUCT.md §20.14.2
-it('navigates group headings in display order and visits the selected parent by ID', () => {
+it('shows each path inside its result row and visits the selected node', () => {
   const { store } = setup()
   const results = [
     { id: 'a', text: 'First needle\nFull second line', path: 'Project', parentId: 'p' },
@@ -390,35 +384,32 @@ it('navigates group headings in display order and visits the selected parent by 
   const input = screen.getByRole('searchbox')
   fireEvent.change(input, { target: { value: 'needle' } })
 
-  expect(screen.getAllByText('Project')).toHaveLength(2)
-  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+  const options = screen.getAllByRole('option')
+  expect(options).toHaveLength(5)
+  expect(options.map((option) => option.querySelector('.recent-node-path')?.textContent ?? null)).toEqual([
     'Project',
-    results[0]!.text,
-    results[1]!.text,
+    'Project',
     'Other',
-    results[2]!.text,
     'Project',
-    results[3]!.text,
-    'Root needle',
+    null,
   ])
-  expect(screen.getAllByRole('option')[1]).toHaveAccessibleDescription('Project')
-  expect(screen.getAllByRole('option')[6]).toHaveAccessibleDescription('Project')
+  expect(options[0]).toHaveAccessibleDescription('Project')
+  expect(options[3]).toHaveAccessibleDescription('Project')
 
   fireEvent.keyDown(input, { key: 'ArrowDown' })
   fireEvent.keyDown(input, { key: 'ArrowDown' })
   fireEvent.keyDown(input, { key: 'Enter' })
 
-  // The heading opens the parent: the match offset of its first node does not describe the parent's text.
-  expect(store.openSearchResult).toHaveBeenCalledWith('other', 2, undefined)
+  expect(store.openSearchResult).toHaveBeenCalledWith('c', 2, 6)
 })
 
 // @requirement PRODUCT.md §20.14
-it('borrows focus, wraps eight results and restores a directional selection without visiting', () => {
+it('borrows focus, wraps two destinations and eight results and restores a directional selection without visiting', () => {
   const { input, store } = setup()
-  expect(screen.getAllByRole('option')).toHaveLength(8)
+  expect(screen.getAllByRole('option')).toHaveLength(10)
   expect(screen.getByRole('searchbox', { name: 'Search query' })).toHaveFocus()
   fireEvent.keyDown(document, { key: 'ArrowUp' })
-  expect(screen.getAllByRole('option')[7]).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getAllByRole('option')[9]).toHaveAttribute('aria-selected', 'true')
   fireEvent.keyDown(document, { key: 'Tab' })
   expect(screen.getByRole('searchbox', { name: 'Search query' })).toHaveFocus()
   fireEvent.keyDown(document, { key: 'Escape' })
@@ -431,7 +422,7 @@ it('borrows focus, wraps eight results and restores a directional selection with
 
 it('keeps title and scrollbar interaction inside the popup and reveals arrow-selected rows', () => {
   setup()
-  const last = screen.getAllByRole('option')[7]!
+  const last = screen.getAllByRole('option')[9]!
   const list = screen.getByRole('listbox')
   vi.spyOn(last, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 200 - list.scrollTop, 200, 52))
   vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100))
@@ -521,8 +512,8 @@ it('trims spare entries before dropping a visible heading or the offscreen selec
   expect(list.querySelector('[aria-selected="true"]')).toHaveTextContent('Needle 0')
   for (let index = 6; index <= 24; index++) {
     const entry = list.querySelector(`[data-result-id="${index}"]`)
-    expect(entry?.querySelector('.recent-node-group-path')).toHaveTextContent(`Parent ${index}`)
-    expect(entry?.querySelector('.recent-node-row')).toHaveTextContent(`Needle ${index}`)
+    expect(entry?.querySelector('.recent-node-path')).toHaveTextContent(`Parent ${index}`)
+    expect(entry?.querySelector('.recent-node-text')).toHaveTextContent(`Needle ${index}`)
   }
   expect(input).toHaveFocus()
 })
@@ -586,7 +577,8 @@ it('reads each struck path range a bounded number of times while highlighting a 
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ch' } })
   act(() => vi.runAllTimers())
 
-  const list = screen.getByRole('listbox')
+  // The query also matches the Archive destination, so only the result's own row is read.
+  const list = screen.getByRole('listbox').querySelector('[data-result-id="long"]')!
   expect(list.querySelectorAll('.node-search-match')).toHaveLength(count)
   expect([...list.querySelectorAll('.node-text-struck')].map((span) => span.textContent)).toEqual(
     Array.from({ length: count / 2 }, () => ['Laun', 'ch', 'Bran', 'ch']).flat(),
@@ -595,9 +587,13 @@ it('reads each struck path range a bounded number of times while highlighting a 
   expect(reads).toBeLessThan(count * 50)
 })
 
-it('visits only on confirmation and permits dismissing an empty history', () => {
+it('visits only on confirmation and permits dismissing a list without saved nodes', () => {
   const { store, beforeVisit } = setup()
-  fireEvent.keyDown(document, { key: 'ArrowDown' })
+  // Past the two destinations to the second starred node.
+  for (let step = 0; step < 3; step += 1) fireEvent.keyDown(document, { key: 'ArrowDown' })
+
+  expect(beforeVisit).not.toHaveBeenCalled()
+
   fireEvent.keyDown(document, { key: 'Enter' })
 
   expect(beforeVisit).toHaveBeenCalledOnce()
@@ -606,10 +602,9 @@ it('visits only on confirmation and permits dismissing an empty history', () => 
 
   cleanup()
   const empty = setup(true)
-  fireEvent.keyDown(document, { key: 'Enter' })
-  expect(screen.getByText('No marked or starred nodes')).toBeInTheDocument()
-  expect(empty.store.openSearchResult).not.toHaveBeenCalled()
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Top level', 'Archive'])
   fireEvent.keyDown(document, { key: 'Escape' })
+  expect(empty.store.openSearchResult).not.toHaveBeenCalled()
   expect(empty.input).toHaveFocus()
 })
 
@@ -625,7 +620,7 @@ it('cancels obsolete searches, restores the initial list on clear and starts emp
   expect(screen.getByText('Found')).toBeInTheDocument()
   fireEvent.change(input, { target: { value: '' } })
   expect(cancel).toHaveBeenCalledOnce()
-  expect(screen.getAllByRole('option')).toHaveLength(8)
+  expect(screen.getAllByRole('option')).toHaveLength(10)
   fireEvent.change(input, { target: { value: 'next' } })
   fireEvent.keyDown(input, { key: 'Escape' })
   fireEvent.keyDown(document, { key: 'f', metaKey: true })
@@ -843,8 +838,12 @@ it.each(['keyboard', 'pointer'])(
       vi.mocked(store.getSnapshot).mockReturnValue({ ...snapshot, document: { roots: [] } })
       notify()
     })
-    if (path === 'keyboard') fireEvent.keyDown(input, { key: 'Enter' })
-    else fireEvent.click(screen.getAllByRole('option')[0]!)
+    // The first starred node follows the two destinations.
+    if (path === 'keyboard') {
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      fireEvent.keyDown(input, { key: 'Enter' })
+    } else fireEvent.click(screen.getAllByRole('option')[2]!)
 
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(store.openSearchResult).toHaveBeenCalledWith('0', 2, undefined)

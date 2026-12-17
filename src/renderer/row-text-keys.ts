@@ -75,8 +75,6 @@ export function handleRowTextKey(context: RowTextKeyContext): boolean {
       return true
     }
     if (!vimText && (key === 'ArrowLeft' || key === 'ArrowRight')) {
-      // Where Ctrl is primary, Ctrl+Left/Right are word motions and Home/End reach the line edges.
-      if (!shortcuts.primaryArrowToLineEdge) return handleThinKey(context, caret, place)
       const target = key === 'ArrowLeft' ? 0 : length
       place(event.shiftKey ? caret.anchor : target, target)
       return true

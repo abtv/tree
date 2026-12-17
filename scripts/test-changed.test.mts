@@ -74,15 +74,15 @@ it('includes split store suites and follows shortcut dispatch through the app an
 })
 
 it('finds direct relative imports for unpaired files without matching comments, other folders or Electron fixtures', () => {
-  const css = 'src/web/styles.css'
-  const helper = 'scripts/web/helper.mts'
+  const css = 'src/workspace/styles.css'
+  const helper = 'scripts/linux/helper.mts'
   const styleTest = 'src/renderer/styles.test.ts'
-  const helperTest = 'scripts/web/example.test.mts'
+  const helperTest = 'scripts/linux/example.test.mts'
   const files = new Set([css, helper, styleTest, helperTest, hook, spec])
   const read = (file: string) => {
-    if (file === styleTest) return "import styles from '../web/styles.css?raw'"
+    if (file === styleTest) return "import styles from '../workspace/styles.css?raw'"
     if (file === helperTest) return "import { helper } from './helper.mts'"
-    if (file === hook) return "import styles from './styles.css'\n// import '../web/styles.css'"
+    if (file === hook) return "import styles from './styles.css'\n// import '../workspace/styles.css'"
     throw new Error(file)
   }
 
@@ -111,7 +111,7 @@ it('reports deleted sources, missing samples and unsupported suites even alongsi
     'src/removed.ts',
     'src/test/setup.ts',
     'src/domain/emoji-completion.performance.test.ts',
-    'e2e/web/app.spec.ts',
+    'e2e/smoke/app.spec.ts',
     'e2e/electron/clipboard.spec.ts',
     'e2e/electron/shortcut.spec.ts',
     'e2e/electron/shared-application-memory.spec.ts',

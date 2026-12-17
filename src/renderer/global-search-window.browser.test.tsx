@@ -16,7 +16,6 @@ for (const grouped of [false, true]) {
     }))
     const { container } = await renderApp({
       vimEnabled: true,
-      desktopWorkspace: false,
       document: {
         roots: grouped
           ? matches.map((match, index) => ({ id: `parent${index}`, text: `Parent ${index}`, children: [match] }))
@@ -61,27 +60,30 @@ for (const grouped of [false, true]) {
       return rect.bottom > top && rect.top < bottom
     })
     const selected = results.querySelector('[aria-selected="true"]')
+    const selectedTitle = () => results.querySelector('[aria-selected="true"] .recent-node-text')?.textContent
 
     expect(options.length).toBeLessThanOrEqual(40)
+    // A grouped result shows its path on a second line, so fewer rows fit.
     expect({
       visible: visible.length,
-      selected: selected?.textContent,
+      selected: selectedTitle(),
       selectedInView: selected !== null && visible.includes(selected),
       coversStart: (visible[0]?.getBoundingClientRect().top ?? Infinity) <= top,
       coversEnd: (visible.at(-1)?.getBoundingClientRect().bottom ?? -Infinity) >= bottom,
-    }).toEqual({ visible: 36, selected: 'Needle 0', selectedInView: false, coversStart: true, coversEnd: true })
+    }).toEqual({
+      visible: grouped ? 22 : 36,
+      selected: 'Needle 0',
+      selectedInView: false,
+      coversStart: true,
+      coversEnd: true,
+    })
     expect(position()).toBe('1 / 100')
     expect(document.activeElement).toBe(input)
 
     await userEvent.keyboard('{ArrowUp}')
 
-    if (grouped) {
-      await expect.poll(() => results.querySelector('[aria-selected="true"]')?.textContent).toBe('Parent 0')
-      await userEvent.keyboard('{ArrowUp}')
-    }
-
     await expect.poll(position).toBe('100 / 100')
-    expect(results.querySelector('[aria-selected="true"]')?.textContent).toBe('Needle 99')
+    expect(selectedTitle()).toBe('Needle 99')
   })
 }
 

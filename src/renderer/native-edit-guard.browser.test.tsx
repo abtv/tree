@@ -31,7 +31,6 @@ async function mount(kind: FieldKind) {
   const field = FIELDS[kind]
   const app = await renderApp({
     vimEnabled: true,
-    desktopWorkspace: false,
     document: {
       roots: [
         { id: FIELDS.rich.id, text: FIELDS.rich.text, links: [{ start: 0, end: 10, url: 'https://ab' }], children: [] },

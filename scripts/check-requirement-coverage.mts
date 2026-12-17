@@ -18,7 +18,6 @@ export const EXEMPTIONS = new Map([
 
 // docs/AGENT_WORKFLOW.md §9: native shell/shortcuts, persistence, attachments, clipboard, and drag-and-drop.
 export const BOUNDARY_SECTIONS = new Set([
-  '1.5',
   '2.2',
   '2.3',
   '2.4',
@@ -56,12 +55,9 @@ export const BOUNDARY_SECTIONS = new Set([
   '20.2.26',
   '21',
   '24',
-  '24.1',
   '24.2',
   '24.3',
   '24.4',
-  '24.5',
-  '24.6',
   '25',
   '25.1',
   '25.2',

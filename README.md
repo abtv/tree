@@ -1,6 +1,6 @@
 # Tree
 
-Tree is a keyboard-first outliner whose primary application is built with Electron for macOS. Write notes, break ideas into branches, and focus on a branch while keeping the surrounding structure within reach.
+Tree is a keyboard-first outliner for macOS, built with Electron. Write notes, break ideas into branches, and focus on a branch while keeping the surrounding structure within reach.
 
 ## Availability
 
@@ -8,7 +8,7 @@ Tree is a keyboard-first outliner whose primary application is built with Electr
 
 To install a published release, download its `Tree-<version>-arm64.dmg`, open it, and drag **Tree** to **Applications**. Then open Tree from Applications. See [macOS releases](docs/releasing.md) for signing, verification, and publication details.
 
-**Browser:** Open <https://tree-editor.github.io>. It keeps notes in the current browser profile, separately from the desktop application, without automatic synchronization or desktop recovery generations. Export and import transfer notes between versions. See [Browser version](src/web/README.md) for compatibility, backup, offline access and storage limitations.
+Tree is no longer developed for the browser. Notes exported from the former browser version import into the desktop application.
 
 ## Tour
 
@@ -35,14 +35,14 @@ The command panel keeps application commands and their shortcuts within reach. P
 * **Nested outlines.** Edit text inline, expand branches, or enter a node to focus on its children.
 * **Flexible editing.** Use standard text editing or enable Vim-inspired editing with Normal, Insert, Visual, and Replace modes.
 * **Easy organization.** Use `Tab` and `Shift+Tab` to move a node and its subtree one level in or out. Drag nodes to reorder them or move them to another parent. Undo or redo edits.
-* **[Marked nodes](docs/product/workspace.md#274-sidebar).** On desktop, mark a node with `toggle-mark-node` and the sidebar lists it. Click an item, or press `Enter` on it, to open that node. `Cmd+Shift+[` and `Cmd+Shift+]` move the keyboard between the list and your notes.
+* **[Marked nodes](docs/product/workspace.md#274-sidebar).** Mark a node with `toggle-mark-node` and the sidebar lists it. Click an item, or press `Enter` on it, to open that node. `Cmd+Shift+[` and `Cmd+Shift+]` move the keyboard between the list and your notes.
 * **Image attachments.** Paste images into nodes and open them in a larger preview.
-* **Local storage.** Documents and images stay on your machine, with automatic saving. The desktop application can automatically recover from retained document versions.
-* **[Archive](docs/product/workspace.md#276-archive).** On desktop, open Archive to find deleted branches and their images. Adding new entries keeps all older ones. In Vim, use `dd` to cut a branch from Archive and `p` to put it back in your notes.
-* **Notes export and import.** Export live notes and their images to a ZIP archive, or import an archive from either the desktop or browser version. The ZIP excludes content kept only in Archive. Import replaces the current notes after confirmation. For large exports, check the [size limits](docs/product/browser.md#242-notes-archive). Tree can create a ZIP that fits the limit but exceeds it when unpacked. Neither version can import that ZIP.
+* **Local storage.** Documents and images stay on your machine, with automatic saving. Tree can automatically recover from retained document versions.
+* **[Archive](docs/product/workspace.md#276-archive).** Open Archive to find deleted branches and their images. Adding new entries keeps all older ones. In Vim, use `dd` to cut a branch from Archive and `p` to put it back in your notes.
+* **Notes export and import.** Export live notes and their images to a ZIP archive, or import an archive, including one exported by the former browser version. The ZIP excludes content kept only in Archive. Import replaces the current notes after confirmation. For large exports, check the [size limits](docs/product/desktop-data.md#242-archive-format). Tree can create a ZIP that fits the limit but exceeds it when unpacked. Tree cannot import that ZIP.
 * **Appearances.** Choose Light, Dark, Gray, or White, or follow the system appearance.
 
-Tree has no cloud document service and sends no telemetry. The desktop updater and the hosted browser version download application updates without sending your notes. Opening an external link can contact another service at your request. Experimental Claude answers are available only in local desktop development and are off by default. See the [Security Policy](docs/SECURITY.md#network-egress-and-content-disclosure).
+Tree has no cloud document service and sends no telemetry. The updater downloads application updates without sending your notes. Opening an external link can contact another service at your request. Experimental Claude answers are available only in local desktop development and are off by default. See the [Security Policy](docs/SECURITY.md#network-egress-and-content-disclosure).
 
 Detailed behavior and editing commands are described in [Product Requirements](docs/PRODUCT.md).
 
@@ -63,9 +63,6 @@ npm run start
 ```
 
 The build produces unpackaged output, not an installable `.app` or `.dmg`. See the [Development Guide](docs/DEVELOPMENT.md) for setup details, checks, and troubleshooting.
-
-The local browser version runs with `npm run dev:web` at <http://127.0.0.1:5174/>.
-Its source, checks and current limitations are in [Browser version](src/web/README.md).
 
 ## Documentation
 

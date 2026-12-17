@@ -68,7 +68,7 @@ export interface BlankPressFocus {
 export function createBlankPressFocus(): BlankPressFocus {
   let pending: { editor: Element; restore: () => void; menu: boolean } | undefined
   // A return applies only while its editor still has focus; a command that moved focus meanwhile,
-  // such as Search opened after a browser menu took the release, keeps its own destination.
+  // such as Search opened after a native context menu took the release, keeps its own destination.
   const settle = (): void => {
     const current = pending
     pending = undefined
