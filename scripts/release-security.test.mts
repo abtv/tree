@@ -214,9 +214,9 @@ test('release retains authenticated source, reservation and immutable artifact g
   expect(reserve.steps.some((step) => step.run === 'node scripts/release-draft.mts reserve')).toBe(true)
   expect(reserve.steps.some((step) => step.run === 'npm ci')).toBe(false)
   expect(upload.steps.at(-1)?.env?.RELEASE_ID).toBe('${{ needs.reserve.outputs.release_id }}')
-  for (const job of [reserve, sign, verify, upload]) {
+  for (const job of [candidate, reserve, sign, verify, upload]) {
     const checkout = job.steps.find((step) => step.uses?.includes('/checkout'))!
-    expect(checkout.with?.ref).toBe('${{ needs.candidate.outputs.sha }}')
+    expect(checkout.with?.ref).toBe('${{ github.sha }}')
     expect(checkout.with?.['persist-credentials']).toBe(false)
   }
   expect(text).toContain('group: release-macos-main')
