@@ -22,7 +22,7 @@ import {
   updateTrashAttachmentSummary,
 } from './document-attachments'
 import { locateNode, requireNode, shareIndex } from './document-index'
-import { insertLinks, isHttpUrl, linksForLine, normalizeLinks, splitLinks } from './document-links'
+import { insertLinks, isHttpUrl, linksForLine, normalizeLinks, rangesInTextOrder, splitLinks } from './document-links'
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { withStruckThrough } from './node-struck-through'
 
@@ -640,17 +640,21 @@ export function pasteMultilineText(
   const attachment = located.node.attachment
   const links = splitLinks(located.node.links ?? [], position)
 
+  const ordered = richLinks === undefined ? undefined : rangesInTextOrder(richLinks)
+  let nextLink = 0
+  const takeLinks = (start: number, length: number): LinkRange[] | undefined => {
+    if (ordered === undefined) return undefined
+    const first = nextLink
+    while (nextLink < ordered.length && ordered[nextLink]!.start < start + length) nextLink++
+    return linksForLine(ordered.slice(first, nextLink), start, length)
+  }
+
   // Validated line/ID counts and dense split lines make the missing-line fallbacks
   // unreachable. Empty fallback link junk is discarded by splitLinks' range filters.
   const original = contentReplacement(
     located.node,
     `${prefix}${lines[0] ?? ''}`,
-    insertLinks(
-      links.before,
-      position,
-      lines[0] ?? '',
-      richLinks === undefined ? undefined : linksForLine(richLinks, 0, (lines[0] ?? '').length),
-    ),
+    insertLinks(links.before, position, lines[0] ?? '', takeLinks(0, (lines[0] ?? '').length)),
     undefined,
   )
 
@@ -658,8 +662,7 @@ export function pasteMultilineText(
   const created: TreeNode[] = newNodeIds.map((id, index) => {
     const isFinal = index === newNodeIds.length - 1
     const line = lines[index + 1] ?? ''
-    const lineLinks =
-      richLinks === undefined ? insertLinks([], 0, line) : linksForLine(richLinks, lineStart, line.length)
+    const lineLinks = takeLinks(lineStart, line.length) ?? insertLinks([], 0, line)
     lineStart += line.length + 1
     const finalLinks = isFinal
       ? [

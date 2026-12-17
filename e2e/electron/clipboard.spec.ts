@@ -288,35 +288,34 @@ describeForEachEditingMode('clipboard (selection, links, and cut)', () => {
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
       const first = node(window, 1)
+      const urls = ['https://example.com', ...Array.from({ length: 100 }, (_, i) => `https://example.test/${i}`)]
+      // The first link touches a letter, so plain-text URL detection cannot recreate it.
+      const text = `See X${urls.join(' ')} now`
 
       await first.pressSequentially('See ')
-      await writeClipboardText(app, 'https://example.com')
+      await writeClipboardTextAndHtml(
+        app,
+        `X${urls.join(' ')}`,
+        `X${urls.map((url) => `<a href="${url}">${url}</a>`).join(' ')}`,
+      )
       await firePaste(first)
-
-      await expect(window.getByRole('link', { name: 'https://example.com' })).toHaveCount(1)
-
-      await first.focus()
-
-      await first.press('End')
-      await first.pressSequentially(' now')
-
-      await expect(first).toContainText('See https://example.com now')
+      await expect(first.locator('a')).toHaveCount(urls.length)
+      await setCursor(first, text.length - 4)
+      await window.keyboard.type(' now')
+      await expect(first).toHaveText(text)
 
       await window.keyboard.press('Meta+a')
-
       await expect(first).toHaveClass(/select-all/)
-
       await window.keyboard.press('Meta+c')
-
-      await first.focus()
-
-      await first.press('End')
+      await setCursor(first, text.length)
       await window.keyboard.press('Enter')
       await firePaste(node(window, 2))
 
-      await expect(node(window, 2)).toContainText('See https://example.com now')
-      await expect(node(window, 1)).toContainText('See https://example.com now')
+      await expect(first).toHaveText(text)
+      await expect(node(window, 2)).toHaveText(text)
       await expect(window.getByRole('link', { name: 'https://example.com' })).toHaveCount(2)
+      await expect(node(window, 2).locator('a')).toHaveCount(urls.length)
+      await expect(node(window, 2).locator('a').last()).toHaveAttribute('href', urls.at(-1)!)
     },
   )
 })

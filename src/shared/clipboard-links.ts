@@ -1,7 +1,7 @@
-import type { LinkRange } from '../domain/document'
+import { isHttpUrl, type LinkRange } from '../domain/document'
 
 const MAX_CLIPBOARD_HTML_LENGTH = 1_048_576
-const MAX_CLIPBOARD_LINKS = 100
+const MAX_ANCHOR_SEARCHES = 100
 
 export function extractClipboardLinks(html: string, text: string): LinkRange[] {
   if (html.length > MAX_CLIPBOARD_HTML_LENGTH) return []
@@ -9,8 +9,10 @@ export function extractClipboardLinks(html: string, text: string): LinkRange[] {
   let searchFrom = 0
   let scanFrom = 0
   let anchorsExamined = 0
-  // Each examined anchor contributes at most one link, so this bounds both work and output.
-  while (anchorsExamined < MAX_CLIPBOARD_LINKS) {
+  // Only fully aligned URL markup can continue past the general HTML budget. It advances
+  // through both strings in lockstep, without searching the remaining text for each label.
+  let exact = true
+  while (exact || anchorsExamined < MAX_ANCHOR_SEARCHES) {
     const opening = findAnchorTag(html, scanFrom, false)
     if (opening === undefined) break
     anchorsExamined += 1
@@ -20,18 +22,37 @@ export function extractClipboardLinks(html: string, text: string): LinkRange[] {
     // The plain (unlinked) text preceding this anchor also occupies `text`, so a duplicate of the
     // label there must not be mistaken for this anchor's position: raise the floor by its decoded
     // length before searching, rather than only advancing past a previously found link.
-    searchFrom += decodeHtmlSegment(html, scanFrom, opening.start).length
+    const gap = decodeHtmlSegment(html, scanFrom, opening.start)
+    const gapEnd: number | undefined = exact ? alignedGapEnd(text, searchFrom, gap) : undefined
+    exact = gapEnd !== undefined
+    searchFrom = gapEnd ?? searchFrom + gap.length
     scanFrom = closing.end
 
     const url = decodeHtml(readQuotedHref(html.slice(opening.start, opening.end)) ?? '')
     const label = decodeHtmlSegment(html, opening.end, closing.start)
+    exact = exact && label === url && text.startsWith(label, searchFrom) && isHttpUrl(url)
+    if (!exact && anchorsExamined > MAX_ANCHOR_SEARCHES) break
     if (label.length === 0) continue
-    const start = text.indexOf(label, searchFrom)
+    const start = exact ? searchFrom : text.indexOf(label, searchFrom)
     if (start < 0) continue
     links.push({ start, end: start + label.length, url })
     searchFrom = start + label.length
   }
   return links
+}
+
+// A <br> and a native line ending occupy the same place in the copy. Keep offsets in
+// the original text until the paste transition normalizes the lines and their links together.
+function alignedGapEnd(text: string, offset: number, gap: string): number | undefined {
+  for (let index = 0; index < gap.length; index++, offset++) {
+    const character = gap[index]
+    if (character === '\r' || character === '\n') {
+      if (text[offset] !== '\r' && text[offset] !== '\n') return undefined
+      if (character === '\r' && gap[index + 1] === '\n') index++
+      if (text[offset] === '\r' && text[offset + 1] === '\n') offset++
+    } else if (text[offset] !== character) return undefined
+  }
+  return offset
 }
 
 interface AnchorTagRange {

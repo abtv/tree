@@ -540,7 +540,16 @@ describe('document operation content and retention outcomes', () => {
         },
       })
     }
-    const lastStart = (count - 1) * (url.length + 1)
+    let rangeReads = 0
+    const ranges = lines.map((_, index) => ({
+      get start() {
+        rangeReads++
+        return index * (url.length + 1)
+      },
+      end: index * (url.length + 1) + url.length,
+      url,
+    }))
+    reads = 0
 
     const result = pasteMultilineText(
       createInitialDocument('root'),
@@ -548,12 +557,13 @@ describe('document operation content and retention outcomes', () => {
       0,
       lines,
       Array.from({ length: count - 1 }, (_, index) => `pasted-${index}`),
-      [{ start: lastStart, end: lastStart + url.length, url }],
+      ranges,
     )
 
     expect(result.roots).toHaveLength(count)
     expect(result.roots.at(-1)?.links).toEqual([link])
     expect(reads).toBeLessThan(count * 4)
+    expect(rangeReads).toBeLessThan(count * 10)
   })
 
   it('rejects multiline paste with too few lines or the wrong number of IDs', () => {

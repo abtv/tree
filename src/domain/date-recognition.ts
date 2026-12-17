@@ -1,4 +1,5 @@
 import { dayNumberOf, isValidCalendarDate, type DayNumber } from './calendar-date'
+import { rangesInTextOrder } from './document-links'
 
 export interface DateTextRange {
   readonly start: number
@@ -7,6 +8,16 @@ export interface DateTextRange {
 
 export interface CanonicalDateMatch extends DateTextRange {
   readonly day: DayNumber
+}
+
+// Matches advance through the text. Skip each earlier hyperlink once per scan.
+function dateExclusions(ranges: readonly DateTextRange[]) {
+  const ordered = rangesInTextOrder(ranges)
+  let next = 0
+  return (start: number, end: number): boolean => {
+    while (next < ordered.length && ordered[next]!.end <= start) next++
+    return next < ordered.length && ordered[next]!.start < end
+  }
 }
 
 /**
@@ -18,11 +29,12 @@ export interface CanonicalDateMatch extends DateTextRange {
 // The default-array mutant is equivalent here for the same reason as in `findCanonicalDates`.
 export function findDateLikeTokens(text: string, excludedRanges: readonly DateTextRange[] = []): DateTextRange[] {
   const tokens: DateTextRange[] = []
+  const excluded = dateExclusions(excludedRanges)
   for (const match of text.matchAll(/[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}/g)) {
     const start = match.index
     const end = start + match[0].length
     if (/[0-9]/.test(text.slice(start - 1, start)) || /[0-9]/.test(text.slice(end, end + 1))) continue
-    if (excludedRanges.some((range) => start < range.end && end > range.start)) continue
+    if (excluded(start, end)) continue
     if (findCanonicalDates(match[0]).length > 0) continue
     tokens.push({ start, end })
   }
@@ -34,11 +46,12 @@ export function findDateLikeTokens(text: string, excludedRanges: readonly DateTe
 // overlap a token and is equivalent for this typed API.
 export function findCanonicalDates(text: string, excludedRanges: readonly DateTextRange[] = []): CanonicalDateMatch[] {
   const dates: CanonicalDateMatch[] = []
+  const excluded = dateExclusions(excludedRanges)
   for (const match of text.matchAll(/[0-9]{4}-[0-9]{2}-[0-9]{2}/g)) {
     const start = match.index
     const end = start + match[0].length
     if (/[0-9]/.test(text.slice(start - 1, start)) || /[0-9]/.test(text.slice(end, end + 1))) continue
-    if (excludedRanges.some((range) => start < range.end && end > range.start)) continue
+    if (excluded(start, end)) continue
     const date = {
       year: Number(match[0].slice(0, 4)),
       month: Number(match[0].slice(5, 7)),

@@ -2,6 +2,29 @@ import { describe, expect, it } from 'vitest'
 import { extractClipboardLinks } from './clipboard-links'
 
 describe('clipboard link extraction', () => {
+  // @requirement PRODUCT.md §14
+  it.each(['\r\n', '\r', '\n'])('keeps native offsets past 100 links with %j line endings', (newline) => {
+    const url = 'https://example.test'
+    const anchor = `<a href="${url}">${url}</a>`
+    const html = `First<br>${(anchor + ' ').repeat(100)}<br>See ${anchor}`
+    const text = `First${newline}${(url + ' ').repeat(100)}${newline}See ${url}`
+
+    const links = extractClipboardLinks(html, text)
+
+    expect(links).toHaveLength(101)
+    expect(links[0]?.start).toBe(5 + newline.length)
+    expect(links.at(-1)).toEqual({ start: text.lastIndexOf(url), end: text.length, url })
+  })
+
+  it('stops at an unmatched label after a long run of exact URLs', () => {
+    const url = 'https://example.test'
+    const anchor = `<a href="${url}">${url}</a> `
+    const html = anchor.repeat(101) + `<a href="${url}">wrong</a> ` + anchor
+    const text = `${url} `.repeat(101) + `wrong ${url}`
+
+    expect(extractClipboardLinks(html, text)).toHaveLength(101)
+  })
+
   // @requirement PRODUCT.md §13.1
   it.each(['"', "'"])('preserves link labels with a greater-than sign in a %s-quoted inline attribute', (quote) => {
     const html = `<a href="https://example.com"><span title=${quote}a>b${quote}>label</span></a>`

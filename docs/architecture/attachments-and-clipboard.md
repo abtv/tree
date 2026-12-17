@@ -64,6 +64,8 @@ A dedicated clipboard service should translate the operating system clipboard in
 
 Both clipboard adapters use `shared/clipboard-links.ts` for bounded pure HTML link extraction. The shared parser owns the input limits and the algorithm; platform adapters own native/event clipboard access and their payload shapes.
 
+Tree ignores HTML above 1,048,576 UTF-16 code units. For general markup the parser examines up to 100 anchors. It can keep reading consecutive exact matches when the decoded gaps and HTTP(S) link labels match the plain text at their expected positions and each label equals its destination. The comparison treats LF, CRLF and CR as equivalent and returns offsets in the original text. This keeps long copies from Tree intact without repeated searches or linking plain duplicates. For multiline paste the document operation consumes ordered ranges as it advances through the lines.
+
 The rest of the application should not directly depend on browser clipboard APIs.
 
 The clipboard service should support:

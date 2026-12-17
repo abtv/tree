@@ -1,6 +1,39 @@
 // @editing-modes: independent
 import { test, expect, capture, pressPaste, primaryKey } from './fixtures.mts'
 
+// @requirement PRODUCT.md §13.1
+test('keeps every link in a long rich selection copied between nodes', async ({ newContext, baseURL }) => {
+  const context = await newContext()
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const page = await context.newPage()
+  await page.goto(baseURL!)
+  await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
+  await page.evaluate(() => window.treeApi.setVimEnabled(false))
+  await page.reload()
+  const input = page.locator('.node-row[data-node-id="welcome"] .node-input')
+  // The first link must survive even when it touches an unlinked letter.
+  await input.fill('X')
+  const urls = Array.from({ length: 101 }, (_, index) => `https://example.test/${index}`)
+  const text = urls.join(' ')
+  await page.evaluate((value) => navigator.clipboard.writeText(value), text)
+  await pressPaste(page)
+  await expect(input.locator('a')).toHaveCount(urls.length)
+
+  await page.keyboard.press(`${primaryKey}+a`)
+  await page.keyboard.press(`${primaryKey}+c`)
+  await expect
+    .poll(() => page.evaluate(async () => (await navigator.clipboard.read())[0]?.types))
+    .toContain('text/html')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await pressPaste(page)
+
+  const pasted = page.getByRole('textbox', { name: 'Node 2', exact: true })
+  await expect(pasted).toHaveText(`X${text}`)
+  await expect(pasted.locator('a')).toHaveCount(urls.length)
+  await expect(pasted.locator('a').last()).toHaveAttribute('href', urls.at(-1)!)
+})
+
 for (const vimEnabled of [false, true]) {
   // @requirement PRODUCT.md §13
   test(`recognizes a plain URL immediately after native paste (${vimEnabled ? 'Vim Insert' : 'standard'})`, async ({

@@ -20,6 +20,19 @@ function roundTrip(text: string, links: readonly LinkRange[], from: number, to: 
 }
 
 describe('clipboard rich-copy round trip', () => {
+  it('preserves more than a hundred links without linking a duplicate in plain text', () => {
+    const urls = Array.from({ length: 101 }, (_, index) => `https://example.test/${index}?a=1&b=2`)
+    let text = ''
+    const links = urls.map((url, index) => {
+      if (index === 100) text += `<${url}> & `
+      const start = text.length
+      text += `${url} `
+      return { start, end: start + url.length, url }
+    })
+
+    expect(roundTrip(text, links, 0, text.length)).toEqual(links)
+  })
+
   it('preserves a link whose URL contains an ampersand in its query string', () => {
     const url = 'https://example.test/x?a=1&b=2'
     const text = `See ${url} for details`

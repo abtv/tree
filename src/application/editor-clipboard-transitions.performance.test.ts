@@ -32,3 +32,31 @@ it.each(['', 'selected'])(
     expect(elapsed).toBeLessThan(500)
   },
 )
+
+// @requirement PRODUCT.md §14
+// @requirement PRODUCT.md §22.1
+it('keeps a rich paste with thousands of linked lines within the interactive work budget', () => {
+  const url = 'https://example.com'
+  const lines = 10_000
+  const text = Array<string>(lines).fill(url).join('\n')
+  const links = Array.from({ length: lines }, (_, index) => {
+    const start = index * (url.length + 1)
+    return { start, end: start + url.length, url }
+  })
+
+  const start = performance.now()
+  const result = textPasteTransition(
+    { roots: [{ id: 'target', text: '', children: [] }] },
+    { currentParentId: null, selectedNodeId: 'target' },
+    'target',
+    0,
+    { kind: 'text', text, links },
+    (count) => Array.from({ length: count }, (_, index) => `pasted-${index}`),
+  )
+  const elapsed = performance.now() - start
+  console.info('PERF linked-lines', { lines, elapsedMs: elapsed })
+
+  expect(result.document.roots).toHaveLength(lines)
+  expect(result.document.roots.every((row) => row.links?.[0]?.start === 0 && row.links[0].url === url)).toBe(true)
+  expect(elapsed).toBeLessThan(500)
+})

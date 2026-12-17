@@ -457,6 +457,41 @@ describe('document invariants', () => {
     )
   })
 
+  it('projects only the explicit rich links on each pasted line, even with empty lines and reversed input', () => {
+    const url = 'https://example.test'
+    const line = fc.array(fc.boolean(), { maxLength: 5 })
+
+    fc.assert(
+      fc.property(fc.array(line, { minLength: 2, maxLength: 12 }), fc.boolean(), (rows, reverse) => {
+        const lines = rows.map((row) => row.map(() => url).join(' '))
+        const ids = lines.slice(1).map((_, index) => `pasted-${index}`)
+        const expected = rows.map((row) =>
+          row.flatMap((linked, index) => {
+            const start = index * (url.length + 1)
+            return linked ? [{ start, end: start + url.length, url }] : []
+          }),
+        )
+        let offset = 0
+        const links = expected.flatMap((row, index) => {
+          const ranges = row.map(({ start, end }) => ({ start: offset + start, end: offset + end, url }))
+          offset += lines[index]!.length + 1
+          return ranges
+        })
+
+        const result = pasteMultilineText(
+          { roots: [{ id: 'target', text: '', children: [] }] },
+          'target',
+          0,
+          lines,
+          ids,
+          reverse ? links.toReversed() : links,
+        )
+
+        expect(result.roots.map((node) => node.links ?? [])).toEqual(expected)
+      }),
+    )
+  })
+
   it('pasteMultilineText inserts the lines and moves the image to the final node', () => {
     fc.assert(
       fc.property(

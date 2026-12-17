@@ -3,6 +3,31 @@ import { dayNumberOf } from './calendar-date'
 import { findCanonicalDates, findDateLikeTokens } from './date-recognition'
 
 // @requirement PRODUCT.md §20.10
+// @requirement PRODUCT.md §20.11
+// @requirement PRODUCT.md §22.1
+it('skips dates in pasted links without scanning every preceding link for each match', () => {
+  const url = 'https://example.test/2026-10-05/2026-02-31 '
+  const count = 256
+  const text = url.repeat(count) + '2026-10-05 2026-02-31'
+  let reads = 0
+  const links = Array.from({ length: count }, (_, index) => ({
+    start: index * url.length,
+    get end() {
+      reads++
+      return (index + 1) * url.length - 1
+    },
+  }))
+
+  const dates = findCanonicalDates(text, links)
+  const invalid = findDateLikeTokens(text, links)
+
+  expect(dates.map(({ start }) => start)).toEqual([count * url.length])
+  expect(invalid.map(({ start }) => start)).toEqual([count * url.length + 11])
+  expect(reads).toBeLessThan(count * 8)
+  expect(findCanonicalDates(text, links.toReversed())).toEqual(dates)
+})
+
+// @requirement PRODUCT.md §20.10
 describe('date-like token recognition', () => {
   it.each([
     ['2026-10-1', [[0, 9]]],

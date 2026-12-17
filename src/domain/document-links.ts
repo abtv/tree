@@ -1,5 +1,12 @@
 import type { LinkRange } from './document-types'
 
+/** Most ranges already follow the text. Keep the caller's array intact when they do not. */
+export function rangesInTextOrder<T extends { readonly start: number }>(ranges: readonly T[]): readonly T[] {
+  return ranges.some((range, index) => index > 0 && range.start < ranges[index - 1]!.start)
+    ? ranges.toSorted((a, b) => a.start - b.start)
+    : ranges
+}
+
 export function isHttpUrl(value: string): boolean {
   if (/\s/.test(value)) return false
   try {
