@@ -1801,6 +1801,30 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd'])
   })
 
+  it('ignores gp and gP in whole-node Visual mode and consumes their counts', async () => {
+    const f = await fixture({ document: { roots: [node('a', 'A'), node('b', 'B', [node('c', 'Child')])] } })
+    f.press('y')
+    f.press('y')
+    act(() => f.store.selectNode('b', 0))
+    f.press('V')
+    const before = f.snapshot()
+
+    for (const key of ['p', 'P']) {
+      f.press('3')
+      f.press('g')
+      if (key === 'P') f.press('Shift', { shiftKey: true })
+      f.press(key, { shiftKey: key === 'P' })
+
+      expect(f.snapshot().document).toBe(before.document)
+      expect(f.snapshot().location).toEqual(before.location)
+      expect(f.result.current.selection).toEqual({ anchorId: 'b', focusId: 'b' })
+    }
+
+    f.press('p')
+
+    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A'])
+  })
+
   it.each(['p', 'P', 'gp', 'gP'])('replays the original counted subtree %s in one history entry', async (key) => {
     const f = await fixture({ document: { roots: [node('a', 'A'), node('b', 'B')] } })
 

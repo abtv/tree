@@ -163,8 +163,9 @@ export function handleVimKey(
     else if ('ydxcspPuU~DXYCSR'.includes(event.key) && event.key.length === 1) {
       // As in Vim's linewise Visual mode, `D` and `X` delete, `Y` yanks, and `C`, `S` and `R` change.
       const command = (NODE_VISUAL_ALIASES[event.key] ?? event.key) as NodeVisualCommand
-      if ((command === 'p' || command === 'P') && !prefixed) vim.nodeVisual.command(command, count)
-      else vim.nodeVisual.command(command)
+      if (command === 'p' || command === 'P') {
+        if (!prefixed) vim.nodeVisual.command(command, count)
+      } else vim.nodeVisual.command(command)
     }
     return true
   }
