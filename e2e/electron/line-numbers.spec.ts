@@ -9,12 +9,76 @@ import {
   fireIdleSave,
   launchTree,
   node,
+  pressShifted,
   readPersisted,
   seedDocument,
   setCursor,
   setMainWindowBounds,
   test,
 } from './fixtures'
+
+// Only compact Vim releases the number column. Observe real scroll events and document writes.
+// @requirement PRODUCT.md §2.1.1
+test(
+  'hiding numbers at the bottom of a compact Vim window does not save reflow',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
+    const roots = Array.from({ length: 40 }, (_, i) => ({ id: `row-${i}`, text: 'x'.repeat(20 + i), children: [] }))
+    seedDocument(userDataDir, {
+      document: { roots },
+      location: { currentParentId: null, selectedNodeId: 'row-0' },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await setMainWindowBounds(app, { width: 320, height: 320 })
+    await expect.poll(() => window.evaluate(() => innerWidth)).toBe(320)
+    await window.clock.install()
+    await window.keyboard.press('Control+l')
+    await expect(window.locator('.line-number')).toHaveCount(roots.length)
+    const viewport = window.locator('.scroll-viewport')
+    const scrollTop = () => viewport.evaluate((element) => element.scrollTop)
+    const nextScroll = () =>
+      viewport.evaluateHandle((element) => ({
+        done: new Promise<void>((resolve) => element.addEventListener('scroll', () => resolve(), { once: true })),
+      }))
+    const navigation = await nextScroll()
+    await pressShifted(window, 'G')
+    await expect(node(window, roots.length)).toBeFocused()
+    await navigation.evaluate((event) => event.done)
+    await expect.poll(scrollTop).toBeGreaterThan(0)
+    const before = await scrollTop()
+    await fireIdleSave(window)
+    await window.evaluate(() => globalThis.window.treeApi.load())
+    const saves = await app.evaluateHandle(() => {
+      const probe = { count: 0 }
+      globalThis.__treeIpc.wrap('tree:save', (save, ...args) => {
+        probe.count++
+        return save(...args)
+      })
+      return probe
+    })
+
+    const reflow = await nextScroll()
+    await window.keyboard.press('Control+l')
+    await expect(window.locator('.line-number')).toHaveCount(0)
+    await expect.poll(scrollTop).toBeLessThan(before)
+    await reflow.evaluate((event) => event.done)
+    await fireIdleSave(window)
+    await window.evaluate(() => globalThis.window.treeApi.load())
+
+    expect(await saves.evaluate((probe) => probe.count)).toBe(0)
+
+    const after = await scrollTop()
+    const wheel = await nextScroll()
+    await window.mouse.move(150, 150)
+    await window.mouse.wheel(0, -100)
+    await expect.poll(scrollTop).toBeLessThan(after)
+    await wheel.evaluate((event) => event.done)
+    await fireIdleSave(window)
+    await window.evaluate(() => globalThis.window.treeApi.load())
+
+    expect(await saves.evaluate((probe) => probe.count)).toBe(1)
+  },
+)
 
 // The full-width layout, saved preference and command panel toggle are shared across modes.
 describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {

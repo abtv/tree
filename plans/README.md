@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Desktop review](desktop-review.md) | In progress | R2 Prevent document saves on line-number reflow |
+| [Desktop review](desktop-review.md) | In progress | R3 Correct the generated keyword note |
 | [Agent delegation](agent-delegation.md) | Awaiting owner acceptance | Confirm that no review items remain |
 | [Shared skill review](skill-review.md) | Awaiting owner acceptance | Owner deferred client trials. Retire after confirmation that no items remain |
 | [Agent workflow review](agent-workflow.md) | Awaiting owner acceptance | Confirm that no review items remain |

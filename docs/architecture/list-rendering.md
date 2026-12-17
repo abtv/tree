@@ -70,7 +70,7 @@ The list uses a two-column grid: a hidden number-font sizer and the outline cont
 
 `use-line-numbers.ts` owns the line-number preference and its literal Control shortcut. The command panel uses the same setter. The renderer entry reads it before mounting the editor from the boolean preference store (§16.3) through validated IPC. Numbering uses visible-row indices independently of the mounted window. Only rendered rows receive number elements.
 
-Each toggle writes one boolean preference, with no document write or sync. Numbering is constant work per mounted row. No per-edit history or unbounded cache is retained. Large-list rendering coverage guards mounting bounds and numbering across window boundaries.
+Each toggle writes one boolean preference, with no document write or sync. On a toggle, `useScrollRestoration` waits for fresh user input before counting scroll events again. This excludes automatic scrolling when the compact number column changes wrapping and leaves pending saves intact. Numbering is constant work per mounted row. No per-edit history or unbounded cache is retained. Large-list rendering coverage guards mounting bounds and numbering across window boundaries.
 
 ---
 

@@ -441,7 +441,7 @@ export function App({
     return remove
   }, [preferences, setVimEditing, trashOpen])
   // Called after the input bindings so the restore aligns the selected row after their initial focus.
-  useScrollRestoration(store, state.status === 'ready')
+  useScrollRestoration(store, state.status === 'ready', lineNumbers)
   useLayoutEffect(() => {
     if (state.status === 'loading') return
     onContentReady?.()

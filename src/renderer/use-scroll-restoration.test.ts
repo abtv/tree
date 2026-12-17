@@ -161,6 +161,31 @@ describe('useScrollRestoration', () => {
     expect(g.position.top).toBe(70)
   })
 
+  // @requirement PRODUCT.md §2.1.1
+  it('ignores line-number reflow without cancelling earlier changes or later scrolling', async () => {
+    const f = await createRealStoreHarness()
+    const g = geometry()
+    const { rerender } = renderHook((numbers) => useScrollRestoration(f.store, true, numbers), {
+      initialProps: true,
+    })
+
+    window.dispatchEvent(new Event('keydown'))
+    rerender(false)
+    window.dispatchEvent(new Event('scroll'))
+    await f.store.flushPersistence()
+
+    expect(f.saves).toHaveLength(0)
+
+    window.dispatchEvent(new Event('wheel'))
+    g.position.top = 160
+    window.dispatchEvent(new Event('scroll'))
+    rerender(true)
+    await f.store.flushPersistence()
+
+    expect(f.saves).toHaveLength(1)
+    expect(f.saves[0]).toMatchObject({ view: { selectedRowTop: 160 } })
+  })
+
   it.each(['wheel', 'keydown', 'pointerdown', 'touchstart'])(
     'stops realigning after %s and records subsequent user scrolling',
     async (event) => {

@@ -41,9 +41,16 @@ function launchPlaceKey(store: EditorStore): string | undefined {
  * Call this after the input bindings, so the alignment runs after their initial focus has scrolled
  * the selected row into view.
  */
-export function useScrollRestoration(store: EditorStore, ready: boolean): void {
+export function useScrollRestoration(store: EditorStore, ready: boolean, lineNumbers = false): void {
   const restored = useRef(false)
   const pendingTop = useRef<number | undefined>(undefined)
+  const userActive = useRef(false)
+
+  // The compact number column can rewrap rows and clamp scrollTop. As at launch, wait
+  // for fresh input before treating scroll events as user changes (§2.1.1).
+  useLayoutEffect(() => {
+    userActive.current = false
+  }, [ready, lineNumbers])
 
   useLayoutEffect(() => {
     if (!ready || restored.current) return
@@ -57,9 +64,8 @@ export function useScrollRestoration(store: EditorStore, ready: boolean): void {
 
   useEffect(() => {
     if (!ready) return undefined
-    let userActive = false
     const onUserInput = (): void => {
-      userActive = true
+      userActive.current = true
       pendingTop.current = undefined
     }
     const launchPlace = launchPlaceKey(store)
@@ -71,9 +77,8 @@ export function useScrollRestoration(store: EditorStore, ready: boolean): void {
       const row = target === undefined ? undefined : selectedRowElement(store)
       if (target !== undefined && row !== undefined) alignRowAt(row, target)
     }
-    // Programmatic scrolling at launch is not a change; only scrolling after user input is.
     const onScroll = (): void => {
-      if (userActive) store.noteViewportChange()
+      if (userActive.current) store.noteViewportChange()
     }
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(realign)
     observer?.observe(viewportContent())
