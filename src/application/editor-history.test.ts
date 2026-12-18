@@ -452,6 +452,19 @@ describe('EditorHistory view owners', () => {
     expect(history.takeReleasedViewOwners()).toEqual([])
   })
 
+  it('keeps an owner while another retained snapshot still records its departure', () => {
+    const history = new EditorHistory(attachmentSummary, departedViewOwners)
+    history.begin(root('x first'), root('removed'))
+    history.begin(root('x restored'), root('removed again'))
+    for (let index = 0; index < HISTORY_LIMIT - 1; index += 1) history.begin(root(`v${index}`))
+
+    expect(history.takeReleasedViewOwners()).toEqual([])
+
+    history.begin(root('evicts the second departure'))
+
+    expect(history.takeReleasedViewOwners()).toEqual(['x'])
+  })
+
   it('reports an owner whose node undo restores, for the caller to keep', () => {
     const history = new EditorHistory(attachmentSummary, departedViewOwners)
     history.begin(root('x present'), root('removed'))

@@ -59,6 +59,15 @@ it('preserves persisted JSON values, escaping, optional fields and repeated refe
   expect(await encodeJson(state)).toBe(JSON.stringify(state))
 })
 
+it('writes a missing array entry as null so the saved text stays valid JSON', async () => {
+  const state = { view: { expandedIds: ['root', undefined] } }
+
+  const encoded = await encodeJson(state)
+
+  expect(encoded).toBe(JSON.stringify(state))
+  expect(JSON.parse(encoded)).toEqual({ view: { expandedIds: ['root', null] } })
+})
+
 it('yields before a large snapshot finishes and resumes the same immutable input', async () => {
   const state = {
     roots: Array.from({ length: 5000 }, (_, index) => ({ id: String(index), text: 'text', children: [] })),

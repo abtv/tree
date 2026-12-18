@@ -23,6 +23,21 @@ describe('command registry', () => {
     expect(copy.active({ alwaysOnTop: false, appearance: 'light', vimEnabled: false, lineNumbers: false })).toBe(false)
   })
 
+  // @requirement PRODUCT.md §20.2.28
+  it('shows the standard shortcuts beside standard commands and matches them by name only', () => {
+    const commands = standardPanelCommands({ enabled: [], run: vi.fn() })
+    const byName = new Map(commands.map((command) => [command.name, command]))
+
+    expect(byName.get('undo')).toMatchObject({ shortcut: { key: 'Z' } })
+    expect(byName.get('redo')).toMatchObject({ shortcut: { key: 'Z', shift: true } })
+    expect(byName.get('indent')).toMatchObject({ shortcutLabel: 'Tab' })
+    expect(byName.get('outdent')).toMatchObject({ shortcutLabel: '⇧Tab' })
+    expect(byName.get('add-child')).not.toHaveProperty('shortcut')
+    expect(byName.get('add-child')).not.toHaveProperty('shortcutLabel')
+    expect(byName.get('indent')).not.toHaveProperty('shortcut')
+    expect(commands.every((command) => command.aliases.length === 0)).toBe(true)
+  })
+
   it('cannot restore unsupported image recognition from command history', () => {
     const history = ['reindex-all-images']
     const unsupported = availableCommands({ imageToText: false })

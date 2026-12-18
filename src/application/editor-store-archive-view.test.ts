@@ -143,6 +143,38 @@ describe('Archive cuts', () => {
     expect(store.deleteFromTrash(ready(outline), 1)).toBeUndefined()
   })
 
+  it('refuses to cut a deleted root while Archive is not shown', async () => {
+    const { store } = await open({ desktopWorkspace: true })
+    store.deleteSelected()
+    const trash = ready(store).document.trash
+    const outline = archiveOutline(store)
+    outline.selectNode('a', 0)
+
+    expect(store.deleteFromTrash(ready(outline), 1)).toBeUndefined()
+    expect(ready(store).document.trash).toBe(trash)
+  })
+
+  it('keeps every deleted root when the cut rows inside one root equal the number of roots', async () => {
+    const trash = [node('p', [node('q'), node('r')]), node('s')]
+    const { store } = await open({
+      desktopWorkspace: true,
+      loaded: {
+        version: 9,
+        document: { ...document, trash },
+        location: { currentParentId: null, selectedNodeId: 'a' },
+        view: { expandedIds: [] },
+      } as PersistedEditorState,
+    })
+    store.openArchive(0)
+    const outline = archiveOutline(store)
+    outline.selectNode('p', 0)
+    outline.enter()
+    outline.selectNode('q', 0)
+
+    expect(store.deleteFromTrash(ready(outline), 2)?.map(({ id }) => id)).toEqual(['q', 'r'])
+    expect(ready(store).document.trash).toEqual([node('p'), node('s')])
+  })
+
   it('removes empty rows with Backspace without adding them to Archive', async () => {
     const emptyParent = node('empty-parent', [node('kid', [], 'Kid')], '')
     const { store } = await open({
@@ -504,6 +536,32 @@ describe('opening a marked node', () => {
     expect(ready(store).location).toEqual({ currentParentId: 'x', selectedNodeId: 'x' })
   })
 
+  it('leaves Archive for the marked node the notes showed when Archive opened', async () => {
+    const { store } = await open({ desktopWorkspace: true, loaded: loadMarked() })
+    store.openMarkedNode('x')
+    store.openArchive(0)
+
+    expect(store.isMarkedNodeOpen('x')).toBe(false)
+
+    store.openMarkedNode('x')
+
+    expect(store.isArchiveOpen()).toBe(false)
+    expect(store.isMarkedNodeOpen('x')).toBe(true)
+    expect(ready(store).location).toEqual({ currentParentId: 'x', selectedNodeId: 'x' })
+  })
+
+  it('ends the typing session, so Undo after the change of place keeps the earlier typing', async () => {
+    const { store } = await open({ desktopWorkspace: true, loaded: loadMarked() })
+    store.selectNode('x', 6)
+    store.editText('x', 'x text one')
+
+    store.openMarkedNode('x')
+    store.editText('x', 'x text one two')
+    store.undo()
+
+    expect(ready(store).document.roots[0]!.children[1]!.text).toBe('x text one')
+  })
+
   it('ignores a node that no longer exists and a store without the desktop workspace', async () => {
     const desktop = await open({ desktopWorkspace: true, loaded: loadMarked() })
     const browser = await open({ loaded: loadMarked() })
@@ -725,6 +783,21 @@ describe('navigation during a cut or paste', () => {
     await paste
 
     expect(store.isArchiveOpen()).toBe(false)
+  })
+
+  it('waits for a paste before the house button leaves Archive for the top level', async () => {
+    const { store } = await open({ desktopWorkspace: true })
+    store.openArchive(0)
+    const paste = store.paste('a', 0, async () => ({ kind: 'text', text: 'X' }))
+
+    store.showNotesRoot(0)
+
+    expect(store.isArchiveOpen()).toBe(true)
+
+    await paste
+
+    expect(store.isArchiveOpen()).toBe(false)
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
   })
 
   // @requirement PRODUCT.md §20.14.7

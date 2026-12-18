@@ -68,6 +68,18 @@ it('restores ancestor paths after leaving nested branches and separates breadcru
 })
 
 // @requirement PRODUCT.md §20.14.7
+it.each(['garden roses', 'roses garden'])('reports the earliest term match for the query %s', (query) => {
+  const work = searchNodes(
+    { roots: [{ id: 'late-term-first', text: 'Notes: water the roses in the garden', children: [] }] },
+    query,
+  )
+  let next = work.next()
+  while (!next.done) next = work.next()
+
+  expect(next.value.map(({ firstMatch }) => firstMatch)).toEqual([17])
+})
+
+// @requirement PRODUCT.md §20.14.7
 it('reports where the earliest term match starts in the node own text, and nothing for an image match', () => {
   const work = searchNodes(
     {

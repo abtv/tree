@@ -45,6 +45,25 @@ describe('menu commands', () => {
     expect(listener).toHaveBeenCalledTimes(2)
   })
 
+  it('publishes the removal of a trailing action and of the last action', () => {
+    const source = new MenuCommands()
+    const listener = vi.fn()
+    source.subscribe(listener)
+    const checkEntry = { name: 'check-for-updates' as const, enabled: true, run: vi.fn() }
+    const downloadEntry = { name: 'download-update' as const, enabled: true, run: vi.fn() }
+    source.update([checkEntry, downloadEntry])
+
+    source.update([checkEntry])
+
+    expect(source.getSnapshot().map(({ name }) => name)).toEqual(['check-for-updates'])
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    source.update([])
+
+    expect(source.getSnapshot()).toEqual([])
+    expect(listener).toHaveBeenCalledTimes(3)
+  })
+
   it('exposes data actions without aliases or active toggle marks', () => {
     const source = new MenuCommands()
     source.update([{ name: 'export-notes', enabled: true, run: vi.fn() }])

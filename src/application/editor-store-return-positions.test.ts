@@ -65,6 +65,22 @@ describe('return positions when leaving a node', () => {
     expect(returnRowTop(store)).toBe(300)
   })
 
+  it('measures the entered row itself when it is not the selected row', async () => {
+    const { store } = await open()
+    store.registerSelectedRowTopReader((nodeId) => (nodeId === undefined ? 300 : nodeId === 'other' ? 40 : undefined))
+
+    store.enter(undefined, 'other')
+    store.leave()
+
+    expect(snapshot(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(returnRowTop(store)).toBe(40)
+
+    store.enter()
+    store.leave()
+
+    expect(returnRowTop(store)).toBe(300)
+  })
+
   // @requirement PRODUCT.md §20.7
   it('restores the selected ancestor through the location path and forgets the levels it skips', async () => {
     const { store, measure } = await open()

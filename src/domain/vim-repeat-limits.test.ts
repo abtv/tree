@@ -22,6 +22,12 @@ it('counts every descendant against the node budget and accepts its exact bounda
   expect(canRepeatVimForest([parent], Number.MAX_SAFE_INTEGER)).toBe(false)
 })
 
+it.each([0, -1, 2.5])('refuses %d copies of a forest, which is not a whole positive count', (copies) => {
+  const leaf: TreeNode = { id: 'leaf', text: 'a', children: [] }
+
+  expect(canRepeatVimForest([leaf], copies)).toBe(false)
+})
+
 it('uses UTF-16 units across the forest and keeps one copy unrestricted', () => {
   const child: TreeNode = { id: 'child', text: '😀'.repeat(MAX_VIM_REPEAT_TEXT_UNITS / 4), children: [] }
   const parent: TreeNode = { id: 'parent', text: 'a', children: [child] }

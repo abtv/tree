@@ -1619,6 +1619,67 @@ describe('desktop entry wiring', () => {
     expect(window.show).not.toHaveBeenCalled()
   })
 
+  it('presents the window at native readiness when the editor content was ready first', async () => {
+    const { window, ipc } = await setup()
+
+    ipc.firstContentReady(window.webContents)
+    window.emit('ready-to-show')
+
+    expect(window.show).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a presented application open when its renderer dies or its bridge fails on reload', async () => {
+    const { window, ipc, electron, quitWithoutSave } = await setup()
+    const { webPreferences } = (window as unknown as { options: { webPreferences: { preload: string } } }).options
+    window.emit('ready-to-show')
+    ipc.firstContentReady(window.webContents)
+
+    window.webContents.emit('preload-error', {}, webPreferences.preload, new Error('bridge unavailable'))
+    window.webContents.emit('render-process-gone')
+
+    expect(window.show).toHaveBeenCalledOnce()
+    expect(electron.app.quit).not.toHaveBeenCalled()
+    expect(quitWithoutSave).not.toHaveBeenCalled()
+    expect(mocks.report).not.toHaveBeenCalled()
+  })
+
+  it('does not report or force a quit when the renderer load fails after quit was confirmed', async () => {
+    let failLoad: (error: Error) => void = () => undefined
+    mocks.loadURL.mockReturnValueOnce(
+      new Promise<undefined>((_resolve, reject) => {
+        failLoad = reject
+      }),
+    )
+    const { window, electron, confirmed, quitWithoutSave } = await setup()
+
+    confirmed()
+    failLoad(new Error('load interrupted'))
+    await Promise.resolve()
+    window.webContents.emit('render-process-gone')
+
+    expect(mocks.report).not.toHaveBeenCalled()
+    expect(quitWithoutSave).not.toHaveBeenCalled()
+    expect(electron.app.quit).not.toHaveBeenCalled()
+  })
+
+  it('ignores a late load failure of a window that a replacement has superseded', async () => {
+    let failLoad: (error: Error) => void = () => undefined
+    mocks.loadURL.mockReturnValueOnce(
+      new Promise<undefined>((_resolve, reject) => {
+        failLoad = reject
+      }),
+    )
+    const { window, lifecycle, quitWithoutSave } = await setup()
+
+    window.emit('closed')
+    lifecycle.createMainWindow(quitWithoutSave)
+    failLoad(new Error('ERR_ABORTED'))
+    await Promise.resolve()
+
+    expect(mocks.report).not.toHaveBeenCalled()
+    expect(quitWithoutSave).not.toHaveBeenCalled()
+  })
+
   it('surfaces the current window when a second instance is launched', async () => {
     const f = await setup()
     const [, surfaceCurrent] = mocks.singleInstance.mock.lastCall as unknown as [unknown, () => void]

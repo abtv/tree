@@ -111,6 +111,14 @@ export function workspaceViewChoice({ a }: Pick<CommandAction, 'a'>): 'open-arch
   return choice === 1 ? 'close-archive' : 'notes-root'
 }
 
+const REACHABLE_FROM_ARCHIVE: ReadonlySet<CommandAction['kind']> = new Set([
+  'undo',
+  'redo',
+  'star',
+  'mark',
+  'workspaceView',
+])
+
 export type ClipboardRef = { current: { kind: 'text'; text: string } | { kind: 'image'; png: Uint8Array } }
 
 export function freshIds(prefix = 'x'): () => string {
@@ -193,6 +201,10 @@ export async function applyCommand(
   if (state.status !== 'ready') {
     return false
   }
+
+  // While Archive is shown the notes view is inert, and navigation and editing go to Archive's separate outline.
+  // Only history, node flags and the main-view controls reach the notes place (`docs/PRODUCT.md` §27.6).
+  if (store.isArchiveOpen() && !REACHABLE_FROM_ARCHIVE.has(action.kind)) return true
 
   const nodes = allNodes(state.document)
   const displayed = displayedNodes(state.document, state.location.currentParentId)

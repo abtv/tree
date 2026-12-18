@@ -44,6 +44,25 @@ describe('markedNodeItems', () => {
     expect(sameMarkedNodeItems(markedNodeItems(below), before)).toBe(true)
   })
 
+  it('keeps the same list after an edit outside the only marked branch or in a document without marks', () => {
+    const single: Document = { roots: [node('m', 'Marked', [node('m1', 'Child')], true), node('o', 'Other')] }
+    const unmarkedOnly: Document = { roots: [node('p', 'Plain'), node('q', 'Plain too')] }
+
+    const singleBefore = markedNodeItems(single)
+    const emptyBefore = markedNodeItems(unmarkedOnly)
+
+    expect(markedNodeItems(editNodeContent(single, 'o', 'Other text', []))).toBe(singleBefore)
+    expect(markedNodeItems(editNodeContent(unmarkedOnly, 'q', 'Changed', []))).toBe(emptyBefore)
+  })
+
+  it('tells a different marked node apart from one with the same title and strike state', () => {
+    const untitled: Document = { roots: [node('x', '', [], true), node('y', '')] }
+    const moved = toggleMarkNode(toggleMarkNode(untitled, 'x'), 'y')
+
+    expect(markedNodeItems(moved)).toEqual([{ id: 'y', title: 'Untitled', struck: false }])
+    expect(sameMarkedNodeItems(markedNodeItems(moved), markedNodeItems(untitled))).toBe(false)
+  })
+
   it('follows a renamed, struck, marked or unmarked node', () => {
     const renamed = editNodeContent(document, 'a1', 'Budget 2027', [])
     const unmarked = toggleMarkNode(document, 'a')
