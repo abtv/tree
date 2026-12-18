@@ -103,9 +103,7 @@ export function* searchNodes(document: Document, query: string): Generator<undef
   const counts = terms.map(() => 0)
   const imageMatches = new Map<number, ImageEvidence[]>()
   let covered = 0
-  // Full matches lead their own group: marked, starred and ordinary nodes keep that order.
-  const markedFull: NodeResult[] = []
-  const markedResults: NodeResult[] = []
+  // Full matches lead their own group: starred nodes precede ordinary ones. A mark does not change the rank.
   const starredFull: NodeResult[] = []
   const starredResults: NodeResult[] = []
   const fullResults: NodeResult[] = []
@@ -177,8 +175,7 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       if (parent?.frame !== frame) parent = { frame, presentation: parentPresentation(ancestors) }
       const full = yield* isFullMatch(node.text, phrase)
       let matches = results
-      if (node.marked) matches = full ? markedFull : markedResults
-      else if (node.starred) matches = full ? starredFull : starredResults
+      if (node.starred) matches = full ? starredFull : starredResults
       else if (full) matches = fullResults
       const excerpt = image === undefined ? undefined : yield* imageExcerpt(image, node, terms)
       matches.push({
@@ -206,13 +203,9 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       }
     }
   }
-  return markedFull.length === 0 &&
-    markedResults.length === 0 &&
-    starredFull.length === 0 &&
-    starredResults.length === 0 &&
-    fullResults.length === 0
+  return starredFull.length === 0 && starredResults.length === 0 && fullResults.length === 0
     ? results
-    : markedFull.concat(markedResults, starredFull, starredResults, fullResults, results)
+    : starredFull.concat(starredResults, fullResults, results)
 }
 
 /** Release obsolete snapshots immediately and yield between bounded batches of search work. */

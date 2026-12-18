@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { markedAndStarredNodes } from './starred-nodes'
+import { starredNodes } from './starred-nodes'
 import { editNodeContent, type Document } from '../domain/document'
 
 it('reuses unchanged branch summaries after editing a 10000-node document', () => {
@@ -22,18 +22,18 @@ it('reuses unchanged branch summaries after editing a 10000-node document', () =
     ],
   }
   const start = performance.now()
-  expect(markedAndStarredNodes(document)).toHaveLength(1)
+  expect(starredNodes(document)).toHaveLength(1)
   const changed = editNodeContent(document, '0', 'Edited', [])
   reads = 0
 
-  const result = markedAndStarredNodes(changed)
+  const result = starredNodes(changed)
   expect(result).toHaveLength(1)
   expect(reads).toBeLessThan(10)
-  expect(markedAndStarredNodes(changed)).toBe(result)
+  expect(starredNodes(changed)).toBe(result)
   expect(performance.now() - start).toBeLessThan(2000)
 })
 
-it('groups 6000 flagged nodes into two document-ordered parts within budget', () => {
+it('lists 3000 starred nodes among 6000 flagged nodes in document order within budget', () => {
   const document: Document = {
     roots: Array.from({ length: 100 }, (_, release) => ({
       id: `release-${release}`,
@@ -48,11 +48,11 @@ it('groups 6000 flagged nodes into two document-ordered parts within budget', ()
   }
 
   const start = performance.now()
-  const results = markedAndStarredNodes(document)
+  const results = starredNodes(document)
   const elapsed = performance.now() - start
 
-  expect(results).toHaveLength(6000)
-  expect(results.slice(0, 2).map(({ id }) => id)).toEqual(['0-0', '0-2'])
+  expect(results).toHaveLength(3000)
+  expect(results.slice(0, 2).map(({ id }) => id)).toEqual(['0-1', '0-3'])
   // Sorted grouping measured 9.5 ms on an Apple Silicon Mac (2026-11-23); document order does less work.
   expect(elapsed).toBeLessThan(200)
 })

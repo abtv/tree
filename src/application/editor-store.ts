@@ -81,7 +81,7 @@ import {
 import { EditorSaveScheduler, type SaveSchedulerResult } from './editor-save-scheduler'
 import { changeSiteFocus, locateChangeSite } from './editor-undo-focus'
 import { EditorTextSession } from './editor-text-session'
-import { markedAndStarredNodes } from './starred-nodes'
+import { starredNodes } from './starred-nodes'
 import { countDocumentNodes } from './node-count'
 import {
   NotesRecoveryRequiredError,
@@ -248,7 +248,7 @@ export class EditorStore {
   public subscribe = this.runtime.subscribe
 
   public initialSearchResults(): readonly NodeResult[] {
-    return markedAndStarredNodes(this.runtime.ready().document)
+    return starredNodes(this.runtime.ready().document)
   }
 
   /** The largest possible Search result count, which sizes the stable result counter. */

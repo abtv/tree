@@ -56,16 +56,13 @@ it('toggles, undoes, redoes and restores marks through the persistence service',
 
   expect(saved).toMatchObject({ version: 7 })
   expect(restored.starTarget?.marked).toBe(true)
-  expect(restored.initialSearchResults()).toEqual([
-    { id: 'root', text: 'Finished replacement', path: null, marked: true },
-  ])
   restored.toggleMarkNode()
   await restored.flushPersistence()
   expect(restored.starTarget?.marked).toBeUndefined()
 })
 
-// @requirement PRODUCT.md §20.14
-it('lists marked and starred nodes when Search opens', async () => {
+// @requirement PRODUCT.md §20.14.5
+it('lists only starred nodes when Search opens', async () => {
   const services: EditorServices = {
     load: async () => ({
       version: 7,
@@ -90,7 +87,7 @@ it('lists marked and starred nodes when Search opens', async () => {
   store.editText('plain', 'Edited')
   store.enter()
 
-  expect(store.initialSearchResults().map((entry) => entry.id)).toEqual(['mark', 'star'])
+  expect(store.initialSearchResults().map((entry) => entry.id)).toEqual(['star'])
   // The capacity counts the four notes.
   expect(store.searchResultCapacity()).toBe(4)
 

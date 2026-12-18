@@ -112,19 +112,47 @@ it('retains rows during refinement without allowing stale activation, then repla
   expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'false')
 })
 
+// @requirement PRODUCT.md §20.14.5
+it.each([
+  { starred: [], options: ['Top level', 'Archive'] },
+  {
+    starred: [{ id: 'star', text: 'Star', path: null, starred: true, marked: true } satisfies NodeResult],
+    options: ['Top level', 'Archive', '★Star'],
+  },
+])('heads the starred part of the empty-query list Starred ($options)', ({ starred, options }) => {
+  const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
+  vi.mocked(store.initialSearchResults).mockReturnValue(starred)
+  render(
+    <>
+      <textarea className="node-input" defaultValue="alpha" aria-label="Editor" />
+      <GlobalSearchPopup
+        store={store}
+        shortcuts={APPLE_SHORTCUTS}
+        blocked={false}
+        isEditorComposing={() => false}
+        beforeOpen={vi.fn()}
+        beforeVisit={vi.fn()}
+      />
+    </>,
+  )
+  const editor = screen.getByLabelText('Editor')
+  editor.focus()
+  fireEvent.keyDown(editor, { key: 'f', metaKey: true })
+
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(options)
+  expect(screen.getByText('Destinations')).toBeInTheDocument()
+  expect(screen.queryAllByText('Starred')).toHaveLength(starred.length)
+  expect(screen.queryByText(/Marked/)).toBeNull()
+})
+
 // @requirement PRODUCT.md §20.14
-it('names the list parts once per result list instead of rescanning it while the selection moves', () => {
+it('moves the selection through a long starred list', () => {
   HTMLElement.prototype.scrollIntoView = vi.fn()
-  let markReads = 0
   const starred = Array.from({ length: 2000 }, (_, index): NodeResult => ({
     id: `star-${index}`,
     text: `Star ${index}`,
     path: null,
     starred: true,
-    get marked(): true {
-      markReads += 1
-      return undefined as unknown as true
-    },
   }))
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
   vi.mocked(store.initialSearchResults).mockReturnValue(starred)
@@ -147,14 +175,11 @@ it('names the list parts once per result list instead of rescanning it while the
 
   expect(screen.getByText('Starred')).toBeInTheDocument()
 
-  markReads = 0
   const input = screen.getByRole('searchbox')
   // Past the two destinations to the sixth starred node.
   for (let step = 0; step < 7; step += 1) fireEvent.keyDown(input, { key: 'ArrowDown' })
 
   expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Star 5')
-  // Mounted rows still read their own mark; a rescan per move would read all 2000 items seven times.
-  expect(markReads).toBeLessThan(starred.length)
 })
 
 // @requirement PRODUCT.md §20.14.7
@@ -305,7 +330,7 @@ it('lists destinations that match every term before node results and opens one',
 
   expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Top level', 'Top notes'])
   expect(screen.getByLabelText('Result position')).toHaveTextContent('1 / 2')
-  expect(screen.queryByText('No marked or starred nodes')).toBeNull()
+  expect(screen.queryByText('No starred nodes')).toBeNull()
   expect(screen.getByText('Destinations')).toBeInTheDocument()
   expect(screen.getByText('Results')).toBeInTheDocument()
 

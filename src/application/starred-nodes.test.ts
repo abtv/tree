@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { markedAndStarredNodes } from './starred-nodes'
+import { starredNodes } from './starred-nodes'
 import type { Document, TreeNode } from '../domain/document'
 import { toggleMarkNode, toggleStarNode } from '../domain/document'
 
@@ -22,7 +22,7 @@ it('keeps document order, with each node before its descendants, regardless of n
     ],
   }
 
-  const results = markedAndStarredNodes(document)
+  const results = starredNodes(document)
 
   expect(results.map((item) => item.id)).toEqual([
     'z-child',
@@ -33,7 +33,7 @@ it('keeps document order, with each node before its descendants, regardless of n
     'a-child2',
   ])
   expect(results[0]!.path).toBe(prefix)
-  expect(markedAndStarredNodes(document)).toBe(results)
+  expect(starredNodes(document)).toBe(results)
 })
 
 it('lists every starred node and reflects star removal', () => {
@@ -41,22 +41,11 @@ it('lists every starred node and reflects star removal', () => {
     roots: Array.from({ length: 12 }, (_, i) => node(`${i}`, `${i}`, [], i < 10 ? true : undefined)),
   }
 
-  expect(markedAndStarredNodes(document).map((entry) => entry.id)).toEqual([
-    '0',
-    '1',
-    '2',
-    '3',
-    '4',
-    '5',
-    '6',
-    '7',
-    '8',
-    '9',
-  ])
+  expect(starredNodes(document).map((entry) => entry.id)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'])
 
   const changed = toggleStarNode(document, '0')
 
-  expect(markedAndStarredNodes(changed).map((entry) => entry.id)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9'])
+  expect(starredNodes(changed).map((entry) => entry.id)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9'])
 })
 
 it('lists completed stars and reuses the prepared list', () => {
@@ -71,7 +60,7 @@ it('lists completed stars and reuses the prepared list', () => {
     ],
   }
 
-  const visible = markedAndStarredNodes(source)
+  const visible = starredNodes(source)
 
   expect(visible).toEqual([
     { id: 'archive', text: 'Archived', path: null, starred: true, struckThrough: true },
@@ -79,45 +68,46 @@ it('lists completed stars and reuses the prepared list', () => {
     { id: 'report', text: 'Report', path: 'Workspace › Projects', parentId: 'projects', starred: true },
     { id: 'active', text: 'Active', path: null, starred: true },
   ])
-  expect(markedAndStarredNodes(source)).toBe(visible)
+  expect(starredNodes(source)).toBe(visible)
 })
 
 // @requirement PRODUCT.md §20.14.5
-it('lists marked nodes then starred nodes, each in document order', () => {
+it('lists only starred nodes, keeping the mark of a node that is also starred', () => {
   const document: Document = {
     roots: [
       node('star-a', 'Alpha', [], true),
       { ...node('mark-z', 'Zulu'), marked: true },
-      node('plain', 'Plain', [{ ...node('mark-child', 'Marked child'), marked: true }]),
-      { ...node('mark-b', 'Bravo'), marked: true },
-      { ...node('mark-a', 'Able'), marked: true },
+      node('plain', 'Plain', [{ ...node('mark-star', 'Marked child', [], true), marked: true }]),
+      { ...node('mark-b', 'Bravo', [node('star-child', 'Child', [], true)]), marked: true },
       node('star-c', 'Charlie', [], true),
     ],
   }
 
-  const results = markedAndStarredNodes(document)
+  const results = starredNodes(document)
 
-  expect(results.map((item) => item.id)).toEqual(['mark-z', 'mark-child', 'mark-b', 'mark-a', 'star-a', 'star-c'])
+  expect(results.map((item) => item.id)).toEqual(['star-a', 'mark-star', 'star-child', 'star-c'])
   expect(results[1]).toEqual({
-    id: 'mark-child',
+    id: 'mark-star',
     text: 'Marked child',
     path: 'Plain',
     parentId: 'plain',
+    starred: true,
     marked: true,
   })
 })
 
 // @requirement PRODUCT.md §20.14.5
-it('omits unmarked, unstarred nodes and drops a node when its mark is removed', () => {
+it('keeps a starred node listed when its mark is removed and omits a node with only a mark', () => {
   const document: Document = {
-    roots: [{ ...node('0', 'Zero'), marked: true }, node('1', 'One'), node('2', 'Two')],
+    roots: [{ ...node('0', 'Zero', [], true), marked: true }, { ...node('1', 'One'), marked: true }, node('2', 'Two')],
   }
 
-  expect(markedAndStarredNodes(document).map((entry) => entry.id)).toEqual(['0'])
+  expect(starredNodes(document).map((entry) => entry.id)).toEqual(['0'])
 
   const changed = toggleMarkNode(document, '0')
 
-  expect(markedAndStarredNodes(changed)).toEqual([])
+  expect(starredNodes(changed).map((entry) => entry.id)).toEqual(['0'])
+  expect(starredNodes(changed)[0]).not.toHaveProperty('marked')
 })
 
 it('reuses a star-free subtree summary across immutable document changes', () => {
@@ -132,10 +122,10 @@ it('reuses a star-free subtree summary across immutable document changes', () =>
     },
   }
   const star = node('star', 'Original', [], true)
-  markedAndStarredNodes({ roots: [unstarred, star] })
+  starredNodes({ roots: [unstarred, star] })
   childReads = 0
 
-  const results = markedAndStarredNodes({ roots: [unstarred, { ...star, text: 'Edited' }] })
+  const results = starredNodes({ roots: [unstarred, { ...star, text: 'Edited' }] })
 
   expect(results).toEqual([{ id: 'star', text: 'Edited', path: null, starred: true }])
   expect(childReads).toBe(0)

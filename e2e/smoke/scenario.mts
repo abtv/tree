@@ -234,7 +234,7 @@ export async function happyPath(driver: SmokeDriver) {
     Array.from(document.querySelectorAll('.node-row .node-input')).some(input =>
       ${editorText}(input) === ${JSON.stringify(treeChild)})`)
 
-  // The empty query lists saved categories, not the matches from a text search.
+  // The empty query lists starred nodes, not the matches from a text search; a mark alone does not list a node.
   const runToggle = async (name: 'toggle-mark-node' | 'toggle-star-node') => {
     await restored.press(focused, ':')
     await restored.waitFor(`return document.activeElement?.matches(${JSON.stringify(commandInput)})`)
@@ -255,7 +255,6 @@ export async function happyPath(driver: SmokeDriver) {
   const expectedEntries = [
     [null, 'Top level'],
     [null, 'Archive'],
-    ['Marked', parentText],
     ['Starred', treeChild],
   ]
   await restored.waitFor(`return document.querySelector('${query}')?.value === '' &&

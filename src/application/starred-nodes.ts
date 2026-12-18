@@ -1,32 +1,31 @@
 import type { Document, TreeNode } from '../domain/document'
 import { completionPresentation, pathText, resultText, type NodeResult } from './node-result'
 
-const containsFlag = new WeakMap<TreeNode, boolean>()
+const containsStar = new WeakMap<TreeNode, boolean>()
 const results = new WeakMap<Document, readonly NodeResult[]>()
 
-function hasFlag(node: TreeNode): boolean {
-  const cached = containsFlag.get(node)
+function hasStar(node: TreeNode): boolean {
+  const cached = containsStar.get(node)
   if (cached !== undefined) return cached
-  const value = node.marked === true || node.starred === true || node.children.some(hasFlag)
-  containsFlag.set(node, value)
+  const value = node.starred === true || node.children.some(hasStar)
+  containsStar.set(node, value)
   return value
 }
 
 /**
- * Marked nodes, then starred nodes; each
- * group keeps document order, as Tree shows it (`docs/PRODUCT.md` §20.14.5). Prepared only when
- * opening/clearing Search; unchanged branches reuse their summaries.
+ * Starred nodes in document order, as Tree shows them (`docs/PRODUCT.md` §20.14.5). A mark alone does not
+ * list a node: the marks pane holds marked nodes. Prepared only when opening/clearing Search; unchanged
+ * branches reuse their summaries.
  */
-export function markedAndStarredNodes(document: Document): readonly NodeResult[] {
+export function starredNodes(document: Document): readonly NodeResult[] {
   const cached = results.get(document)
   if (cached !== undefined) return cached
-  const marked: NodeResult[] = []
   const starred: NodeResult[] = []
   const visit = (nodes: readonly TreeNode[], ancestors: readonly TreeNode[]): void => {
     for (const node of nodes) {
-      if (!hasFlag(node)) continue
-      if (node.marked || node.starred) {
-        ;(node.marked ? marked : starred).push({
+      if (!hasStar(node)) continue
+      if (node.starred) {
+        starred.push({
           id: node.id,
           text: resultText(node),
           path: ancestors.length === 0 ? null : pathText(ancestors),
@@ -37,7 +36,6 @@ export function markedAndStarredNodes(document: Document): readonly NodeResult[]
     }
   }
   visit(document.roots, [])
-  const value = [...marked, ...starred]
-  results.set(document, value)
-  return value
+  results.set(document, starred)
+  return starred
 }

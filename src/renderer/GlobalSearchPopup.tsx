@@ -34,7 +34,6 @@ import { useSearchDecorations } from './search-decorations'
 import { ResultTextPieces } from './search-result-pieces'
 import { computeListWindow, ROW_HEIGHT_ESTIMATE } from './list-window'
 import { isCommittedCompositionInput } from './editor-composition'
-import { initialSearchHeading } from './node-flags'
 import { AttachmentThumbnail } from './AttachmentPreview'
 import { computeSearchResultWindow, SEARCH_RESULT_VIEWPORT_ROWS } from './search-result-window'
 import { SearchResultLayout } from './search-result-layout'
@@ -285,8 +284,6 @@ export function GlobalSearchPopup({
     [items],
   )
   const layout = currentMeasurement?.layout ?? estimatedLayout
-  // The heading depends only on the listed items, so selection moves and scrolling do not rescan them.
-  const initialHeading = useMemo(() => initialSearchHeading(items ?? []), [items])
   // Both counter numbers reserve room for every result, so no digit or separator moves while typing or navigating.
   const capacityDigits = useMemo(() => {
     if (items === undefined) return 0
@@ -604,10 +601,10 @@ export function GlobalSearchPopup({
   if (items === undefined) return null
   const resultTotal = String(items.length)
   const counterWidth = `${Math.max(capacityDigits, resultTotal.length)}ch`
-  const heading = items[0]?.destination ? 'Destinations' : completedQuery === '' ? initialHeading : 'Results'
-  // The list after the destinations names what it holds: marked and starred nodes, or search results.
-  const afterDestinationsHeading = completedQuery === '' ? initialHeading : 'Results'
-  const emptyText = completedQuery !== '' ? 'No results' : 'No marked or starred nodes'
+  const heading = items[0]?.destination ? 'Destinations' : completedQuery === '' ? 'Starred' : 'Results'
+  // The list after the destinations names what it holds: starred nodes, or search results.
+  const afterDestinationsHeading = completedQuery === '' ? 'Starred' : 'Results'
+  const emptyText = completedQuery !== '' ? 'No results' : 'No starred nodes'
   const resultKeys = '↑↓ Select   ↵ Open   Esc Close'
   const position = (
     <output

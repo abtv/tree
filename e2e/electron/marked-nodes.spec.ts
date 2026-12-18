@@ -81,8 +81,12 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
 
       await window.keyboard.press('Meta+f')
       const popup = window.getByRole('dialog', { name: 'Search' })
-      const markedRows = popup.locator('.recent-node-entry:not([data-search-destination])')
-      await expect(popup.getByText('Marked', { exact: true })).toBeVisible()
+      // The empty query lists only starred nodes, so a query brings the marked nodes up as results.
+      await expect(popup.getByRole('option')).toHaveText(['Top level', 'Archive'])
+      await popup.getByRole('searchbox').fill('r')
+      const markedRows = popup.locator('.recent-node-entry:has(.node-mark)')
+      await expect(popup.getByText('Results', { exact: true })).toBeVisible()
+      // Archive, the three marked nodes in document order and the regular node.
       await expect(popup.getByLabel('Result position')).toHaveText('1 / 5')
       await expect(markedRows.locator('.recent-node-text')).toHaveText([
         'Write the report',
@@ -122,7 +126,7 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
   // @requirement PRODUCT.md §2.7
   // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §20.14.5
-  test('keep their Search entries across restarts until toggled off', async ({ userDataDir }) => {
+  test('keep their flags and Search entries across restarts until toggled off', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -156,23 +160,25 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     const markedEntries = () =>
       notes.evaluateAll((entries) => entries.map((entry) => entry.querySelector('.node-mark') !== null))
     await expect(heading.locator('> span')).toHaveText('Destinations')
-    await expect(popup.getByText('Marked and starred', { exact: true })).toBeVisible()
-    await expect(notes.locator('.recent-node-text')).toHaveText(['Zulu', 'Alpha'])
-    expect(await markedEntries()).toEqual([true, false])
+    // The empty query lists the starred note only; the marked note stays in the marks pane.
+    await expect(popup.getByText('Starred', { exact: true })).toBeVisible()
+    await expect(notes.locator('.recent-node-text')).toHaveText(['Alpha'])
+    expect(await markedEntries()).toEqual([false])
     const headingBox = await heading.boundingBox()
     await popup.getByRole('searchbox').fill('l')
     // Top level matches alongside both notes, so the heading keeps its position.
     await expect(heading.locator('> span')).toHaveText('Destinations')
     expect(await heading.boundingBox()).toEqual(headingBox)
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Zulu', 'Alpha'])
-    expect(await markedEntries()).toEqual([true, false])
+    // Results rank only the starred note ahead; the marked note follows as an ordinary match.
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Alpha', 'Zulu'])
+    expect(await markedEntries()).toEqual([false, true])
     await popup.getByRole('searchbox').fill('e')
     await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Archive'])
     // The uppercase A matches both the destination and the starred note.
     await popup.getByRole('searchbox').fill('A')
     await expect(popup.locator('.recent-node-text')).toHaveText(['Archive', 'Alpha'])
     await popup.getByRole('searchbox').fill('')
-    await expect(notes.getByRole('option').first()).toContainText('Zulu')
+    await expect(notes.locator('.recent-node-text')).toHaveText(['Alpha'])
     await second.window.keyboard.press('Escape')
     await node(second.window, 2).focus()
     await command(second.window, 'toggle-mark-node')
