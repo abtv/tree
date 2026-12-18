@@ -137,13 +137,17 @@ function startsWord(text: string, offset: number): boolean {
   return lowercaseLetter.test(before) && uppercaseLetter.test(String.fromCodePoint(text.codePointAt(offset)!))
 }
 
+/**
+ * The ranking scans visit every occurrence: one at a word start may begin inside an earlier one, as `0.0` does in
+ * `10.0.0.1`. They yield after each occurrence that does not settle the level, so dense matches inside words cannot
+ * fill a slice.
+ */
+const everyOccurrence = { overlapping: true }
+
 function* hasWordStartMatch(text: string, term: SearchPattern): Generator<undefined, boolean> {
-  for (const match of searchText(text, term)) {
-    if (match === undefined) {
-      yield undefined
-      continue
-    }
-    if (startsWord(text, match.start)) return true
+  for (const match of searchText(text, term, everyOccurrence)) {
+    if (match !== undefined && startsWord(text, match.start)) return true
+    yield undefined
   }
   return false
 }
@@ -157,13 +161,12 @@ function* phraseLevel(text: string, phrase: SearchPattern): Generator<undefined,
   // Matching compares code points one to one, and a code point takes at least one UTF-16 unit.
   if (text.length < phrase.codes.length) return undefined
   const normalized = text.trim().replace(/\s+/gu, ' ')
-  for (const match of searchText(normalized, phrase)) {
-    if (match === undefined) {
-      yield undefined
-      continue
+  for (const match of searchText(normalized, phrase, everyOccurrence)) {
+    if (match !== undefined) {
+      if (match.start === 0 && match.end === normalized.length) return 1
+      if (startsWord(normalized, match.start)) return 2
     }
-    if (match.start === 0 && match.end === normalized.length) return 1
-    if (startsWord(normalized, match.start)) return 2
+    yield undefined
   }
   return undefined
 }

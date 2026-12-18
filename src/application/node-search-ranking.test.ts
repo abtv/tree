@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import type { Document, TreeNode } from '../domain/document'
-import { searchNodes } from './node-search'
+import { runGlobalSearch, searchNodes } from './node-search'
 
 function node(id: string, text: string, children: TreeNode[] = [], flags: Partial<TreeNode> = {}): TreeNode {
   return { id, text, children, ...flags }
@@ -163,6 +163,45 @@ it('finds the whole query at a later word start after a first occurrence inside 
 
   // The later occurrence makes the longer candidate level 2, ahead of the level 3 reference.
   expect(order).toEqual(['candidate', 'reference'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it.each([
+  { place: 'a dotted number', query: '0.0', reference: 'x0.0', text: '10.0.0.1' },
+  { place: 'a camel-case word', query: 'ana', reference: 'xana', text: 'banAna' },
+  // Beyond the row length that the native matcher takes, so the streaming matcher finds the occurrence.
+  { place: 'a long text', query: '0.0', reference: 'x0.0', text: `10.0.0.1 ${'filler '.repeat(80)}` },
+  // `ana` starts a word only at `Ana`; with `note` at the text start every term then starts a word.
+  { place: 'one of two terms', query: 'ana note', reference: 'xnote ana', text: 'note banAna' },
+])('finds a word start that overlaps an earlier occurrence inside a word in $place', ({ query, reference, text }) => {
+  // The reference contains a term only inside a word, so it is weak and no longer than the candidate.
+  const roots = [node('reference', reference), node('candidate', text)]
+
+  const order = ids(roots, query)
+
+  expect(order).toEqual(['candidate', 'reference'])
+})
+
+// @requirement PRODUCT.md §20.14
+it('yields while ranking a long text whose matches all lie inside a word', () => {
+  const callbacks: (() => void)[] = []
+  const publish = vi.fn()
+  runGlobalSearch({ roots: [node('dense', `x${'a'.repeat(100_000)}`)] }, 'a', publish, {
+    schedule: (callback) => {
+      callbacks.push(callback)
+      return () => undefined
+    },
+  })
+  let slices = 0
+
+  while (callbacks.length > 0) {
+    callbacks.shift()!()
+    slices++
+  }
+
+  // A slice matches at most 65,536 characters (ARCHITECTURE.md §4.2.1), so one scan of this text needs a second slice.
+  expect(slices).toBeGreaterThanOrEqual(2)
+  expect(publish).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: 'dense' })])
 })
 
 // @requirement PRODUCT.md §20.14.3

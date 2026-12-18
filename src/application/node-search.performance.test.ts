@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import type { Document } from '../domain/document'
 import { runGlobalSearch, searchNodes } from './node-search'
 
 it('slices a 10000-node result set and a 250000-character nonmatch', () => {
@@ -48,6 +49,32 @@ it('slices a 10000-node result set and a 250000-character nonmatch', () => {
   }
 })
 
+/** Runs a search slice by slice and reports the result count and the duration of the slowest slice in ms. */
+function slowestSlice(document: Document, query: string): { count: number; longest: number } {
+  const callbacks: (() => void)[] = []
+  let count = -1
+  let longest = 0
+  runGlobalSearch(
+    document,
+    query,
+    (results) => {
+      count = results.length
+    },
+    {
+      schedule: (callback) => {
+        callbacks.push(callback)
+        return () => undefined
+      },
+    },
+  )
+  while (callbacks.length > 0) {
+    const start = performance.now()
+    callbacks.shift()!()
+    longest = Math.max(longest, performance.now() - start)
+  }
+  return { count, longest }
+}
+
 const child = (id: string, index: number, length: number) => ({
   id,
   text: `${index % 3 === 0 ? 'x' : ''}needle ${'detail '.repeat(length)}`,
@@ -77,31 +104,23 @@ it.each([
     ],
   },
 ])('ranks 50000 results $shape within one short final slice', ({ roots }) => {
-  const callbacks: (() => void)[] = []
-  let count = -1
-  let longest = 0
-  runGlobalSearch(
-    { roots },
-    'needle',
-    (results) => {
-      count = results.length
-    },
-    {
-      schedule: (callback) => {
-        callbacks.push(callback)
-        return () => undefined
-      },
-    },
-  )
-  while (callbacks.length > 0) {
-    const start = performance.now()
-    callbacks.shift()!()
-    longest = Math.max(longest, performance.now() - start)
-  }
+  const { count, longest } = slowestSlice({ roots }, 'needle')
 
   expect(count).toBe(50_000)
   // The slowest slice, which includes the final ranking, measured 4.8 to 9.8 ms across 500 parents and 7.2 to 7.5 ms
   // under one parent on an M4 (2026-12-18).
+  expect(longest).toBeLessThan(60)
+})
+
+it('keeps every slice short while ranking a long text whose matches all lie inside a word', () => {
+  const { count, longest } = slowestSlice(
+    { roots: [{ id: 'dense', text: `x${'a'.repeat(1_000_000)}`, children: [] }] },
+    'a',
+  )
+
+  expect(count).toBe(1)
+  // The slowest slice measured 6.9 ms on an M4 (2026-12-19). Without a checkpoint after each occurrence inside a word,
+  // both ranking scans ran in one slice of 112 ms.
   expect(longest).toBeLessThan(60)
 })
 

@@ -3,8 +3,8 @@ import { prepareSearch, searchText, type SearchPattern } from './text-search'
 
 // @requirement PRODUCT.md §20.14.3
 
-export function pattern(query: string): SearchPattern {
-  const work = prepareSearch(query)
+export function pattern(query: string, options?: { nativeShortText: boolean }): SearchPattern {
+  const work = prepareSearch(query, options)
   let step = work.next()
   while (!step.done) step = work.next()
   return step.value
@@ -219,5 +219,58 @@ describe('literal search', () => {
         .filter((match) => match !== undefined)
         .map(({ start, end }) => [start, end]),
     ).toEqual(expected)
+  })
+
+  it.each([
+    [
+      'aaa',
+      'aa',
+      [
+        [0, 2],
+        [1, 3],
+      ],
+    ],
+    [
+      '10.0.0.1',
+      '0.0',
+      [
+        [1, 4],
+        [3, 6],
+      ],
+    ],
+    [
+      'banAna',
+      'ana',
+      [
+        [1, 4],
+        [3, 6],
+      ],
+    ],
+    [
+      'x😀😀😀',
+      '😀😀',
+      [
+        [1, 5],
+        [3, 7],
+      ],
+    ],
+    ['ababababac', 'ababac', [[4, 10]]],
+    [
+      'a.b [x] a.b',
+      'a.b',
+      [
+        [0, 3],
+        [8, 11],
+      ],
+    ],
+  ])('reports every occurrence in %j of %j on request, including overlapping ones', (text, query, expected) => {
+    for (const nativeShortText of [false, true]) {
+      const matches = [...searchText(text, pattern(query, { nativeShortText }), { overlapping: true })]
+
+      expect(
+        matches.filter((match) => match !== undefined).map(({ start, end }) => [start, end]),
+        `native: ${nativeShortText}`,
+      ).toEqual(expected)
+    }
   })
 })

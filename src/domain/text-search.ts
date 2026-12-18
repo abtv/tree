@@ -114,10 +114,18 @@ function codePointsBefore(text: string, end: number, count: number): number {
   return start
 }
 
-/** Streaming KMP avoids rescanning long near-matches and never copies the node text. */
-export function* searchText(text: string, pattern: SearchPattern): SearchWork<TextMatch> {
+/**
+ * Streaming KMP avoids rescanning long near-matches and never copies the node text. Matches do not overlap unless
+ * `overlapping` asks for every occurrence, including one that starts inside an earlier one.
+ */
+export function* searchText(
+  text: string,
+  pattern: SearchPattern,
+  options?: { overlapping: boolean },
+): SearchWork<TextMatch> {
   const { codes, fallback, sensitive, shortLiteral } = pattern
   if (codes.length === 0) return
+  const overlapping = options?.overlapping === true
   let offset = 0
   // The native engine avoids per-character generator work for ordinary short rows. Bound both
   // inputs so a single step cannot run a long uninterruptible scan. Long text still streams.
@@ -130,8 +138,10 @@ export function* searchText(text: string, pattern: SearchPattern): SearchWork<Te
         yield undefined
         return
       }
-      offset = shortLiteral.lastIndex
-      yield { start: found.index, end: offset }
+      const end = shortLiteral.lastIndex
+      // An overlapping scan resumes one code point after the start of the match.
+      offset = overlapping ? found.index + (text.codePointAt(found.index)! > 0xffff ? 2 : 1) : end
+      yield { start: found.index, end }
     }
     return
   }
@@ -150,7 +160,9 @@ export function* searchText(text: string, pattern: SearchPattern): SearchWork<Te
     offset += code > 0xffff ? 2 : 1
     if (prefix === codes.length) {
       yield { start: codePointsBefore(text, offset, codes.length), end: offset }
-      prefix = 0 // Nonoverlap is defined by the forward stream, including reverse navigation.
+      // Nonoverlap is defined by the forward stream.
+      // An overlapping scan keeps the longest prefix that the match ends with.
+      prefix = overlapping ? fallback[prefix - 1]! : 0
       work = 0
     } else if (++work === workPerCheckpoint) {
       work = 0
