@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createRef, type ComponentProps } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MarksPane, type MarksPaneControl } from './MarksPane'
+import { NOTE_SIZE_COMMAND } from './note-size'
 
 afterEach(cleanup)
 
@@ -47,6 +48,27 @@ it('draws only a window of a long list and keeps each item position for assistiv
   expect(options[0]).toHaveAttribute('aria-posinset', '1')
   expect(options[0]).toHaveAttribute('aria-setsize', '500')
   expect(options[0]).toHaveAttribute('title', 'Marked node 0')
+})
+
+// @requirement PRODUCT.md §20.3
+// @requirement PRODUCT.md §27.4
+it('reveals the highlighted item by the item height of a changed text size', () => {
+  pane({ items: many, currentId: 'n100' })
+  const assigned: number[] = []
+  Object.defineProperty(list(), 'clientHeight', { configurable: true, value: 100 })
+  Object.defineProperty(list(), 'scrollTop', { configurable: true, get: () => 0, set: (top) => assigned.push(top) })
+  document.documentElement.style.setProperty('--note-size', '20px')
+
+  try {
+    act(() => {
+      window.dispatchEvent(new CustomEvent(NOTE_SIZE_COMMAND, { detail: true }))
+    })
+
+    // Items are 40px high with a 2px gap: item 100 ends at 4240px, shown at the bottom of a 100px list.
+    expect(assigned.at(-1)).toBe(4140)
+  } finally {
+    document.documentElement.style.removeProperty('--note-size')
+  }
 })
 
 // @requirement PRODUCT.md §27.4

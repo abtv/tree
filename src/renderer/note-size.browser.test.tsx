@@ -1,5 +1,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { installAboutDialog } from './about-dialog'
+import { installAgentToolsDialog } from './agent-tools-dialog'
 import { applyNoteSize } from './note-size'
 import { editorAt, renderApp } from './test/browser-harness'
 import './test/desktop-layout'
@@ -39,6 +41,68 @@ it('keeps the size message clear of the Vim badge beside the sidebar', async () 
   const message = container.querySelector('.note-size-status')!.getBoundingClientRect()
   const badge = container.querySelector('.vim-mode')!.getBoundingClientRect()
   expect(message.right <= badge.left || message.bottom <= badge.top).toBe(true)
+})
+
+// @requirement PRODUCT.md §20.3
+// @requirement PRODUCT.md §27.4
+it('scales marks pane titles and items with the text size', async () => {
+  await page.viewport(640, 480)
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: { roots: [{ id: 'note', text: 'Weekend', marked: true, children: [] }] },
+  })
+  await editorAt(container, 1)
+  const item = container.querySelector<HTMLElement>('.marks-pane-item')!
+  await expect.element(item).toBeVisible()
+  const geometry = () => [getComputedStyle(item).fontSize, item.getBoundingClientRect().height]
+  expect(geometry()).toEqual(['13px', 30])
+
+  await enlarge()
+
+  expect(geometry()).toEqual(['14px', 32])
+})
+
+// @requirement PRODUCT.md §9.4
+// @requirement PRODUCT.md §20.3
+it.each([
+  { size: 15, font: '13px', title: '17px', width: '300px' },
+  { size: 30, font: '26px', title: '34px', width: '600px' },
+])('scales About Tree with the text size ($size px)', async ({ size, font, title, width }) => {
+  await page.viewport(800, 700)
+  applyNoteSize(size)
+  const about = installAboutDialog('Version 1.0.0')
+  try {
+    about.show()
+    const dialog = document.querySelector<HTMLElement>('.about-window')!
+    await expect.element(dialog).toBeVisible()
+
+    expect(getComputedStyle(dialog).fontSize).toBe(font)
+    expect(getComputedStyle(dialog.querySelector('h1')!).fontSize).toBe(title)
+    expect(getComputedStyle(dialog).width).toBe(width)
+  } finally {
+    about.dispose()
+  }
+})
+
+// @requirement PRODUCT.md §20.3
+// @requirement PRODUCT.md §28.4
+it('keeps the Claude tool list and Close reachable at maximum size in the lowest window', async () => {
+  await page.viewport(800, 320)
+  applyNoteSize(32)
+  const dialog = installAgentToolsDialog()
+  try {
+    dialog.show({ allowed: ['mcp__tree__read', 'mcp__tree__search', 'mcp__tree__write'], notOffered: [] })
+    const surface = document.querySelector<HTMLElement>('.agent-tools-window')!
+    await expect.element(surface).toBeVisible()
+    const close = surface.querySelector<HTMLElement>('#agent-tools-close')!
+
+    close.scrollIntoView()
+
+    expect(surface.querySelector('.agent-tools-lists')!.clientHeight).toBeGreaterThanOrEqual(96)
+    expect(close.getBoundingClientRect().bottom).toBeLessThanOrEqual(surface.getBoundingClientRect().bottom)
+  } finally {
+    dialog.dispose()
+  }
 })
 
 // @requirement PRODUCT.md §20.3

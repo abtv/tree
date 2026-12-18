@@ -187,7 +187,8 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   padding: var(--marks-list-top) var(--chrome-inset) var(--chrome-inset);
   background: var(--marks-pane-recess);
   box-shadow: inset -1px 0 var(--workspace-hairline);
-  font-size: 13px;
+  /* Titles follow the text size: 13px at the default 15px (`docs/PRODUCT.md` §20.3). */
+  font-size: round(nearest, var(--note-size) * 13 / 15, 1px);
   line-height: 1;
   user-select: none;
   -webkit-app-region: drag;
@@ -257,7 +258,8 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   flex: 0 0 auto;
   align-items: center;
   box-sizing: border-box;
-  height: 30px;
+  /* MarksPane.tsx windows and reveals items by this height: twice the text size, 30px at the default. */
+  height: calc(var(--note-size) * 2);
   min-width: 0;
   padding-inline: 26px 8px;
   border-block: 2px solid transparent;

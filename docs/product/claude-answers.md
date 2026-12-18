@@ -93,7 +93,7 @@ The Slack names come from published descriptions of Slack's MCP server, not from
 **Tree > Claude Tool Access** opens an inline modal dialog:
 
 * It shows the tools Claude may use now, the tools of the fixed list that no connected service offers now, and one line that every other tool is denied. It lists no denied tool.
-* The two lists share one bordered area that scrolls when they do not fit; each opening shows its start, and the heading of the list at the top of the area stays visible while it scrolls.
+* The two lists share one bordered area that scrolls when they do not fit; each opening shows its start, and the heading of the list at the top of the area stays visible while it scrolls. The area always keeps room for several tools: at a large text size in a low window, the whole dialog scrolls instead (§20.3).
 * When Tree cannot read the tools of the connected services, or when that run's tool list fails the check above, the dialog gives the reason instead of the lists.
 * The dialog appears once Tree has read the tools; while connected services start, that takes several seconds (above). When the tools arrive while About Tree is open, the dialog opens above it; while a quit confirmation or an application update blocks the editor, it does not open, and choosing the menu item again shows it.
 * Its palette, panel, **Close** row, placement, dismissal, focus restoration and menu state are those of About Tree (§9.4). Like About, it deliberately replaces a native macOS message: a native message cannot scroll, and the fixed list does not fit one.

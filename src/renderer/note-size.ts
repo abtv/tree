@@ -12,6 +12,11 @@ export function noteRowHeight(): number {
   return Number.parseInt(value, 10) || ROW_HEIGHT_ESTIMATE
 }
 
+/** The text size in pixels that the desktop renderer shows now (`docs/PRODUCT.md` §20.3). */
+export function currentNoteSize(): number {
+  return Number.parseInt(document.documentElement.style.getPropertyValue('--note-size'), 10) || DEFAULT_NOTE_SIZE
+}
+
 export function applyNoteSize(size: number) {
   const style = document.documentElement.style
   style.setProperty('--note-size', `${size}px`)
@@ -28,7 +33,7 @@ export function installNoteSize(
   save = window.treeApi?.setNoteSize,
 ) {
   let timer: number | undefined
-  let current = Number.parseInt(document.documentElement.style.getPropertyValue('--note-size'), 10) || DEFAULT_NOTE_SIZE
+  let current = currentNoteSize()
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || event.altKey) return
