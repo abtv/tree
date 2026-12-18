@@ -52,8 +52,10 @@ it('restores ancestor paths after leaving nested branches and separates breadcru
   let next = work.next()
   while (!next.done) next = work.next()
 
+  // Top-level results share one run, which precedes the runs of `branch` and `root` (§20.14.3).
   expect(next.value).toEqual([
     { id: 'root', text: 'needle root', path: null, firstMatch: 0 },
+    { id: 'outside', text: 'needle outside', path: null, firstMatch: 0 },
     {
       id: 'deep',
       text: 'needle deep',
@@ -63,7 +65,6 @@ it('restores ancestor paths after leaving nested branches and separates breadcru
       firstMatch: 0,
     },
     { id: 'sibling', text: 'needle sibling', path: 'needle root', parentId: 'root', firstMatch: 0 },
-    { id: 'outside', text: 'needle outside', path: null, firstMatch: 0 },
   ])
 })
 
@@ -105,16 +106,17 @@ it('reports where the earliest term match starts in the node own text, and nothi
   let next = work.next()
   while (!next.done) next = work.next()
 
-  // `roses` precedes `garden` in the first node; the second node matches `garden` only through its ancestor.
+  // `roses` precedes `garden` in the first node. `inherited` matches `garden` only through its ancestor and `image` only
+  // in its image, so both are weak matches; the shorter `Photo` leads them (§20.14.3).
   expect(next.value.map(({ id, firstMatch }) => ({ id, firstMatch }))).toEqual([
     { id: 'late-term-first', firstMatch: 17 },
-    { id: 'inherited', firstMatch: 4 },
     { id: 'image', firstMatch: undefined },
+    { id: 'inherited', firstMatch: 4 },
   ])
 })
 
 // @requirement PRODUCT.md §20.14.3
-it('puts matching stars first and preserves traversal order within each group', () => {
+it('puts matching stars first and ranks each of the starred and ordinary sections', () => {
   const work = searchNodes(
     {
       roots: [
@@ -161,13 +163,14 @@ it('puts matching starred nodes first and ranks marked nodes as ordinary matches
   let next = work.next()
   while (!next.done) next = work.next()
 
+  // The top-level run precedes the run of `mark-parent`'s children, which holds `mark-child`.
   expect(next.value.map(({ id }) => id)).toEqual([
     'star',
     'mark-star',
     'plain',
     'mark-parent',
-    'mark-child',
     'mark-root',
+    'mark-child',
   ])
   expect(next.value[1]).toMatchObject({ marked: true, starred: true })
   expect(next.value[3]).toMatchObject({ marked: true })
@@ -214,10 +217,10 @@ it.each(['Alpha', 'Plan alpha'])('keeps an isolated starred match ahead of ordin
 })
 
 // @requirement PRODUCT.md §20.14.3
-it('keeps a marked partial match in document order after an ordinary one', () => {
+it('keeps a marked match in document order after an equally ranked ordinary one', () => {
   const roots: Document['roots'] = [
-    { id: 'ordinary', text: 'Another alpha note', children: [] },
-    { id: 'marked', text: 'Plan alpha', marked: true, children: [] },
+    { id: 'ordinary', text: 'Alpha note', children: [] },
+    { id: 'marked', text: 'Alpha plan', marked: true, children: [] },
   ]
 
   expect(ids(roots, 'alpha')).toEqual(['ordinary', 'marked'])
@@ -227,14 +230,17 @@ it('keeps a marked partial match in document order after an ordinary one', () =>
 it('treats a full match as the whole node text with smart case, collapsed whitespace and trimmed ends', () => {
   const roots: Document['roots'] = [
     { id: 'longer', text: 'Open the plan now', children: [] },
+    { id: 'near', text: 'open the plan!', children: [] },
     { id: 'spaced', text: '  open   the\nplan ', children: [] },
     { id: 'lower', text: 'open the plan', children: [] },
     { id: 'title', text: 'Open the plan', children: [] },
   ]
 
-  expect(ids(roots, 'open the plan')).toEqual(['spaced', 'lower', 'title', 'longer'])
+  // `spaced` is a full match, so it precedes the shorter `near`, which only contains the query.
+  expect(ids(roots, 'open the plan')).toEqual(['lower', 'title', 'spaced', 'near', 'longer'])
   expect(ids(roots, 'Open the plan')).toEqual(['title', 'longer'])
-  expect(ids(roots, 'plan open')).toEqual(['longer', 'spaced', 'lower', 'title'])
+  // No text contains `plan open`; every term starts a word, so length alone orders the results.
+  expect(ids(roots, 'plan open')).toEqual(['lower', 'title', 'near', 'spaced', 'longer'])
 })
 
 // @requirement PRODUCT.md §20.14.3
@@ -329,14 +335,15 @@ it('carries the image of a matching node, with its natural size when stored', ()
   let next = work.next()
   while (!next.done) next = work.next()
 
+  // Image-only matches are weak; within them the empty text of `unsized` is the shortest (§20.14.3).
   expect(next.value.map(({ id, text, attachment }) => ({ id, text, attachment }))).toEqual([
-    { id: 'sized', text: 'Plan', attachment: { id: 'a1', width: 800, height: 240 } },
-    { id: 'unsized', text: 'Image', attachment: { id: 'a2' } },
     { id: 'plain', text: 'release notes', attachment: undefined },
+    { id: 'unsized', text: 'Image', attachment: { id: 'a2' } },
+    { id: 'sized', text: 'Plan', attachment: { id: 'a1', width: 800, height: 240 } },
   ])
-  expect(next.value[0]?.imageExcerpt).toEqual({ text: 'release', matches: [{ start: 0, end: 7 }] })
+  expect(next.value[0]?.imageExcerpt).toBeUndefined()
   expect(next.value[1]?.imageExcerpt?.replacesTitle).toBe(true)
-  expect(next.value[2]?.imageExcerpt).toBeUndefined()
+  expect(next.value[2]?.imageExcerpt).toEqual({ text: 'release', matches: [{ start: 0, end: 7 }] })
 })
 
 // @requirement PRODUCT.md §20.14.2
@@ -363,11 +370,12 @@ it('shows bounded evidence for image terms, including additional matches and anc
   let next = work.next()
   while (!next.done) next = work.next()
 
-  expect(next.value.map(({ id }) => id)).toEqual(['child', 'visible'])
-  const excerpt = next.value[0]?.imageExcerpt
+  // `child` matches two terms only in its ancestor's image, so it follows the strong `visible` match.
+  expect(next.value.map(({ id }) => id)).toEqual(['visible', 'child'])
+  const excerpt = next.value[1]?.imageExcerpt
   expect(excerpt).toMatchObject({ ancestor: 'Roadmap', text: expect.stringMatching(/^…😀.*…$/u) })
   expect(excerpt!.matches.map(({ start, end }) => excerpt!.text.slice(start, end))).toEqual(['Tree', 'Version'])
-  expect(next.value[1]?.imageExcerpt).toBeUndefined()
+  expect(next.value[0]?.imageExcerpt).toBeUndefined()
 })
 
 // @requirement PRODUCT.md §20.14.2
@@ -402,7 +410,8 @@ it('keeps OCR evidence on its ancestor path and highlights every literal term in
 
   const matches = results('release tree plan @Project', source)
 
-  expect(matches.map(({ id }) => id)).toEqual(['nested', 'sibling', 'own', 'visible'])
+  // Only `visible` has every term in its own text; the image and ancestor matches follow as weak ones.
+  expect(matches.map(({ id }) => id)).toEqual(['visible', 'nested', 'sibling', 'own'])
   expect(matches.find(({ id }) => id === 'sibling')?.imageExcerpt).toEqual({
     ancestor: 'Roadmap',
     text: 'tree @Project outer plan',
@@ -547,8 +556,8 @@ it('includes finished branches', () => {
 
   expect(visible).toHaveBeenCalledExactlyOnceWith([
     expect.objectContaining({ id: 'finished' }),
-    expect.objectContaining({ id: 'archived' }),
     expect.objectContaining({ id: 'open' }),
+    expect.objectContaining({ id: 'archived' }),
   ])
 })
 
@@ -561,17 +570,18 @@ function results(query: string, source = document) {
 
 // @requirement PRODUCT.md §20.14
 it('searches the complete tree once per node using literal smart case and parent paths', () => {
-  expect(results('alpha').map(({ id }) => id)).toEqual(['a', 'b', 'c'])
+  // The shorter `c` leads the top-level run; the run of `a`'s children follows.
+  expect(results('alpha').map(({ id }) => id)).toEqual(['c', 'a', 'b'])
   expect(results('Alpha').map(({ id }) => id)).toEqual(['a'])
   expect(results('a.*')).toEqual([])
-  expect(results('alpha')[1]).toMatchObject({ path: 'Alpha #work #w' })
+  expect(results('alpha')[2]).toMatchObject({ id: 'b', path: 'Alpha #work #w' })
 })
 
 // @requirement PRODUCT.md §20.14.3
 it('matches # terms as literal smart-case text, including prefixes and link text', () => {
-  expect(results('#work').map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd'])
+  expect(results('#work').map(({ id }) => id)).toEqual(['d', 'c', 'a', 'b'])
   expect(results('#Work').map(({ id }) => id)).toEqual(['b'])
-  expect(results('#w').map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd'])
+  expect(results('#w').map(({ id }) => id)).toEqual(['d', 'c', 'a', 'b'])
   expect(results('#new_tag')).toEqual([])
 })
 

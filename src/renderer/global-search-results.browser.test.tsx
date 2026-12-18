@@ -310,7 +310,9 @@ it('keeps each starred path, remeasures a wrapped result on resize and restores 
 
   await userEvent.keyboard('{Enter}')
 
-  const chosen = () => container.querySelector('[data-node-id="p1-44"] .node-input')
+  // Within the equally ranked run of Project B the long texts follow the short ones, so the last result is the last
+  // long one (§20.14.3).
+  const chosen = () => container.querySelector('[data-node-id="p1-42"] .node-input')
   await expect.poll(chosen).toHaveFocus()
 
   await openSearch()

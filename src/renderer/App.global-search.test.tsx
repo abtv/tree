@@ -184,8 +184,13 @@ it('combines literal terms through ancestors and highlights them in each result 
 
   await query('@alex #k8s opensearch')
 
-  expect(rows()).toHaveLength(2)
+  // The leaf matches two terms only through its ancestors, so it follows the direct match (§20.14.3).
+  expect(texts(results().querySelectorAll('.recent-node-text'))).toEqual([
+    '@Alex #K8s &Meeting Infrastructure opensearch',
+    'opensearch-dashboards',
+  ])
 
+  await f.press(input, 'ArrowDown')
   await f.press(input, 'Enter')
 
   expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull()

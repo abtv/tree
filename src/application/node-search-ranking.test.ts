@@ -1,0 +1,179 @@
+import { expect, it } from 'vitest'
+import type { Document, TreeNode } from '../domain/document'
+import { searchNodes } from './node-search'
+
+function node(id: string, text: string, children: TreeNode[] = [], flags: Partial<TreeNode> = {}): TreeNode {
+  return { id, text, children, ...flags }
+}
+
+function ids(roots: Document['roots'], query: string): string[] {
+  const work = searchNodes({ roots }, query)
+  let step = work.next()
+  while (!step.done) step = work.next()
+  return step.value.map((result) => result.id)
+}
+
+// @requirement PRODUCT.md §20.14.3
+it('orders the five match levels from the full match to an ancestor or image match', () => {
+  const roots = [
+    node('parent', 'Release', [
+      node('ancestor', 'plan'),
+      node('inside', 'explanation of a prerelease'),
+      node('terms', 'plan the release'),
+      node('phrase', 'the release plan'),
+      node('full', 'release plan'),
+      node('image', 'scan', [], { attachment: { id: 'a', mimeType: 'image/png', searchText: 'release plan' } }),
+    ]),
+  ]
+
+  const order = ids(roots, 'release plan')
+
+  // `ancestor` takes `release` from its parent and `image` both terms from its image: both are level 5, of equal length.
+  expect(order).toEqual(['full', 'phrase', 'terms', 'inside', 'ancestor', 'image'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it.each([
+  { text: 'Plans', strong: true },
+  { text: 'my plan', strong: true },
+  { text: '#plan', strong: true },
+  { text: 'openPlan', strong: true },
+  { text: '😀plan', strong: true },
+  { text: 'explanation', strong: false },
+  { text: '2plan', strong: false },
+  { text: 'e\u0301plan', strong: false },
+  { text: '\u{1d49c}plan', strong: false },
+])('treats plan in $text as a word start: $strong', ({ text, strong }) => {
+  // The reference contains the term inside a word, so it is weak and no longer than any candidate.
+  const roots = [node('reference', 'xplan'), node('candidate', text)]
+
+  const order = ids(roots, 'plan')
+
+  expect(order).toEqual(strong ? ['candidate', 'reference'] : ['reference', 'candidate'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it.each([
+  { text: 'Планы на год', strong: true },
+  { text: 'мой план', strong: true },
+  { text: 'распланировать', strong: false },
+])('applies word starts to Cyrillic text: $text is strong: $strong', ({ text, strong }) => {
+  const roots = [node('reference', 'xплан'), node('candidate', text)]
+
+  const order = ids(roots, 'план')
+
+  expect(order).toEqual(strong ? ['candidate', 'reference'] : ['reference', 'candidate'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('keeps siblings in one run placed by its best match and moves weak siblings after the strong runs', () => {
+  const roots = [
+    node('notes', 'Notes', [node('notes-plan', 'Plan')]),
+    node('work', 'Work', [node('explanation', 'Explanation of release'), node('q3', 'Plan Q3'), node('q4', 'Plan Q4')]),
+    node('home', 'Home', [node('vacation', 'Vacation plan')]),
+  ]
+
+  const order = ids(roots, 'plan')
+
+  expect(order).toEqual(['notes-plan', 'q3', 'q4', 'vacation', 'explanation'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('ranks by the shorter own text within a level, for runs and for their members, then by document order', () => {
+  const roots = [
+    node('maps', 'Maps', [
+      node('longer', 'River crossing'),
+      node('padded', '  River map  '),
+      node('same', 'River map'),
+    ]),
+    node('trips', 'Trips', [node('middle', 'Pack a bag for the walk along the river')]),
+    node('ideas', 'Ideas', [node('short', 'Old river bridge')]),
+    node('notes', 'Notes', [node('starts', 'Riverbank: a long note that begins with the query word')]),
+  ]
+
+  const order = ids(roots, 'river')
+
+  // Starting the text earns no extra rank, and surrounding whitespace does not count toward the length.
+  expect(order).toEqual(['padded', 'same', 'longer', 'short', 'middle', 'starts'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('lists strong and weak starred matches before strong and weak ordinary ones', () => {
+  const roots = [
+    node('ordinary-weak', 'replanned'),
+    node('ordinary-strong', 'Plan'),
+    node('starred-weak', 'replan', [], { starred: true }),
+    node('starred-strong', 'Plan later', [], { starred: true }),
+  ]
+
+  const order = ids(roots, 'plan')
+
+  expect(order).toEqual(['starred-strong', 'starred-weak', 'ordinary-strong', 'ordinary-weak'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('ranks the run of a node’s children independently and after the run of that node at equal rank', () => {
+  const roots = [
+    node('parent', 'plan A', [node('child', 'plan B')]),
+    node('sibling', 'plan C'),
+    node('other', 'plan D', [node('better', 'plan')]),
+  ]
+
+  const order = ids(roots, 'plan')
+
+  // `better` is a full match, so its run leads the run of its parent; `child` ties with its parent's run and follows it.
+  expect(order).toEqual(['better', 'parent', 'sibling', 'other', 'child'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('orders runs of equal rank by their first matches, not by their best ones', () => {
+  const roots = [
+    node('notes', 'Notes', [
+      node('first', 'plan long text here'),
+      node('folder', 'Folder', [node('nested', 'plan ab')]),
+      node('best', 'plan cd'),
+    ]),
+  ]
+
+  const order = ids(roots, 'plan')
+
+  // Both runs have a best match of level 2 and length 7; the run of `notes` starts earlier, at `first`.
+  expect(order).toEqual(['best', 'first', 'nested'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('compares the whole query for level 2 with whole-query smart case and collapsed whitespace', () => {
+  const roots = [
+    node('mixed', 'Plan Q3 review'),
+    node('spaced', 'the  plan\nQ3'),
+    node('later', 'a plan Q3 here and more'),
+  ]
+
+  // Uppercase `Q3` makes the whole query case-sensitive, so `Plan Q3` lacks the phrase and reaches only level 3.
+  const order = ids(roots, 'plan Q3')
+
+  expect(order).toEqual(['spaced', 'later', 'mixed'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('finds the whole query at a later word start after a first occurrence inside a word', () => {
+  const roots = [node('reference', 'plan the release'), node('candidate', 'prerelease plan, then release plan')]
+
+  const order = ids(roots, 'release plan')
+
+  // The later occurrence makes the longer candidate level 2, ahead of the level 3 reference.
+  expect(order).toEqual(['candidate', 'reference'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('needs every term at a word start for level 3 and any inside-word term makes the match weak', () => {
+  const roots = [
+    node('inside', 'release explanation'),
+    node('starts', 'plan of the release'),
+    node('later', 'explanation of the release, plan'),
+  ]
+
+  const order = ids(roots, 'release plan')
+
+  expect(order).toEqual(['starts', 'later', 'inside'])
+})

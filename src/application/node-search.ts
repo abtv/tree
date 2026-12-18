@@ -19,11 +19,41 @@ interface ImageEvidence {
   excerpt?: Pick<SearchImageExcerpt, 'text' | 'matches'>
 }
 
+/**
+ * How a result matches, best first (PRODUCT.md §20.14.3): 1 its own text is the whole query, 2 the query occurs at a
+ * word start, 3 every term occurs at a word start, 4 every term occurs in its own text, 5 a term matches only recognized
+ * image text or an ancestor. Levels from 4 on are weak.
+ */
+type MatchLevel = 1 | 2 | 3 | 4 | 5
+const firstWeakLevel = 4
+
+interface RankedResult {
+  readonly level: MatchLevel
+  /** The length of the trimmed own text: a shorter text ranks first within a level. */
+  readonly length: number
+  readonly result: NodeResult
+}
+
+/** The results that share a parent within one section; the run takes the place of its best member. */
+interface ResultRun {
+  best: RankedResult
+  readonly members: RankedResult[]
+}
+
+/** Sections: strong starred, weak starred, strong ordinary and weak ordinary results. */
+const sectionCount = 4
+
+function compareRank(left: RankedResult, right: RankedResult): number {
+  return left.level - right.level || left.length - right.length
+}
+
 interface SearchFrame {
   readonly nodes: readonly TreeNode[]
   index: number
   readonly inherited: readonly number[]
   readonly inheritedImages?: readonly number[]
+  /** The runs of this frame's nodes, by section, created with their first result. */
+  runs?: (ResultRun | undefined)[]
 }
 
 type ParentPresentation = Pick<NodeResult, 'path' | 'parentId' | 'pathStruckMatches'>
@@ -84,16 +114,75 @@ function parentPresentation(ancestors: readonly TreeNode[]): ParentPresentation 
   }
 }
 
+const wordCharacter = /[\p{L}\p{N}\p{M}]/u
+const lowercaseLetter = /\p{Ll}/u
+const uppercaseLetter = /\p{Lu}/u
+
+function codePointBefore(text: string, offset: number): string {
+  const low = text.charCodeAt(offset - 1)
+  const high = offset > 1 ? text.charCodeAt(offset - 2) : 0
+  return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff
+    ? text.slice(offset - 2, offset)
+    : text.charAt(offset - 1)
+}
+
 /**
- * Whether the node's own text is the whole query: whitespace runs count as one space and the ends are trimmed,
- * with the smart case of the query. Image text and ancestors never make a full match.
+ * A word starts the text, follows a character that is not a letter, digit or combining mark, or is an uppercase letter
+ * after a lowercase one.
  */
-function* isFullMatch(text: string, phrase: SearchPattern): Generator<undefined, boolean> {
+function startsWord(text: string, offset: number): boolean {
+  if (offset === 0) return true
+  const before = codePointBefore(text, offset)
+  if (!wordCharacter.test(before)) return true
+  return lowercaseLetter.test(before) && uppercaseLetter.test(String.fromCodePoint(text.codePointAt(offset)!))
+}
+
+function* hasWordStartMatch(text: string, term: SearchPattern): Generator<undefined, boolean> {
+  for (const match of searchText(text, term)) {
+    if (match === undefined) {
+      yield undefined
+      continue
+    }
+    if (startsWord(text, match.start)) return true
+  }
+  return false
+}
+
+/**
+ * Level 1 when the node's own text is the whole query, 2 when the query occurs in it at a word start. Whitespace runs
+ * count as one space and the ends are trimmed, with the smart case of the whole query. Image text and ancestors never
+ * contribute.
+ */
+function* phraseLevel(text: string, phrase: SearchPattern): Generator<undefined, MatchLevel | undefined> {
   // Matching compares code points one to one, and a code point takes at least one UTF-16 unit.
-  if (text.length < phrase.codes.length) return false
+  if (text.length < phrase.codes.length) return undefined
   const normalized = text.trim().replace(/\s+/gu, ' ')
-  const match = yield* firstMatch(searchText(normalized, phrase))
-  return match !== undefined && match.start === 0 && match.end === normalized.length
+  for (const match of searchText(normalized, phrase)) {
+    if (match === undefined) {
+      yield undefined
+      continue
+    }
+    if (match.start === 0 && match.end === normalized.length) return 1
+    if (startsWord(normalized, match.start)) return 2
+  }
+  return undefined
+}
+
+/** `insideWordTerms` lists the terms whose first match in the own text starts inside a word. */
+function* matchLevel(
+  text: string,
+  terms: readonly SearchPattern[],
+  phrase: SearchPattern,
+  visibleTerms: number,
+  insideWordTerms: readonly number[] | undefined,
+): Generator<undefined, MatchLevel> {
+  if (visibleTerms < terms.length) return 5
+  const level = yield* phraseLevel(text, phrase)
+  if (level !== undefined) return level
+  for (const index of insideWordTerms ?? []) {
+    if (!(yield* hasWordStartMatch(text, terms[index]!))) return 4
+  }
+  return 3
 }
 
 export function* searchNodes(document: Document, query: string): Generator<undefined, readonly NodeResult[]> {
@@ -103,11 +192,7 @@ export function* searchNodes(document: Document, query: string): Generator<undef
   const counts = terms.map(() => 0)
   const imageMatches = new Map<number, ImageEvidence[]>()
   let covered = 0
-  // Full matches lead their own group: starred nodes precede ordinary ones. A mark does not change the rank.
-  const starredFull: NodeResult[] = []
-  const starredResults: NodeResult[] = []
-  const fullResults: NodeResult[] = []
-  const results: NodeResult[] = []
+  const sections: ResultRun[][] = Array.from({ length: sectionCount }, () => [])
   const ancestors: TreeNode[] = []
   const stack: SearchFrame[] = [{ nodes: document.roots, index: 0, inherited: [] }]
   let parent: { frame: SearchFrame; presentation: ParentPresentation } | undefined
@@ -138,6 +223,8 @@ export function* searchNodes(document: Document, query: string): Generator<undef
     let ownImage: ImageEvidence | undefined
     // The earliest match of any term in the node's own text: where opening the result places the caret.
     let firstVisible: number | undefined
+    let visibleTerms = 0
+    let insideWordTerms: number[] | undefined
     const recognizedText = node.attachment?.searchText
     for (let index = 0; index < terms.length; index++) {
       yield undefined
@@ -145,6 +232,8 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       const visible = yield* firstMatch(searchText(node.text, term))
       if (visible !== undefined) {
         if (firstVisible === undefined || visible.start < firstVisible) firstVisible = visible.start
+        visibleTerms++
+        if (!startsWord(node.text, visible.start)) (insideWordTerms ??= []).push(index)
       } else {
         if (!recognizedText) continue
         const range = yield* firstMatch(searchText(recognizedText, term))
@@ -173,19 +262,19 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       // Consecutive hits under the same parent share the path.
       // Keep one projection, without retaining paths for unrelated branches or other queries.
       if (parent?.frame !== frame) parent = { frame, presentation: parentPresentation(ancestors) }
-      const full = yield* isFullMatch(node.text, phrase)
-      let matches = results
-      if (node.starred) matches = full ? starredFull : starredResults
-      else if (full) matches = fullResults
+      const level = yield* matchLevel(node.text, terms, phrase, visibleTerms, insideWordTerms)
       const excerpt = image === undefined ? undefined : yield* imageExcerpt(image, node, terms)
-      matches.push({
+      const result: NodeResult = {
         id: node.id,
         text: resultText(node),
         ...parent.presentation,
         ...nodePresentation(node),
         ...(excerpt === undefined ? {} : { imageExcerpt: excerpt }),
         ...(firstVisible === undefined ? {} : { firstMatch: firstVisible }),
-      })
+      }
+      // A mark does not change the section.
+      const section = (node.starred ? 0 : 2) + (level < firstWeakLevel ? 0 : 1)
+      addToRun(frame, sections[section]!, section, { level, length: node.text.trim().length, result })
     }
     if (node.children.length > 0) {
       ancestors.push(node)
@@ -203,9 +292,33 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       }
     }
   }
-  return starredFull.length === 0 && starredResults.length === 0 && fullResults.length === 0
-    ? results
-    : starredFull.concat(starredResults, fullResults, results)
+  return rankedResults(sections)
+}
+
+/** Runs and their members arrive in document order, so a stable sort keeps that order for equal ranks. */
+function addToRun(frame: SearchFrame, runs: ResultRun[], section: number, ranked: RankedResult): void {
+  frame.runs ??= []
+  const run = frame.runs[section]
+  if (run === undefined) {
+    const created = { best: ranked, members: [ranked] }
+    frame.runs[section] = created
+    runs.push(created)
+    return
+  }
+  if (compareRank(ranked, run.best) < 0) run.best = ranked
+  run.members.push(ranked)
+}
+
+function rankedResults(sections: readonly ResultRun[][]): readonly NodeResult[] {
+  const ordered: NodeResult[] = []
+  for (const runs of sections) {
+    runs.sort((left, right) => compareRank(left.best, right.best))
+    for (const run of runs) {
+      run.members.sort(compareRank)
+      for (const member of run.members) ordered.push(member.result)
+    }
+  }
+  return ordered
 }
 
 /** Release obsolete snapshots immediately and yield between bounded batches of search work. */

@@ -58,21 +58,27 @@ test.describe('Search popup geometry (mode-independent)', () => {
         const input = popup.getByRole('searchbox')
         await input.fill('Example')
         const results = popup.getByRole('listbox', { name: 'Search results' })
-        await expect(results.locator('.recent-node-row')).toHaveCount(3)
+        // The two top-level results form one run, shorter first; the child's run follows (§20.14.3).
+        await expect(results.locator('.recent-node-text')).toHaveText([
+          'Example task',
+          'Example project updates #alpha #beta #gamma',
+          /^Example note\nAdditional context/,
+        ])
+        await window.keyboard.press('ArrowDown')
         await window.keyboard.press('ArrowDown')
         await expect(results.getByRole('option')).toHaveCount(3)
 
-        await expect(results.locator('.recent-node-row').nth(1)).toHaveAttribute('aria-selected', 'true')
+        await expect(results.locator('.recent-node-row').nth(2)).toHaveAttribute('aria-selected', 'true')
         const rows = await results.locator('.recent-node-row').evaluateAll((elements) =>
           elements.map((element) => {
             const bounds = element.getBoundingClientRect()
             return { top: bounds.top, bottom: bounds.bottom, height: bounds.height }
           }),
         )
-        expect(rows[1]!.height).toBeGreaterThan(rows[0]!.height)
+        expect(rows[2]!.height).toBeGreaterThan(rows[1]!.height)
         const pathBox = (await results.locator('.recent-node-path').boundingBox())!
-        expect(pathBox.y).toBeGreaterThan(rows[1]!.top)
-        expect(pathBox.y + pathBox.height).toBeLessThanOrEqual(rows[1]!.bottom)
+        expect(pathBox.y).toBeGreaterThan(rows[2]!.top)
+        expect(pathBox.y + pathBox.height).toBeLessThanOrEqual(rows[2]!.bottom)
         expect(rows[2]!.top).toBeGreaterThan(rows[1]!.bottom)
         for (const match of await results.locator('.recent-node-text .node-search-match').all()) {
           await expect(match).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
@@ -176,11 +182,12 @@ test.describe('Search popup geometry (mode-independent)', () => {
     },
     async ({ userDataDir }) => {
       const longText = `${'Introduction without the query\n'.repeat(45)}needle at the end`
+      // The other rows contain the term only inside a word, so the long note, the only strong match, leads (§20.14.3).
       seedDocument(userDataDir, {
         document: {
           roots: Array.from({ length: 80 }, (_, index) => ({
             id: `n${index}`,
-            text: index === 0 ? longText : `needle ${index} ${'wrapped content '.repeat(index % 3 === 0 ? 15 : 0)}`,
+            text: index === 0 ? longText : `xneedle ${index} ${'wrapped content '.repeat(index % 3 === 0 ? 15 : 0)}`,
             children: [],
           })),
         },

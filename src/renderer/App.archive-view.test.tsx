@@ -695,7 +695,8 @@ it.each([true, false])('searches deleted branches from Archive and opens a resul
   // The term also matches the note `Live`, which Archive does not list.
   const input = await searchFor(f, 'i')
 
-  expect(searchTitles()).toEqual(['Archive', 'First match', 'Child'])
+  // Both nodes contain the term only inside a word; the shorter `Child` leads (§20.14.3).
+  expect(searchTitles()).toEqual(['Archive', 'Child', 'First match'])
 
   fireEvent.change(input, { target: { value: 'child' } })
   await settleApp()

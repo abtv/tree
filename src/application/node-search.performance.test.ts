@@ -48,6 +48,63 @@ it('slices a 10000-node result set and a 250000-character nonmatch', () => {
   }
 })
 
+const child = (id: string, index: number, length: number) => ({
+  id,
+  text: `${index % 3 === 0 ? 'x' : ''}needle ${'detail '.repeat(length)}`,
+  children: [],
+})
+
+it.each([
+  {
+    shape: 'across 500 parents',
+    roots: Array.from({ length: 500 }, (_, parent) => ({
+      id: `p${parent}`,
+      text: `Group ${parent}`,
+      children: Array.from({ length: 100 }, (_, index) =>
+        child(`p${parent}c${index}`, index, (parent * 7 + index) % 13),
+      ),
+    })),
+  },
+  {
+    // One run per section with scattered lengths makes the member sort the largest.
+    shape: 'under one parent',
+    roots: [
+      {
+        id: 'parent',
+        text: 'Group',
+        children: Array.from({ length: 50_000 }, (_, index) => child(`c${index}`, index, (index * 7919) % 97)),
+      },
+    ],
+  },
+])('ranks 50000 results $shape within one short final slice', ({ roots }) => {
+  const callbacks: (() => void)[] = []
+  let count = -1
+  let longest = 0
+  runGlobalSearch(
+    { roots },
+    'needle',
+    (results) => {
+      count = results.length
+    },
+    {
+      schedule: (callback) => {
+        callbacks.push(callback)
+        return () => undefined
+      },
+    },
+  )
+  while (callbacks.length > 0) {
+    const start = performance.now()
+    callbacks.shift()!()
+    longest = Math.max(longest, performance.now() - start)
+  }
+
+  expect(count).toBe(50_000)
+  // The slowest slice, which includes the final ranking, measured 4.8 to 9.8 ms across 500 parents and 7.2 to 7.5 ms
+  // under one parent on an M4 (2026-12-18).
+  expect(longest).toBeLessThan(60)
+})
+
 it('scans long ancestor context once while matching many descendants', () => {
   const document = {
     roots: [

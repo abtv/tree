@@ -86,12 +86,13 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       await popup.getByRole('searchbox').fill('r')
       const markedRows = popup.locator('.recent-node-entry:has(.node-mark)')
       await expect(popup.getByText('Results', { exact: true })).toBeVisible()
-      // Archive, the three marked nodes in document order and the regular node.
+      // Archive, then the regular node and two marked nodes by length, and last the marked node that contains the term
+      // only inside a word (§20.14.3).
       await expect(popup.getByLabel('Result position')).toHaveText('1 / 5')
       await expect(markedRows.locator('.recent-node-text')).toHaveText([
+        'Review budget',
         'Write the report',
         'Collect figures\nSecond line',
-        'Review budget',
       ])
       // Marked entries carry no leading stripe; the mark indicator alone identifies them.
       const stripes = await markedRows.evaluateAll((entries) =>
