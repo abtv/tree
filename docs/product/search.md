@@ -78,7 +78,7 @@ Query preparation and matching retain only the current terms, result list and an
 
 #### 20.14.5 Initial Results
 
-* With empty input the popup lists starred nodes (§2.6). In Archive these are the starred deleted nodes. A mark alone does not list a node: the marks pane holds marked nodes (§27.4). A starred node that is also marked keeps its mark indicator. No other nodes appear, and editing or visiting a node does not add it to this list.
+* With empty input the popup lists starred nodes (§2.6). In Archive these are the starred deleted nodes. A mark alone does not list a node: the marks pane holds marked nodes (§27.4). No other nodes appear, and editing or visiting a node does not add it to this list.
 * On desktop, `Top level` and `Archive` appear first under `Destinations`. The starred rows, when present, follow under the heading `Starred`.
 * Starred rows keep document order. A node precedes its descendants, and siblings keep their order. Names do not affect the order. Node rows use the path presentation of §20.14.2.
 * Typing replaces the initial list with matching results, including matching destinations (§20.14.3), and changes the main heading to `Results`, or to `Destinations` when a destination matches, in the same heading row. Clearing the query restores the initial list. Titles and paths follow edits and moves.

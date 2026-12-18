@@ -104,6 +104,8 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Marks pane** (product) — The read-only list of marked live nodes in the sidebar. Choosing an item opens that node in the main view. Focus Next Pane and Focus Previous Pane move keyboard focus between it and the tree. It hides by itself while nothing is marked. `PRODUCT.md §27.4`, ADR 0046. *Avoid:* tab column, bookmarks. *UI:* Sidebar in menus. *In code:* `MarksPane.tsx`, `markedNodeItems`.
 
+**Match level** (domain) — How closely a global search result matches the query, from 1, a full match, to 5, a match that needs recognized image text or an ancestor. Levels 1 to 3 are strong matches; levels 4 and 5 are weak. `PRODUCT.md §20.14.3`, `ARCHITECTURE.md §13.3.2`. *In code:* `MatchLevel`, `matchLevel`.
+
 **Mode** (product) — A Vim interaction mode: Insert, Normal, Visual or Replace. `PRODUCT.md §20.2.4`. *Avoid:* editing mode for the choice between standard editing and Vim editing.
 
 **Node** (domain) — One element of a tree: a stable ID, text, child nodes and at most one attachment. `PRODUCT.md §1`, `PRODUCT.md §18`, `ARCHITECTURE.md §5`. *Avoid:* item, entry. Row is a different term. *In code:* `TreeNode`.

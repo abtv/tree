@@ -48,6 +48,6 @@ A measured entry contains a destination or node result. The section labels are i
 
 An effective desktop text size change invalidates measured heights like a width change. The popup reuses the current result estimates, measures mounted rows and reveals the selection. A later status bar resize can shrink the list again. In that case the popup keeps a visible selection in view without jumping back to an offscreen selection after manual scrolling. This uses the existing measurement and scroll state without rerunning the query or retaining old sizes.
 
-#### 13.3.4 Marked and Starred Entries
+#### 13.3.4 Starred Entries
 
 `starred-nodes.ts` derives empty Search entries on demand: the starred nodes, in document order from one depth-first traversal, without sorting. A mark alone does not list a node. Results are cached by immutable document in a weak map. A timing guard lists 3000 starred nodes among 6000 flagged ones. Weak node summaries prune star-free branches after edits; this preparation never runs on text input. Memory follows reachable documents/nodes and their starred results. No history is stored. Search keeps consecutive parent-ID grouping and its nonempty-query scan.

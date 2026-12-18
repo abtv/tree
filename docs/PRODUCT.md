@@ -41,7 +41,7 @@ A number whose content leaves the specification is listed here with the document
 | 20.14.1 | Removed. Recent nodes and their saved history left the product (2026-11-22); see §20.14.5 for the initial results. |
 | 20.13 | Removed. `#` tags, `@` people and `&` events left the product (2026-11-29), with their highlighting, completion, typed lowercasing and search terms; keywords were removed later (§20.16). Existing marker text stays ordinary text. |
 | 20.14.4 | Removed with §20.13: global Search has no marker suggestions, and `#`, `@` and `&` terms match literal text (§20.14.3). |
-| 20.14.6 | Removed. The separate marked and starred lists are part of Global Search (§20.14). |
+| 20.14.6 | Removed. The separate starred list is part of Global Search (§20.14.5), and the marks pane lists marked nodes (§27.4). |
 | 20.2.18 | Removed. The Vim-surround commands `ys`, `yss`, `ds`, `cs` and character Visual `S` left the product (2026-12-01); §20.2.27 states how those keys now behave. |
 | 23, 23.1, 23.3–23.15 | Removed. Agenda left the product (2026-12-09), with its week view, day notes, Search destination, `show-agenda` and `show-tree` commands, `<Leader>p` and browser menu items; see [ADR 0040](decisions/0040-remove-agenda.md). §16 states how a document saved with Agenda notes opens. |
 | 23.2 | Removed. Day membership left with §23 and date recognition with §20.11. |

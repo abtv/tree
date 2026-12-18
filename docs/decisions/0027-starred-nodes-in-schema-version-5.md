@@ -3,7 +3,7 @@
 Status: Accepted
 Date: 2026-11-16
 
-Commit `317143c4` (2026-11-22) removed the recent-node history. Empty Search now lists marked nodes, then starred nodes ([Search §13.3.4](../architecture/search.md#1334-marked-and-starred-entries)).
+Commit `317143c4` (2026-11-22) removed the recent-node history. Empty Search now lists marked nodes, then starred nodes ([Search §13.3.4](../architecture/search.md#1334-starred-entries)).
 
 ## Context
 
