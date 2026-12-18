@@ -14,6 +14,12 @@ Signing, verification and publication are described under
 The former browser version is no longer built or published from this repository
 ([ADR 0047](decisions/0047-remove-the-browser-version.md)).
 
+GitHub Pages hosts only the README video and screenshots. The
+`Publish demo video and screenshots` workflow first requires successful validation
+of the same commit. It captures the media from the committed synthetic demo
+document in a temporary profile and publishes no application code. Only its
+deployment job, which runs only for `main`, has Pages and OIDC write permissions.
+
 ## Reporting a vulnerability
 
 Report suspected vulnerabilities privately to the repository owner rather than
@@ -144,6 +150,10 @@ are checked before installation. Explicit Restart and Install saves work before 
 ordinary quit does not start it. GitHub release access and the Apple signing identity
 are update trust roots.
 
+An active ruleset on `main` blocks force pushes and deletion of the branch. This
+reduces the risk of rewritten history. It does not require review of ordinary
+commits or make a compromised writer harmless.
+
 ## Network egress and content disclosure
 
 The application runs from local resources and does not run a network
@@ -170,7 +180,7 @@ telemetry of its own. User-invoked features can disclose content:
   `docs/PRODUCT.md` §28.4 owns the tool list and
   [ADR 0037](decisions/0037-fixed-allow-list-for-claude-answers.md) the remaining risks.
 
-**Accepted risk: renderer-initiated external URLs (desktop).** The main process opens
+**Accepted risk: renderer-initiated external URLs.** The main process opens
 every HTTP(S) URL that the renderer passes to `window.open`. It does not check that a
 user action caused the request, and it asks for no confirmation
 (`src/electron/main/window.ts`). JavaScript running in a compromised renderer could
@@ -207,7 +217,7 @@ Check the actual session permissions before relying on role defaults. See [known
 
 ## Verification
 
-External GitHub Actions in source workflows are pinned to full commit SHAs.
+External GitHub Actions in every workflow are pinned to full commit SHAs.
 Dependabot proposes weekly updates for review; version comments retain the
 corresponding major release. The workflow security test rejects unpinned actions.
 
@@ -220,7 +230,7 @@ local tests do not establish those controls.
 | Notes archive export and hostile-archive parsing | `src/application/notes-archive/export-notes.test.ts`, `src/application/notes-archive/zip-reader.test.ts` and `import-notes.test.ts` (malformed-archive corpus), `src/infrastructure/archive/*.test.ts`, ESLint fflate import restrictions | `e2e/electron/notes-export.spec.ts`, `e2e/electron/notes-import.spec.ts` |
 | Desktop draft ownership, credentials and packaging policy | `scripts/release-draft.test.mts`, `scripts/release-guard.test.mts`, `scripts/release-security.test.mts` | `publish-macos-release.yml`: packaged fuse readback, CDP smoke, Developer ID signatures, notarization tickets and Gatekeeper checks before upload; complete GitHub asset set matched against original signer digests before automatic publication |
 | Renderer isolation | `src/electron/main/window.test.ts` checks the window settings | `e2e/electron/fixtures.ts` launches Electron with `--no-sandbox` on Linux CI. Those runs cannot verify sandbox enforcement. |
-| Restricted navigation and external links | `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts`, `e2e/electron/hyperlink.spec.ts` |
+| Restricted navigation and external links | `src/electron/main/window.test.ts`; `src/renderer/node-input-pointer-handlers.test.ts` and `src/renderer/editor-input-handlers.test.ts` check the `noopener,noreferrer` request | `e2e/electron/csp.spec.ts`, `e2e/electron/hyperlink.spec.ts` |
 | Renderer session permission requests, checks and device permissions | `src/electron/main/window.test.ts` | No dedicated Electron E2E case. |
 | Renderer network egress | `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts` checks rejection of an external request. |
 | Claude answers process and tool controls | `src/electron/main/agent-runner.test.ts` | `e2e/electron/claude-answers.spec.ts` checks the IPC and process path using a fake CLI. The [owner-run check](DEVELOPMENT.md#agent-processes-in-tests) verifies selected behavior of the installed CLI separately. |
