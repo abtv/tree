@@ -16,6 +16,52 @@ describe('clipboard link extraction', () => {
     expect(links.at(-1)).toEqual({ start: text.lastIndexOf(url), end: text.length, url })
   })
 
+  // @requirement PRODUCT.md §14
+  it.each([
+    ['a blank line', '<br><br>', '\n\n'],
+    ['a blank line', '<br><br>', '\r\n\r\n'],
+    ['a blank line', '<br><br>', '\r\r'],
+    ['a preformatted line ending', '\r\n', '\n'],
+    ['a preformatted line ending', '\r\n', '\r\n'],
+    ['a preformatted line ending', '\r', '\n'],
+  ])('keeps native offsets past 100 links after %s (%j in markup, %j in text)', (_, markupBreak, textBreak) => {
+    const url = 'https://example.test'
+    const anchor = `<a href="${url}">${url}</a>`
+    const html = `First${markupBreak}${(anchor + ' ').repeat(100)}${markupBreak}See ${anchor}`
+    const text = `First${textBreak}${(url + ' ').repeat(100)}${textBreak}See ${url}`
+
+    const links = extractClipboardLinks(html, text)
+
+    expect(links).toHaveLength(101)
+    expect(links[0]?.start).toBe(5 + textBreak.length)
+    expect(links.at(-1)).toEqual({ start: text.lastIndexOf(url), end: text.length, url })
+  })
+
+  // A gap that renders differently in the text flavor leaves the aligned path, so the general budget applies.
+  it.each([
+    ['a non-breaking space copied as a space', '&nbsp;', ' '],
+    ['a line break copied as a space', '<br>', ' '],
+  ])('keeps the anchor budget after %s', (_, markupGap, textGap) => {
+    const url = 'https://example.test'
+    const anchor = `<a href="${url}">${url}</a>`
+    const html = `First${markupGap}${(anchor + ' ').repeat(101)}`
+    const text = `First${textGap}${(url + ' ').repeat(101)}`
+
+    const links = extractClipboardLinks(html, text)
+
+    expect(links).toHaveLength(100)
+    expect(links.at(-1)).toEqual({ start: 6 + 99 * (url.length + 1), end: 6 + 99 * (url.length + 1) + url.length, url })
+  })
+
+  it('places a titled link after unlinked text that repeats its label', () => {
+    const html = '<a href="https://one.example">one</a> two <a href="https://two.example">two</a>'
+
+    expect(extractClipboardLinks(html, 'one two two')).toEqual([
+      { start: 0, end: 3, url: 'https://one.example' },
+      { start: 8, end: 11, url: 'https://two.example' },
+    ])
+  })
+
   it('stops at an unmatched label after a long run of exact URLs', () => {
     const url = 'https://example.test'
     const anchor = `<a href="${url}">${url}</a> `

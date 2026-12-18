@@ -161,6 +161,18 @@ describe('Vim caret transitions', () => {
     })
   })
 
+  it('keeps the return position of an image entered from below on the last text character', () => {
+    const text = { cursor: 0, imageActive: false }
+
+    for (const focusCursor of [5, 9]) {
+      expect(focusCaretTransition(text, focusCursor, 5, true, true, true)).toEqual({
+        cursor: 5,
+        imageActive: true,
+        imageTextReturnCursor: 4,
+      })
+    }
+  })
+
   it('treats pointer placement as a new caret intent on the selected node', () => {
     const image = { cursor: 4, imageActive: true, imageTextReturnCursor: 1 }
 

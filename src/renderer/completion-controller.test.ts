@@ -78,6 +78,21 @@ it('excludes hyperlink spans but not adjacent text', () => {
 })
 
 // @requirement PRODUCT.md §20.12
+it('closes an open popup when typing ends the shortcode or moves it into a hyperlink', () => {
+  const assist = new CompletionController()
+
+  assist.edit('n', ':roc', 4, [])
+  assist.edit('n', ':roc ', 5, [])
+
+  expect(assist.popup).toBeUndefined()
+
+  assist.edit('n', ':roc', 4, [])
+  assist.edit('n', ':rock', 5, [{ start: 0, end: 5 }])
+
+  expect(assist.popup).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §20.12
 it('resets emoji selection when the same shortcode fragment is refined', () => {
   const assist = new CompletionController()
 

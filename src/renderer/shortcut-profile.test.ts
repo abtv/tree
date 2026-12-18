@@ -58,6 +58,47 @@ describe('apple shortcut profile', () => {
     expect(matchesShortcut(APPLE_SHORTCUTS, event, shortcut)).toBe(false)
   })
 
+  it('matches a Cmd shortcut only with exactly its Shift and without Option or Ctrl', () => {
+    const press = (flags: Partial<Flags & { key: string }>) => ({
+      key: 'f',
+      code: 'KeyF',
+      metaKey: true,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      ...flags,
+    })
+
+    expect(matchesShortcut(APPLE_SHORTCUTS, press({}), { key: 'f' })).toBe(true)
+    expect(matchesShortcut(APPLE_SHORTCUTS, press({ shiftKey: true, key: 'F' }), { key: 'f', shift: true })).toBe(true)
+    expect(matchesShortcut(APPLE_SHORTCUTS, press({ shiftKey: true, key: 'F' }), { key: 'f' })).toBe(false)
+    expect(matchesShortcut(APPLE_SHORTCUTS, press({}), { key: 'f', shift: true })).toBe(false)
+    expect(matchesShortcut(APPLE_SHORTCUTS, press({ altKey: true }), { key: 'f' })).toBe(false)
+    expect(matchesShortcut(APPLE_SHORTCUTS, press({ ctrlKey: true }), { key: 'f' })).toBe(false)
+    expect(matchesShortcut(APPLE_SHORTCUTS, press({ metaKey: false }), { key: 'f' })).toBe(false)
+  })
+
+  it('lets the layout character decide a letter and falls back to the physical key for a non-Latin character', () => {
+    const press = (key: string, code: string) => ({
+      key,
+      code,
+      metaKey: true,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+    })
+
+    // Dvorak reports its own letter on another physical key.
+    expect(matchesShortcut(APPLE_SHORTCUTS, press('f', 'KeyY'), { key: 'f' })).toBe(true)
+    expect(matchesShortcut(APPLE_SHORTCUTS, press('u', 'KeyF'), { key: 'f' })).toBe(false)
+    // A Russian layout reports Cyrillic, so the physical key decides.
+    expect(matchesShortcut(APPLE_SHORTCUTS, press('а', 'KeyF'), { key: 'f' })).toBe(true)
+    expect(matchesShortcut(APPLE_SHORTCUTS, press('а', 'KeyG'), { key: 'f' })).toBe(false)
+    // A shortcut on a non-letter key matches only its character.
+    expect(matchesShortcut(APPLE_SHORTCUTS, press('.', 'Period'), { key: '.' })).toBe(true)
+    expect(matchesShortcut(APPLE_SHORTCUTS, press('ю', 'Period'), { key: '.' })).toBe(false)
+  })
+
   // @requirement PRODUCT.md §20.2.30
   it('labels the line-number shortcut with Control', () => {
     expect(APPLE_SHORTCUTS.format({ key: 'l', control: true })).toBe('⌃L')
