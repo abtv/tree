@@ -57,7 +57,7 @@ export const invalidImageMessage = (name: string, reason: string) => `“${name}
 export const conflictingImageMessage = (name: string) =>
   `“${name}” differs from an image that is already stored with the same ID.`
 
-/** Counts the notes stored in this browser, or reports that there are none or that they are invalid. */
+/** Counts the notes in a saved document, or reports that there is none or that it is invalid. */
 export function summarizeStoredNotes(head: unknown): NotesCounts | 'none' | 'invalid' {
   if (head === undefined) return 'none'
   try {

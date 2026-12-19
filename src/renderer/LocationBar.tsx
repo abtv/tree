@@ -70,15 +70,7 @@ export function LocationBar({
 export function OutlineRootIcon(): React.JSX.Element {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24">
-      <g className="browser-root-icon">
-        <path d="M12 6v5m0 0-5 5m5-5 5 5" />
-        <circle cx="12" cy="5" r="2" />
-        <circle cx="7" cy="18" r="2" />
-        <circle cx="17" cy="18" r="2" />
-      </g>
       <path
-        className="desktop-root-icon"
-        display="none"
         d="M2 11.5 11 3.7q1-.9 2 0l9 7.8M5 9.2V19q0 1.5 1.5 1.5H10v-6h4v6h3.5Q19 20.5 19 19V9.2"
         fill="none"
         stroke="currentColor"

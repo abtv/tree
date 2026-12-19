@@ -386,12 +386,6 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .location-icon svg {
   flex: none;
 }
-.browser-root-icon {
-  display: none;
-}
-.desktop-root-icon {
-  display: inline;
-}
 .location-separator {
   display: grid;
   place-items: center;

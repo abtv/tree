@@ -18,7 +18,7 @@ type ImportTask = Extract<ArchiveWorkerTask, { type: 'import' }>
 
 /**
  * Runs one desktop import preparation inside the archive worker (PRODUCT §25.3): validates the
- * chosen archive as the browser does, writes `document.json` and every referenced image durably into
+ * chosen archive with the shared import rules, writes `document.json` and every referenced image durably into
  * the staging directory, and reports both note counts. The main process commits or discards the
  * staging directory; the worker never changes the stored notes.
  */
