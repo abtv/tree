@@ -43,6 +43,9 @@ it.each([
   { text: '2plan', strong: false },
   { text: 'e\u0301plan', strong: false },
   { text: '\u{1d49c}plan', strong: false },
+  // A letter and a digit whose surrogate pairs sit at the range bounds: U+10000 is D800 DC00 and U+1D7FF ends in DFFF.
+  { text: '\u{10000}plan', strong: false },
+  { text: '\u{1d7ff}plan', strong: false },
 ])('treats plan in $text as a word start: $strong', ({ text, strong }) => {
   // The reference contains the term inside a word, so it is weak and no longer than any candidate.
   const roots = [node('reference', 'xplan'), node('candidate', text)]

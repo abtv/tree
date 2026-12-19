@@ -25,9 +25,11 @@ async function open({
 } = {}): Promise<{
   store: EditorStore
   saves: PersistedEditorState[]
+  cleanups: string[][]
   measure: (top: number) => void
 }> {
   const saves: PersistedEditorState[] = []
+  const cleanups: string[][] = []
   const services: EditorServices = {
     readOnly,
     load: async () => loaded,
@@ -36,14 +38,16 @@ async function open({
     },
     readClipboard: async () => ({ kind: 'text', text: '' }),
     writeAttachment: async () => undefined,
-    cleanupAttachments: async () => undefined,
+    cleanupAttachments: async (referencedIds) => {
+      cleanups.push([...referencedIds].sort())
+    },
   }
   let ids = 0
   const store = new EditorStore(services, () => `new-${ids++}`)
   await store.initialize()
   let top = 0
   store.registerSelectedRowTopReader(() => top)
-  return { store, saves, measure: (value) => (top = value) }
+  return { store, saves, cleanups, measure: (value) => (top = value) }
 }
 
 const ready = (store: EditorStore): ReadySnapshot => store.getSnapshot() as ReadySnapshot
@@ -141,6 +145,28 @@ describe('Archive cuts', () => {
     outline.selectNode('a', 0)
 
     expect(store.deleteFromTrash(ready(outline), 1)).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §17
+  it('requests attachment cleanup after a cut removes an image from Archive', async () => {
+    const image: TreeNode = { ...node('picture'), attachment: { id: 'image', mimeType: 'image/png' } }
+    const { store, cleanups } = await open({
+      loaded: {
+        version: 9,
+        document: { ...document, trash: [image] },
+        location: { currentParentId: null, selectedNodeId: 'a' },
+        view: { expandedIds: [] },
+      } as PersistedEditorState,
+    })
+    await store.flushPersistence()
+    cleanups.length = 0
+    store.openArchive(0)
+
+    expect(store.deleteFromTrash(ready(archiveOutline(store)), 1)).toEqual([image])
+    await store.flushPersistence()
+
+    // Undo can still restore the image, so the cleanup keeps it.
+    expect(cleanups).toEqual([['image']])
   })
 
   it('refuses to cut a deleted root while Archive is not shown', async () => {
@@ -763,6 +789,19 @@ describe('navigation during a cut or paste', () => {
       }
     },
   )
+
+  it('keeps the caret given with a deferred Archive request when the paste does not move the caret', async () => {
+    const { store } = await open()
+    store.enter()
+    store.selectNode('x', 0)
+    const paste = store.paste('x', 0, async () => ({ kind: 'text', text: '' }))
+
+    store.openArchive(3)
+    await paste
+    store.closeArchive()
+
+    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 3 })
+  })
 
   it('waits for a paste before it leaves Archive', async () => {
     const { store } = await open()

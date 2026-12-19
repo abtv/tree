@@ -265,7 +265,12 @@ describe('literal search', () => {
     ],
   ])('reports every occurrence in %j of %j on request, including overlapping ones', (text, query, expected) => {
     for (const nativeShortText of [false, true]) {
-      const matches = [...searchText(text, pattern(query, { nativeShortText }), { overlapping: true })]
+      // A bound turns a scan that stops advancing into a failed comparison rather than a hang.
+      const matches = []
+      for (const match of searchText(text, pattern(query, { nativeShortText }), { overlapping: true })) {
+        matches.push(match)
+        if (matches.length === 100) break
+      }
 
       expect(
         matches.filter((match) => match !== undefined).map(({ start, end }) => [start, end]),
