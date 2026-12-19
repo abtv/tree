@@ -4497,17 +4497,58 @@ describe('EditorStore', () => {
     if (recovered.status === 'ready') expect(recovered.saveError).toBeUndefined()
   })
 
-  it('surfaces attachment cleanup failures and waits for cleanup during flush', async () => {
+  // @requirement PRODUCT.md §16.1.2
+  it('surfaces a failing attachment cleanup, retries it once per flush and still resolves the flush', async () => {
+    const services = createServices()
+    let attempts = 0
+    services.cleanupAttachments = async () => {
+      attempts += 1
+      throw new Error('cleanup failed')
+    }
+    const store = new EditorStore(services, ids('root'), new FakeClock())
+    await store.initialize()
+    await vi.waitFor(() => expect(store.getSnapshot()).toMatchObject({ saveError: 'cleanup failed' }))
+
+    await expect(store.flushPersistence()).resolves.toBeUndefined()
+
+    expect(attempts).toBe(2)
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', saveError: 'cleanup failed' })
+  })
+
+  // @requirement PRODUCT.md §16.1.2
+  it('saves a pending edit during a flush while attachment cleanup keeps failing', async () => {
     const services = createServices()
     services.cleanupAttachments = async () => {
       throw new Error('cleanup failed')
     }
-    const store = new EditorStore(services, ids('root'))
-
+    const store = new EditorStore(services, ids('root'), new FakeClock())
     await store.initialize()
+    await vi.waitFor(() => expect(store.getSnapshot()).toMatchObject({ saveError: 'cleanup failed' }))
+    store.editText('root', 'typed')
 
-    await expect(store.flushPersistence()).rejects.toThrow('cleanup failed')
-    expect(store.getSnapshot()).toMatchObject({ status: 'ready', saveError: 'cleanup failed' })
+    await expect(store.flushPersistence()).resolves.toBeUndefined()
+
+    expect(services.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'typed' }] } })
+  })
+
+  // @requirement PRODUCT.md §16.1.2
+  it('reports a failed emoji history write once per flush pass without failing the flush', async () => {
+    const services = createServices()
+    const writeHistory = vi.fn(async (): Promise<void> => Promise.reject(new Error('history blocked')))
+    services.saveEmojiHistory = writeHistory
+    const store = new EditorStore(services, ids('root'), new FakeClock())
+    await store.initialize()
+    store.editText('root', 'typed')
+    store.emojiHistory.remember('smile')
+    await vi.waitFor(() => expect(store.getSnapshot()).toMatchObject({ operationError: 'history blocked' }))
+    writeHistory.mockClear()
+
+    await expect(store.flushPersistence()).resolves.toBeUndefined()
+
+    expect(writeHistory).toHaveBeenCalledOnce()
+    expect(services.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'typed' }] } })
+    expect(store.emojiHistory.hasPendingChanges()).toBe(true)
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', operationError: 'history blocked' })
   })
 
   it('waits for queued persistence when flushing', async () => {

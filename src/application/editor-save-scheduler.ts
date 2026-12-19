@@ -59,6 +59,10 @@ export class EditorSaveScheduler {
     return this.persistence.flush()
   }
 
+  public drain(): Promise<void> {
+    return this.persistence.drain()
+  }
+
   public requestSave(): void {
     if (this.canRequestSave('automatic')) this.persistence.requestSave()
   }

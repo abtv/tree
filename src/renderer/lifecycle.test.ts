@@ -153,6 +153,43 @@ describe('renderer lifecycle', () => {
     expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'resumed' }] } })
   })
 
+  // @requirement PRODUCT.md §16.1.2
+  it.each(['attachment cleanup', 'emoji history'] as const)(
+    'saves the notes and acknowledges quit while %s keeps failing',
+    async (failing) => {
+      const { treeApi, fireQuit } = createHarness()
+      const noop = async () => undefined
+      const fail = async () => {
+        throw new Error(`${failing} failed`)
+      }
+      const services: EditorServices = {
+        load: async () => null,
+        save: vi.fn(noop),
+        cleanupAttachments: failing === 'attachment cleanup' ? fail : noop,
+        saveEmojiHistory: failing === 'emoji history' ? fail : noop,
+        readClipboard: async () => ({ kind: 'text', text: '' }),
+        writeAttachment: noop,
+      }
+      // Retry timers never fire, so only the quit flush repeats the failing work.
+      const store = new EditorStore(services, () => 'one', { setTimeout: () => 0, clearTimeout: () => undefined })
+      const cleanup = startRendererLifecycle(store, treeApi)
+      await vi.waitFor(() => expect(store.getSnapshot().status).toBe('ready'))
+      store.editText('one', 'typed')
+      store.emojiHistory.remember('smile')
+
+      fireQuit('request')
+
+      await vi.waitFor(() => expect(treeApi.quit).toHaveBeenCalledWith('request'))
+      expect(treeApi.cancelQuit).not.toHaveBeenCalled()
+      expect(services.save).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          document: expect.objectContaining({ roots: [expect.objectContaining({ text: 'typed' })] }),
+        }),
+      )
+      cleanup()
+    },
+  )
+
   it.each([false, true])(
     'does not acknowledge quit before a pending attachment settles (failure: %s)',
     async (fail) => {

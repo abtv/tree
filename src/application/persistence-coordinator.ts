@@ -34,7 +34,8 @@ export class PersistenceCoordinator {
   private saveQueue: Promise<void> = Promise.resolve()
   private phase: PersistencePhase = 'idle'
   private pending: PendingPersistence = 'none'
-  private lastOutcome: PersistenceOutcome = { status: 'success' }
+  // What a flush reports: whether the document is saved. An attachment cleanup result does not decide it.
+  private documentOutcome: PersistenceOutcome = { status: 'success' }
   private saveOutcome: PersistenceOutcome = { status: 'success' }
 
   public constructor(
@@ -57,14 +58,20 @@ export class PersistenceCoordinator {
     else if (this.pending === 'save-and-cleanup') this.pending = 'cleanup'
   }
 
-  public async flush(): Promise<void> {
+  /** Retries a deferred cleanup once, then drains. */
+  public flush(): Promise<void> {
     this.schedulePendingCleanup()
+    return this.drain()
+  }
+
+  /** Waits for queued work without another cleanup attempt. Rejects only while the document is unsaved. */
+  public async drain(): Promise<void> {
     let queue: Promise<void>
     do {
       queue = this.saveQueue
       await queue
     } while (queue !== this.saveQueue)
-    if (this.lastOutcome.status === 'failure') throw this.lastOutcome.error
+    if (this.documentOutcome.status === 'failure') throw this.documentOutcome.error
   }
 
   private schedulePendingCleanup(): void {
@@ -120,8 +127,10 @@ export class PersistenceCoordinator {
               this.phase = 'running'
             }
             if (cleanupRequested) await this.runCleanup(saveRequested)
-            this.lastOutcome = this.saveOutcome
-            this.dependencies.onResult(this.lastOutcome.status === 'failure' ? this.lastOutcome.error : undefined)
+            this.documentOutcome = this.saveOutcome
+            this.dependencies.onResult(
+              this.documentOutcome.status === 'failure' ? this.documentOutcome.error : undefined,
+            )
           } catch (error) {
             this.reportFailure(error)
           }
@@ -134,8 +143,9 @@ export class PersistenceCoordinator {
   }
 
   private reportFailure(error: unknown): void {
-    this.lastOutcome = outcome(error)
     const kind = this.phase === 'saving' ? 'save' : this.phase === 'cleaning' ? 'cleanup' : undefined
+    // A failed cleanup leaves the document as its latest save left it.
+    this.documentOutcome = kind === 'cleanup' ? this.saveOutcome : outcome(error)
     this.dependencies.onResult(error, kind)
   }
 

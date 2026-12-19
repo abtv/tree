@@ -11,7 +11,7 @@ The bundled Unicode catalog uses gemoji v4.1.0 English shortcodes and aliases. S
 
 * Accepting an emoji with Enter, Tab or a click moves its shortcode to the front of a unique history saved locally between launches. Typing, dismissal and Undo/Redo do not change this history.
 * History retains at most 100 shortcodes, following the bounded command-history precedent and §22 responsiveness principle. It is an application preference independent of the notes and excluded from notes archives; missing, unreadable or invalid entries are ignored.
-* A failed history write uses the operation-error surface and remains retryable on the next acceptance or persistence flush. Reaccepting the first entry requires no history write.
+* A failed history write uses the operation-error surface and remains retryable on the next acceptance or persistence flush. It does not block quit, an app update, or a notes export or import (§16.1.2). Reaccepting the first entry requires no history write.
 * History changes prepare the initial order once; typing performs no history writes or document traversal. Writes are asynchronous and serialized, with at most one small preference write per changed acceptance, no added document writes or syncs, and memory bounded by the fixed catalog and history (§22.1).
 
 Results rank exact names first, then name prefixes, prefixes of words after `_`, contiguous substrings inside words, and finally matches with gaps. The first four groups use shortcode order. Matches with gaps prefer more matched word-start characters, then fewer skipped characters between the first and last match, then an earlier start, then a shorter shortcode, then shortcode order. A word starts at the beginning of a name or after `_`.

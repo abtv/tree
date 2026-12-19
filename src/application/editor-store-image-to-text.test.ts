@@ -108,7 +108,7 @@ it('does not retire recognition for an ordinary archive snapshot flush', async (
 it('keeps recognition suspended across overlapping shutdown flushes and releases it after a failure', async () => {
   let finishRecognition!: (text: string[]) => void
   let finishFirst!: () => void
-  let failSecond!: (error: Error) => void
+  let finishSecond!: () => void
   const recognize = vi
     .fn<NonNullable<EditorServices['imageToText']>>()
     .mockImplementationOnce(
@@ -118,7 +118,8 @@ it('keeps recognition suspended across overlapping shutdown flushes and releases
         }),
     )
     .mockResolvedValue(['Retry'])
-  const store = await setup(recognize)
+  const save = vi.fn(async (): Promise<void> => undefined)
+  const store = await setup(recognize, { save })
   const flushHistory = vi
     .spyOn(store.emojiHistory, 'flush')
     .mockImplementationOnce(
@@ -129,8 +130,8 @@ it('keeps recognition suspended across overlapping shutdown flushes and releases
     )
     .mockImplementationOnce(
       () =>
-        new Promise((_resolve, reject) => {
-          failSecond = reject
+        new Promise((resolve) => {
+          finishSecond = resolve
         }),
     )
   store.reindexAllImages()
@@ -144,8 +145,11 @@ it('keeps recognition suspended across overlapping shutdown flushes and releases
 
   expect(recognize).toHaveBeenCalledOnce()
 
-  failSecond(new Error('history unavailable'))
-  await expect(second).rejects.toThrow('history unavailable')
+  // Only an unsaved document change fails a flush: the second flush finds this edit and cannot save it.
+  save.mockRejectedValueOnce(new Error('save unavailable'))
+  store.editText('other', 'Edited during the flush')
+  finishSecond()
+  await expect(second).rejects.toThrow('save unavailable')
   store.reindexAllImages()
   finishRecognition(['Discarded'])
   await vi.waitFor(() => expect(searchText(store, 1)).toBe('Retry'))

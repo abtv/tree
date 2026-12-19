@@ -255,6 +255,48 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
   })
 
   // @requirement PRODUCT.md §16.1.2
+  test('saves the notes and quits from the menu while attachment cleanup and emoji history keep failing', async ({
+    userDataDir,
+  }) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'kept', text: '', children: [] },
+          { id: 'removed', text: '', children: [] },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'removed' },
+    })
+    const { app, window } = await launchTree(userDataDir)
+    allowRendererError(/^Changes could not be saved: cleanup blocked$/)
+    allowRendererError(/^Operation failed: history blocked$/)
+    await app.evaluate(() => {
+      globalThis.__treeIpc.wrap('tree:cleanup-attachments', () => {
+        throw new Error('cleanup blocked')
+      })
+      globalThis.__treeIpc.wrap('tree:set-emoji-history', () => {
+        throw new Error('history blocked')
+      })
+    })
+
+    // Deleting the empty node requests the cleanup that the volume save below runs.
+    await node(window, 2).press('Backspace')
+    await expect(window.locator('[aria-label^="Node "]')).toHaveCount(1)
+    await typeInto(node(window, 1), ':rocket')
+    await window.keyboard.press('Enter')
+    await expect(window.getByText(/^Operation failed: history blocked$/)).toBeVisible()
+    await typeInto(node(window, 1), ' one two three four five six seven eight nine ten')
+    await expect(window.getByText(/^Changes could not be saved: cleanup blocked$/)).toBeVisible()
+    const text = await node(window, 1).inputValue()
+    const closed = new Promise<void>((resolve) => app.once('close', resolve))
+
+    await clickApplicationMenuQuit(app)
+    await closed
+
+    expect(readPersisted(userDataDir).document.roots[0]?.text).toBe(text)
+  })
+
+  // @requirement PRODUCT.md §16.1.2
   test(
     'saves typing during emoji-history persistence before menu quit and restart',
     { tag: '@linux' },

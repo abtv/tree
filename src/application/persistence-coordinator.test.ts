@@ -306,7 +306,8 @@ describe('PersistenceCoordinator', () => {
     expect(onDocumentSaved).not.toHaveBeenCalled()
   })
 
-  it('acknowledges the document save even when the following cleanup fails', async () => {
+  // @requirement PRODUCT.md §16.1.2
+  it('acknowledges the document save and resolves the flush when the following cleanup fails', async () => {
     const save = vi.fn(async () => undefined)
     const cleanupAttachments = vi.fn(async () => {
       throw new Error('cleanup failed')
@@ -329,11 +330,91 @@ describe('PersistenceCoordinator', () => {
     coordinator.requestSave()
     coordinator.requestAttachmentCleanup()
 
-    await expect(coordinator.flush()).rejects.toThrow('cleanup failed')
+    await expect(coordinator.flush()).resolves.toBeUndefined()
 
     expect(onSaveCaptured).toHaveBeenCalledOnce()
     expect(onDocumentSaved).toHaveBeenCalledOnce()
     expect(onResult).toHaveBeenLastCalledWith(expect.objectContaining({ message: 'cleanup failed' }), 'cleanup')
+  })
+
+  // @requirement PRODUCT.md §16.1.2
+  it('keeps failing the flush with the save error when a later cleanup also fails', async () => {
+    const failure = new Error('disk full')
+    const save = vi.fn(async (): Promise<void> => Promise.reject(failure))
+    const cleanupAttachments = vi.fn(async (): Promise<void> => Promise.reject(new Error('cleanup failed')))
+    const onResult = vi.fn()
+    const coordinator = new PersistenceCoordinator(
+      { save, cleanupAttachments },
+      {
+        currentState: () => state,
+        referencedAttachmentIds: () => [],
+        hasPendingDocumentChanges: () => false,
+        onSaveCaptured: vi.fn(),
+        onDocumentSaved: vi.fn(),
+        onResult,
+      },
+    )
+    coordinator.requestSave()
+    await expect(coordinator.flush()).rejects.toThrow('disk full')
+
+    coordinator.requestAttachmentCleanup()
+
+    await expect(coordinator.flush()).rejects.toThrow('disk full')
+    expect(cleanupAttachments).toHaveBeenCalledOnce()
+    expect(onResult).toHaveBeenLastCalledWith(expect.objectContaining({ message: 'cleanup failed' }), 'cleanup')
+  })
+
+  // @requirement PRODUCT.md §16.1.2
+  it('fails the flush when the state to save cannot be captured', async () => {
+    const save = vi.fn(async () => undefined)
+    const onResult = vi.fn()
+    const coordinator = new PersistenceCoordinator(
+      { save, cleanupAttachments: vi.fn(async () => undefined) },
+      {
+        currentState: () => {
+          throw new Error('capture failed')
+        },
+        referencedAttachmentIds: () => [],
+        hasPendingDocumentChanges: () => false,
+        onSaveCaptured: vi.fn(),
+        onDocumentSaved: vi.fn(),
+        onResult,
+      },
+    )
+    coordinator.requestSave()
+
+    await expect(coordinator.flush()).rejects.toThrow('capture failed')
+
+    expect(save).not.toHaveBeenCalled()
+    expect(onResult).toHaveBeenLastCalledWith(expect.objectContaining({ message: 'capture failed' }), undefined)
+  })
+
+  it('waits for queued work without retrying a failed cleanup when drained', async () => {
+    const save = vi.fn(async () => undefined)
+    const cleanupAttachments = vi.fn(async (): Promise<void> => Promise.reject(new Error('cleanup failed')))
+    const coordinator = new PersistenceCoordinator(
+      { save, cleanupAttachments },
+      {
+        currentState: () => state,
+        referencedAttachmentIds: () => [],
+        hasPendingDocumentChanges: () => false,
+        onSaveCaptured: vi.fn(),
+        onDocumentSaved: vi.fn(),
+        onResult: vi.fn(),
+      },
+    )
+    coordinator.requestAttachmentCleanup()
+    await coordinator.flush()
+    coordinator.requestSave()
+
+    await expect(coordinator.drain()).resolves.toBeUndefined()
+
+    expect(save).toHaveBeenCalledOnce()
+    expect(cleanupAttachments).toHaveBeenCalledTimes(2)
+
+    await coordinator.drain()
+
+    expect(cleanupAttachments).toHaveBeenCalledTimes(2)
   })
 
   it('clears a cleanup failure after cleanup succeeds without an unnecessary save', async () => {
@@ -353,8 +434,9 @@ describe('PersistenceCoordinator', () => {
     )
 
     coordinator.requestAttachmentCleanup()
+    await coordinator.flush()
 
-    await expect(coordinator.flush()).rejects.toThrow('cleanup failed')
+    expect(onResult).toHaveBeenLastCalledWith(expect.objectContaining({ message: 'cleanup failed' }), 'cleanup')
 
     coordinator.requestAttachmentCleanup()
 
@@ -457,7 +539,8 @@ describe('PersistenceCoordinator', () => {
     expect(onResult).not.toHaveBeenCalled()
   })
 
-  it('shares a cleanup failure with an overlapping flush and retries only when idle', async () => {
+  // @requirement PRODUCT.md §16.1.2
+  it('reports a cleanup failure without failing an overlapping flush and retries only when idle', async () => {
     const save = vi.fn(async () => undefined)
     const cleanupAttachments = vi.fn(async () => undefined).mockRejectedValueOnce(new Error('cleanup failed'))
     let overlapping: Promise<void> | undefined
@@ -478,9 +561,10 @@ describe('PersistenceCoordinator', () => {
 
     coordinator.requestAttachmentCleanup()
 
-    await expect(coordinator.flush()).rejects.toThrow('cleanup failed')
-    await expect(overlapping).rejects.toThrow('cleanup failed')
+    await expect(coordinator.flush()).resolves.toBeUndefined()
+    await expect(overlapping).resolves.toBeUndefined()
     expect(cleanupAttachments).toHaveBeenCalledOnce()
+    expect(onResult).toHaveBeenLastCalledWith(expect.objectContaining({ message: 'cleanup failed' }), 'cleanup')
 
     await expect(coordinator.flush()).resolves.toBeUndefined()
 

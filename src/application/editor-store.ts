@@ -583,17 +583,19 @@ export class EditorStore {
     const resumeImageRecognition = options.cancelImageRecognition ? this.imageToTextQueue.suspend() : undefined
     try {
       let committed: boolean
+      let historySaved: boolean
       do {
         if (!seal?.aborted) this.finishPendingEdits()
         await Promise.all(this.pendingEdits)
         // requestImmediateSave returns early without pending changes, so this guard only avoids the call.
         if (this.saveScheduler.hasPendingChanges()) this.saveScheduler.requestImmediateSave('flush')
         await this.saveScheduler.flush()
-        await this.emojiHistory.flush()
+        historySaved = await this.flushEmojiHistory()
         if (this.pendingCommandHistoryWrite !== undefined) await this.pendingCommandHistoryWrite
         // Metadata writes leave editing available. An immediate save started meanwhile has
         // already cleared the dirty flag; drain it, including its failure, before another pass.
-        await this.saveScheduler.flush()
+        // Draining does not repeat an attachment cleanup that the flush above already retried.
+        await this.saveScheduler.drain()
         // Input may have reopened while the writes drained. Its new editing session belongs to the user.
         if (seal?.aborted) return
         committed = this.finishPendingEdits()
@@ -602,7 +604,8 @@ export class EditorStore {
         this.pendingEdits.size > 0 ||
         this.pendingCommandHistoryWrite !== undefined ||
         this.saveScheduler.hasPendingChanges() ||
-        this.emojiHistory.hasPendingChanges()
+        // A history write that just failed waits for a later attempt instead of repeating this pass.
+        (historySaved && this.emojiHistory.hasPendingChanges())
       )
       if (seal && !seal.aborted && !this.editSeals.has(seal)) {
         this.editSeals.add(seal)
@@ -610,6 +613,20 @@ export class EditorStore {
       }
     } finally {
       resumeImageRecognition?.()
+    }
+  }
+
+  /**
+   * Writes pending emoji history. A failed write holds no document change: it is reported and
+   * returns false, so it never rejects a flush.
+   */
+  private async flushEmojiHistory(): Promise<boolean> {
+    try {
+      await this.emojiHistory.flush()
+      return true
+    } catch (error) {
+      this.reportError(error)
+      return false
     }
   }
 
