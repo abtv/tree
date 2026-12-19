@@ -205,6 +205,11 @@ export class EditorStore {
   private readSelectedRowTop: ((nodeId?: NodeId) => number | undefined) | undefined
   private tabColumnWidth: number | undefined
   private sidebarView: SidebarView = { hidden: false, showsEmpty: false }
+  /**
+   * Whether this store holds the notes: Archive, the sidebar state and the workspace rules for changing places
+   * (`docs/PRODUCT.md` §27). The read-only Archive outline store has none of them.
+   */
+  private readonly notesWorkspace: boolean
   public constructor(
     private readonly services: EditorServices,
     private readonly createId: () => string,
@@ -212,6 +217,7 @@ export class EditorStore {
     saveTiming: SaveTiming = DEFAULT_SAVE_TIMING,
   ) {
     this.clock = clock
+    this.notesWorkspace = services.readOnly !== true
     this.emojiHistory = new EmojiHistory(services.saveEmojiHistory?.bind(services), (error) => this.reportError(error))
     this.textSession = new EditorTextSession(clock)
     this.saveScheduler = new EditorSaveScheduler(
@@ -327,7 +333,7 @@ export class EditorStore {
    * `cursor` is the live caret there.
    */
   public openArchive(cursor: number): void {
-    if (this.services.desktopWorkspace !== true || this.archivePlace !== undefined) return
+    if (!this.notesWorkspace || this.archivePlace !== undefined) return
     if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openArchive(leaving))) return
     this.finishPendingEdits()
     this.endTextSession()
@@ -386,7 +392,7 @@ export class EditorStore {
 
   /** Keep only the latest requested destination while a cut or paste can still publish its place and caret. */
   private deferWorkspaceNavigation(cursor: number | undefined, navigate: (cursor: number) => void): boolean {
-    if (this.services.desktopWorkspace !== true || this.pendingEdits.size === 0) return false
+    if (!this.notesWorkspace || this.pendingEdits.size === 0) return false
     const token = this.runtime.ready().focus.token
     this.afterClipboardEdits = () => {
       const focus = this.runtime.ready().focus
@@ -400,10 +406,10 @@ export class EditorStore {
 
   /**
    * Records a dragged sidebar width. It changes nothing in the document or the place and waits for the next
-   * ordinary save. Only the desktop workspace keeps it.
+   * ordinary save. Only the notes workspace keeps it.
    */
   public setTabColumnWidth(width: number): void {
-    if (this.services.desktopWorkspace !== true || !isTabColumnWidth(width) || width === this.tabColumnWidth) return
+    if (!this.notesWorkspace || !isTabColumnWidth(width) || width === this.tabColumnWidth) return
     this.tabColumnWidth = width
     this.markPersistedChange()
   }
@@ -424,11 +430,11 @@ export class EditorStore {
 
   /**
    * Hides the sidebar while it is shown and shows it otherwise, also while nothing is marked. Only hiding or showing
-   * a sidebar the user hid changes the saved choice, which waits for the next ordinary save. Only the desktop
+   * a sidebar the user hid changes the saved choice, which waits for the next ordinary save. Only the notes
    * workspace keeps it.
    */
   public toggleSidebar(): void {
-    if (this.services.desktopWorkspace !== true) return
+    if (!this.notesWorkspace) return
     const state = this.runtime.snapshot
     if (state.status !== 'ready') return
     const markedCount = markedNodeItems(state.document).length
@@ -447,7 +453,7 @@ export class EditorStore {
    * The node open already is no change of place: its selection, caret and mode stay.
    */
   public openMarkedNode(nodeId: NodeId): void {
-    if (this.services.desktopWorkspace !== true || this.isMarkedNodeOpen(nodeId)) return
+    if (!this.notesWorkspace || this.isMarkedNodeOpen(nodeId)) return
     if (this.deferWorkspaceNavigation(undefined, () => this.openMarkedNode(nodeId))) return
     this.finishPendingEdits()
     const current = this.runtime.ready()
@@ -924,10 +930,10 @@ export class EditorStore {
       // fallback below are defenses for the optional type only; no supported input reaches them.
       this.selectedRowTop = parsed.view?.selectedRowTop
       this.restoredSelectedRowTop = parsed.view?.selectedRowTop
-      // A host without the desktop sidebar drops its saved width and hidden choice on its next save.
-      this.tabColumnWidth = this.services.desktopWorkspace === true ? parsed.view?.tabColumnWidth : undefined
+      // A store without the sidebar never saves, so it ignores the saved width and hidden choice.
+      this.tabColumnWidth = this.notesWorkspace ? parsed.view?.tabColumnWidth : undefined
       this.sidebarView = {
-        hidden: this.services.desktopWorkspace === true && parsed.view?.tabColumnHidden === true,
+        hidden: this.notesWorkspace && parsed.view?.tabColumnHidden === true,
         showsEmpty: false,
       }
       this.runtime.installReady({
@@ -1253,14 +1259,14 @@ export class EditorStore {
    */
   public openSearchResult(nodeId: NodeId, cursor?: number, firstMatch?: number): void {
     if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openSearchResult(nodeId, leaving, firstMatch))) return
-    const desktop = this.services.desktopWorkspace === true
-    if (desktop) this.finishPendingEdits()
+    const workspace = this.notesWorkspace
+    if (workspace) this.finishPendingEdits()
     const found = locateNode(this.runtime.ready().document, nodeId)
     if (found === undefined) return
 
     this.endTextSession()
     const current = this.runtime.ready()
-    const location = desktop
+    const location = workspace
       ? searchResultLocation(found, current.location)
       : searchResultLocation(found, { currentParentId: null, selectedNodeId: nodeId })
     // Segment only the chosen node's text: a match can start inside a visible character.
@@ -1273,7 +1279,7 @@ export class EditorStore {
       })
       return
     }
-    if (desktop && location.currentParentId === current.location.currentParentId) {
+    if (workspace && location.currentParentId === current.location.currentParentId) {
       this.runtime.replaceReady(this.revealSearchSelection(current, location, cursor ?? current.focus.cursor, match))
       if (current.location.selectedNodeId !== nodeId) this.markPersistedChange()
       return
@@ -1495,12 +1501,7 @@ export class EditorStore {
   public deleteSelected(): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
-    const transition = deleteSelectedTransition(
-      state.document,
-      state.location,
-      this.createId,
-      this.services.desktopWorkspace,
-    )
+    const transition = deleteSelectedTransition(state.document, state.location, this.createId)
     if (transition === undefined) return false
     this.applyStructural(
       transition.document,
@@ -1519,13 +1520,7 @@ export class EditorStore {
   public deleteSiblingRange(count: number): readonly TreeNode[] | undefined {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return undefined
-    const result = deleteSiblingRangeTransition(
-      state.document,
-      state.location,
-      count,
-      this.createId,
-      this.services.desktopWorkspace,
-    )
+    const result = deleteSiblingRangeTransition(state.document, state.location, count, this.createId, true)
     if (result === undefined) return undefined
     const { transition, removed } = result
     this.applyStructural(
@@ -1602,7 +1597,8 @@ export class EditorStore {
     )
       return undefined
 
-    const result = deleteSiblingRangeTransition(view.document, view.location, count, () => 'empty-trash')
+    // A cut from Archive leaves it; only `removeFromTrash` below changes the archive.
+    const result = deleteSiblingRangeTransition(view.document, view.location, count, () => 'empty-trash', false)
     if (!result) return undefined
     const { removed, transition } = result
     const remaining =
@@ -1705,7 +1701,6 @@ export class EditorStore {
       !this.isPersistenceLocked(),
       this.createId,
       repeat,
-      this.services.desktopWorkspace,
     )
     if (result.kind === 'none') return undefined
     if (result.kind === 'rejected') {
@@ -1816,12 +1811,8 @@ export class EditorStore {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
     const transition =
-      deletePreviousEmptyTransition(
-        state.document,
-        state.location,
-        cursor,
-        (id) => state.expansion.expandedIds.has(id),
-        this.services.desktopWorkspace,
+      deletePreviousEmptyTransition(state.document, state.location, cursor, (id) =>
+        state.expansion.expandedIds.has(id),
       ) ?? joinPreviousTextTransition(state.document, state.location, cursor)
     if (transition === undefined) return false
     this.applyStructural(
@@ -1835,11 +1826,8 @@ export class EditorStore {
   public deleteEmptySelected(): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
-    const transition = deleteEmptySelectedTransition(
-      state.document,
-      state.location,
-      (id) => state.expansion.expandedIds.has(id),
-      this.services.desktopWorkspace,
+    const transition = deleteEmptySelectedTransition(state.document, state.location, (id) =>
+      state.expansion.expandedIds.has(id),
     )
     if (transition === undefined) return false
     this.applyStructural(

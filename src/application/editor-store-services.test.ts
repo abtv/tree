@@ -12,17 +12,36 @@ it('does not write an absent Vim register to an available clipboard service', as
   expect(writeClipboardContent).not.toHaveBeenCalled()
 })
 
-it('invalidates renderer layout after search-result navigation', async () => {
+it('invalidates renderer layout only when a search result opens another place', async () => {
   vi.useFakeTimers()
-  const store = await setup()
-  const before = store.getSnapshot()
-  if (before.status !== 'ready') throw new Error('Expected ready editor')
+  const child = { id: 'child', text: 'child', children: [] }
+  const store = await setup({
+    load: async () => ({
+      version: 1,
+      document: {
+        roots: [
+          { id: 'root', text: 'root', children: [child] },
+          { id: 'other', text: 'other', children: [] },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'root' },
+    }),
+  })
+  const structuralVersion = (): number => {
+    const state = store.getSnapshot()
+    if (state.status !== 'ready') throw new Error('Expected ready editor')
+    return state.structuralVersion
+  }
+  const before = structuralVersion()
 
+  // A top-level leaf opens in the root list already shown, so only its row is selected (`docs/PRODUCT.md` §20.14.7).
   store.openSearchResult('other')
 
-  const after = store.getSnapshot()
-  if (after.status !== 'ready') throw new Error('Expected ready editor')
-  expect(after.structuralVersion).toBeGreaterThan(before.structuralVersion)
+  expect(structuralVersion()).toBe(before)
+
+  store.openSearchResult('child')
+
+  expect(structuralVersion()).toBeGreaterThan(before)
 })
 
 // @requirement PRODUCT.md §5.1

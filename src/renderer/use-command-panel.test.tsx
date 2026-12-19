@@ -56,7 +56,6 @@ async function setup(
   const save = vi.fn(async () => undefined)
   const store = new EditorStore(
     {
-      desktopWorkspace: true,
       load: async () => null,
       save,
       readClipboard: async () => ({ kind: 'text', text: '' }),

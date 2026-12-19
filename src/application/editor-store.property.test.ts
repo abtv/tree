@@ -157,7 +157,7 @@ describe('EditorStore invariants under command sequences', () => {
           location: { currentParentId: null, selectedNodeId: roots[0]!.id },
         }
         const services = createServices(saved, () => ({ kind: 'text', text: '' }))
-        const store = new EditorStore({ ...services, desktopWorkspace: true }, freshIds())
+        const store = new EditorStore(services, freshIds())
         await store.initialize()
 
         const nodes = store.deleteSiblingRange(Math.min(count, roots.length))!
@@ -316,36 +316,31 @@ describe('EditorStore invariants under command sequences', () => {
 
   it('keeps the document and location valid after any command sequence', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        forest,
-        fc.array(command, { minLength: 1, maxLength: 30 }),
-        fc.boolean(),
-        async (rawForest, commands, desktopWorkspace) => {
-          const document = materialize(rawForest)
-          const clipboard: ClipboardRef = { current: { kind: 'text', text: '' } }
-          const services = createServices(
-            { version: 1, document, location: firstLocation(document) },
-            () => clipboard.current,
-          )
-          const store = new EditorStore({ ...services, desktopWorkspace }, freshIds())
+      fc.asyncProperty(forest, fc.array(command, { minLength: 1, maxLength: 30 }), async (rawForest, commands) => {
+        const document = materialize(rawForest)
+        const clipboard: ClipboardRef = { current: { kind: 'text', text: '' } }
+        const services = createServices(
+          { version: 1, document, location: firstLocation(document) },
+          () => clipboard.current,
+        )
+        const store = new EditorStore(services, freshIds())
 
-          await store.initialize()
-          const knownIds = new Set(allIds(document))
+        await store.initialize()
+        const knownIds = new Set(allIds(document))
 
-          assertInvariants(store)
+        assertInvariants(store)
 
-          for (const action of commands) {
-            const before = store.getSnapshot()
-            if (before.status !== 'ready') break
-            const archiveBefore = store.isArchiveOpen()
+        for (const action of commands) {
+          const before = store.getSnapshot()
+          if (before.status !== 'ready') break
+          const archiveBefore = store.isArchiveOpen()
 
-            const ran = await applyCommand(store, action, clipboard)
-            if (!ran) break
+          const ran = await applyCommand(store, action, clipboard)
+          if (!ran) break
 
-            assertTransition(store, before, archiveBefore, action, knownIds)
-          }
-        },
-      ),
+          assertTransition(store, before, archiveBefore, action, knownIds)
+        }
+      }),
       { numRuns: propertyRuns(500) },
     )
   })

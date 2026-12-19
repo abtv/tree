@@ -9,13 +9,11 @@ export type ClipboardValue = ClipboardPayload
 export class NotesRecoveryRequiredError extends Error {}
 
 export interface EditorServices {
-  /** A transient reference document supports navigation and search but never saves or edits notes. */
-  readOnly?: boolean
   /**
-   * The notes store of the desktop window, which keeps deleted branches in Archive and the sidebar state
-   * (`docs/PRODUCT.md` §27). The read-only Archive outline store and focused tests leave it unset.
+   * A transient reference document supports navigation and search but never saves or edits notes. Only an
+   * editable store is the notes workspace with Archive and the sidebar state (`docs/PRODUCT.md` §27).
    */
-  desktopWorkspace?: boolean
+  readOnly?: boolean
   /** A cut or paste can still change the document after its platform I/O finishes. */
   onPendingEditsChanged?(pending: boolean): void
   imageToText?(attachmentId: AttachmentId): Promise<string[]>

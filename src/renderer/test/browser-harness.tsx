@@ -31,11 +31,7 @@ afterEach(() => {
 
 export async function renderApp(options: RealStoreOptions & { vimEnabled: boolean }) {
   await document.fonts.load('15px "JetBrains Mono"')
-  // The store has the desktop workspace, as in the shipped app.
-  const harness = await createRealStoreHarness({
-    ...options,
-    services: { desktopWorkspace: true, ...options.services },
-  })
+  const harness = await createRealStoreHarness(options)
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)

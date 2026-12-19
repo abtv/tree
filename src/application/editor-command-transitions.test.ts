@@ -253,7 +253,7 @@ describe('editor command transitions', () => {
     if (transition === undefined) throw new Error('Expected a deletion transition.')
 
     expect(transition.document.roots[0]!.children.map((node) => node.id)).toEqual(['second'])
-    expect(transition.document.trash).toBeUndefined()
+    expect(transition.document.trash).toEqual([document.roots[0]!.children[0]])
     expect(transition.location).toEqual({ currentParentId: 'root', selectedNodeId: 'second' })
     expect(transition.focus).toEqual({ nodeId: 'second', cursor: 0 })
   })
@@ -299,7 +299,7 @@ describe('editor command transitions', () => {
 
   // @requirement PRODUCT.md §8.2
   // @requirement PRODUCT.md §27.6
-  it('removes an image-only row on browser Backspace without archiving it', () => {
+  it('keeps an image-only row in Archive when Backspace removes it', () => {
     const keep = { id: 'keep', text: 'Keep', children: [] }
     const image = { id: 'image', text: '', children: [], attachment: { id: 'picture', mimeType: 'image/png' as const } }
 
@@ -309,7 +309,7 @@ describe('editor command transitions', () => {
     )
 
     expect(result?.document.roots).toEqual([keep])
-    expect(result?.document.trash).toBeUndefined()
+    expect(result?.document.trash).toEqual([image])
   })
 
   it('still replaces the only top-level root when it is deleted', () => {
@@ -1099,34 +1099,44 @@ describe('editor command transitions', () => {
     })
 
     it('removes the range with its descendants, clamps the count and selects the next sibling', () => {
-      const result = deleteSiblingRangeTransition(document, at('b'), 2, () => 'unused')
+      const result = deleteSiblingRangeTransition(document, at('b'), 2, () => 'unused', true)
 
       expect(ids(result!.removed)).toEqual(['b', 'c'])
       expect(result!.removed[0]!.children.map((node) => node.id)).toEqual(['b1'])
       expect(ids(result!.transition.document.roots[0]!.children)).toEqual(['a', 'd'])
+      expect(ids(result!.transition.document.trash!)).toEqual(['b', 'c'])
       expect(result!.transition.location.selectedNodeId).toBe('d')
       expect(result!.transition.focus).toEqual({ nodeId: 'd', cursor: 0 })
-      expect(ids(deleteSiblingRangeTransition(document, at('c'), 9, () => 'unused')!.removed)).toEqual(['c', 'd'])
+      expect(ids(deleteSiblingRangeTransition(document, at('c'), 9, () => 'unused', true)!.removed)).toEqual(['c', 'd'])
+    })
+
+    // @requirement PRODUCT.md §27.6
+    it('keeps nothing in Archive for a cut from the Archive view itself', () => {
+      const result = deleteSiblingRangeTransition(document, at('b'), 2, () => 'unused', false)
+
+      expect(result!.removed).toEqual(document.roots[0]!.children.slice(1, 3))
+      expect(ids(result!.transition.document.roots[0]!.children)).toEqual(['a', 'd'])
+      expect(result!.transition.document.trash).toBeUndefined()
     })
 
     it('selects the previous sibling, then the parent, when no sibling follows the range', () => {
-      const tail = deleteSiblingRangeTransition(document, at('c'), 2, () => 'unused')
+      const tail = deleteSiblingRangeTransition(document, at('c'), 2, () => 'unused', true)
 
       expect(tail!.transition.location.selectedNodeId).toBe('b')
 
-      const only = deleteSiblingRangeTransition(document, at('q1', 'q'), 3, () => 'unused')
+      const only = deleteSiblingRangeTransition(document, at('q1', 'q'), 3, () => 'unused', true)
 
       expect(only!.transition.location.selectedNodeId).toBe('q')
       expect(only!.transition.document.roots[1]!.children).toEqual([])
     })
 
     it('creates a fresh root when every root is removed and ignores the current-parent heading', () => {
-      const result = deleteSiblingRangeTransition(document, at('p', null), 5, () => 'fresh')
+      const result = deleteSiblingRangeTransition(document, at('p', null), 5, () => 'fresh', true)
 
       expect(ids(result!.removed)).toEqual(['p', 'q'])
       expect(result!.transition.document.roots.map((node) => node.id)).toEqual(['fresh'])
       expect(result!.transition.location).toEqual({ currentParentId: null, selectedNodeId: 'fresh' })
-      expect(deleteSiblingRangeTransition(document, at('p', 'p'), 2, () => 'unused')).toBeUndefined()
+      expect(deleteSiblingRangeTransition(document, at('p', 'p'), 2, () => 'unused', true)).toBeUndefined()
     })
   })
 })

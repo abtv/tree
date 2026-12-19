@@ -124,10 +124,7 @@ describe('useScrollRestoration', () => {
   // @requirement PRODUCT.md §16.1.4
   // @requirement PRODUCT.md §27.6
   it('saves the notes heading even when a deleted heading comes first', async () => {
-    const f = await createRealStoreHarness({
-      location: { currentParentId: 'node', selectedNodeId: 'node' },
-      services: { desktopWorkspace: true },
-    })
+    const f = await createRealStoreHarness({ location: { currentParentId: 'node', selectedNodeId: 'node' } })
     geometry({ heading: true, top: 40 })
     const viewport = document.createElement('div')
     viewport.className = 'scroll-viewport'
@@ -222,7 +219,6 @@ describe('useScrollRestoration', () => {
           ],
         },
         selectedRowTop: 80,
-        services: { desktopWorkspace: true },
       }),
       g = geometry(),
       observer = resizeObserver()

@@ -45,8 +45,9 @@ it('reveals the text line of the first match of an opened Search result', async 
     }
     return reveal
   })
+  // The result opens in its parent, a place the notes do not show yet.
   const f = await fixture({
-    document: { roots: [node('origin', 'Tree origin'), node('node', '2026-10-09 Head needle')] },
+    document: { roots: [node('origin', 'Tree origin', [node('node', '2026-10-09 Head needle')])] },
   })
   const input = f.input('node')
 

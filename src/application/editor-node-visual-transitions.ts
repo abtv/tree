@@ -271,7 +271,6 @@ export function nodeVisualTransition(
   canMutate: boolean,
   createId: () => NodeId,
   repeat = 1,
-  retainDeleted = false,
 ): NodeVisualTransition {
   // A whole-node Visual range only ever spans one real sibling array (`moveNodeVisual` only moves
   // within it), so the anchor's actual siblings resolve both endpoints, whatever depth they are
@@ -334,6 +333,8 @@ export function nodeVisualTransition(
     replacements = selected.map(transform)
     if (!changed) return { kind: 'none' }
   }
+  // Archive keeps the branches a command deletes or replaces (`docs/PRODUCT.md` §27.6), not the ones a case
+  // change rewrites in place.
   const deletesNodes =
     command === 'd' || command === 'x' || command === 'c' || command === 's' || command === 'p' || command === 'P'
   let nextDocument = replaceSiblingRange(
@@ -341,7 +342,7 @@ export function nodeVisualTransition(
     first.id,
     selected.length,
     replacements,
-    retainDeleted && deletesNodes,
+    deletesNodes,
   )
   if (nextDocument.roots.length === 0) nextDocument = ensureRoot(nextDocument, createId())
   const nextSiblings = displayedNodes(nextDocument, realParentId)

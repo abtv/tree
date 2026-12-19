@@ -340,18 +340,18 @@ export function ancestorNavigationTransition(
   }
 }
 
+/** Deletes the selected branch and keeps it in Archive (`docs/PRODUCT.md` §27.6). */
 export function deleteSelectedTransition(
   document: Document,
   location: Location,
   createId: () => string,
-  retainDeleted = false,
 ): StructuralTransition | undefined {
   const selected = requireNode(document, location.selectedNodeId)
   const parentIsSelected = location.currentParentId === selected.node.id
   if (parentIsSelected) return undefined
   const nextSibling = selected.siblings[selected.index + 1]
   const previousSibling = selected.siblings[selected.index - 1]
-  let nextDocument = deleteNode(document, selected.node.id, retainDeleted)
+  let nextDocument = deleteNode(document, selected.node.id, true)
   let nextLocation: Location
 
   if (nextSibling !== undefined || previousSibling !== undefined) {
@@ -375,14 +375,16 @@ export function deleteSelectedTransition(
  * Counted `dd` (`docs/PRODUCT.md` §20.2.16): deletes the selected node and the following real
  * siblings, up to `count` and clamped at the last one, as one document change. Returns the removed
  * subtrees so the caller can publish them to the register only after the change succeeded. The
- * selection moves to the sibling after the range, else the one before it, else the parent.
+ * selection moves to the sibling after the range, else the one before it, else the parent. With
+ * `retainDeleted` Archive keeps the removed branches, as for a deletion in the notes; a cut from the
+ * Archive view itself passes false.
  */
 export function deleteSiblingRangeTransition(
   document: Document,
   location: Location,
   count: number,
   createId: () => string,
-  retainDeleted = false,
+  retainDeleted: boolean,
 ): { transition: StructuralTransition; removed: readonly TreeNode[] } | undefined {
   const selected = requireNode(document, location.selectedNodeId)
   if (location.currentParentId === selected.node.id) return undefined
@@ -455,7 +457,6 @@ export function deletePreviousEmptyTransition(
   location: Location,
   cursor: number,
   isExpanded: (id: NodeId) => boolean = () => false,
-  retainDeleted = false,
 ): StructuralTransition | undefined {
   const selected = requireNode(document, location.selectedNodeId)
   if (cursor !== 0 || selected.node.text === '' || selected.node.id === location.currentParentId) return undefined
@@ -464,7 +465,7 @@ export function deletePreviousEmptyTransition(
   const previous = lastVisibleDescendant(sibling, isExpanded)
   if (previous.text !== '' || previous.attachment !== undefined || previous.children.length > 0) return undefined
   return {
-    document: deleteNode(document, previous.id, retainDeleted),
+    document: deleteNode(document, previous.id, true),
     location,
     focus: { nodeId: selected.node.id, cursor: 0 },
   }
@@ -474,14 +475,13 @@ export function deleteEmptySelectedTransition(
   document: Document,
   location: Location,
   isExpanded: (id: NodeId) => boolean = () => false,
-  retainDeleted = false,
 ): StructuralTransition | undefined {
   const selected = requireNode(document, location.selectedNodeId)
   if (selected.node.id === location.currentParentId || selected.node.text !== '') return undefined
   const sibling = selected.siblings[selected.index - 1]
   const previous = sibling === undefined ? undefined : lastVisibleDescendant(sibling, isExpanded)
   const next = selected.siblings[selected.index + 1]
-  const nextDocument = deleteNode(document, selected.node.id, retainDeleted)
+  const nextDocument = deleteNode(document, selected.node.id, true)
   if (previous !== undefined) {
     return {
       document: nextDocument,

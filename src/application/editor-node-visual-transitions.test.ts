@@ -417,7 +417,7 @@ describe('whole-node Visual transitions', () => {
     expect(deletion.kind).toBe('changed')
     if (deletion.kind === 'changed') {
       expect(deletion.transition.document.roots.map((node) => node.id)).toEqual(['new-1'])
-      expect(deletion.transition.document.trash).toBeUndefined()
+      expect(deletion.transition.document.trash).toEqual(document.roots)
     }
   })
 

@@ -48,11 +48,7 @@ export async function settleApp(): Promise<void> {
 }
 
 export async function createAppHarness(options: RealStoreOptions & { vimEnabled: boolean }) {
-  // App renders the desktop editor, so the store has the desktop workspace as the Electron services do.
-  const harness = await createRealStoreHarness({
-    ...options,
-    services: { desktopWorkspace: true, ...options.services },
-  })
+  const harness = await createRealStoreHarness(options)
   const rendered = render(<App store={harness.store} initialVimEnabled={options.vimEnabled} />)
   await settleApp()
 

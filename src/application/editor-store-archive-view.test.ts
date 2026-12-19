@@ -12,7 +12,7 @@ const document: Document = {
 }
 
 async function open({
-  desktopWorkspace = false,
+  readOnly = false,
   loaded = {
     version: 7,
     document,
@@ -20,7 +20,7 @@ async function open({
     view: { expandedIds: [] },
   } as PersistedEditorState,
 }: {
-  desktopWorkspace?: boolean
+  readOnly?: boolean
   loaded?: PersistedEditorState
 } = {}): Promise<{
   store: EditorStore
@@ -29,7 +29,7 @@ async function open({
 }> {
   const saves: PersistedEditorState[] = []
   const services: EditorServices = {
-    desktopWorkspace,
+    readOnly,
     load: async () => loaded,
     save: async (state) => {
       saves.push(JSON.parse(JSON.stringify(state)) as PersistedEditorState)
@@ -64,7 +64,7 @@ function archiveOutline(store: EditorStore) {
 // @requirement PRODUCT.md §27.6
 describe('Archive cuts', () => {
   it('retains a cut after a refused put and distinguishes a later deletion of the same node', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     const nodes = store.deleteSiblingRange(1)!
     const source = { nodes, sourceIds: ['a'] }
 
@@ -81,7 +81,7 @@ describe('Archive cuts', () => {
   })
 
   it.each(['p', 'P'] as const)('completes a cut only once when Visual %s replaces a branch', async (command) => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     const nodes = store.deleteSiblingRange(1)!
     const source = { nodes, sourceIds: ['a'] }
 
@@ -95,7 +95,7 @@ describe('Archive cuts', () => {
   })
 
   it('rejects a cut and undo during the final save lock and never projects archive rows into notes', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     store.deleteSelected()
     store.openArchive(0)
     const roots = ready(store).document.trash!
@@ -114,7 +114,7 @@ describe('Archive cuts', () => {
   })
 
   it('cuts only while Archive is shown, rejects stale views and keeps the notes place', async () => {
-    const { store, saves } = await open({ desktopWorkspace: true })
+    const { store, saves } = await open()
     store.deleteSelected()
     const roots = ready(store).document.trash!
     const outline = archiveOutline(store)
@@ -144,7 +144,7 @@ describe('Archive cuts', () => {
   })
 
   it('refuses to cut a deleted root while Archive is not shown', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     store.deleteSelected()
     const trash = ready(store).document.trash
     const outline = archiveOutline(store)
@@ -157,7 +157,6 @@ describe('Archive cuts', () => {
   it('keeps every deleted root when the cut rows inside one root equal the number of roots', async () => {
     const trash = [node('p', [node('q'), node('r')]), node('s')]
     const { store } = await open({
-      desktopWorkspace: true,
       loaded: {
         version: 9,
         document: { ...document, trash },
@@ -178,7 +177,6 @@ describe('Archive cuts', () => {
   it('removes empty rows with Backspace without adding them to Archive', async () => {
     const emptyParent = node('empty-parent', [node('kid', [], 'Kid')], '')
     const { store } = await open({
-      desktopWorkspace: true,
       loaded: {
         version: 7,
         document: {
@@ -205,21 +203,17 @@ describe('Archive cuts', () => {
     expect(ready(store).document.trash).toEqual([emptyParent])
   })
 
-  it('keeps ordinary history, no deletion archive and no Archive view without the desktop workspace', async () => {
-    const { store } = await open()
+  it('deletes nothing and opens no Archive view in a read-only store', async () => {
+    const { store } = await open({ readOnly: true })
     const views = vi.fn()
     store.subscribeWorkspaceView(views)
 
-    expect(store.deleteSiblingRange(1)).toEqual([document.roots[0]])
+    expect(store.deleteSiblingRange(1)).toBeUndefined()
     store.openArchive(0)
 
     expect(store.isArchiveOpen()).toBe(false)
     expect(store.wasArchiveOpened()).toBe(false)
     expect(views).not.toHaveBeenCalled()
-    expect(ready(store).document.trash).toBeUndefined()
-
-    store.undo()
-
     expect(ready(store).document).toEqual(document)
   })
 })
@@ -227,7 +221,7 @@ describe('Archive cuts', () => {
 // @requirement PRODUCT.md §27.6
 describe('Archive in the main view', () => {
   it('keeps the notes place, caret and row position while Archive is shown', async () => {
-    const { store, measure } = await open({ desktopWorkspace: true })
+    const { store, measure } = await open()
     enter(store, measure, 'a', 200)
     store.selectNode('x', 0)
     measure(140)
@@ -248,7 +242,7 @@ describe('Archive in the main view', () => {
   })
 
   it('keeps the Back row positions across a visit to Archive', async () => {
-    const { store, measure } = await open({ desktopWorkspace: true })
+    const { store, measure } = await open()
     enter(store, measure, 'a', 300)
     enter(store, measure, 'b', 120)
 
@@ -266,7 +260,7 @@ describe('Archive in the main view', () => {
   })
 
   it('records no row position for a measurement that is not a finite number', async () => {
-    const { store, measure } = await open({ desktopWorkspace: true })
+    const { store, measure } = await open()
     store.selectNode('other', 2)
     measure(Number.NaN)
 
@@ -278,7 +272,7 @@ describe('Archive in the main view', () => {
   })
 
   it('opens Archive once and closes it only while it is shown', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     const views = vi.fn()
     store.subscribeWorkspaceView(views)
     const before = ready(store)
@@ -297,7 +291,7 @@ describe('Archive in the main view', () => {
   it.each(['open Archive', 'leave Archive', 'leave Archive for the notes Top level'] as const)(
     'finishes a buffered edit before it goes to %s',
     async (target) => {
-      const { store } = await open({ desktopWorkspace: true })
+      const { store } = await open()
       store.enter()
       if (target !== 'open Archive') store.openArchive(0)
       const finish = vi.fn(() => {
@@ -316,7 +310,7 @@ describe('Archive in the main view', () => {
   )
 
   it('ends the typing session when Archive opens, so later typing is another undo step', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     store.editText('a', 'a1')
 
     store.openArchive(0)
@@ -329,7 +323,7 @@ describe('Archive in the main view', () => {
   })
 
   it('tells the editor about each change of view, so Vim can end its mode', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     const activated = vi.fn()
     const views = vi.fn()
     store.onViewActivation(activated)
@@ -354,7 +348,7 @@ describe('Archive in the main view', () => {
   })
 
   it('publishes the notes place before the view change when Archive closes', async () => {
-    const { store, measure } = await open({ desktopWorkspace: true })
+    const { store, measure } = await open()
     enter(store, measure, 'a', 0)
     const observations: Array<{ archive: boolean; selected: string }> = []
     const read = () =>
@@ -379,7 +373,7 @@ describe('Archive in the main view', () => {
 // @requirement PRODUCT.md §27.6
 describe('the notes Top level', () => {
   it('goes to the notes top level from Archive with the Back row position', async () => {
-    const { store, measure } = await open({ desktopWorkspace: true })
+    const { store, measure } = await open()
     enter(store, measure, 'a', 100)
     store.selectNode('x', 0)
     store.openArchive(0)
@@ -392,7 +386,7 @@ describe('the notes Top level', () => {
   })
 
   it('returns to the kept top-level place, with its caret, from Archive', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     store.selectNode('other', 0)
     store.openArchive(5)
 
@@ -404,7 +398,7 @@ describe('the notes Top level', () => {
   })
 
   it('in the notes goes to the top level as the breadcrumb does', async () => {
-    const { store, measure } = await open({ desktopWorkspace: true })
+    const { store, measure } = await open()
     enter(store, measure, 'a', 100)
     store.selectNode('x', 0)
     const before = ready(store).structuralVersion
@@ -421,7 +415,7 @@ describe('the notes Top level', () => {
 // @requirement PRODUCT.md §27.6
 describe('Undo and Redo while Archive is shown', () => {
   it('stays in Archive for a change confined to deleted branches', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     store.deleteSelected()
     const roots = ready(store).document.trash!
     store.openArchive(0)
@@ -445,7 +439,7 @@ describe('Undo and Redo while Archive is shown', () => {
   })
 
   it('leaves Archive and shows a change involving the notes there', async () => {
-    const { store, saves } = await open({ desktopWorkspace: true })
+    const { store, saves } = await open()
     expect(store.deleteSelected()).toBe(true)
     store.openArchive(0)
 
@@ -465,7 +459,7 @@ describe('Undo and Redo while Archive is shown', () => {
   })
 
   it('shows an edit in another branch in the notes', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     store.selectNode('x', 0)
     store.editText('x', 'x edited')
     store.endTextSession()
@@ -484,7 +478,7 @@ describe('Undo and Redo while Archive is shown', () => {
 // @requirement PRODUCT.md §27.4
 describe('opening a marked node', () => {
   it('opens a leaf as the current parent with its heading selected and returns with Back', async () => {
-    const { store } = await open({ desktopWorkspace: true, loaded: loadMarked() })
+    const { store } = await open({ loaded: loadMarked() })
     const activated = vi.fn()
     store.onViewActivation(activated)
     store.selectNode('other', 2)
@@ -511,7 +505,6 @@ describe('opening a marked node', () => {
       roots: [{ ...markedDocument.roots[0]!, children: [node('b'), { ...node('x', [node('x1')]), marked: true }] }],
     }
     const { store } = await open({
-      desktopWorkspace: true,
       loaded: { ...loaded, document: withChild, location: { currentParentId: 'x', selectedNodeId: selected } },
     })
     const activated = vi.fn()
@@ -527,7 +520,7 @@ describe('opening a marked node', () => {
   })
 
   it('leaves Archive for the notes', async () => {
-    const { store } = await open({ desktopWorkspace: true, loaded: loadMarked() })
+    const { store } = await open({ loaded: loadMarked() })
     store.openArchive(0)
 
     store.openMarkedNode('x')
@@ -537,7 +530,7 @@ describe('opening a marked node', () => {
   })
 
   it('leaves Archive for the marked node the notes showed when Archive opened', async () => {
-    const { store } = await open({ desktopWorkspace: true, loaded: loadMarked() })
+    const { store } = await open({ loaded: loadMarked() })
     store.openMarkedNode('x')
     store.openArchive(0)
 
@@ -551,7 +544,7 @@ describe('opening a marked node', () => {
   })
 
   it('ends the typing session, so Undo after the change of place keeps the earlier typing', async () => {
-    const { store } = await open({ desktopWorkspace: true, loaded: loadMarked() })
+    const { store } = await open({ loaded: loadMarked() })
     store.selectNode('x', 6)
     store.editText('x', 'x text one')
 
@@ -562,22 +555,22 @@ describe('opening a marked node', () => {
     expect(ready(store).document.roots[0]!.children[1]!.text).toBe('x text one')
   })
 
-  it('ignores a node that no longer exists and a store without the desktop workspace', async () => {
-    const desktop = await open({ desktopWorkspace: true, loaded: loadMarked() })
-    const browser = await open({ loaded: loadMarked() })
-    const before = ready(desktop.store)
+  it('ignores a node that no longer exists and a read-only store', async () => {
+    const notes = await open({ loaded: loadMarked() })
+    const readOnly = await open({ readOnly: true, loaded: loadMarked() })
+    const before = ready(notes.store)
 
-    desktop.store.openMarkedNode('missing')
-    browser.store.openMarkedNode('x')
+    notes.store.openMarkedNode('missing')
+    readOnly.store.openMarkedNode('x')
 
-    expect(ready(desktop.store)).toBe(before)
-    expect(ready(browser.store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+    expect(ready(notes.store)).toBe(before)
+    expect(ready(readOnly.store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
   })
 })
 
 describe('Search results in the main view', () => {
-  it.each([false, true])('opens a leaf in its parent (desktop: %s)', async (desktopWorkspace) => {
-    const { store } = await open({ desktopWorkspace })
+  it.each([false, true])('opens a leaf in its parent (read-only: %s)', async (readOnly) => {
+    const { store } = await open({ readOnly })
     store.selectNode('other', 1)
 
     store.openSearchResult('x', 3)
@@ -587,7 +580,7 @@ describe('Search results in the main view', () => {
   })
 
   it('opens a node with children as the current parent', async () => {
-    const { store, measure } = await open({ desktopWorkspace: true })
+    const { store, measure } = await open()
     enter(store, measure, 'a', 100)
     store.selectNode('x', 0)
     const before = ready(store).structuralVersion
@@ -598,26 +591,26 @@ describe('Search results in the main view', () => {
     expect(ready(store).structuralVersion).toBeGreaterThan(before)
   })
 
-  it('keeps the node the desktop main view shows as its current parent, with the caret', async () => {
+  it('keeps the node the notes show as their current parent, with the caret', async () => {
     const loaded = {
       version: 7,
       document,
       location: { currentParentId: 'x', selectedNodeId: 'x' },
       view: { expandedIds: [] },
     } as PersistedEditorState
-    const desktop = await open({ desktopWorkspace: true, loaded })
-    const browser = await open({ loaded })
+    const notes = await open({ loaded })
+    const readOnly = await open({ readOnly: true, loaded })
 
-    desktop.store.openSearchResult('x', 4)
-    browser.store.openSearchResult('x', 4)
+    notes.store.openSearchResult('x', 4)
+    readOnly.store.openSearchResult('x', 4)
 
-    expect(ready(desktop.store).location).toEqual({ currentParentId: 'x', selectedNodeId: 'x' })
-    expect(ready(desktop.store).focus.cursor).toBe(4)
-    expect(ready(browser.store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+    expect(ready(notes.store).location).toEqual({ currentParentId: 'x', selectedNodeId: 'x' })
+    expect(ready(notes.store).focus.cursor).toBe(4)
+    expect(ready(readOnly.store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
   })
 
   it('returns from Archive to the notes for a live result, with the caret on the first match', async () => {
-    const { store, measure } = await open({ desktopWorkspace: true })
+    const { store, measure } = await open()
     enter(store, measure, 'a', 100)
     store.openArchive(0)
 
@@ -633,7 +626,7 @@ describe('Search results in the main view', () => {
   })
 
   it('keeps the current parent and preserves the caret only when Search selects the same node', async () => {
-    const { store, measure } = await open({ desktopWorkspace: true })
+    const { store, measure } = await open()
     enter(store, measure, 'a', 200)
     store.selectNode('b', 3)
 
@@ -653,9 +646,9 @@ describe('Search results in the main view', () => {
   })
 
   it.each([false, true])(
-    'places the caret on the first match of a result and asks to reveal its line (desktop: %s)',
-    async (desktopWorkspace) => {
-      const { store } = await open({ desktopWorkspace })
+    'places the caret on the first match of a result and asks to reveal its line (read-only: %s)',
+    async (readOnly) => {
+      const { store } = await open({ readOnly })
 
       store.openSearchResult('other', 0, 8)
 
@@ -671,7 +664,7 @@ describe('Search results in the main view', () => {
   )
 
   it('moves the caret of an already selected result to its first match and keeps it without one', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     store.openSearchResult('other', 0)
 
     store.openSearchResult('other', 3, 8)
@@ -700,7 +693,7 @@ describe('Search results in the main view', () => {
   })
 
   it('saves the selection that Search changes, and nothing when it selects the same node', async () => {
-    const { store, saves, measure } = await open({ desktopWorkspace: true })
+    const { store, saves, measure } = await open()
     enter(store, measure, 'a', 200)
     store.selectNode('b', 0)
     await store.flushPersistence()
@@ -719,7 +712,7 @@ describe('Search results in the main view', () => {
   })
 
   it('finishes pending edits before it opens a result', async () => {
-    const { store, measure } = await open({ desktopWorkspace: true })
+    const { store, measure } = await open()
     enter(store, measure, 'a', 100)
     let finished = 0
     store.registerPendingEditFinisher(() => {
@@ -740,7 +733,7 @@ describe('navigation during a cut or paste', () => {
   it.each(['enter', 'leave', 'root', 'search', 'archive', 'marked'] as const)(
     'waits for a paste before navigating by %s',
     async (action) => {
-      const { store } = await open({ desktopWorkspace: true })
+      const { store } = await open()
       store.enter()
       store.selectNode('x', 0)
       const paste = store.paste('x', 0, async () => ({ kind: 'text', text: 'new ' }))
@@ -772,7 +765,7 @@ describe('navigation during a cut or paste', () => {
   )
 
   it('waits for a paste before it leaves Archive', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     store.openArchive(0)
     const paste = store.paste('a', 0, async () => ({ kind: 'text', text: 'X' }))
 
@@ -786,7 +779,7 @@ describe('navigation during a cut or paste', () => {
   })
 
   it('waits for a paste before the house button leaves Archive for the top level', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     store.openArchive(0)
     const paste = store.paste('a', 0, async () => ({ kind: 'text', text: 'X' }))
 
@@ -802,7 +795,7 @@ describe('navigation during a cut or paste', () => {
 
   // @requirement PRODUCT.md §20.14.7
   it('carries the first match through a Search result that waits for a paste', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     store.enter()
     store.selectNode('x', 0)
     const paste = store.paste('x', 0, async () => ({ kind: 'text', text: 'new ' }))
@@ -815,7 +808,7 @@ describe('navigation during a cut or paste', () => {
   })
 
   it('abandons a deferred Enter when its target is deleted before the clipboard returns', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
     const paste = store.paste('a', 0, async () => ({ kind: 'text', text: 'late' }))
     store.enter(0)
 
@@ -827,7 +820,7 @@ describe('navigation during a cut or paste', () => {
   })
 
   it('does not expand the original branch when duplicating it', async () => {
-    const { store } = await open({ desktopWorkspace: true })
+    const { store } = await open()
 
     expect(store.addOutlineItem('duplicate')).toBe(true)
 
@@ -839,7 +832,7 @@ describe('navigation during a cut or paste', () => {
 // @requirement PRODUCT.md §27.6
 describe('the place saved', () => {
   it('saves the Tree location and row position shown, and no tabs', async () => {
-    const { store, saves, measure } = await open({ desktopWorkspace: true })
+    const { store, saves, measure } = await open()
     store.selectNode('other', 3)
     measure(90)
 
@@ -851,7 +844,7 @@ describe('the place saved', () => {
   })
 
   it('saves the notes place while Archive is shown, and a launch opens the notes', async () => {
-    const { store, saves, measure } = await open({ desktopWorkspace: true })
+    const { store, saves, measure } = await open()
     enter(store, measure, 'a', 0)
     store.selectNode('x', 2)
     store.openArchive(2)
@@ -863,7 +856,7 @@ describe('the place saved', () => {
     expect(saved.location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
     expect(saved.view).not.toHaveProperty('workspaceTabs')
 
-    const restarted = await open({ desktopWorkspace: true, loaded: saved })
+    const restarted = await open({ loaded: saved })
 
     expect(restarted.store.isArchiveOpen()).toBe(false)
     expect(restarted.store.wasArchiveOpened()).toBe(false)
@@ -871,7 +864,7 @@ describe('the place saved', () => {
   })
 
   it('saves the row position of the notes place kept while Archive is shown', async () => {
-    const { store, saves, measure } = await open({ desktopWorkspace: true })
+    const { store, saves, measure } = await open()
     store.selectNode('other', 3)
     measure(46)
     store.openArchive(3)
@@ -897,7 +890,7 @@ describe('the place saved', () => {
       },
     } as unknown as PersistedEditorState
 
-    const { store, saves } = await open({ desktopWorkspace: true, loaded })
+    const { store, saves } = await open({ loaded })
     store.selectNode('b', 0)
     await store.flushPersistence()
 
@@ -914,7 +907,7 @@ describe('the place saved', () => {
     ['open a marked node', (store: EditorStore) => store.openMarkedNode('x')],
     ['leave Archive', (store: EditorStore) => store.closeArchive()],
   ])('saves once after "%s"', async (name, act) => {
-    const { store, saves } = await open({ desktopWorkspace: true })
+    const { store, saves } = await open()
     if (name === 'leave Archive') store.openArchive(0)
     await store.flushPersistence()
     const before = saves.length
@@ -926,7 +919,7 @@ describe('the place saved', () => {
   })
 
   it('saves nothing for opening Archive alone', async () => {
-    const { store, saves } = await open({ desktopWorkspace: true })
+    const { store, saves } = await open()
     await store.flushPersistence()
     const before = saves.length
 
@@ -940,7 +933,7 @@ describe('the place saved', () => {
 // @requirement PRODUCT.md §27.4
 describe('the sidebar width across a restart', () => {
   it('saves a dragged width by the next ordinary save, with no write of its own, and reopens with it', async () => {
-    const first = await open({ desktopWorkspace: true })
+    const first = await open()
     await first.store.flushPersistence()
     const before = first.saves.length
 
@@ -962,7 +955,7 @@ describe('the sidebar width across a restart', () => {
 
     expect(first.saves).toHaveLength(before + 1)
 
-    const { store, saves } = await open({ desktopWorkspace: true, loaded: first.saves.at(-1)! })
+    const { store, saves } = await open({ loaded: first.saves.at(-1)! })
     // Reopening with the width is not a change to save.
     await store.flushPersistence()
 
@@ -970,7 +963,7 @@ describe('the sidebar width across a restart', () => {
     expect(store.getTabColumnWidth()).toBe(260)
   })
 
-  it('keeps and saves no width without the desktop workspace', async () => {
+  it('keeps and saves no width in a read-only store', async () => {
     const loaded: PersistedEditorState = {
       version: 7,
       document,
@@ -978,15 +971,16 @@ describe('the sidebar width across a restart', () => {
       view: { expandedIds: [], tabColumnWidth: 260 },
     }
 
-    const { store, saves } = await open({ loaded })
-    store.setTabColumnWidth(300)
+    const { store, saves } = await open({ readOnly: true, loaded })
 
     expect(store.getTabColumnWidth()).toBeUndefined()
 
+    store.setTabColumnWidth(300)
     store.selectNode('other', 0)
     await store.flushPersistence()
 
-    expect(saves.at(-1)?.view).not.toHaveProperty('tabColumnWidth')
+    expect(store.getTabColumnWidth()).toBeUndefined()
+    expect(saves).toEqual([])
   })
 })
 
@@ -1004,7 +998,7 @@ const loadMarked = (view: PersistedEditorState['view'] = { expandedIds: [] }): P
 // @requirement PRODUCT.md §27.4
 describe('the hidden sidebar across a restart', () => {
   it('notifies only its own subscribers and saves the choice by the next ordinary save', async () => {
-    const first = await open({ desktopWorkspace: true, loaded: loadMarked() })
+    const first = await open({ loaded: loadMarked() })
     await first.store.flushPersistence()
     const before = first.saves.length
     const column = vi.fn()
@@ -1025,7 +1019,7 @@ describe('the hidden sidebar across a restart', () => {
     expect(first.saves).toHaveLength(before + 1)
     expect(first.saves.at(-1)?.view?.tabColumnHidden).toBe(true)
 
-    const second = await open({ desktopWorkspace: true, loaded: first.saves.at(-1)! })
+    const second = await open({ loaded: first.saves.at(-1)! })
     // Reopening with the sidebar hidden is not a change to save.
     await second.store.flushPersistence()
 
@@ -1044,7 +1038,7 @@ describe('the hidden sidebar across a restart', () => {
   })
 
   it('shows the empty pane for the session without saving, and hides it again', async () => {
-    const { store, saves } = await open({ desktopWorkspace: true })
+    const { store, saves } = await open()
     await store.flushPersistence()
     const before = saves.length
     const column = vi.fn()
@@ -1069,17 +1063,14 @@ describe('the hidden sidebar across a restart', () => {
   })
 
   it('shows a hidden sidebar with marked nodes without the empty-pane choice', async () => {
-    const { store } = await open({
-      desktopWorkspace: true,
-      loaded: loadMarked({ expandedIds: [], tabColumnHidden: true }),
-    })
+    const { store } = await open({ loaded: loadMarked({ expandedIds: [], tabColumnHidden: true }) })
 
     store.toggleSidebar()
 
     expect(store.getSidebarView()).toEqual({ hidden: false, showsEmpty: false })
   })
 
-  it('keeps and saves no hidden sidebar without the desktop workspace', async () => {
+  it('keeps and saves no hidden sidebar in a read-only store', async () => {
     const loaded: PersistedEditorState = {
       version: 7,
       document,
@@ -1088,16 +1079,17 @@ describe('the hidden sidebar across a restart', () => {
     }
     const column = vi.fn()
 
-    const { store, saves } = await open({ loaded })
-    store.subscribeTabColumn(column)
-    store.toggleSidebar()
+    const { store, saves } = await open({ readOnly: true, loaded })
 
     expect(store.isTabColumnHidden()).toBe(false)
-    expect(column).not.toHaveBeenCalled()
 
+    store.subscribeTabColumn(column)
+    store.toggleSidebar()
     store.selectNode('other', 0)
     await store.flushPersistence()
 
-    expect(saves.at(-1)?.view).not.toHaveProperty('tabColumnHidden')
+    expect(store.isTabColumnHidden()).toBe(false)
+    expect(column).not.toHaveBeenCalled()
+    expect(saves).toEqual([])
   })
 })
