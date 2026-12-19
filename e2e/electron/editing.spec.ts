@@ -7,6 +7,7 @@ import {
   node,
   test,
   typeInto,
+  unlockSystemClipboard,
   writeClipboardText,
 } from './fixtures'
 
@@ -100,12 +101,19 @@ test.describe('creating nodes with Enter (one editing mode)', () => {
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
 
-      await writeClipboardText(app, 'https://example.com')
-      await firePaste(node(window, 1))
+      const source = node(window, 1)
+      const url = 'https://example.com'
+
+      await writeClipboardText(app, url)
+      await firePaste(source)
+      await expect(source.getByRole('link', { name: url, exact: true })).toBeVisible()
+      unlockSystemClipboard()
+      await expect(source).toBeFocused()
+
       await window.keyboard.press('End')
       await window.keyboard.press('Enter')
 
-      await expect(node(window, 1)).toContainText('https://example.com')
+      await expect(source).toContainText(url)
       await expect(node(window, 2)).toHaveValue('')
       await expect(node(window, 2)).toBeFocused()
       expect(await node(window, 2).evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
@@ -113,7 +121,7 @@ test.describe('creating nodes with Enter (one editing mode)', () => {
       // Typing without refocusing reaches the new plain editor.
       await window.keyboard.type('Next')
 
-      await expect(node(window, 1)).toContainText('https://example.com')
+      await expect(source).toContainText(url)
       await expect(node(window, 2)).toHaveValue('Next')
     },
   )
