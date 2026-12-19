@@ -21,6 +21,6 @@ Date: 2026-12-19
 ## Consequences
 
 * `PRODUCT.md` §27.4 is retired.
-* Older builds read the new files unchanged and show their sidebar at its default width, shown.
+* An older build with a sidebar shows it at its default width when it can read the saved document format (`PRODUCT.md` §16.1.3).
 * The store loses the sidebar view state and its subscription, and the renderer loses the marks pane and its keyboard handling, so typing no longer updates a sidebar projection.
 * Reversal would restore the removed code from Git history. A width or hidden choice saved before this change is lost once the notes are saved again.

@@ -10,7 +10,7 @@ Claude answers sent a node's text to the installed Claude Code CLI on `Cmd+P` an
 ## Decision
 
 * Claude answers leave the product: the Tree menu's Claude Answers (Experimental) checkbox and Claude Tool Access item, the tool-access dialog, `Cmd+P` to ask, `Cmd+Option+P` to cancel, the request status and notices in the status bar, the main-process runner of the Claude Code CLI and its IPC channels and events.
-* `Cmd+P` and `Cmd+Option+P` do nothing anywhere, as in packaged builds before. The renderer no longer cancels `Cmd+P` at the application root: that guard against the browser's Print dialog came with the feature, and Electron binds no print command to the shortcut without a menu item.
+* Tree binds no application command to `Cmd+P` or `Cmd+Option+P`, as in packaged builds before. Focused controls still handle Command shortcuts, including dismissal of emoji suggestions (`PRODUCT.md` §20.12). The renderer no longer cancels `Cmd+P` at the application root. That guard against the browser's Print dialog came with the feature, and Electron binds no print command to the shortcut without a menu item.
 * The development-only parts that existed for the feature go with it: the `__TREE_DEVELOPMENT__` build constant, the Vim interruption that committed a session for a text read, the owner-run check `npm run verify:claude-answers` and its denials in both coding tools, the agent-process guard and fake CLI of the test suites, and the development main process of the E2E fixtures.
 * A development profile keeps `agent-enabled.json` and the `agent/` working directory if an earlier run created them. Tree no longer reads or writes either, and removing user data on an upgrade is outside this change.
 

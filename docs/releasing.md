@@ -53,11 +53,17 @@ Eligibility compares the checked package version and SHA with the version
 tag and release state, not the previous push. If a version-bump push fails
 validation before tag reservation, a later successful push can release that same
 version without another bump.
+
+A full validation rerun can reuse the exact tag reserved for the same commit.
+Another tag or release with a different name and equal or higher SemVer
+precedence blocks reuse. For example, `v1.2.3+other` blocks `v1.2.3`.
+An eligible rerun includes the release suites. After successful validation,
+dispatch requires that commit to remain the head of main.
 The macOS branch creates its owned draft using that same tag and source SHA.
 Drafts reserve their numbers too. Later same-version commits and older versions skip
-all release suites and publication. An obsolete version or
-superseded main commit is skipped without writes. New reservations require the source still to be current
-main. The release concurrency group serializes tag reservation and publication;
+all release suites and macOS publication. If main advances before dispatch or tag
+reservation, that step fails without publishing the superseded commit.
+The release concurrency group serializes tag reservation and publication;
 the desktop group also serializes draft reservations and uploads.
 Arbitrary external tag pushes and manual draft publication are outside that lock.
 

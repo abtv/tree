@@ -36,7 +36,7 @@ Platform entry points live in `src/electron/main/` and `src/electron/preload/`. 
 
 The validation workflow's jobs and release gate are listed under
 [GitHub Actions](../DEVELOPMENT_REFERENCE.md#github-actions). Its successful
-main run dispatches demo publication and, only for a new version, the macOS
+main run dispatches demo publication and, for an eligible commit, the macOS
 release. Dispatch consumers authenticate the exact successful validation run and
 attempt through GitHub (`scripts/github-api.mts`). `scripts/publication.mts`
 owns the release gate, the dispatch and the reservation of an immutable version

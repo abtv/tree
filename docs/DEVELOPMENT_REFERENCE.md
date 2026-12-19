@@ -15,7 +15,7 @@ owner-operated as described below. Platform sandbox permissions remain enforced.
 If a client has not loaded a matching command rule, use its supported execution
 approval mechanism; the absence of that rule does not revoke the owner's decision.
 
-The Linux arm64 container runners live in `scripts/linux/`. Each copies current source into a disposable container from the prepared `tree-linux-tests:<hash>` image. Each accepts no arguments, disables external networking, drops all capabilities, prohibits privilege escalation, and limits processes, memory, and CPUs. It mounts no host directories or Docker socket and publishes no ports. Build output and failure artifacts remain inside the container and disappear after exit; test results stream to the terminal. The entry point `scripts/linux/container-entry.mts` permits only the fixed `smoke`, `electron` and `memory` modes; it cannot select external scripts, profiles, origins or Docker options. None of these runs replaces macOS Electron validation.
+The Linux arm64 container runners live in `scripts/linux/`. Each copies current source into a disposable container from the prepared `tree-linux-tests:<hash>` image. Each accepts no arguments, disables external networking, drops all capabilities, prohibits privilege escalation, and limits processes, memory, and CPUs. It mounts no host directories or Docker socket and publishes no ports. Build output and Playwright artifacts disappear with the container. Smoke and Electron E2E results stream to the terminal. The memory runner buffers the output and saves a host log as described below. The entry point `scripts/linux/container-entry.mts` permits only the fixed `smoke`, `electron` and `memory` modes; it cannot select external scripts, profiles, origins or Docker options. None of these runs replaces macOS Electron validation.
 
 Use `npm run test:smoke:linux` for the Linux Electron smoke check; `make test-smoke` runs it after the macOS check. It transfers the current sources, smoke configuration and the Electron launch helpers without Electron screenshot baselines or host build output. The container builds Electron and runs the smoke check under Xvfb. A failed build or check fails the command.
 
@@ -98,19 +98,19 @@ smoke starts only after that aggregate and the parallel dependency audit succeed
 On the disposable Mac, smoke also requires the serial `playwright.system.config.ts`
 selection. The ordinary developer run cannot verify real focus, clipboard and
 global registration without disturbing the desktop.
-After both platform smoke jobs succeed, full Electron coverage across Linux
-and macOS and Linux Electron memory tests run in parallel when the main push has an
-unpublished release version. A failed smoke job prevents these release suites from starting.
-Release eligibility follows the tag rules in [macOS releases](releasing.md#create-a-release);
-an ineligible push still runs ordinary checks and smoke.
+After both platform smoke jobs succeed, eligible main pushes run the Linux and
+macOS Electron E2E suite in parallel with the Linux Electron memory tests.
+A failed smoke job prevents these release suites from starting.
+Release eligibility follows the tag rules in [macOS releases](releasing.md#create-a-release).
+An ineligible push still runs ordinary checks and smoke.
 The final `Check release version` job (`node scripts/publication.mts gate`)
 requires checks, audit, version detection and smoke to succeed, plus Electron E2E
 and Linux Electron memory tests for a release. A non-release run requires
 both release suites to be skipped.
 PRs never dispatch publications or receive release credentials.
 
-A successful main run dispatches `Publish demo video and screenshots` and, only for
-a new version, `Release new app version`. Both consumers verify the exact successful
+A successful main run dispatches `Publish demo video and screenshots` and, for
+an eligible commit, `Release new app version`. Both consumers verify the exact successful
 main validation run, attempt and source SHA before publication through the GitHub API
 client in `scripts/github-api.mts`. The release gate reserves the
 immutable version tag at the validated SHA, then publishes only the macOS application.
@@ -223,7 +223,7 @@ The scenario edits the parent in Vim Insert, then undoes, redoes and undoes the 
 
 The same scenario uses the command panel, opened with Vim `:`, to star the child. It opens Search with an empty query and checks that only the starred child, with its star indicator, follows Top level and Archive; the unstarred parent is not listed. Escape closes Search with the editable parent heading focused.
 
-Build first with `npm run build`, then run `npm run test:smoke:electron`. The smoke command does not build. It fails before starting the application when its build output (`out/main/index.js`) is missing or older than any file under `src/`, so a stale build cannot produce a result. Linux Electron requires a display (CI supplies Xvfb), and disables Chromium's sandbox only in Linux CI.
+Build first with `npm run build`, then run `npm run test:smoke:electron`. The smoke command does not build. `scripts/build-freshness.mts` rejects a missing `out/main/index.js` or one older than any file under `src/`. This timestamp check misses deletions and changes outside `src/`, including build configuration. Linux Electron requires a display. CI and the local Linux container supply Xvfb and set `CI` to run the smoke check with `--no-sandbox`.
 
 The same scenario also checks standard ArrowUp/ArrowDown selection, empty-node Backspace deletion, structural undo/redo, and Shift+Tab outdent followed by reindent. Structural history assertions require the deleted row to reappear and disappear, so native Chromium text undo cannot satisfy them. In Vim Normal, `k`/`j` move between the parent and child, `za` hides and restores the child, and `gd`/`Ctrl+o` enter the parent and return with its selection restored. Each transition asserts the resulting focus, row count or depth. Playwright polls the resolved condition value, including asynchronous persistence reads; a truthy Promise is not a successful assertion. Keep these representative editing and navigation checks in one small document and one application session (plus the required persistence reopen); detailed command matrices, clipboard/attachments, failure paths and visual regressions belong to the focused suites.
 
@@ -300,7 +300,7 @@ preserve the release verification contract and existing triggers and dependencie
 
 Build configurations live in `config/build/` and test configurations in `config/testing/`.
 Vite 8, `@vitejs/plugin-react` 6 and `electron-vite` 6 form the compatible build toolchain.
-Use `build.rolldownOptions` for bundle inputs and `oxc.jsx.runtime` for the web JSX transform.
+`electron.vite.config.ts` sets bundle inputs in `build.rolldownOptions` and uses `@vitejs/plugin-react` for the renderer.
 Electron main and preload dependencies use `electron-vite`'s default externalization.
 The npm scripts select them explicitly; use those scripts instead of relying on tool discovery.
 Keep ESLint and the TypeScript solution entry point in the repository root for editor discovery.

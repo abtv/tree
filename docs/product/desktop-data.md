@@ -6,10 +6,10 @@
 
 A notes archive is an independent copy of the notes in one file. Export Notes… writes it and Import Notes… reads it (§25). Nothing in §24 sends notes over the network. Notes leave the data directory only as a file that the user chose.
 
-The archive is one ZIP file with the layout of the desktop data directory:
+Export writes one ZIP file with the layout of the desktop data directory.
 
 * `document.json` is the first entry. It holds the saved notes in the document schema as compact JSON, compressed with Deflate. Export omits Archive (§27.6).
-* Each referenced image follows as `attachments/<id>.png`, in ascending order of attachment ID, stored without further compression.
+* Available, usable images referenced by the live notes follow as `attachments/<id>.png`, in ascending order of attachment ID, stored without further compression (§24.3).
 * The archive contains no other entries, no directory entries and no preferences.
 
 Extracting an archive produces a folder that the desktop application opens as its data directory.
@@ -35,28 +35,32 @@ Export produces no file and leaves the notes unchanged when:
 * pending edits cannot be saved: `Export failed. Your latest changes could not be saved: <reason>`;
 * there is no saved document: `Export failed. There are no saved notes to export.`;
 * the stored document is invalid: `Export failed. The saved notes are invalid, so they cannot be exported.`;
-* the notes exceed a limit of §24.2: `Export failed. Your notes have too many images to export as one archive.`, `Export failed. Your notes are too large to export as one archive.` or `Export failed. Your notes and images are too large to export as one archive.`;
+* the image count, document size or finished ZIP size exceeds the corresponding limit in §24.2: `Export failed. Your notes have too many images to export as one archive.`, `Export failed. Your notes are too large to export as one archive.` or `Export failed. Your notes and images are too large to export as one archive.`;
 * the stored notes cannot be read: `Export failed. The notes could not be read: <reason>`;
 * the background export cannot start or stops for another reason: `Export failed. The export stopped unexpectedly.`
 
 A failure activity stays until **OK**. It remains visible alongside the save-failure message of §16.2 in the bottom status bar.
 
-**Known limitation.** Export can produce a ZIP within the size limit whose uncompressed entries exceed it. Import rejects that ZIP, contrary to §25.
+**Known limitation.** Export checks the finished ZIP size. Import also checks the sum of the uncompressed entry sizes (§24.2). Export can therefore produce a ZIP that Tree cannot import if only the compressed archive fits.
 
 ### 24.4 Import
 
 Import checks the chosen archive in the background while editing remains available. The panel of §24.3 shows `Importing Notes…`, then `Importing Notes… 3 of 120 images`, with **Cancel**.
 
-Tree accepts only an archive as export writes it (§24.2):
+Import identifies entries by name and accepts them in any order (§24.2). Tree checks the ZIP structure and the central directory for every entry, including images that the document does not reference.
 
 * The ZIP end record is the last part of the file. Comments, extra fields, ZIP64 records, split archives and encryption reject the archive.
 * Each entry is Stored or Deflate and named exactly `document.json` or `attachments/<id>.png`, without a byte-order mark. The ID has at most 251 characters (the file-name limit of the desktop data directory) and uses only letters, digits, underscores and hyphens.
 * Any other name rejects the archive, as do directory entries and two names that differ only in letter case. An archive that the Finder or another tool re-packed, for example with an added folder level, `__MACOSX` or `.DS_Store`, is therefore rejected.
-* The limits of §24.2 apply to the declared sizes and to the bytes actually produced. Each entry must match the size and CRC-32 in the central directory. The local header must repeat the name, flags and compression method. It must also repeat the sizes and CRC-32 unless the ZIP data descriptor flag is set.
-* `document.json` must be a saved document, without a byte-order mark, that opens as described in §16.1.
-* Each image that the document references must be a PNG within the attachment limits of §17 that Tree can decode.
+* The limits of §24.2 apply to all declared sizes, including the sum of the uncompressed sizes.
 
-Entries that the document does not reference are ignored and not stored. A referenced image that the archive does not contain does not reject it; its node shows the image error of §17.1.
+Tree reads `document.json` and the referenced images present in the archive. The following checks apply to each entry it reads.
+
+* The local header must repeat the name, flags and compression method from the central directory. It must also repeat the sizes and CRC-32 unless the ZIP data descriptor flag is set. The bytes produced must stay within the limits of §24.2 and match the uncompressed size and CRC-32 in the central directory.
+* `document.json` must be a saved document, without a byte-order mark, that opens as described in §16.1.
+* Each referenced image present in the archive must be a PNG within the attachment limits of §17 that Tree can decode.
+
+Tree skips the local headers and contents of unreferenced images and does not store them. A missing referenced image does not prevent import. Its node shows the image error of §17.1.
 
 Before anything is replaced, a dialog **Replace Current Notes?** compares the archive with the current notes (§25.3):
 
