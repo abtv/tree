@@ -174,8 +174,8 @@ telemetry of its own. User-invoked features can disclose content:
   (`src/electron/main/agent-runner.ts`). Claude may read and search Jira, Confluence, the
   third-party sources connected to the Atlassian site, Google Docs, Google Drive and Slack,
   including private channels and direct messages, through a fixed list of claude.ai connector
-  tools and no other tool, and the answer,
-  which can hold text of those sources, is saved in the notes. The process runs with the
+  tools. The only other tool it may use, ToolSearch, loads the definitions of connected tools.
+  The answer, which can hold text of those sources, is saved in the notes. The process runs with the
   user's operating-system authority and is not a sandbox boundary.
   `docs/PRODUCT.md` §28.4 owns the tool list and
   [ADR 0037](decisions/0037-fixed-allow-list-for-claude-answers.md) the remaining risks.
@@ -211,7 +211,7 @@ The protections differ by tool:
 | Codex primary | `workspace-write`, approval-on-request, and configured network access; the sandbox limits filesystem scope but does not restrict individual shell commands | repository workflow, command safety, and role behavior |
 | Codex planner, reviewer and product researcher | Role defaults specify a read-only sandbox. Session permissions can override it. | Inspection only, no edits or tests. The planner and product researcher may use web research. The reviewer may not. |
 | Codex product verifier | Role defaults specify project-scoped `workspace-write` with network disabled. The sandbox does not restrict which command runs. | Documented test and build command list and no-edits rule |
-| Claude Code primary and subagents | configured macOS sandbox for ordinary Bash commands, restricted network domains and selected secret environment variables; explicitly excluded workflows run outside the sandbox under permission rules | shared role behavior, no-edits rules for read-only roles, and restrictions beyond the configured sandbox and permission patterns |
+| Claude Code primary and subagents | configured macOS sandbox for ordinary Bash commands, restricted network domains and selected secret environment variables; explicitly excluded workflows run outside the sandbox under permission rules; role definitions grant the planner, reviewer and product researcher no shell or file-editing tool | shared role behavior, the product verifier's no-edits rule and command list, and restrictions beyond the configured sandbox, permission patterns and tool grants |
 
 Check the actual session permissions before relying on role defaults. See [known limitations](AGENT_ROLES.md#7-known-limitations) for observed overrides. These boundaries reduce accidental access and unsafe tool use. They do not make execution of malicious repository code safe. The primary agent remains responsible for reviewing the repository, validation commands, and generated changes before commit.
 
@@ -233,6 +233,7 @@ local tests do not establish those controls.
 | Restricted navigation and external links | `src/electron/main/window.test.ts`; `src/renderer/node-input-pointer-handlers.test.ts` and `src/renderer/editor-input-handlers.test.ts` check the `noopener,noreferrer` request | `e2e/electron/csp.spec.ts`, `e2e/electron/hyperlink.spec.ts` |
 | Renderer session permission requests, checks and device permissions | `src/electron/main/window.test.ts` | No dedicated Electron E2E case. |
 | Renderer network egress | `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts` checks rejection of an external request. |
+| Disabled spellchecker | `src/electron/main/window.test.ts`, `src/renderer/NodeInput.test.tsx` | `e2e/electron/spellcheck.spec.ts` |
 | Claude answers process and tool controls | `src/electron/main/agent-runner.test.ts` | `e2e/electron/claude-answers.spec.ts` checks the IPC and process path using a fake CLI. The [owner-run check](DEVELOPMENT.md#agent-processes-in-tests) verifies selected behavior of the installed CLI separately. |
 | Renderer origin and local-file reads | `src/electron/main/renderer-protocol.test.ts`, `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts` |
 | Trusted IPC callers and payload validation | `src/electron/main/ipc-security.test.ts`, `src/electron/main/ipc-handlers.test.ts` | `e2e/electron/attachment-validation.spec.ts` |
@@ -240,6 +241,7 @@ local tests do not establish those controls.
 | Persisted-state validation on save | `src/domain/document.test.ts`, `src/electron/main/ipc-security.test.ts` | `e2e/electron/persistence.spec.ts`, `e2e/electron/persistence-reliability.spec.ts` |
 | Attachment validation and decoding | `src/electron/main/ipc-security.test.ts`, `src/electron/main/png-decoder.test.ts` | `e2e/electron/attachment-validation.spec.ts` |
 | Content security policy | production build plugin | `e2e/electron/csp.spec.ts` |
+| Rejected native drops | `src/renderer/external-drop.test.ts` | `e2e/electron/external-drop.spec.ts` |
 | Domain and layer import boundaries | `eslint.config.mjs` import restrictions | lint step of `npm run check` |
 
 `npm run check:full` includes the browser component tests through `npm run check`,
@@ -248,3 +250,6 @@ See the [full validation scope](DEVELOPMENT.md#9-full-validation).
 The final step runs `npm run audit`. A registry connectivity failure must be reported
 rather than treated as a clean audit. Between runs, a workflow audits dependencies every eight hours at high severity
 or above and Dependabot proposes updates; `docs/DEVELOPMENT.md` describes both.
+The `Scan code with CodeQL` workflow analyzes the workflow files and the JavaScript and
+TypeScript source daily and on manual dispatch and reports to GitHub code scanning. The
+validation and release workflows do not wait for it.
