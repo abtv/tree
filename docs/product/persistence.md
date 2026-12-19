@@ -44,7 +44,7 @@ When the user quits, the application waits for queued automatic saves to finish.
 
 Pending cut and paste operations, including image attachment writes, must finish and their resulting document changes must be saved before quit completes. Successful attachment cleanup does not resolve a failed document save; that failure remains visible and blocks quit until a document save succeeds.
 
-Only an unsaved document change keeps the application open at quit, stops an app update (§26) or fails a notes export or import (§24.3, §24.4). A failed attachment cleanup (§17) or a failed emoji history write (§20.12) is reported as usual and blocks none of them.
+Only an unsaved document change keeps the application open at quit, stops an app update (§26) or fails a notes export or import (§24.3, §24.4). A failed attachment cleanup (§17) or a failed emoji history write (§20.12) is reported as an operation error (§20.15) and blocks none of them.
 
 #### 16.1.3 Stored Documents and Recovery
 

@@ -21,7 +21,12 @@ export interface SaveSchedulerContext {
   onPersistenceResult(result: SaveSchedulerResult): void
 }
 
-export type SaveSchedulerResult = { status: 'success' } | { status: 'failure'; error: unknown; lock: boolean }
+/**
+ * `success` means the document holds no failed save. `cleanupError` reports an attachment cleanup
+ * that failed beside it.
+ */
+export type SaveSchedulerResult =
+  { status: 'success'; cleanupError?: unknown } | { status: 'failure'; error: unknown; lock: boolean }
 type SaveRequestReason = 'automatic' | 'flush'
 type TimerPurpose = 'idle-save' | 'cleanup-retry'
 
@@ -140,21 +145,25 @@ export class EditorSaveScheduler {
       return
     }
 
-    let lock = false
     if (kind === 'cleanup') {
+      // A cleanup runs only after its batch saved the document or found no change to save: a failed
+      // save keeps changesPending set until another save is queued.
       this.consecutiveCleanupFailures += 1
       this.consecutiveSaveFailures = 0
       if (this.consecutiveCleanupFailures < CLEANUP_MAX_CONSECUTIVE_FAILURES) this.armTimer('cleanup-retry')
-    } else {
-      // Cleanup-only work can report an earlier save error again without another save attempt.
-      if (kind === 'save') this.consecutiveSaveFailures += 1
-      this.changesPending = true
-      if (this.consecutiveSaveFailures < SAVE_MAX_CONSECUTIVE_FAILURES) this.armTimer('idle-save')
-      else {
-        this.cancelTimer()
-        this.persistence.discardPendingSaves()
-        lock = true
-      }
+      this.context.onPersistenceResult({ status: 'success', cleanupError: error })
+      return
+    }
+
+    let lock = false
+    // Cleanup-only work can report an earlier save error again without another save attempt.
+    if (kind === 'save') this.consecutiveSaveFailures += 1
+    this.changesPending = true
+    if (this.consecutiveSaveFailures < SAVE_MAX_CONSECUTIVE_FAILURES) this.armTimer('idle-save')
+    else {
+      this.cancelTimer()
+      this.persistence.discardPendingSaves()
+      lock = true
     }
     this.context.onPersistenceResult({ status: 'failure', error, lock })
   }

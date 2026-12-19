@@ -4507,12 +4507,38 @@ describe('EditorStore', () => {
     }
     const store = new EditorStore(services, ids('root'), new FakeClock())
     await store.initialize()
-    await vi.waitFor(() => expect(store.getSnapshot()).toMatchObject({ saveError: 'cleanup failed' }))
+    await vi.waitFor(() => expect(store.getSnapshot()).toMatchObject({ operationError: 'cleanup failed' }))
 
     await expect(store.flushPersistence()).resolves.toBeUndefined()
 
     expect(attempts).toBe(2)
-    expect(store.getSnapshot()).toMatchObject({ status: 'ready', saveError: 'cleanup failed' })
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', operationError: 'cleanup failed' })
+    expect(store.getSnapshot()).not.toHaveProperty('saveError')
+  })
+
+  // @requirement PRODUCT.md §17
+  it('clears an earlier save error when the retried save succeeds and the cleanup after it fails', async () => {
+    const services = createServices()
+    services.cleanupAttachments = async () => {
+      throw new Error('cleanup failed')
+    }
+    let saveFails = true
+    services.save = async (state) => {
+      if (saveFails) throw new Error('disk full')
+      services.saves.push(state)
+    }
+    const store = new EditorStore(services, ids('root'), new FakeClock())
+    await store.initialize()
+    store.editText('root', 'typed')
+    await expect(store.flushPersistence()).rejects.toThrow('disk full')
+    expect(store.getSnapshot()).toMatchObject({ saveError: 'disk full' })
+    saveFails = false
+
+    await expect(store.flushPersistence()).resolves.toBeUndefined()
+
+    expect(services.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'typed' }] } })
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', operationError: 'cleanup failed' })
+    expect(store.getSnapshot()).not.toHaveProperty('saveError')
   })
 
   // @requirement PRODUCT.md §16.1.2
@@ -4523,7 +4549,7 @@ describe('EditorStore', () => {
     }
     const store = new EditorStore(services, ids('root'), new FakeClock())
     await store.initialize()
-    await vi.waitFor(() => expect(store.getSnapshot()).toMatchObject({ saveError: 'cleanup failed' }))
+    await vi.waitFor(() => expect(store.getSnapshot()).toMatchObject({ operationError: 'cleanup failed' }))
     store.editText('root', 'typed')
 
     await expect(store.flushPersistence()).resolves.toBeUndefined()
@@ -6018,7 +6044,7 @@ describe('EditorStore', () => {
     await tick()
 
     expect(services.saves).toHaveLength(1)
-    expect(store.getSnapshot()).toMatchObject({ status: 'ready', saveError: 'cleanup failed' })
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', operationError: 'cleanup failed' })
 
     store.editText('root', `${tenWords}eleven `)
     await tick()
@@ -6762,7 +6788,8 @@ describe('EditorStore', () => {
     expect(store.getSnapshot()).toBe(before)
   })
 
-  it('retries failed cleanup without saving the document, never locks, and recovers on cleanup success', async () => {
+  // @requirement PRODUCT.md §17
+  it('retries failed cleanup without saving the document and never locks or sets a save error', async () => {
     const services = loadedState(
       { roots: [{ id: 'root', text: '', children: [{ id: 'child', text: '', children: [] }] }] },
       { currentParentId: 'root', selectedNodeId: 'child' },
@@ -6788,7 +6815,8 @@ describe('EditorStore', () => {
 
     expect(cleanupAttempts).toBe(3)
     expect(services.saves).toEqual([])
-    expect(store.getSnapshot()).toMatchObject({ status: 'ready', saveError: 'cleanup failed' })
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', operationError: 'cleanup failed' })
+    expect(store.getSnapshot()).not.toHaveProperty('saveError')
 
     const locked = store.getSnapshot()
 
@@ -6806,6 +6834,8 @@ describe('EditorStore', () => {
     const recovered = store.getSnapshot()
 
     expect(recovered.status === 'ready' && recovered.saveError).toBeUndefined()
+    // The delete was the next successful command, so it cleared the operation error (§20.15).
+    expect(recovered).not.toHaveProperty('operationError')
   })
 
   // @requirement PRODUCT.md §16.1.1
@@ -6833,7 +6863,7 @@ describe('EditorStore', () => {
     await tick()
 
     expect(services.saves).toHaveLength(1)
-    expect(store.getSnapshot()).toMatchObject({ status: 'ready', saveError: 'cleanup failed' })
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', operationError: 'cleanup failed' })
   })
 
   it('attempts a save on flush while locked and unlocks after success', async () => {
@@ -6854,6 +6884,45 @@ describe('EditorStore', () => {
       expect(recovered.persistenceLocked).toBeUndefined()
       expect(recovered.saveError).toBeUndefined()
     }
+  })
+
+  // @requirement PRODUCT.md §16.1.1
+  // @requirement PRODUCT.md §17
+  it('unlocks after a flush saves the document while its attachment cleanup fails', async () => {
+    const services = loadedState(
+      { roots: [{ id: 'root', text: '', children: [{ id: 'child', text: '', children: [] }] }] },
+      { currentParentId: 'root', selectedNodeId: 'child' },
+    )
+    const clock = new FakeClock()
+    const store = new EditorStore(services, ids('unused'), clock)
+    await store.initialize()
+    await store.flushPersistence()
+    let saveFails = true
+    services.save = async (state) => {
+      if (saveFails) throw new Error('disk full')
+      services.saves.push(state)
+    }
+    services.cleanupAttachments = async () => {
+      throw new Error('cleanup failed')
+    }
+    // The delete requests a cleanup, which waits for a saved document while three saves fail.
+    store.deleteSelected()
+    for (let round = 0; round < 3; round += 1) {
+      await tick()
+      clock.runAll()
+    }
+    await tick()
+    expect(store.getSnapshot()).toMatchObject({ persistenceLocked: true, saveError: 'disk full' })
+    saveFails = false
+
+    await expect(store.flushPersistence()).resolves.toBeUndefined()
+
+    const recovered = store.getSnapshot()
+
+    expect(recovered).toMatchObject({ status: 'ready', operationError: 'cleanup failed' })
+    expect(recovered).not.toHaveProperty('persistenceLocked')
+    expect(recovered).not.toHaveProperty('saveError')
+    expect(services.saves).toHaveLength(1)
   })
 
   it('resets the failure count after a successful save', async () => {
@@ -8222,7 +8291,7 @@ describe('EditorStore', () => {
 
       expect(attempts).toBe(3)
       expect(seen).toHaveLength(4)
-      expect(seen.slice(1)).toEqual(Array(3).fill(expect.objectContaining({ saveError: 'cleanup failed' })))
+      expect(seen.slice(1)).toEqual(Array(3).fill(expect.objectContaining({ operationError: 'cleanup failed' })))
     })
   })
 })

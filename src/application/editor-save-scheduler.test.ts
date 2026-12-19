@@ -294,12 +294,14 @@ describe('EditorSaveScheduler failure lifecycle', () => {
     expect(locked()).toBe(true)
   })
 
+  // @requirement PRODUCT.md §17
   it('resets save failure accounting when a saved document is followed by a cleanup failure', async () => {
-    const { clock, save, cleanupAttachments, scheduler, locked } = createHarness()
+    const { clock, save, cleanupAttachments, scheduler, locked, report } = createHarness()
     save.mockRejectedValueOnce(new Error('first')).mockRejectedValueOnce(new Error('second'))
     scheduler.markPersistedChange()
     await clock.advanceTo(IDLE * 2)
-    cleanupAttachments.mockRejectedValueOnce(new Error('unlink'))
+    const cleanupError = new Error('unlink')
+    cleanupAttachments.mockRejectedValueOnce(cleanupError)
 
     scheduler.requestImmediateSave()
     scheduler.requestAttachmentCleanup()
@@ -309,6 +311,7 @@ describe('EditorSaveScheduler failure lifecycle', () => {
     expect(cleanupAttachments).toHaveBeenCalledOnce()
     expect(scheduler.hasPendingChanges()).toBe(false)
     expect(locked()).toBe(false)
+    expect(report).toHaveBeenLastCalledWith({ status: 'success', cleanupError })
 
     save.mockRejectedValue(new Error('new failure'))
     scheduler.markPersistedChange()
@@ -367,7 +370,7 @@ describe('EditorSaveScheduler cleanup retry', () => {
     scheduler.markPersistedChangeWithoutDelay()
 
     expect(save).not.toHaveBeenCalled()
-    expect(report).toHaveBeenLastCalledWith({ status: 'failure', error, lock: false })
+    expect(report).toHaveBeenLastCalledWith({ status: 'success', cleanupError: error })
 
     await clock.advanceTo(IDLE + 100)
 
@@ -403,6 +406,24 @@ describe('EditorSaveScheduler cleanup retry', () => {
 
     expect(cleanupAttachments).toHaveBeenCalledTimes(4)
     expect(save).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §17
+  it('restores the cleanup retry budget after a cleanup succeeds', async () => {
+    const { clock, cleanupAttachments, scheduler } = createHarness()
+    cleanupAttachments.mockRejectedValue(new Error('unlink'))
+    scheduler.requestAttachmentCleanup()
+    await settle()
+    await clock.advanceTo(IDLE * 10)
+    cleanupAttachments.mockResolvedValueOnce(undefined)
+    await scheduler.flush()
+    expect(cleanupAttachments).toHaveBeenCalledTimes(4)
+
+    scheduler.requestAttachmentCleanup()
+    await settle()
+    await clock.advanceTo(IDLE * 20)
+
+    expect(cleanupAttachments).toHaveBeenCalledTimes(7)
   })
 
   it('replaces an armed cleanup retry with the latest one', async () => {

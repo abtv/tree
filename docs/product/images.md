@@ -97,7 +97,7 @@ Cleanup keeps attachments referenced by notes, Archive, undo or redo history, or
 
 The local Vim register and the last repeatable change each keep images in every branch they can put, including descendants. A cut from Archive can therefore be pasted after its undo entry expires. Replacing one source releases only its references. Once all references are gone, the next ordinary cleanup can remove the file. Neither Vim source survives a restart.
 
-A failed attachment cleanup does not lock the editor and does not trigger document saves. It is surfaced to the user, retried at the idle interval for at most three consecutive failed attempts, and attempted again on the next document save or quit. It does not block quit, an app update, or a notes export or import (§16.1.2).
+A failed attachment cleanup does not lock the editor and does not trigger document saves. Each failed attempt is reported as an operation error (§20.15) whose reason is the error text of the failed cleanup; the notes and their saved state are unaffected, and the failure is not a save error (§16.1). It is retried at the idle interval for at most three consecutive failed attempts, and attempted again on the next document save or quit. It does not block quit, an app update, or a notes export or import (§16.1.2).
 
 Image attachments must survive application restart.
 

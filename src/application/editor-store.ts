@@ -1992,6 +1992,8 @@ export class EditorStore {
       // Commit any retained renderer draft before publishing that editing is available again.
       if (wasLocked) this.finishPendingEdits()
       if (changed && this.runtime.snapshot === next) this.runtime.emit()
+      // The document is saved, so a failed attachment cleanup is an operation error, not a save error.
+      if ('cleanupError' in result) this.reportError(result.cleanupError)
       return
     }
     this.runtime.snapshot = {

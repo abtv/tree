@@ -13,7 +13,9 @@ import {
   configureHiddenParallelTests,
   documentPath,
   expect,
+  fireIdleSave,
   firePaste,
+  idleSavePoll,
   launchTree,
   node,
   readPersisted,
@@ -255,6 +257,7 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
   })
 
   // @requirement PRODUCT.md §16.1.2
+  // @requirement PRODUCT.md §17
   test('saves the notes and quits from the menu while attachment cleanup and emoji history keep failing', async ({
     userDataDir,
   }) => {
@@ -268,7 +271,7 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
       location: { currentParentId: null, selectedNodeId: 'removed' },
     })
     const { app, window } = await launchTree(userDataDir)
-    allowRendererError(/^Changes could not be saved: cleanup blocked$/)
+    allowRendererError(/^Operation failed: cleanup blocked$/)
     allowRendererError(/^Operation failed: history blocked$/)
     await app.evaluate(() => {
       globalThis.__treeIpc.wrap('tree:cleanup-attachments', () => {
@@ -278,15 +281,19 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
         throw new Error('history blocked')
       })
     })
+    await window.clock.install()
 
-    // Deleting the empty node requests the cleanup that the volume save below runs.
+    // Deleting the empty node requests the cleanup that the idle save below runs.
     await node(window, 2).press('Backspace')
     await expect(window.locator('[aria-label^="Node "]')).toHaveCount(1)
     await typeInto(node(window, 1), ':rocket')
     await window.keyboard.press('Enter')
     await expect(window.getByText(/^Operation failed: history blocked$/)).toBeVisible()
-    await typeInto(node(window, 1), ' one two three four five six seven eight nine ten')
-    await expect(window.getByText(/^Changes could not be saved: cleanup blocked$/)).toBeVisible()
+    await typeInto(node(window, 1), ' typed')
+    await fireIdleSave(window)
+    // The notes are saved, so the failed cleanup is an operation error and no save error appears.
+    await expect(window.getByText(/^Operation failed: cleanup blocked$/)).toBeVisible(idleSavePoll)
+    await expect(window.getByText(/Changes could not be saved:/)).toHaveCount(0)
     const text = await node(window, 1).inputValue()
     const closed = new Promise<void>((resolve) => app.once('close', resolve))
 
