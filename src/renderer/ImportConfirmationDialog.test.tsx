@@ -51,3 +51,33 @@ it('presents desktop preservation and missing-image text, with Cancel focused an
 
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }))
 })
+
+// @requirement PRODUCT.md §25.3
+it('returns focus to Cancel when a canceled export republishes the confirming phase without a render between', () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false
+  }
+  const confirmation = {
+    ok: true,
+    fileName: 'Notes.zip',
+    fileBytes: 2500,
+    incoming: { nodeCount: 3, imageCount: 1, missingImageCount: 0 },
+    current: { nodeCount: 1, imageCount: 0, missingImageCount: 0 },
+  }
+  const operations = {
+    getConfirmation: () => confirmation,
+    cancel: vi.fn(),
+    replaceNotes: vi.fn(),
+    exportNotes: vi.fn(),
+  } as unknown as DesktopDataOperations
+  const view = render(<ImportConfirmationDialog operations={operations} state={{ phase: 'confirming', text: '' }} />)
+
+  screen.getByRole('button', { name: 'Export Current Notes First' }).focus()
+
+  view.rerender(<ImportConfirmationDialog operations={operations} state={{ phase: 'confirming', text: '' }} />)
+
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }))
+})

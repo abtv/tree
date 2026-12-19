@@ -22,9 +22,11 @@ export function ImportConfirmationDialog({
       if (previous?.isConnected) previous.focus({ preventScroll: true })
     }
   }, [confirmation])
+  // Depend on the published state, not only its phase: a canceled export can republish the same
+  // phase before React renders the disabled one, and focus must still return to Cancel.
   useLayoutEffect(() => {
     if (state.phase === 'confirming') cancel.current?.focus()
-  }, [state.phase])
+  }, [state])
   if (confirmation === undefined) return null
   const text = desktopImportConfirmationText(
     confirmation.fileName,
