@@ -127,7 +127,7 @@ function Tools(
     const key = available.join(',')
     if (previous.current === key) return
     previous.current = key
-    void window.treeApi?.setOutlineMenuState?.(available).catch((error: unknown) => store.reportError(error))
+    void window.treeApi.setOutlineMenuState(available).catch((error: unknown) => store.reportError(error))
   }, [blocked, panelOpen, panel, enabled, store])
 
   useImperativeHandle(props.openRef, () => (id, anchor) => {
@@ -211,7 +211,7 @@ function Tools(
   const nativeAction = useEffectEvent((command: OutlineCommand) => {
     if (!panelOpen && !panel) run(command)
   })
-  useEffect(() => window.treeApi?.onOutlineCommand?.((command) => nativeAction(command)), [])
+  useEffect(() => window.treeApi.onOutlineCommand((command) => nativeAction(command)), [])
   const item = (action: keyof typeof paths & OutlineCommand, label: string, keys = '') => (
     <button
       type="button"

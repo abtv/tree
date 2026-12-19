@@ -8,6 +8,7 @@ import { useCommandPanel } from './use-command-panel'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import { MenuCommands, type MenuCommandSource } from '../application/menu-commands'
 import type { TreeApi } from '../shared/ipc'
+import { createTreeApiStub } from '../shared/test/tree-api-stub'
 
 afterEach(() => {
   cleanup()
@@ -31,28 +32,11 @@ async function setup(
 ) {
   const historyWrite = vi.fn(async () => undefined)
   const appearanceWrite = vi.fn<TreeApi['setAppearance']>(async () => undefined)
-  window.treeApi = {
-    getAppearance: async () => 'system',
+  window.treeApi = createTreeApiStub({
     setAppearance: appearanceWrite,
     getCommandHistory,
     setCommandHistory: historyWrite,
-    getAlwaysOnTop: async () => false,
-    setAlwaysOnTop: async () => undefined,
-    getVimEnabled: async () => true,
-    getLineNumbers: async () => false,
-    setLineNumbers: async () => undefined,
-    setVimEnabled: async () => undefined,
-    quit: async () => undefined,
-    quitWithoutSaving: async () => undefined,
-    onQuitRequested: () => () => undefined,
-    onQuitFailed: () => () => undefined,
-    load: async () => null,
-    save: async () => 'written',
-    readClipboard: async () => ({ kind: 'text', text: '' }),
-    writeAttachment: async () => 'written',
-    readAttachment: async () => null,
-    cleanupAttachments: async () => undefined,
-  }
+  })
   const save = vi.fn(async () => undefined)
   const store = new EditorStore(
     {

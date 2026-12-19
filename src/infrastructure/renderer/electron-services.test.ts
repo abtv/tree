@@ -12,6 +12,7 @@ import {
 } from './electron-services'
 import { decodeAttachmentImage } from './attachment-image-cache'
 import * as jsonEncoding from './encode-json'
+import { createTreeApiStub } from '../../shared/test/tree-api-stub'
 
 describe('renderer Electron services', () => {
   it('forwards document writes immediately in a fresh renderer session', async () => {
@@ -73,9 +74,8 @@ describe('renderer Electron services', () => {
     await expect(services.imageToText!('image-2')).rejects.toBe(failure)
   })
 
-  it('forwards image-size reads and their failures when the bridge provides them', async () => {
-    expect(createElectronEditorServices().readAttachmentDimensions).toBeUndefined()
-    const readAttachmentDimensions = vi.fn<NonNullable<TreeApi['readAttachmentDimensions']>>(async () => [
+  it('forwards image-size reads and their failures', async () => {
+    const readAttachmentDimensions = vi.fn<TreeApi['readAttachmentDimensions']>(async () => [
       { width: 3, height: 2 },
       null,
     ])
@@ -109,19 +109,6 @@ describe('renderer Electron services', () => {
     expect(bridge.setEmojiHistory).toHaveBeenCalledExactlyOnceWith(['heart'])
   })
 
-  it('supports bridges without optional history or rich clipboard methods', async () => {
-    const bridge = { ...window.treeApi }
-    delete bridge.getEmojiHistory
-    delete bridge.setEmojiHistory
-    delete bridge.writeClipboardContent
-    window.treeApi = bridge
-    const services = createElectronEditorServices()
-
-    await expect(services.loadEmojiHistory!()).resolves.toEqual([])
-    await expect(services.saveEmojiHistory!(['smile'])).resolves.toBeUndefined()
-    await expect(services.writeClipboardContent!({ kind: 'text', text: 'text' })).resolves.toBeUndefined()
-  })
-
   it('provides the current time without an IPC call', () => {
     vi.useFakeTimers()
     try {
@@ -133,15 +120,7 @@ describe('renderer Electron services', () => {
       vi.useRealTimers()
     }
   })
-  const api: TreeApi = {
-    getAppearance: async () => 'system',
-    setAppearance: async () => undefined,
-    getCommandHistory: async () => [],
-    setCommandHistory: async () => undefined,
-    quit: vi.fn(async () => undefined),
-    quitWithoutSaving: vi.fn(async () => undefined),
-    onQuitRequested: vi.fn(() => () => undefined),
-    onQuitFailed: vi.fn(() => () => undefined),
+  const api = createTreeApiStub({
     load: vi.fn(async () => null),
     save: vi.fn(async () => 'written' as const),
     readClipboard: vi.fn(async (): Promise<ClipboardPayload> => ({ kind: 'text', text: '' })),
@@ -150,13 +129,7 @@ describe('renderer Electron services', () => {
     writeAttachment: vi.fn(async () => 'written' as const),
     readAttachment: vi.fn(async () => new Uint8Array([1, 2, 3])),
     cleanupAttachments: vi.fn(async () => undefined),
-    getAlwaysOnTop: vi.fn(async () => false),
-    setAlwaysOnTop: vi.fn(async () => undefined),
-    getVimEnabled: vi.fn(async () => false),
-    getLineNumbers: vi.fn(async () => false),
-    setLineNumbers: vi.fn(async () => undefined),
-    setVimEnabled: vi.fn(async () => undefined),
-  }
+  })
 
   beforeEach(() => {
     window.treeApi = api
@@ -172,7 +145,7 @@ describe('renderer Electron services', () => {
   it('starts with Claude answers off, then follows the saved setting and menu changes', async () => {
     let announce!: (enabled: boolean) => void
     const saved = Promise.resolve(true)
-    const onAgentEnabledChanged: NonNullable<TreeApi['onAgentEnabledChanged']> = (listener) => {
+    const onAgentEnabledChanged: TreeApi['onAgentEnabledChanged'] = (listener) => {
       announce = listener
       return () => undefined
     }
@@ -196,7 +169,7 @@ describe('renderer Electron services', () => {
     const saved = new Promise<boolean>((resolve) => {
       resolveSaved = resolve
     })
-    const onAgentEnabledChanged: NonNullable<TreeApi['onAgentEnabledChanged']> = (listener) => {
+    const onAgentEnabledChanged: TreeApi['onAgentEnabledChanged'] = (listener) => {
       announce = listener
       return () => undefined
     }
@@ -214,7 +187,7 @@ describe('renderer Electron services', () => {
   it('forwards Claude answer requests and their failures', async () => {
     const answer = { text: 'Answer', usage: { inputTokens: 10, outputTokens: 2, deniedTools: 0 } }
     const failure = new Error('Not logged in.')
-    const askAgent = vi.fn<NonNullable<TreeApi['askAgent']>>(async () => answer)
+    const askAgent = vi.fn<TreeApi['askAgent']>(async () => answer)
     window.treeApi = { ...api, askAgent }
     const services = createElectronEditorServices()
 
@@ -229,9 +202,9 @@ describe('renderer Electron services', () => {
   // @requirement PRODUCT.md §28.3
   // @requirement PRODUCT.md §28.5
   it('forwards Claude cancellation, progress and listener disposal for the same conversation', async () => {
-    const cancelAgent = vi.fn<NonNullable<TreeApi['cancelAgent']>>(async () => undefined)
+    const cancelAgent = vi.fn<TreeApi['cancelAgent']>(async () => undefined)
     const dispose = vi.fn()
-    const onAgentProgress: NonNullable<TreeApi['onAgentProgress']> = (listener) => {
+    const onAgentProgress: TreeApi['onAgentProgress'] = (listener) => {
       listener('parent-1', 'Thinking')
       return dispose
     }
@@ -258,15 +231,15 @@ describe('renderer Electron services', () => {
     expect(isNotesRecoveryRequired).not.toHaveBeenCalled()
   })
 
-  it.each(['not required', 'unavailable'])('keeps an ordinary load error when recovery is %s', async (status) => {
+  it('keeps an ordinary load error when recovery is not required', async () => {
     const failure = new Error('Document could not be opened')
     const load = vi.fn().mockRejectedValue(failure)
     const isNotesRecoveryRequired = vi.fn(async () => false)
-    window.treeApi = status === 'unavailable' ? { ...api, load } : { ...api, load, isNotesRecoveryRequired }
+    window.treeApi = { ...api, load, isNotesRecoveryRequired }
 
     await expect(createElectronEditorServices().load()).rejects.toBe(failure)
 
-    expect(isNotesRecoveryRequired).toHaveBeenCalledTimes(status === 'unavailable' ? 0 : 1)
+    expect(isNotesRecoveryRequired).toHaveBeenCalledExactlyOnceWith()
   })
 
   // @requirement PRODUCT.md §25.4
@@ -435,14 +408,6 @@ describe('renderer Electron services', () => {
     } finally {
       api.save = vi.fn(async () => 'written' as const)
     }
-  })
-
-  it('provides a no-op optional clipboard writer when the bridge omits it', async () => {
-    const { writeClipboard, ...apiWithoutWriter } = api
-    window.treeApi = apiWithoutWriter
-
-    await expect(createElectronEditorServices().writeClipboard?.({ text: '', html: '' })).resolves.toBeUndefined()
-    expect(writeClipboard).not.toHaveBeenCalled()
   })
 
   it('caches decoded attachment images for repeated access', async () => {

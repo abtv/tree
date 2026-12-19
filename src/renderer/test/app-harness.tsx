@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
+import { createTreeApiStub } from '../../shared/test/tree-api-stub'
 import { App } from '../App'
 import { getSelectionRange, setSelectionRange } from '../editor-dom'
 import { createRealStoreHarness, type RealStoreOptions } from './real-store-harness'
@@ -18,18 +19,7 @@ beforeEach(() => {
     value: () => new DOMRect(0, 0, 0, 0),
   })
   // Only host services are substituted. App, NodeInput, popup, handlers and store stay real.
-  vi.stubGlobal('treeApi', {
-    readAttachment: async () => null,
-    getAlwaysOnTop: async () => false,
-    setAlwaysOnTop: async () => undefined,
-    getAppearance: async () => 'system',
-    setAppearance: async () => undefined,
-    getCommandHistory: async () => [],
-    setCommandHistory: async () => undefined,
-    setVimEnabled: async () => undefined,
-    quit: async () => undefined,
-    quitWithoutSaving: async () => undefined,
-  })
+  vi.stubGlobal('treeApi', createTreeApiStub())
 })
 
 afterEach(() => {

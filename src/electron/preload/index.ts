@@ -2,7 +2,6 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { AppearancePreference } from '../../shared/appearance'
 import {
   type AgentToolAccess,
-  type DesktopTreeApi,
   ipcChannels,
   ipcEvents,
   isAppUpdateVersion,
@@ -10,6 +9,7 @@ import {
   isWorkspaceMenuCommand,
   type NotesArchiveProgress,
   type NotesMenuCommand,
+  type TreeApi,
 } from '../../shared/ipc'
 
 // Electron rejects an invoke with its own text around the main-process error:
@@ -26,7 +26,7 @@ async function invoke(channel: string, ...args: unknown[]): ReturnType<typeof ip
   }
 }
 
-export const treeApi: DesktopTreeApi = {
+export const treeApi: TreeApi = {
   ...(process.platform === 'darwin' && process.arch === 'arm64'
     ? { imageToText: (id: string) => invoke(ipcChannels.imageToText, id) }
     : {}),

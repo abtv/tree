@@ -22,7 +22,7 @@ export function startAppUpdates(
     current.edits.abort()
     current.releaseInput()
   }
-  const removeRequest = api.onAppUpdateRequested?.((id) => {
+  const removeRequest = api.onAppUpdateRequested((id) => {
     if (attempt !== undefined) return
     const current: UpdateAttempt = {
       id,
@@ -33,13 +33,13 @@ export function startAppUpdates(
     void store
       .flushPersistence({ cancelImageRecognition: true, sealEditsUntil: current.edits.signal })
       .then(async () => {
-        if (attempt === current) await api.confirmAppUpdate?.(current.id, true)
+        if (attempt === current) await api.confirmAppUpdate(current.id, true)
       })
       .catch(async (error: unknown) => {
         if (attempt !== current) return
         store.reportError(error)
         try {
-          await api.confirmAppUpdate?.(current.id, false)
+          await api.confirmAppUpdate(current.id, false)
         } catch (failure) {
           if (attempt === current) store.reportError(failure)
         } finally {
@@ -47,18 +47,18 @@ export function startAppUpdates(
         }
       })
   })
-  const removeFinished = api.onAppUpdateFinished?.((message) => {
+  const removeFinished = api.onAppUpdateFinished((message) => {
     unlock()
     if (message !== null) installationFailed(message)
   })
   const online = () => {
-    void api.checkAppUpdate?.().catch((error: unknown) => store.reportError(error))
+    void api.checkAppUpdate().catch((error: unknown) => store.reportError(error))
   }
   window.addEventListener('online', online)
   return () => {
     unlock()
-    removeRequest?.()
-    removeFinished?.()
+    removeRequest()
+    removeFinished()
     window.removeEventListener('online', online)
   }
 }

@@ -108,7 +108,6 @@ export function createPointerHandlers(
       if (persistenceLocked) return
       event.preventDefault()
       const input = event.currentTarget
-      if (window.treeApi.showEditorContextMenu === undefined) return
       let selection = getSelectionRange(input)
       // Row dragging suppresses the browser's default secondary press. In standard editing,
       // move the caret only when the menu opens outside the current selection (§13.2).

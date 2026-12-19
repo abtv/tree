@@ -110,7 +110,7 @@ export function App({
   const updateBlocked =
     previewAttachmentId !== undefined || (state.status === 'ready' && state.quitWithoutSavingPrompt === true)
   useEffect(() => {
-    void window.treeApi.setAppUpdateBlocked?.(updateBlocked).catch((error: unknown) => store.reportError(error))
+    void window.treeApi.setAppUpdateBlocked(updateBlocked).catch((error: unknown) => store.reportError(error))
   }, [store, updateBlocked])
   const [breadcrumbTarget, setBreadcrumbTarget] = useState<string | null>()
   const readyDocument = state.status === 'ready' ? state.document : undefined
@@ -144,10 +144,10 @@ export function App({
       window.treeApi.onAlwaysOnTopChanged,
       (error) => store.reportError(error),
     )
-    const stopVim = window.treeApi.onVimEnabledChanged?.(preferences.vim.set)
+    const stopVim = window.treeApi.onVimEnabledChanged(preferences.vim.set)
     return () => {
       pin.dispose()
-      stopVim?.()
+      stopVim()
     }
   }, [preferences, startupPreferences, store])
   const focus = state.status === 'ready' ? state.focus : undefined
@@ -427,7 +427,7 @@ export function App({
   const activeLineRoot = useRef<HTMLElement | null>(null)
   const blankPress = useMemo(() => createBlankPressFocus(), [])
   const refreshActiveLine = useActiveLineHighlight(activeLineRoot)
-  useEffect(() => window.treeApi.onSearchMenuCommand?.(() => openGlobalSearch.current?.()), [])
+  useEffect(() => window.treeApi.onSearchMenuCommand(() => openGlobalSearch.current?.()), [])
   useLayoutEffect(() => {
     const apply = (): void => {
       const nextValue = preferences.vim.getSnapshot()

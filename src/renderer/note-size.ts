@@ -30,7 +30,7 @@ export function applyNoteSize(size: number) {
 export function installNoteSize(
   shortcuts: ShortcutProfile,
   show: (size: number | undefined) => void,
-  save = window.treeApi?.setNoteSize,
+  save: (size: number) => Promise<void> = (size) => window.treeApi.setNoteSize(size),
 ) {
   let timer: number | undefined
   let current = currentNoteSize()
@@ -50,7 +50,7 @@ export function installNoteSize(
       current = next
       applyNoteSize(current)
       // Keep the current size usable even if the desktop preference cannot be saved.
-      void save?.(current).catch(() => undefined)
+      void save(current).catch(() => undefined)
     }
 
     // A command at the limit still dismisses suggestions and ends a run of vertical motions.

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import { attachmentImageCache } from '../infrastructure/renderer/electron-services'
 import { searchThumbnailCache } from '../infrastructure/renderer/search-thumbnail-cache'
+import { createTreeApiStub } from '../shared/test/tree-api-stub'
 import './test/setup'
 import { AttachmentImage, AttachmentThumbnail, ImagePreview } from './AttachmentPreview'
 
@@ -14,29 +15,7 @@ const attachmentBytes = new Uint8Array([137, 80, 78, 71])
 const createdObjectUrl = 'blob:attachment'
 
 function mockTreeApi(overrides: Partial<Window['treeApi']> = {}): void {
-  window.treeApi = {
-    getAppearance: async () => 'system',
-    setAppearance: async () => undefined,
-    getCommandHistory: async () => [],
-    setCommandHistory: async () => undefined,
-    quit: async () => undefined,
-    quitWithoutSaving: async () => undefined,
-    onQuitRequested: () => () => undefined,
-    onQuitFailed: () => () => undefined,
-    load: async () => null,
-    save: async () => 'written',
-    readClipboard: async () => ({ kind: 'text', text: '' }),
-    writeAttachment: async () => 'written',
-    readAttachment: async () => attachmentBytes,
-    cleanupAttachments: async () => undefined,
-    getAlwaysOnTop: async () => false,
-    setAlwaysOnTop: async () => undefined,
-    getVimEnabled: async () => true,
-    getLineNumbers: async () => false,
-    setLineNumbers: async () => undefined,
-    setVimEnabled: async () => undefined,
-    ...overrides,
-  }
+  window.treeApi = createTreeApiStub({ readAttachment: async () => attachmentBytes, ...overrides })
 }
 
 beforeEach(() => {

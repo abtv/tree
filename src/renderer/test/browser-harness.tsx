@@ -1,5 +1,6 @@
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, vi } from 'vitest'
+import { createTreeApiStub } from '../../shared/test/tree-api-stub'
 import { App } from '../App'
 import { createRealStoreHarness, type RealStoreOptions } from './real-store-harness'
 import '../styles.css'
@@ -9,17 +10,7 @@ import '../styles.css'
 let mounted: { root: Root; container: HTMLElement } | undefined
 
 beforeEach(() => {
-  vi.stubGlobal('treeApi', {
-    getAlwaysOnTop: async () => false,
-    setAlwaysOnTop: async () => undefined,
-    getAppearance: async () => 'system',
-    setAppearance: async () => undefined,
-    getCommandHistory: async () => [],
-    setCommandHistory: async () => undefined,
-    setVimEnabled: async () => undefined,
-    quit: async () => undefined,
-    quitWithoutSaving: async () => undefined,
-  })
+  vi.stubGlobal('treeApi', createTreeApiStub())
 })
 
 afterEach(() => {

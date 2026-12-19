@@ -340,7 +340,7 @@ function ReadyReadOnlyOutline({
             viewport: event.currentTarget,
             rowElement,
             copy: (text) => {
-              if (text) void window.treeApi.writeClipboardContent?.({ kind: 'text', text }).catch(() => undefined)
+              if (text) void window.treeApi.writeClipboardContent({ kind: 'text', text }).catch(() => undefined)
             },
             onBlockedEdit,
             branches: vimEnabled && !empty ? branches : undefined,

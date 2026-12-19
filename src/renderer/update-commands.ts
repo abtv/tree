@@ -26,7 +26,7 @@ export function installUpdateCommands(api: TreeApi, data: MenuCommandSource, rep
                 ? `Restart and Install ${state.version}`
                 : 'Restart and Install Update',
         }),
-        run: () => (name === action ? api.runUpdateCommand!(name, state.version) : api.runUpdateCommand!(name)),
+        run: () => (name === action ? api.runUpdateCommand(name, state.version) : api.runUpdateCommand(name)),
       })),
     )
   }
@@ -38,11 +38,12 @@ export function installUpdateCommands(api: TreeApi, data: MenuCommandSource, rep
     for (const listener of listeners) listener()
   }
   const stops = [data.subscribe(changed), updates.subscribe(changed)]
-  const stopUpdates = api.onUpdateCommandsChanged!((state) => {
+  const stopUpdates = api.onUpdateCommandsChanged((state) => {
     receivedEvent = true
     publish(state)
   })
-  void api.getUpdateCommands!()
+  void api
+    .getUpdateCommands()
     .then((state) => {
       if (!receivedEvent) publish(state)
     })

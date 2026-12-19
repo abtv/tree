@@ -151,6 +151,7 @@ export default defineConfig({
         'src/**/*.d.ts',
         'src/renderer/test/**',
         'src/application/test/**',
+        'src/shared/test/**',
         'src/test/**',
         'src/electron/main/index.ts',
         'src/renderer/main.tsx',

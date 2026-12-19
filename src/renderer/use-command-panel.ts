@@ -126,7 +126,7 @@ export function useCommandPanel(options: {
   }, [])
   useEffect(() => {
     const revision = appearanceRevision.current
-    const unsubscribe = window.treeApi.onAppearanceChanged?.(observeAppearance)
+    const unsubscribe = window.treeApi.onAppearanceChanged(observeAppearance)
     void window.treeApi
       .getAppearance()
       .then((value) => {

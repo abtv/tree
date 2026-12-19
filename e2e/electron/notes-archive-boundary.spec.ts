@@ -249,9 +249,7 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
     await window.evaluate(() => {
       const record = globalThis as typeof globalThis & { progress?: unknown[] }
       record.progress = []
-      ;(globalThis as unknown as { treeApi: TreeApi }).treeApi.onNotesProgress?.((value) =>
-        record.progress!.push(value),
-      )
+      ;(globalThis as unknown as { treeApi: TreeApi }).treeApi.onNotesProgress((value) => record.progress!.push(value))
     })
 
     await holdWorkers(app, 'written')

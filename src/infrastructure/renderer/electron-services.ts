@@ -40,46 +40,44 @@ export function createElectronEditorServices(): EditorServices {
   let agentEnabled = false
   // A menu change is newer than the reply to the initial read, whichever arrives first.
   let agentEnabledChanged = false
-  void window.treeApi.getAgentEnabled?.().then(
+  void window.treeApi.getAgentEnabled().then(
     (enabled) => {
       if (!agentEnabledChanged) agentEnabled = enabled
     },
     () => undefined,
   )
-  window.treeApi.onAgentEnabledChanged?.((enabled) => {
+  window.treeApi.onAgentEnabledChanged((enabled) => {
     agentEnabledChanged = true
     agentEnabled = enabled
   })
   return {
     ...(window.treeApi.imageToText === undefined ? {} : { imageToText: window.treeApi.imageToText }),
-    ...(window.treeApi.askAgent === undefined ? {} : { askAgent: window.treeApi.askAgent }),
+    askAgent: window.treeApi.askAgent,
     isAgentEnabled: () => agentEnabled,
     now: () => Date.now(),
-    ...(window.treeApi.cancelAgent === undefined ? {} : { cancelAgent: window.treeApi.cancelAgent }),
-    ...(window.treeApi.onAgentProgress === undefined ? {} : { onAgentProgress: window.treeApi.onAgentProgress }),
+    cancelAgent: window.treeApi.cancelAgent,
+    onAgentProgress: window.treeApi.onAgentProgress,
     async load() {
       try {
         return await window.treeApi.load()
       } catch (error) {
-        if (await window.treeApi.isNotesRecoveryRequired?.().catch(() => true)) {
+        if (await window.treeApi.isNotesRecoveryRequired().catch(() => true)) {
           throw new NotesRecoveryRequiredError(error instanceof Error ? error.message : String(error), { cause: error })
         }
         throw error
       }
     },
-    loadEmojiHistory: () => window.treeApi.getEmojiHistory?.() ?? Promise.resolve([]),
-    saveEmojiHistory: (names) => window.treeApi.setEmojiHistory?.(names) ?? Promise.resolve(),
+    loadEmojiHistory: () => window.treeApi.getEmojiHistory(),
+    saveEmojiHistory: (names) => window.treeApi.setEmojiHistory(names),
     save: async (state) => {
       if (notesWritesSuspended) return
       const encoded = await encodeJson(state)
       await notesWrite(() => window.treeApi.save(encoded))
     },
-    ...(window.treeApi.readAttachmentDimensions === undefined
-      ? {}
-      : { readAttachmentDimensions: window.treeApi.readAttachmentDimensions }),
+    readAttachmentDimensions: window.treeApi.readAttachmentDimensions,
     readClipboard: () => window.treeApi.readClipboard(),
-    writeClipboard: (payload) => window.treeApi.writeClipboard?.(payload) ?? Promise.resolve(),
-    writeClipboardContent: (payload) => window.treeApi.writeClipboardContent?.(payload) ?? Promise.resolve(),
+    writeClipboard: (payload) => window.treeApi.writeClipboard(payload),
+    writeClipboardContent: (payload) => window.treeApi.writeClipboardContent(payload),
     writeAttachment: (id, png) => notesWrite(() => window.treeApi.writeAttachment(id, png)),
     cleanupAttachments: (referencedIds) => notesWrite(() => window.treeApi.cleanupAttachments(referencedIds)),
   }

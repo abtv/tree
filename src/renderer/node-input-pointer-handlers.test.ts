@@ -835,16 +835,6 @@ describe('context menu', () => {
     expect(showEditorContextMenu).not.toHaveBeenCalled()
   })
 
-  it('suppresses the native menu but stays quiet when the API is unavailable', async () => {
-    const f = await fixture()
-    window.treeApi = {} as never
-    const event = menuEvent(textarea('hello'))
-
-    f.handlers().onContextMenu(event)
-
-    expect((event as { preventDefault: () => void }).preventDefault).toHaveBeenCalledOnce()
-  })
-
   // @requirement PRODUCT.md §13.2
   it.each(['plain', 'rich'])(
     'targets the press outside the standard %s selection before offering Copy',
@@ -886,6 +876,33 @@ describe('context menu', () => {
       }
     },
   )
+
+  // @requirement PRODUCT.md §13.2
+  it('targets the press inside a stale selection of a row that is not the current node', async () => {
+    const f = await fixture()
+    const showEditorContextMenu = vi.fn(async () => null)
+    window.treeApi = { showEditorContextMenu } as never
+    const input = textarea('other')
+    input.setSelectionRange(1, 3)
+    const endSession = vi.spyOn(f.store, 'endTextSession')
+    const handlers = createPointerHandlers({ ...f.deps, standardActions: true }, f.node('other'))
+    Object.defineProperty(document, 'caretPositionFromPoint', {
+      configurable: true,
+      value: () => ({ offsetNode: input, offset: 2 }),
+    })
+
+    try {
+      handlers.onContextMenu({ ...(menuEvent(input) as MouseEvent<HTMLElement>), button: 2 })
+
+      expect(endSession).toHaveBeenCalledOnce()
+      expect(getSelectionRange(input)).toEqual({ start: 2, end: 2 })
+      expect(showEditorContextMenu).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ canCopy: false, canCut: false }),
+      )
+    } finally {
+      Reflect.deleteProperty(document, 'caretPositionFromPoint')
+    }
+  })
 
   it('replaces selected rich text on standard desktop context-menu paste', async () => {
     const f = await fixture()

@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ipcChannels, ipcEvents, type DesktopTreeApi, type TreeApi } from '../../shared/ipc'
+import { ipcChannels, ipcEvents, type TreeApi } from '../../shared/ipc'
 
 // Every member of the desktop contract. `satisfies` makes the compiler reject a list that misses or adds one.
 const desktopMembers = {
@@ -70,7 +70,7 @@ const desktopMembers = {
   onNotesProgress: true,
   setNotesMenuState: true,
   onNotesMenuCommand: true,
-} satisfies Record<keyof DesktopTreeApi, true>
+} satisfies Record<keyof TreeApi, true>
 
 const mocks = vi.hoisted(() => ({
   exposeInMainWorld: vi.fn(),
@@ -113,24 +113,24 @@ describe('preload bridge', () => {
   })
 
   it.each([
-    ['a save', (api: DesktopTreeApi) => api.save('{}'), ipcChannels.save, 'Error: save blocked', 'save blocked'],
+    ['a save', (api: TreeApi) => api.save('{}'), ipcChannels.save, 'Error: save blocked', 'save blocked'],
     [
       'a Claude answer',
-      (api: DesktopTreeApi) => api.askAgent('Question', 'parent-1'),
+      (api: TreeApi) => api.askAgent('Question', 'parent-1'),
       ipcChannels.askAgent,
       'Not logged in.',
       'Not logged in.',
     ],
     [
       'a preference write',
-      (api: DesktopTreeApi) => api.setCommandHistory(['find']),
+      (api: TreeApi) => api.setCommandHistory(['find']),
       ipcChannels.setCommandHistory,
       'Error: history blocked',
       'history blocked',
     ],
     [
       'a typed error',
-      (api: DesktopTreeApi) => api.readClipboard(),
+      (api: TreeApi) => api.readClipboard(),
       ipcChannels.readClipboard,
       'TypeError: bad payload',
       'TypeError: bad payload',
@@ -215,7 +215,7 @@ describe('preload bridge', () => {
     async (status) => {
       const { treeApi } = await import('./index')
       const listener = vi.fn()
-      const stop = treeApi.onUpdateCommandsChanged!(listener)
+      const stop = treeApi.onUpdateCommandsChanged(listener)
       const handler = mocks.on.mock.lastCall![1]
       const state = {
         'check-for-updates': false,
@@ -235,7 +235,7 @@ describe('preload bridge', () => {
     async (version) => {
       const { treeApi } = await import('./index')
       const listener = vi.fn()
-      const stop = treeApi.onUpdateCommandsChanged!(listener)
+      const stop = treeApi.onUpdateCommandsChanged(listener)
       const handler = mocks.on.mock.lastCall![1]
       const state = { 'check-for-updates': true, 'update-app': false, version }
 
@@ -249,7 +249,7 @@ describe('preload bridge', () => {
   it('ignores malformed update states without throwing into the renderer', async () => {
     const { treeApi } = await import('./index')
     const listener = vi.fn()
-    const stop = treeApi.onUpdateCommandsChanged!(listener)
+    const stop = treeApi.onUpdateCommandsChanged(listener)
     const handler = mocks.on.mock.lastCall![1]
     const state = { 'check-for-updates': true, 'update-app': false }
     const invalid = [
@@ -283,12 +283,12 @@ describe('preload bridge', () => {
     }
     mocks.invoke.mockResolvedValueOnce('copy')
 
-    await expect(treeApi.showEditorContextMenu!(request)).resolves.toBe('copy')
+    await expect(treeApi.showEditorContextMenu(request)).resolves.toBe('copy')
 
     expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith(ipcChannels.showEditorContextMenu, request)
     const failure = new Error('Native menu unavailable')
     mocks.invoke.mockRejectedValueOnce(failure)
-    await expect(treeApi.showEditorContextMenu!(request)).rejects.toThrow(/^Native menu unavailable$/)
+    await expect(treeApi.showEditorContextMenu(request)).rejects.toThrow(/^Native menu unavailable$/)
   })
 
   it('validates update lifecycle notifications and removes both listeners', async () => {
@@ -296,8 +296,8 @@ describe('preload bridge', () => {
     const requested = vi.fn()
     const finished = vi.fn()
     mocks.on.mockClear()
-    const removeRequested = treeApi.onAppUpdateRequested!(requested)
-    const removeFinished = treeApi.onAppUpdateFinished!(finished)
+    const removeRequested = treeApi.onAppUpdateRequested(requested)
+    const removeFinished = treeApi.onAppUpdateFinished(finished)
     const requestHandler = mocks.on.mock.calls.find(([channel]) => channel === ipcEvents.appUpdateRequested)![1]
     const finishHandler = mocks.on.mock.calls.find(([channel]) => channel === ipcEvents.appUpdateFinished)![1]
 
@@ -318,17 +318,17 @@ describe('preload bridge', () => {
     const commands = { 'check-for-updates': true, 'update-app': false }
     mocks.invoke.mockResolvedValueOnce(state)
 
-    await expect(treeApi.getUpdateCommands!()).resolves.toEqual(state)
-    await treeApi.runUpdateCommand!('check-for-updates')
-    await treeApi.runUpdateCommand!('download-update', '1.2.4')
+    await expect(treeApi.getUpdateCommands()).resolves.toEqual(state)
+    await treeApi.runUpdateCommand('check-for-updates')
+    await treeApi.runUpdateCommand('download-update', '1.2.4')
 
     expect(mocks.invoke).toHaveBeenCalledWith('tree:get-update-commands')
     expect(mocks.invoke).toHaveBeenCalledWith('tree:run-update-command', 'check-for-updates')
     expect(mocks.invoke).toHaveBeenCalledWith('tree:run-update-command', 'download-update', '1.2.4')
     mocks.invoke.mockRejectedValueOnce(new Error('unavailable'))
-    await expect(treeApi.runUpdateCommand!('update-app')).rejects.toThrow('unavailable')
+    await expect(treeApi.runUpdateCommand('update-app')).rejects.toThrow('unavailable')
     const listener = vi.fn()
-    const stop = treeApi.onUpdateCommandsChanged!(listener)
+    const stop = treeApi.onUpdateCommandsChanged(listener)
     const handler = mocks.on.mock.calls.findLast(([name]) => name === 'tree:update-commands-changed')![1]
 
     handler({}, null)
@@ -350,17 +350,17 @@ describe('preload bridge', () => {
   it('forwards About state and propagates errors', async () => {
     const { treeApi } = await import('./index')
 
-    await expect(treeApi.setRendererModalOpen!(true)).resolves.toBeUndefined()
+    await expect(treeApi.setRendererModalOpen(true)).resolves.toBeUndefined()
 
     expect(mocks.invoke).toHaveBeenCalledWith('tree:set-renderer-modal-open', true)
     mocks.invoke.mockRejectedValueOnce(new Error('unavailable'))
 
-    await expect(treeApi.setRendererModalOpen!(false)).rejects.toThrow('unavailable')
+    await expect(treeApi.setRendererModalOpen(false)).rejects.toThrow('unavailable')
   })
   it('subscribes to argument-free About menu requests and releases its listener', async () => {
     const { treeApi } = await import('./index')
     const listener = vi.fn()
-    const stop = treeApi.onAboutRequested!(listener)
+    const stop = treeApi.onAboutRequested(listener)
     const handler = mocks.on.mock.calls.findLast(([channel]) => channel === 'tree:about-requested')![1]
 
     handler({})
@@ -374,7 +374,7 @@ describe('preload bridge', () => {
   it('forwards the Claude tool access of the menu and releases its listener', async () => {
     const { treeApi } = await import('./index')
     const listener = vi.fn()
-    const stop = treeApi.onAgentToolsRequested!(listener)
+    const stop = treeApi.onAgentToolsRequested(listener)
     const handler = mocks.on.mock.calls.findLast(([channel]) => channel === 'tree:agent-tools-requested')![1]
     const policy = { allowed: ['ToolSearch'], notOffered: ['mcp__claude_ai_Example__read_item'] }
 
@@ -387,14 +387,14 @@ describe('preload bridge', () => {
   })
   it('forwards update acknowledgments and errors', async () => {
     const { treeApi } = await import('./index')
-    await treeApi.checkAppUpdate!()
-    await treeApi.setAppUpdateBlocked!(true)
-    await treeApi.confirmAppUpdate!('id', true)
+    await treeApi.checkAppUpdate()
+    await treeApi.setAppUpdateBlocked(true)
+    await treeApi.confirmAppUpdate('id', true)
     expect(mocks.invoke).toHaveBeenCalledWith('tree:check-app-update')
     expect(mocks.invoke).toHaveBeenCalledWith('tree:set-app-update-blocked', true)
     expect(mocks.invoke).toHaveBeenCalledWith('tree:confirm-app-update', 'id', true)
     mocks.invoke.mockRejectedValueOnce(new Error('stale'))
-    await expect(treeApi.confirmAppUpdate!('id', false)).rejects.toThrow('stale')
+    await expect(treeApi.confirmAppUpdate('id', false)).rejects.toThrow('stale')
   })
   beforeAll(async () => {
     await import('./index')
@@ -418,13 +418,13 @@ describe('preload bridge', () => {
     const { treeApi } = await import('./index')
     mocks.invoke.mockResolvedValueOnce(['cat'])
 
-    await expect(treeApi.getEmojiHistory!()).resolves.toEqual(['cat'])
-    await treeApi.setEmojiHistory!(['rocket', 'cat'])
+    await expect(treeApi.getEmojiHistory()).resolves.toEqual(['cat'])
+    await treeApi.setEmojiHistory(['rocket', 'cat'])
 
     expect(mocks.invoke.mock.calls).toEqual([['tree:get-emoji-history'], ['tree:set-emoji-history', ['rocket', 'cat']]])
     mocks.invoke.mockRejectedValueOnce(new Error('disk failure'))
 
-    await expect(treeApi.setEmojiHistory!(['cat'])).rejects.toThrow('disk failure')
+    await expect(treeApi.setEmojiHistory(['cat'])).rejects.toThrow('disk failure')
   })
 
   it('forwards the quit-without-saving request to the main process', async () => {
@@ -446,16 +446,16 @@ describe('preload bridge', () => {
     const bytes = new Uint8Array([1, 2, 3])
 
     await treeApi.load()
-    await treeApi.isNotesRecoveryRequired!()
+    await treeApi.isNotesRecoveryRequired()
     await treeApi.save(state)
     await treeApi.readClipboard()
 
-    await treeApi.writeClipboard?.(payload)
-    await treeApi.writeClipboardContent?.({ kind: 'text', text: 'plain' })
-    await treeApi.writeClipboardContent?.({ kind: 'image', attachmentId: 'attachment-1' })
+    await treeApi.writeClipboard(payload)
+    await treeApi.writeClipboardContent({ kind: 'text', text: 'plain' })
+    await treeApi.writeClipboardContent({ kind: 'image', attachmentId: 'attachment-1' })
     await treeApi.writeAttachment('attachment-1', bytes)
     await treeApi.readAttachment('attachment-1')
-    await treeApi.readAttachmentDimensions?.(['attachment-1', 'attachment-2'])
+    await treeApi.readAttachmentDimensions(['attachment-1', 'attachment-2'])
 
     await treeApi.cleanupAttachments(['attachment-1'])
     await treeApi.getAlwaysOnTop()
@@ -464,21 +464,21 @@ describe('preload bridge', () => {
     await treeApi.setVimEnabled(true)
     await treeApi.getLineNumbers()
     await treeApi.setLineNumbers(true)
-    await treeApi.getNoteSize!()
-    await treeApi.setNoteSize!(21)
+    await treeApi.getNoteSize()
+    await treeApi.setNoteSize(21)
     await treeApi.getAppearance()
     await treeApi.setAppearance('dark')
     await treeApi.getCommandHistory()
     await treeApi.setCommandHistory(['set-appearance-dark'])
-    await treeApi.chooseNotesExportDestination?.()
-    await treeApi.startNotesExport?.()
-    await treeApi.chooseNotesImportArchive?.()
-    await treeApi.prepareNotesImport?.()
-    await treeApi.commitNotesImport?.()
-    await treeApi.cancelNotesOperation?.()
-    await treeApi.takeNotesImportNotice?.()
-    await treeApi.showReplacedNotesFolder?.()
-    await treeApi.setNotesMenuState?.({ canExport: true, canImport: false, canInstallUpdate: false })
+    await treeApi.chooseNotesExportDestination()
+    await treeApi.startNotesExport()
+    await treeApi.chooseNotesImportArchive()
+    await treeApi.prepareNotesImport()
+    await treeApi.commitNotesImport()
+    await treeApi.cancelNotesOperation()
+    await treeApi.takeNotesImportNotice()
+    await treeApi.showReplacedNotesFolder()
+    await treeApi.setNotesMenuState({ canExport: true, canImport: false, canInstallUpdate: false })
 
     expect(mocks.invoke.mock.calls).toEqual([
       [ipcChannels.load],
@@ -535,7 +535,7 @@ describe('preload bridge', () => {
 
     expect(requested).toHaveBeenCalledWith('request-1')
     expect(failed).toHaveBeenCalledWith('request-1', 'quit failed')
-    await treeApi.cancelQuit!('request-2')
+    await treeApi.cancelQuit('request-2')
     expect(mocks.invoke).toHaveBeenCalledWith('tree:cancel-quit', 'request-2')
     expect(mocks.removeListener).toHaveBeenCalledWith('tree:quit-requested', requestedHandler)
     expect(mocks.removeListener).toHaveBeenCalledWith('tree:quit-failed', failedHandler)
@@ -548,8 +548,8 @@ describe('preload bridge', () => {
     mocks.on.mockClear()
     mocks.removeListener.mockClear()
 
-    const removeAlwaysOnTop = treeApi.onAlwaysOnTopChanged?.(alwaysOnTop)
-    const removeVimEnabled = treeApi.onVimEnabledChanged?.(vimEnabled)
+    const removeAlwaysOnTop = treeApi.onAlwaysOnTopChanged(alwaysOnTop)
+    const removeVimEnabled = treeApi.onVimEnabledChanged(vimEnabled)
 
     expect(mocks.on.mock.calls.map((call) => call[0])).toEqual([
       ipcEvents.alwaysOnTopChanged,
@@ -561,8 +561,8 @@ describe('preload bridge', () => {
 
     alwaysOnTopHandler({}, true)
     vimEnabledHandler({}, false)
-    removeAlwaysOnTop?.()
-    removeVimEnabled?.()
+    removeAlwaysOnTop()
+    removeVimEnabled()
 
     expect(alwaysOnTop).toHaveBeenCalledExactlyOnceWith(true)
     expect(vimEnabled).toHaveBeenCalledExactlyOnceWith(false)
@@ -585,10 +585,10 @@ describe('preload bridge', () => {
     await expect(treeApi.getAppearance()).resolves.toBe('dark')
 
     mocks.invoke.mockResolvedValueOnce(21)
-    await expect(treeApi.getNoteSize!()).resolves.toBe(21)
+    await expect(treeApi.getNoteSize()).resolves.toBe(21)
 
     mocks.invoke.mockRejectedValueOnce(new Error('size failed'))
-    await expect(treeApi.setNoteSize!(22)).rejects.toThrow('size failed')
+    await expect(treeApi.setNoteSize(22)).rejects.toThrow('size failed')
 
     mocks.invoke.mockResolvedValueOnce(['set-appearance-dark'])
 
@@ -596,7 +596,7 @@ describe('preload bridge', () => {
 
     mocks.invoke.mockRejectedValueOnce(new Error('clipboard failed'))
 
-    await expect(treeApi.writeClipboardContent?.({ kind: 'image', attachmentId: 'picture' })).rejects.toThrow(
+    await expect(treeApi.writeClipboardContent({ kind: 'image', attachmentId: 'picture' })).rejects.toThrow(
       'clipboard failed',
     )
   })
@@ -609,9 +609,9 @@ describe('preload bridge', () => {
     mocks.invoke.mockResolvedValueOnce(undefined)
     mocks.invoke.mockResolvedValueOnce(true)
 
-    await expect(treeApi.askAgent!('Question', 'parent-1')).resolves.toBe(answer)
-    await expect(treeApi.cancelAgent!('parent-1')).resolves.toBeUndefined()
-    await expect(treeApi.getAgentEnabled!()).resolves.toBe(true)
+    await expect(treeApi.askAgent('Question', 'parent-1')).resolves.toBe(answer)
+    await expect(treeApi.cancelAgent('parent-1')).resolves.toBeUndefined()
+    await expect(treeApi.getAgentEnabled()).resolves.toBe(true)
 
     expect(mocks.invoke.mock.calls).toEqual([
       ['tree:ask-agent', 'Question', 'parent-1'],
@@ -619,14 +619,14 @@ describe('preload bridge', () => {
       ['tree:get-agent-enabled'],
     ])
     mocks.invoke.mockRejectedValueOnce(new Error('Claude answers are turned off.'))
-    await expect(treeApi.askAgent!('Question', 'parent-1')).rejects.toThrow('Claude answers are turned off.')
+    await expect(treeApi.askAgent('Question', 'parent-1')).rejects.toThrow('Claude answers are turned off.')
   })
 
   // @requirement PRODUCT.md §28.5
   it('delivers only well-formed Claude progress and removes the exact listener', async () => {
     const { treeApi } = await import('./index')
     const listener = vi.fn()
-    const remove = treeApi.onAgentProgress!(listener)
+    const remove = treeApi.onAgentProgress(listener)
     const handler = mocks.on.mock.calls.findLast(([channel]) => channel === 'tree:agent-progress')![1]
 
     handler({}, 'parent-1', 'thinking')
@@ -647,7 +647,7 @@ describe('preload bridge', () => {
   it('delivers only boolean Claude setting changes and removes the exact listener', async () => {
     const { treeApi } = await import('./index')
     const listener = vi.fn()
-    const remove = treeApi.onAgentEnabledChanged!(listener)
+    const remove = treeApi.onAgentEnabledChanged(listener)
     const handler = mocks.on.mock.calls.findLast(([channel]) => channel === 'tree:agent-enabled-changed')![1]
 
     for (const value of [true, false, 'true', 1, null, undefined]) handler({}, value)
@@ -664,7 +664,7 @@ it.each(['dark', 'gray', 'white'])(
     const { treeApi } = await import('./index')
     const listener = vi.fn()
     mocks.on.mockClear()
-    const remove = treeApi.onAppearanceChanged?.(listener)
+    const remove = treeApi.onAppearanceChanged(listener)
     const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value: string) => void
 
     expect(mocks.on.mock.calls[0]?.[0]).toBe(ipcEvents.appearanceChanged)
@@ -673,7 +673,7 @@ it.each(['dark', 'gray', 'white'])(
 
     expect(listener).toHaveBeenCalledExactlyOnceWith(appearance)
 
-    remove?.()
+    remove()
 
     expect(mocks.removeListener).toHaveBeenCalledWith(ipcEvents.appearanceChanged, handler)
   },
@@ -684,7 +684,7 @@ it('delivers notes progress and removes the listener', async () => {
   const listener = vi.fn()
   mocks.on.mockClear()
 
-  const remove = treeApi.onNotesProgress?.(listener)
+  const remove = treeApi.onNotesProgress(listener)
 
   expect(mocks.on.mock.calls[0]?.[0]).toBe(ipcEvents.notesProgress)
   expect(ipcEvents.notesProgress).toBe('tree:notes-progress')
@@ -692,7 +692,7 @@ it('delivers notes progress and removes the listener', async () => {
   const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value: unknown) => void
 
   handler({}, { imagesDone: 2, imageCount: 5 })
-  remove?.()
+  remove()
 
   expect(listener).toHaveBeenCalledExactlyOnceWith({ imagesDone: 2, imageCount: 5 })
   expect(mocks.removeListener).toHaveBeenCalledWith(ipcEvents.notesProgress, handler)
@@ -703,7 +703,7 @@ it('delivers notes menu commands and preserves menu-state errors', async () => {
   const { treeApi } = await import('./index')
   const listener = vi.fn()
   mocks.on.mockClear()
-  const remove = treeApi.onNotesMenuCommand?.(listener)
+  const remove = treeApi.onNotesMenuCommand(listener)
 
   expect(ipcEvents.notesMenuCommand).toBe('tree:notes-menu-command')
   expect(mocks.on.mock.calls[0]?.[0]).toBe(ipcEvents.notesMenuCommand)
@@ -711,7 +711,7 @@ it('delivers notes menu commands and preserves menu-state errors', async () => {
   const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value: string) => void
 
   handler({}, 'export')
-  remove?.()
+  remove()
 
   expect(listener).toHaveBeenCalledExactlyOnceWith('export')
   expect(mocks.removeListener).toHaveBeenCalledWith(ipcEvents.notesMenuCommand, handler)
@@ -719,7 +719,7 @@ it('delivers notes menu commands and preserves menu-state errors', async () => {
   mocks.invoke.mockRejectedValueOnce(new Error('Menu failed'))
 
   await expect(
-    treeApi.setNotesMenuState?.({ canExport: false, canImport: false, canInstallUpdate: false }),
+    treeApi.setNotesMenuState({ canExport: false, canImport: false, canInstallUpdate: false }),
   ).rejects.toThrow('Menu failed')
 })
 
@@ -750,7 +750,7 @@ it('delivers the Search menu command without its payload and disposes the listen
   const listener = vi.fn()
   mocks.on.mockClear()
   mocks.removeListener.mockClear()
-  const remove = treeApi.onSearchMenuCommand?.(listener)
+  const remove = treeApi.onSearchMenuCommand(listener)
   const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value?: unknown) => void
 
   handler({})
@@ -759,7 +759,7 @@ it('delivers the Search menu command without its payload and disposes the listen
   expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:search-menu-command')
   expect(listener.mock.calls).toEqual([[], []])
 
-  remove?.()
+  remove()
 
   expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.searchMenuCommand, handler)
 })
@@ -771,7 +771,7 @@ it('delivers only supported workspace menu commands, removes the exact listener 
   mocks.on.mockClear()
   mocks.removeListener.mockClear()
   mocks.invoke.mockClear()
-  const remove = treeApi.onWorkspaceMenuCommand?.(listener)
+  const remove = treeApi.onWorkspaceMenuCommand(listener)
   const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value: unknown) => void
 
   for (const value of [
@@ -790,7 +790,7 @@ it('delivers only supported workspace menu commands, removes the exact listener 
     ['toggle-sidebar'],
   ])
     handler({}, value)
-  remove?.()
+  remove()
   const state = { available: true, hasSidebar: true, sidebarHidden: false, paneFocusable: true }
   await treeApi.setWorkspaceMenuState(state)
 

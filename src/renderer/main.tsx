@@ -41,11 +41,11 @@ const applyAppearance = (value: AppearancePreference): void => {
   document.documentElement.style.colorScheme = appearanceColorScheme(value)
 }
 let appearanceChanged = false
-const stopAppearanceChanges = window.treeApi.onAppearanceChanged?.((value) => {
+const stopAppearanceChanges = window.treeApi.onAppearanceChanged((value) => {
   appearanceChanged = true
   applyAppearance(value)
 })
-window.addEventListener('pagehide', () => stopAppearanceChanges?.(), { once: true })
+window.addEventListener('pagehide', () => stopAppearanceChanges(), { once: true })
 
 const rootElement = document.getElementById('root')
 
@@ -75,12 +75,12 @@ const syncModal = (): void => {
     confirmingQuit ||
     document.querySelector('#app-about-dialog[open], #agent-tools-dialog[open], dialog[open][role="alertdialog"]') !==
       null
-  void window.treeApi.setRendererModalOpen!(open).catch((error: unknown) => store.reportError(error))
+  void window.treeApi.setRendererModalOpen(open).catch((error: unknown) => store.reportError(error))
 }
 const about = installAboutDialog(`Version ${__TREE_APP_VERSION__} · ${__TREE_BUILD_DATE__}`, syncModal)
-const stopAboutRequests = window.treeApi.onAboutRequested!(() => about.show())
+const stopAboutRequests = window.treeApi.onAboutRequested(() => about.show())
 const agentTools = installAgentToolsDialog(syncModal)
-const stopAgentToolsRequests = window.treeApi.onAgentToolsRequested!((access) => agentTools.show(access))
+const stopAgentToolsRequests = window.treeApi.onAgentToolsRequested((access) => agentTools.show(access))
 window.addEventListener(
   'pagehide',
   () => {
@@ -93,17 +93,17 @@ window.addEventListener(
 )
 const dataOperations = new DesktopDataOperations(
   {
-    chooseNotesExportDestination: () => window.treeApi.chooseNotesExportDestination!(),
-    startNotesExport: () => window.treeApi.startNotesExport!(),
-    cancelNotesOperation: () => window.treeApi.cancelNotesOperation!(),
-    setNotesMenuState: (state) => window.treeApi.setNotesMenuState!(state),
-    onNotesProgress: (listener) => window.treeApi.onNotesProgress!(listener),
-    onNotesMenuCommand: (listener) => window.treeApi.onNotesMenuCommand!(listener),
-    chooseNotesImportArchive: () => window.treeApi.chooseNotesImportArchive!(),
-    prepareNotesImport: () => window.treeApi.prepareNotesImport!(),
-    commitNotesImport: () => window.treeApi.commitNotesImport!(),
-    takeNotesImportNotice: () => window.treeApi.takeNotesImportNotice!(),
-    showReplacedNotesFolder: () => window.treeApi.showReplacedNotesFolder!(),
+    chooseNotesExportDestination: () => window.treeApi.chooseNotesExportDestination(),
+    startNotesExport: () => window.treeApi.startNotesExport(),
+    cancelNotesOperation: () => window.treeApi.cancelNotesOperation(),
+    setNotesMenuState: (state) => window.treeApi.setNotesMenuState(state),
+    onNotesProgress: (listener) => window.treeApi.onNotesProgress(listener),
+    onNotesMenuCommand: (listener) => window.treeApi.onNotesMenuCommand(listener),
+    chooseNotesImportArchive: () => window.treeApi.chooseNotesImportArchive(),
+    prepareNotesImport: () => window.treeApi.prepareNotesImport(),
+    commitNotesImport: () => window.treeApi.commitNotesImport(),
+    takeNotesImportNotice: () => window.treeApi.takeNotesImportNotice(),
+    showReplacedNotesFolder: () => window.treeApi.showReplacedNotesFolder(),
     suspendWrites: suspendNotesWrites,
     resumeWrites: resumeNotesWrites,
     reload: () => window.location.reload(),
@@ -134,9 +134,9 @@ startRendererLifecycle(store, window.treeApi, () => {
 startAppUpdates(store, window.treeApi, menuCommands.feedback.installationFailed, lockInput)
 
 const registerWorkspaceCommands = (run: (command: WorkspaceMenuCommand) => void) =>
-  window.treeApi.onWorkspaceMenuCommand!(run)
+  window.treeApi.onWorkspaceMenuCommand(run)
 const reportWorkspaceMenuState = (state: WorkspaceMenuState): void => {
-  void window.treeApi.setWorkspaceMenuState!(state).catch((error: unknown) => store.reportError(error))
+  void window.treeApi.setWorkspaceMenuState(state).catch((error: unknown) => store.reportError(error))
 }
 
 // React commits before paint. Allow the editor or error surface a frame before revealing the window.
@@ -146,7 +146,7 @@ function presentFirstContent(): void {
   presentationScheduled = true
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      void window.treeApi.firstContentReady!().catch((error: unknown) => store.reportError(error))
+      void window.treeApi.firstContentReady().catch((error: unknown) => store.reportError(error))
     })
   })
 }
@@ -156,7 +156,7 @@ void Promise.all([
   vim.ready,
   window.treeApi.getLineNumbers().catch(() => false),
   window.treeApi.getAppearance().catch((): AppearancePreference => 'system'),
-  window.treeApi.getNoteSize!().catch(() => DEFAULT_NOTE_SIZE),
+  window.treeApi.getNoteSize().catch(() => DEFAULT_NOTE_SIZE),
   editorFontReady,
 ]).then(([, initialLineNumbers, initialAppearance, initialNoteSize]) => {
   if (!appearanceChanged) applyAppearance(initialAppearance)

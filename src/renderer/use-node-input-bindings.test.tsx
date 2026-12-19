@@ -2424,7 +2424,7 @@ describe('useNodeInputBindings', () => {
     expect(f.node(target).text).toBe(beforeRepeat[0] + repeatedText + beforeRepeat.slice(1 + repeatedText.length))
   })
 
-  it('ignores context menus while persistence is locked and tolerates a missing menu API', async () => {
+  it('ignores context menus while persistence is locked', async () => {
     const f = await fixture({
       services: {
         save: async () => {
@@ -2432,9 +2432,9 @@ describe('useNodeInputBindings', () => {
         },
       },
     })
-    window.treeApi = {} as Window['treeApi']
+    const showEditorContextMenu = vi.fn(async () => null)
+    window.treeApi = { showEditorContextMenu } as unknown as Window['treeApi']
 
-    act(() => f.bindings().onContextMenu({ currentTarget: f.input(), preventDefault: () => undefined } as never))
     f.type('changed')
     for (let attempt = 0; attempt < 3; attempt += 1)
       await act(async () => {
@@ -2452,6 +2452,7 @@ describe('useNodeInputBindings', () => {
     act(() => f.bindings().onContextMenu({ currentTarget: f.input(), preventDefault } as never))
 
     expect(preventDefault).not.toHaveBeenCalled()
+    expect(showEditorContextMenu).not.toHaveBeenCalled()
     expect(f.bindings().disabled).toBe(true)
   })
 

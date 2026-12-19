@@ -33,7 +33,7 @@ export function startRendererLifecycle(
       .catch((error: unknown) => {
         if (current !== attempt) return
         cancel()
-        void treeApi.cancelQuit?.(requestId).catch((failure: unknown) => store.reportError(failure))
+        void treeApi.cancelQuit(requestId).catch((failure: unknown) => store.reportError(failure))
         store.reportError(error)
         store.requestQuitWithoutSavingPrompt()
       })

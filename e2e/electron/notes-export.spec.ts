@@ -300,7 +300,7 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
 
       // The injected result skips the worker; release its chosen destination before teardown.
       await window.evaluate(() =>
-        (globalThis as typeof globalThis & { treeApi: TreeApi }).treeApi.cancelNotesOperation!(),
+        (globalThis as typeof globalThis & { treeApi: TreeApi }).treeApi.cancelNotesOperation(),
       )
     },
   )

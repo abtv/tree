@@ -6,6 +6,7 @@ import { EditorStore, type ClipboardValue, type EditorServices } from '../applic
 import type { Document } from '../domain/document'
 import { QUIT_WITHOUT_SAVING_PROMPT, SAVE_LOCKED_MESSAGE } from '../domain/product-messages'
 import { attachmentImageCache } from '../infrastructure/renderer/electron-services'
+import { createTreeApiStub } from '../shared/test/tree-api-stub'
 import './test/setup'
 import { App } from './App'
 import { UpdateFeedback } from './update-feedback'
@@ -45,34 +46,16 @@ beforeEach(() => {
   attachmentImageCache.clear()
   // jsdom does not decode images.
   Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: async () => undefined })
-  window.treeApi = {
+  window.treeApi = createTreeApiStub({
     onVimEnabledChanged: (listener) => {
       notifyVimPreference = listener
       return () => {
         notifyVimPreference = () => undefined
       }
     },
-    getAppearance: async () => 'system',
-    setAppearance: async () => undefined,
-    getCommandHistory: async () => [],
-    setCommandHistory: async () => undefined,
-    quit: async () => undefined,
-    quitWithoutSaving: async () => undefined,
-    onQuitRequested: () => () => undefined,
-    onQuitFailed: () => () => undefined,
-    load: async () => null,
-    save: async () => 'written',
-    readClipboard: async () => ({ kind: 'text', text: '' }),
-    writeAttachment: async () => 'written',
     readAttachment: async () => attachmentBytes,
-    cleanupAttachments: async () => undefined,
-    getAlwaysOnTop: async () => false,
-    setAlwaysOnTop: async () => undefined,
     getVimEnabled: async () => true,
-    getLineNumbers: async () => false,
-    setLineNumbers: async () => undefined,
-    setVimEnabled: async () => undefined,
-  }
+  })
   Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:test' })
   Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: () => undefined })
 })

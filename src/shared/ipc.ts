@@ -258,96 +258,93 @@ export interface EditorContextMenuRequest {
 
 export type EditorContextMenuCommand = 'cut' | 'copy' | 'paste' | 'selectAll' | null
 
+/**
+ * The desktop preload contract. The preload provides every member except `imageToText`, which exists only on
+ * Apple Silicon macOS, so the compiler rejects a preload that misses one.
+ */
 export interface TreeApi {
   imageToText?: (attachmentId: string) => Promise<string[]>
   /**
    * Sends a prompt to the local Claude Code CLI and resolves with its answer. Every prompt starts a
    * new Claude session; prompts with the same conversation key run one after another.
    */
-  askAgent?: (prompt: string, conversation: string) => Promise<AgentAnswer>
+  askAgent: (prompt: string, conversation: string) => Promise<AgentAnswer>
   /** Stops the conversation's pending request; it then fails as canceled. */
-  cancelAgent?: (conversation: string) => Promise<void>
+  cancelAgent: (conversation: string) => Promise<void>
   /** Reports what the agent is doing, such as `Atlassian: searchConfluence`; returns the unsubscribe function. */
-  onAgentProgress?: (listener: (conversation: string, activity: string) => void) => () => void
-  getUpdateCommands?: () => Promise<UpdateCommandsState>
-  runUpdateCommand?: (command: UpdateCommand, version?: string) => Promise<void>
-  onUpdateCommandsChanged?: (listener: (state: UpdateCommandsState) => void) => () => void
-  firstContentReady?: () => Promise<void>
-  setRendererModalOpen?: (open: boolean) => Promise<void>
-  onAboutRequested?: (listener: () => void) => () => void
+  onAgentProgress: (listener: (conversation: string, activity: string) => void) => () => void
+  getUpdateCommands: () => Promise<UpdateCommandsState>
+  runUpdateCommand: (command: UpdateCommand, version?: string) => Promise<void>
+  onUpdateCommandsChanged: (listener: (state: UpdateCommandsState) => void) => () => void
+  firstContentReady: () => Promise<void>
+  setRendererModalOpen: (open: boolean) => Promise<void>
+  onAboutRequested: (listener: () => void) => () => void
   /** Shows the Claude Tool Access window with the tools Claude may use, or why Tree cannot list them. */
-  onAgentToolsRequested?: (listener: (access: AgentToolAccess) => void) => () => void
-  setAppUpdateBlocked?: (blocked: boolean) => Promise<void>
-  checkAppUpdate?: () => Promise<void>
-  confirmAppUpdate?: (id: string, saved: boolean) => Promise<void>
-  onAppUpdateRequested?: (listener: (id: string) => void) => () => void
-  onAppUpdateFinished?: (listener: (message: string | null) => void) => () => void
+  onAgentToolsRequested: (listener: (access: AgentToolAccess) => void) => () => void
+  setAppUpdateBlocked: (blocked: boolean) => Promise<void>
+  checkAppUpdate: () => Promise<void>
+  confirmAppUpdate: (id: string, saved: boolean) => Promise<void>
+  onAppUpdateRequested: (listener: (id: string) => void) => () => void
+  onAppUpdateFinished: (listener: (message: string | null) => void) => () => void
   getAppearance: () => Promise<AppearancePreference>
   setAppearance: (value: AppearancePreference) => Promise<void>
   getCommandHistory: () => Promise<string[]>
-  getEmojiHistory?: () => Promise<string[]>
-  setEmojiHistory?: (value: readonly string[]) => Promise<void>
+  getEmojiHistory: () => Promise<string[]>
+  setEmojiHistory: (value: readonly string[]) => Promise<void>
   setCommandHistory: (value: string[]) => Promise<void>
-  onAppearanceChanged?: (listener: (value: AppearancePreference) => void) => () => void
+  onAppearanceChanged: (listener: (value: AppearancePreference) => void) => () => void
   quit(requestId?: string): Promise<void>
   quitWithoutSaving(): Promise<void>
-  cancelQuit?(requestId: string): Promise<void>
+  cancelQuit(requestId: string): Promise<void>
   onQuitRequested(listener: (requestId: string) => void): () => void
   onQuitFailed(listener: (requestId: string, message: string) => void): () => void
   load(): Promise<unknown | null>
-  isNotesRecoveryRequired?: () => Promise<boolean>
+  isNotesRecoveryRequired: () => Promise<boolean>
   /** Electron services send encoded JSON to avoid copying a large object graph through contextBridge. */
   save(state: PersistedEditorState | string): Promise<NotesWriteResult>
   readClipboard(): Promise<ClipboardPayload>
-  writeClipboard?: (payload: ClipboardWritePayload) => Promise<void>
-  writeClipboardContent?: (payload: ClipboardContent) => Promise<void>
+  writeClipboard: (payload: ClipboardWritePayload) => Promise<void>
+  writeClipboardContent: (payload: ClipboardContent) => Promise<void>
   writeAttachment(id: string, png: Uint8Array): Promise<NotesWriteResult>
   readAttachment(id: string): Promise<Uint8Array | null>
   /**
    * Reads only the PNG header of each attachment, at most `MAX_ATTACHMENT_SIZE_BATCH` per request. A
    * missing attachment or an unreadable header yields null in its position.
    */
-  readAttachmentDimensions?: (ids: readonly string[]) => Promise<Array<AttachmentDimensions | null>>
+  readAttachmentDimensions: (ids: readonly string[]) => Promise<Array<AttachmentDimensions | null>>
   cleanupAttachments(referencedIds: string[]): Promise<void>
-  showEditorContextMenu?: (request: EditorContextMenuRequest) => Promise<EditorContextMenuCommand>
+  showEditorContextMenu: (request: EditorContextMenuRequest) => Promise<EditorContextMenuCommand>
   getAlwaysOnTop(): Promise<boolean>
   setAlwaysOnTop(alwaysOnTop: boolean): Promise<void>
   getVimEnabled(): Promise<boolean>
   setVimEnabled(vimEnabled: boolean): Promise<void>
   getLineNumbers(): Promise<boolean>
   setLineNumbers(value: boolean): Promise<void>
-  getNoteSize?(): Promise<number>
-  setNoteSize?(value: number): Promise<void>
+  getNoteSize(): Promise<number>
+  setNoteSize(value: number): Promise<void>
   /** Fires when the application menu changes the setting, so the renderer can follow it. */
-  onAlwaysOnTopChanged?: (listener: (alwaysOnTop: boolean) => void) => () => void
-  onVimEnabledChanged?: (listener: (vimEnabled: boolean) => void) => () => void
+  onAlwaysOnTopChanged: (listener: (alwaysOnTop: boolean) => void) => () => void
+  onVimEnabledChanged: (listener: (vimEnabled: boolean) => void) => () => void
   /** Whether the experimental Claude answers setting is on; Cmd+P does nothing while it is off. */
-  getAgentEnabled?: () => Promise<boolean>
-  onAgentEnabledChanged?: (listener: (enabled: boolean) => void) => () => void
+  getAgentEnabled: () => Promise<boolean>
+  onAgentEnabledChanged: (listener: (enabled: boolean) => void) => () => void
   /** Fires when the Edit menu's Search item is chosen. */
-  onSearchMenuCommand?: (listener: () => void) => () => void
-  onOutlineCommand?: (listener: (command: OutlineCommand) => void) => () => void
-  setOutlineMenuState?: (enabled: readonly OutlineCommand[]) => Promise<void>
-  onWorkspaceMenuCommand?: (listener: (command: WorkspaceMenuCommand) => void) => () => void
-  setWorkspaceMenuState?: (state: WorkspaceMenuState) => Promise<void>
+  onSearchMenuCommand: (listener: () => void) => () => void
+  onOutlineCommand: (listener: (command: OutlineCommand) => void) => () => void
+  setOutlineMenuState: (enabled: readonly OutlineCommand[]) => Promise<void>
+  onWorkspaceMenuCommand: (listener: (command: WorkspaceMenuCommand) => void) => () => void
+  setWorkspaceMenuState: (state: WorkspaceMenuState) => Promise<void>
   /** Notes export and import (PRODUCT §25); one operation runs at a time. */
-  chooseNotesExportDestination?: () => Promise<NotesFileChoice>
-  startNotesExport?: () => Promise<NotesExportResult>
-  chooseNotesImportArchive?: () => Promise<NotesFileChoice>
-  prepareNotesImport?: () => Promise<NotesImportPreparation>
-  commitNotesImport?: () => Promise<NotesImportCommit>
+  chooseNotesExportDestination: () => Promise<NotesFileChoice>
+  startNotesExport: () => Promise<NotesExportResult>
+  chooseNotesImportArchive: () => Promise<NotesFileChoice>
+  prepareNotesImport: () => Promise<NotesImportPreparation>
+  commitNotesImport: () => Promise<NotesImportCommit>
   /** Ends the running or prepared operation; its pending request resolves as cancelled. */
-  cancelNotesOperation?: () => Promise<void>
-  takeNotesImportNotice?: () => Promise<NotesImportNotice | null>
-  showReplacedNotesFolder?: () => Promise<void>
-  onNotesProgress?: (listener: (progress: NotesArchiveProgress) => void) => () => void
-  setNotesMenuState?: (state: NotesMenuState) => Promise<void>
-  onNotesMenuCommand?: (listener: (command: NotesMenuCommand) => void) => () => void
+  cancelNotesOperation: () => Promise<void>
+  takeNotesImportNotice: () => Promise<NotesImportNotice | null>
+  showReplacedNotesFolder: () => Promise<void>
+  onNotesProgress: (listener: (progress: NotesArchiveProgress) => void) => () => void
+  setNotesMenuState: (state: NotesMenuState) => Promise<void>
+  onNotesMenuCommand: (listener: (command: NotesMenuCommand) => void) => () => void
 }
-
-/**
- * The desktop preload contract. `TreeApi` serves the desktop and the browser, so most members are optional;
- * the desktop preload provides every member except `imageToText`, which exists only on Apple Silicon macOS.
- * Typing the preload against this variant makes the compiler reject a missing member.
- */
-export type DesktopTreeApi = Required<Omit<TreeApi, 'imageToText'>> & Pick<TreeApi, 'imageToText'>
