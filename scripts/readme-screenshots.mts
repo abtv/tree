@@ -81,7 +81,9 @@ async function capture() {
     const search = page.getByRole('dialog', { name: 'Search', exact: true })
     await search.getByRole('searchbox').fill('book')
     await expect(search.getByRole('listbox', { name: 'Search results' })).toHaveAttribute('aria-busy', 'false')
-    await expect(search.locator('.recent-node-text .node-search-match').first()).toHaveText('book')
+    await expect(search.locator('.recent-node-text .node-search-match').first()).toHaveText('book', {
+      ignoreCase: true,
+    })
     await screenshot('tree-search.png')
     await page.keyboard.press('Escape')
     await page.keyboard.press(':')

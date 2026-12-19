@@ -51,7 +51,7 @@ async function demonstrate(page: import('@playwright/test').Page) {
   await expect(search).toBeFocused()
   await search.pressSequentially('book', { delay: 100 })
   await expect(page.getByRole('listbox', { name: 'Search results' })).toHaveAttribute('aria-busy', 'false')
-  await expect(page.locator('.recent-node-text .node-search-match').first()).toHaveText('book')
+  await expect(page.locator('.recent-node-text .node-search-match').first()).toHaveText('book', { ignoreCase: true })
   await page.screenshot({ path: join(output, 'search.png') })
   await pause(1200)
   await page.keyboard.press('Escape')
