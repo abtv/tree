@@ -39,6 +39,7 @@ const config = {
     '!src/**/*.d.ts',
     '!src/**/*-test-utils.ts',
     '!src/application/test/**',
+    '!src/shared/test/**',
   ],
   reporters: ['clear-text', 'progress', 'html', 'json'],
   // The console shows only the score table; read surviving mutants in the HTML report.

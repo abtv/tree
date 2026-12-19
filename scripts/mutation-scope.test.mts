@@ -62,7 +62,7 @@ it('includes new production layers without mutating tests, declarations, or test
       'src/infrastructure/main/notes-replacement.ts',
     ]),
   )
-  expect(files.some((file) => /\.test\.|\.d\.ts$|-test-utils\.ts$/.test(file))).toBe(false)
+  expect(files.some((file) => /\.test\.|\.d\.ts$|-test-utils\.ts$|\/test\//.test(file))).toBe(false)
 })
 
 it('lets the scheduled workflow select the scope from the Stryker configuration', () => {
