@@ -27,11 +27,14 @@ afterEach(() => {
 
 // @requirement PRODUCT.md §27
 describe('Cmd+W', () => {
-  it('is claimed and does nothing, before a focused editor sees it', () => {
+  it.each([
+    ['Cmd+W', CLOSE],
+    ['Cmd+W with Caps Lock', { ...CLOSE, key: 'W' }],
+  ])('claims %s and does nothing, before a focused editor sees it', (_label, init) => {
     renderHook(() => useInertCloseShortcut(APPLE_SHORTCUTS))
     const { element, seen } = editor()
 
-    const event = press(CLOSE, element)
+    const event = press(init, element)
 
     expect(event.defaultPrevented).toBe(true)
     expect(seen).not.toHaveBeenCalled()
@@ -59,8 +62,14 @@ describe('Cmd+W', () => {
     expect(event.defaultPrevented).toBe(false)
   })
 
-  // The removed sidebar claimed these keys; they now reach the editor like any other unbound key.
   it.each([
+    // Only Cmd+W without Shift or Option, outside a composition, is the close shortcut.
+    ['Ctrl+W', { key: 'w', code: 'KeyW', ctrlKey: true }],
+    ['Cmd+Shift+W', { key: 'W', code: 'KeyW', metaKey: true, shiftKey: true }],
+    ['Cmd+Option+W', { key: '∑', code: 'KeyW', metaKey: true, altKey: true }],
+    ['a composing Cmd+W', { key: 'w', code: 'KeyW', metaKey: true, isComposing: true }],
+    ['Cmd+Q', { key: 'q', code: 'KeyQ', metaKey: true }],
+    // The removed sidebar claimed these keys; they now reach the editor like any other unbound key.
     ['Ctrl+Cmd+S', { key: 's', code: 'KeyS', metaKey: true, ctrlKey: true }],
     ['Cmd+Shift+]', { key: '}', code: 'BracketRight', metaKey: true, shiftKey: true }],
     ['Cmd+Shift+[', { key: '{', code: 'BracketLeft', metaKey: true, shiftKey: true }],

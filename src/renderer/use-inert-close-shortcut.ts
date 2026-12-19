@@ -1,6 +1,11 @@
 import { useEffect } from 'react'
 import type { ShortcutProfile } from './shortcut-profile'
-import { isCloseShortcut } from './workspace-keys'
+
+/** `Cmd+W` without Shift or Option, outside an input-method composition. */
+function isCloseShortcut(event: KeyboardEvent, shortcuts: Pick<ShortcutProfile, 'isPrimary'>): boolean {
+  if (event.isComposing || event.altKey || event.shiftKey || !shortcuts.isPrimary(event)) return false
+  return event.key.toLowerCase() === 'w'
+}
 
 /**
  * Keeps `Cmd+W` inert outside dialogs: closing the main window quits Tree (`docs/PRODUCT.md` §9.2), so a habitual

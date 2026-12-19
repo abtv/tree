@@ -40,10 +40,10 @@ export const samples: { sources: string[]; tests: string[] }[] = [
     tests: [app('structure'), app('command-shortcuts'), ...browser('key-precedence')],
   },
   {
-    sources: [...renderer('use-inert-close-shortcut', 'workspace-keys'), 'src/application/workspace-place'],
+    sources: [...renderer('use-inert-close-shortcut'), 'src/application/workspace-place'],
     tests: [
       app('archive-view'),
-      ...renderer('workspace-keys.test.ts', 'use-inert-close-shortcut.test.tsx'),
+      ...renderer('use-inert-close-shortcut.test.tsx'),
       'src/application/editor-store-archive-view.test.ts',
     ],
   },

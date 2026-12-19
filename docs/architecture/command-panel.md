@@ -6,7 +6,7 @@
 
 `command-registry.ts` defines the base `commandRegistry`. Entries specify names, aliases, descriptions, required capabilities, state queries, actions and optional shortcuts. Each shortcut gives a key and optional modifiers for Shift, Control instead of the primary modifier, or Control together with it. The renderer formats the label. For base commands with a menu shortcut, `application-menu.ts` converts the registry entry with `electronAccelerator`.
 
-The renderer matches keys in `workspace-keys.ts`, `GlobalSearchPopup.tsx`, `use-line-numbers.ts` and `editor-input-handlers.ts` to handle keyboard layouts and alternative keys. `src/renderer/App.command-shortcuts.test.tsx` exercises each base shortcut in `App` and checks for missing cases. `src/electron/main/application-menu.test.ts` checks the displayed accelerators and requires a menu item for every base shortcut except line numbers.
+The renderer matches keys in `GlobalSearchPopup.tsx`, `use-line-numbers.ts` and `editor-input-handlers.ts` to handle keyboard layouts and alternative keys. `src/renderer/App.command-shortcuts.test.tsx` exercises each base shortcut in `App` and checks for missing cases. `src/electron/main/application-menu.test.ts` checks the displayed accelerators and requires a menu item for every base shortcut except line numbers.
 
 Actions use the same services as application menus and toggles, including the quit handshake. Appearance IPC reuses the menu's appearance service, updates native theme and menu checks, and notifies the renderer. Matching, ordering, history normalization and history updates are pure functions independent of React, DOM and Electron.
 

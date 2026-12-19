@@ -69,7 +69,7 @@ The desktop window has one main view (PRODUCT.md §27, [ADR 0046](../decisions/0
 
 #### 7.8.1 Renderer Integration
 
-The renderer owns only input and presentation. `use-inert-close-shortcut.ts` claims `Cmd+W` in the window capture phase outside dialogs (`isCloseShortcut` in `workspace-keys.ts`) and does nothing with it, because closing the main window quits Tree (PRODUCT.md §9.2). The window has no sidebar, marks pane or pane focus commands ([ADR 0048](../decisions/0048-remove-the-sidebar.md)), so no workspace menu channel exists: the native menu reaches Archive through the outline command `archive` (§7.4).
+The renderer owns only input and presentation. `use-inert-close-shortcut.ts` claims `Cmd+W` in the window capture phase outside dialogs and does nothing with it, because closing the main window quits Tree (PRODUCT.md §9.2). The window has no sidebar, marks pane or pane focus commands ([ADR 0048](../decisions/0048-remove-the-sidebar.md)), so no workspace menu channel exists: the native menu reaches Archive through the outline command `archive` (§7.4).
 
 Before changing places through global search or the Archive commands, `App.tsx` runs `prepareForPlaceChange`, which finishes pending input. The command panel always lists the workspace command `show-archive` and enables it while the workspace accepts commands; the panel's `show-archive` command and the `Archive` destination in global search call `showArchive` in `App.tsx`.
 
