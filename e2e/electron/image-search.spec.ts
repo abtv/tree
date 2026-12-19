@@ -386,8 +386,17 @@ test.describe('image thumbnails in Search', () => {
       const excerpts = rows.locator('.recent-node-image-excerpt')
       await expect(rows).toHaveCount(3)
       await expect(excerpts).toHaveCount(2)
-      await expect(rows.first().getByText('Plan screenshot', { exact: true })).toBeVisible()
+      // The node-text match is strong and comes first; the two image-only matches are weak, and the
+      // shorter own text ranks first among them (`docs/PRODUCT.md` §20.14.3).
+      await expect
+        .poll(() =>
+          popup
+            .locator('[data-result-id]')
+            .evaluateAll((entries) => entries.map((entry) => entry.getAttribute('data-result-id'))),
+        )
+        .toEqual(['plain', 'tall', 'wide'])
       await expect(rows.nth(1).locator('[data-replaces-title]')).toHaveCount(1)
+      await expect(rows.nth(2).getByText('Plan screenshot', { exact: true })).toBeVisible()
       await expect(excerpts.locator('.node-search-match')).toHaveText(['release', 'Version', 'release', 'Version'])
       await expect(excerpts.getByRole('img', { name: 'Text in image' })).toHaveCount(2)
       const thumbnails = popup.locator('canvas.search-thumbnail')
@@ -425,11 +434,11 @@ test.describe('image thumbnails in Search', () => {
         }),
       )
       expect(geometry).toEqual([
-        { width: 160, height: 48, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
-        { width: 21, height: 64, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
         null,
+        { width: 21, height: 64, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
+        { width: 160, height: 48, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
       ])
-      expect(geometry[0]!.gap).toBeGreaterThanOrEqual(0)
+      expect(geometry[2]!.gap).toBeGreaterThanOrEqual(0)
       await expect(popup.getByRole('button', { name: 'Open image preview' })).toHaveCount(0)
       expect(geometry[1]!.gap).toBeGreaterThanOrEqual(0)
 
