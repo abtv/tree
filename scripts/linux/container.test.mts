@@ -52,7 +52,7 @@ it.each([
   expect(files).toContain('e2e/electron/shared-application-memory.spec.ts')
   expect(files).toContain('config/testing/electron-platforms.ts')
   expect(files).toContain('e2e/electron/shared-application.spec.ts')
-  expect(files).toContain('e2e/electron/fake-claude.mts')
+  expect(files).toContain('e2e/electron/global-setup.ts')
   if (mode === 'memory') {
     expect(files).toContain('perf/electron/memory-probe.ts')
     expect(files).toContain('perf/electron/memory-processes.ts')

@@ -4,16 +4,12 @@ import { ipcChannels, ipcEvents, type TreeApi } from '../../shared/ipc'
 // Every member of the desktop contract. `satisfies` makes the compiler reject a list that misses or adds one.
 const desktopMembers = {
   imageToText: true,
-  askAgent: true,
-  cancelAgent: true,
-  onAgentProgress: true,
   getUpdateCommands: true,
   runUpdateCommand: true,
   onUpdateCommandsChanged: true,
   firstContentReady: true,
   setRendererModalOpen: true,
   onAboutRequested: true,
-  onAgentToolsRequested: true,
   setAppUpdateBlocked: true,
   checkAppUpdate: true,
   confirmAppUpdate: true,
@@ -52,8 +48,6 @@ const desktopMembers = {
   setNoteSize: true,
   onAlwaysOnTopChanged: true,
   onVimEnabledChanged: true,
-  getAgentEnabled: true,
-  onAgentEnabledChanged: true,
   onSearchMenuCommand: true,
   onOutlineCommand: true,
   setOutlineMenuState: true,
@@ -113,11 +107,11 @@ describe('preload bridge', () => {
   it.each([
     ['a save', (api: TreeApi) => api.save('{}'), ipcChannels.save, 'Error: save blocked', 'save blocked'],
     [
-      'a Claude answer',
-      (api: TreeApi) => api.askAgent('Question', 'parent-1'),
-      ipcChannels.askAgent,
-      'Not logged in.',
-      'Not logged in.',
+      'a message without an error name',
+      (api: TreeApi) => api.load(),
+      ipcChannels.load,
+      'Notes unavailable.',
+      'Notes unavailable.',
     ],
     [
       'a preference write',
@@ -148,10 +142,10 @@ describe('preload bridge', () => {
 
   it('keeps the wording of the Electron IPC prefix when it is not at the start of a message', async () => {
     const { treeApi } = await import('./index')
-    const message = "Claude wrote: Error invoking remote method 'example': Error: inner"
+    const message = "The notes say: Error invoking remote method 'example': Error: inner"
     mocks.invoke.mockRejectedValueOnce(new Error(message))
 
-    await expect(treeApi.askAgent('Question', 'parent-1')).rejects.toThrow(new Error(message))
+    await expect(treeApi.load()).rejects.toThrow(new Error(message))
   })
 
   it('keeps a rejection that is not an Error unchanged', async () => {
@@ -369,20 +363,6 @@ describe('preload bridge', () => {
     stop()
     expect(mocks.removeListener).toHaveBeenCalledWith('tree:about-requested', handler)
   })
-  it('forwards the Claude tool access of the menu and releases its listener', async () => {
-    const { treeApi } = await import('./index')
-    const listener = vi.fn()
-    const stop = treeApi.onAgentToolsRequested(listener)
-    const handler = mocks.on.mock.calls.findLast(([channel]) => channel === 'tree:agent-tools-requested')![1]
-    const policy = { allowed: ['ToolSearch'], notOffered: ['mcp__claude_ai_Example__read_item'] }
-
-    handler({}, policy)
-    handler({}, { error: 'Claude Code was not found.' })
-
-    expect(listener.mock.calls).toStrictEqual([[policy], [{ error: 'Claude Code was not found.' }]])
-    stop()
-    expect(mocks.removeListener).toHaveBeenCalledWith('tree:agent-tools-requested', handler)
-  })
   it('forwards update acknowledgments and errors', async () => {
     const { treeApi } = await import('./index')
     await treeApi.checkAppUpdate()
@@ -597,62 +577,6 @@ describe('preload bridge', () => {
     await expect(treeApi.writeClipboardContent({ kind: 'image', attachmentId: 'picture' })).rejects.toThrow(
       'clipboard failed',
     )
-  })
-
-  // @requirement PRODUCT.md §28.1
-  it('forwards Claude requests, cancellation and the setting read with their channels, results and errors', async () => {
-    const { treeApi } = await import('./index')
-    const answer = { text: 'Answer' }
-    mocks.invoke.mockResolvedValueOnce(answer)
-    mocks.invoke.mockResolvedValueOnce(undefined)
-    mocks.invoke.mockResolvedValueOnce(true)
-
-    await expect(treeApi.askAgent('Question', 'parent-1')).resolves.toBe(answer)
-    await expect(treeApi.cancelAgent('parent-1')).resolves.toBeUndefined()
-    await expect(treeApi.getAgentEnabled()).resolves.toBe(true)
-
-    expect(mocks.invoke.mock.calls).toEqual([
-      ['tree:ask-agent', 'Question', 'parent-1'],
-      ['tree:cancel-agent', 'parent-1'],
-      ['tree:get-agent-enabled'],
-    ])
-    mocks.invoke.mockRejectedValueOnce(new Error('Claude answers are turned off.'))
-    await expect(treeApi.askAgent('Question', 'parent-1')).rejects.toThrow('Claude answers are turned off.')
-  })
-
-  // @requirement PRODUCT.md §28.5
-  it('delivers only well-formed Claude progress and removes the exact listener', async () => {
-    const { treeApi } = await import('./index')
-    const listener = vi.fn()
-    const remove = treeApi.onAgentProgress(listener)
-    const handler = mocks.on.mock.calls.findLast(([channel]) => channel === 'tree:agent-progress')![1]
-
-    handler({}, 'parent-1', 'thinking')
-    for (const [conversation, activity] of [
-      [1, 'thinking'],
-      ['parent-1', null],
-      [undefined, undefined],
-      [{}, 'thinking'],
-    ])
-      handler({}, conversation, activity)
-    remove()
-
-    expect(listener.mock.calls).toEqual([['parent-1', 'thinking']])
-    expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.agentProgress, handler)
-  })
-
-  // @requirement PRODUCT.md §28
-  it('delivers only boolean Claude setting changes and removes the exact listener', async () => {
-    const { treeApi } = await import('./index')
-    const listener = vi.fn()
-    const remove = treeApi.onAgentEnabledChanged(listener)
-    const handler = mocks.on.mock.calls.findLast(([channel]) => channel === 'tree:agent-enabled-changed')![1]
-
-    for (const value of [true, false, 'true', 1, null, undefined]) handler({}, value)
-    remove()
-
-    expect(listener.mock.calls).toEqual([[true], [false]])
-    expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.agentEnabledChanged, handler)
   })
 })
 

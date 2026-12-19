@@ -13,7 +13,6 @@ import {
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,
-  insertSubtreeSiblings,
   joinSiblingRange,
   locateNode,
   moveSubtree,
@@ -230,7 +229,6 @@ describe('document operation content and retention outcomes', () => {
       pasteMultilineText(document, 'root', 0, ['a', 'b'], ['new']),
       attachImage(document, 'root', attachment),
       toggleStarNode(document, 'nested'),
-      insertSubtreeSiblings(document, 'root', 'after', [{ id: 'source', text: '', children: [] }], () => 'copy'),
       toggleStrikethrough(document, 'root', 'other')!,
       ...structural.map((result) => {
         if (!('document' in result)) throw new Error(`Expected a structural change, got ${result.kind}`)
@@ -649,37 +647,5 @@ describe('strikethrough across node operations', () => {
       children: [{ id: 'copy-1', text: 'Step', struckThrough: true, children: [] }],
     })
     expect(cloneNode(struck.roots[0]!)).toEqual(struck.roots[0])
-    expect(
-      insertSubtreeSiblings(struck, 'task', 'after', [struck.roots[0]!], () => `put-${next++}`).roots[1],
-    ).toMatchObject({ struckThrough: true })
-  })
-})
-
-describe('inserting several subtrees', () => {
-  it('inserts copies in their order with new ids next to the node and counts their attachments', () => {
-    const document: Document = {
-      roots: [
-        { id: 'question', text: 'Question', children: [] },
-        { id: 'next', text: 'Next', attachment, children: [] },
-      ],
-    }
-    let next = 0
-    const sources: TreeNode[] = [
-      { id: '', text: 'One', children: [{ id: '', text: 'Detail', children: [] }] },
-      { id: '', text: 'Two', attachment, children: [] },
-    ]
-
-    const after = insertSubtreeSiblings(document, 'question', 'after', sources, () => `new-${next++}`)
-    const before = insertSubtreeSiblings(document, 'next', 'before', sources, () => `new-${next++}`)
-
-    expect(after.roots.map((node) => node.id)).toEqual(['question', 'new-0', 'new-2', 'next'])
-    expect(after.roots[1]).toEqual({
-      id: 'new-0',
-      text: 'One',
-      children: [{ id: 'new-1', text: 'Detail', children: [] }],
-    })
-    expect(before.roots.map((node) => node.text)).toEqual(['Question', 'One', 'Two', 'Next'])
-    expect(new Map(attachmentSummary(after))).toEqual(new Map([[attachment.id, 2]]))
-    expect(attachmentSummary(document).get(attachment.id)).toBe(1)
   })
 })

@@ -1,6 +1,6 @@
 # Fixed Allow List for Claude Answers
 
-Status: Accepted
+Status: Superseded by ADR 0050
 Date: 2026-12-05
 
 ## Context

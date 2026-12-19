@@ -1,7 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AppearancePreference } from '../../shared/appearance'
 import {
-  type AgentToolAccess,
   ipcChannels,
   ipcEvents,
   isAppUpdateVersion,
@@ -29,15 +28,6 @@ export const treeApi: TreeApi = {
   ...(process.platform === 'darwin' && process.arch === 'arm64'
     ? { imageToText: (id: string) => invoke(ipcChannels.imageToText, id) }
     : {}),
-  askAgent: (prompt: string, conversation: string) => invoke(ipcChannels.askAgent, prompt, conversation),
-  cancelAgent: (conversation: string) => invoke(ipcChannels.cancelAgent, conversation),
-  onAgentProgress: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, conversation: unknown, activity: unknown): void => {
-      if (typeof conversation === 'string' && typeof activity === 'string') listener(conversation, activity)
-    }
-    ipcRenderer.on(ipcEvents.agentProgress, handler)
-    return () => ipcRenderer.removeListener(ipcEvents.agentProgress, handler)
-  },
   getUpdateCommands: () => invoke(ipcChannels.getUpdateCommands),
   runUpdateCommand: (command, version) =>
     version === undefined
@@ -131,11 +121,6 @@ export const treeApi: TreeApi = {
     ipcRenderer.on(ipcEvents.aboutRequested, handler)
     return () => ipcRenderer.removeListener(ipcEvents.aboutRequested, handler)
   },
-  onAgentToolsRequested: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, access: AgentToolAccess): void => listener(access)
-    ipcRenderer.on(ipcEvents.agentToolsRequested, handler)
-    return () => ipcRenderer.removeListener(ipcEvents.agentToolsRequested, handler)
-  },
   quit: (requestId) => invoke(ipcChannels.quit, requestId),
   quitWithoutSaving: () => invoke(ipcChannels.quitWithoutSaving),
   cancelQuit: (requestId) => invoke(ipcChannels.cancelQuit, requestId),
@@ -178,14 +163,6 @@ export const treeApi: TreeApi = {
     const handler = (_event: Electron.IpcRendererEvent, value: boolean): void => listener(value)
     ipcRenderer.on(ipcEvents.vimEnabledChanged, handler)
     return () => ipcRenderer.removeListener(ipcEvents.vimEnabledChanged, handler)
-  },
-  getAgentEnabled: () => invoke(ipcChannels.getAgentEnabled),
-  onAgentEnabledChanged: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, value: unknown): void => {
-      if (typeof value === 'boolean') listener(value)
-    }
-    ipcRenderer.on(ipcEvents.agentEnabledChanged, handler)
-    return () => ipcRenderer.removeListener(ipcEvents.agentEnabledChanged, handler)
   },
   chooseNotesExportDestination: () => invoke(ipcChannels.chooseNotesExportDestination),
   startNotesExport: () => invoke(ipcChannels.startNotesExport),

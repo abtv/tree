@@ -4,9 +4,8 @@ export type CodexRule = { pattern: (string | string[])[]; decision: string }
 
 // Lifecycle hooks run through their parent npm workflow rather than as standalone commands.
 export const CODEX_LIFECYCLE_SCRIPTS = ['postinstall', 'prepare', 'predev', 'prestart'] as const
-// Only the Product Owner runs a release and the check of Claude answers with the real Claude Code;
-// `.codex/rules/release.rules` and `.codex/rules/claude-answers.rules` forbid them to agents.
-export const CODEX_OWNER_ONLY_SCRIPTS = ['release', 'verify:claude-answers'] as const
+// Only the Product Owner runs a release; `.codex/rules/release.rules` forbids it to agents.
+export const CODEX_OWNER_ONLY_SCRIPTS = ['release'] as const
 // Ordinary repository tooling runs in the workspace sandbox and needs no standing host allowance.
 export const CODEX_SANDBOX_SCRIPTS = [
   'build',

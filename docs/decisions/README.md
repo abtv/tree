@@ -39,8 +39,8 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0033](0033-browser-component-test-tier.md) | Browser Component Test Tier | Accepted | 2026-11-30 |
 | [0034](0034-macos-electron-e2e-shards.md) | Two macOS Shards for Electron E2E | Accepted | 2026-12-01 |
 | [0035](0035-persist-agenda-day-subtrees.md) | Persist Agenda Day Subtrees | Superseded by ADR 0040 | 2026-12-03 |
-| [0036](0036-claude-code-answers-through-the-local-cli.md) | Claude Code Answers Through the Local CLI | Accepted | 2026-12-05 |
-| [0037](0037-fixed-allow-list-for-claude-answers.md) | Fixed Allow List for Claude Answers (amends ADR 0036) | Accepted | 2026-12-05 |
+| [0036](0036-claude-code-answers-through-the-local-cli.md) | Claude Code Answers Through the Local CLI | Superseded by ADR 0050 | 2026-12-05 |
+| [0037](0037-fixed-allow-list-for-claude-answers.md) | Fixed Allow List for Claude Answers (amends ADR 0036) | Superseded by ADR 0050 | 2026-12-05 |
 | [0038](0038-workspace-tabs-in-the-document-view.md) | Workspace Tabs in the Document View | Accepted | 2026-12-06 |
 | [0039](0039-screenshot-baselines-compared-on-the-capturing-host.md) | Screenshot Baselines Compared on the Capturing Host | Accepted | 2026-12-08 |
 | [0040](0040-remove-agenda.md) | Remove Agenda | Accepted | 2026-12-09 |
@@ -53,5 +53,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0047](0047-remove-the-browser-version.md) | Remove the Browser Version | Accepted | 2026-12-17 |
 | [0048](0048-remove-the-sidebar.md) | Remove the Sidebar | Accepted | 2026-12-19 |
 | [0049](0049-remove-marks.md) | Remove Marks | Accepted | 2026-12-19 |
+| [0050](0050-remove-claude-answers.md) | Remove Claude Answers | Accepted | 2026-12-19 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

@@ -423,67 +423,8 @@ describe('useNodeInputBindings', () => {
     expect(destination.value).toBe('second')
   })
 
-  // @requirement PRODUCT.md §28.1
-  it('commits the question before Cmd+P and continues Replace in a separate undo step', async () => {
-    const askAgent = vi.fn<(prompt: string) => Promise<never>>(() => new Promise(() => {}))
-    const f = await fixture({ services: { askAgent, isAgentEnabled: () => true } })
-    const input = f.input()
-    input.focus()
-    setCaret(input, 0)
-
-    f.press('3')
-    f.press('Shift', { shiftKey: true })
-    f.press('R', { shiftKey: true })
-    f.press('X')
-    f.press('p', { metaKey: true })
-
-    expect(askAgent.mock.calls[0]?.[0]).toBe('Xello')
-    expect(f.node().text).toBe('Xello')
-    expect(f.result.current.vimMode).toBe('replace')
-    expect(input.selectionStart).toBe(1)
-
-    f.press('Y')
-    f.press('Escape')
-
-    expect(f.node().text).toBe('XYllo')
-    expect(f.result.current.vimMode).toBe('normal')
-
-    f.press('u')
-
-    expect(f.node().text).toBe('Xello')
-
-    f.press('u')
-
-    expect(f.node().text).toBe('hello')
-  })
-
-  it('keeps an untyped double-click word through a Cmd+P text read', async () => {
-    const f = await fixture({
-      document: { roots: [node('node', 'one word tail')] },
-      services: { askAgent: () => new Promise<never>(() => {}), isAgentEnabled: () => true },
-    })
-    const input = f.input()
-    input.focus()
-    f.press('R')
-    act(() => f.bindings().onMouseDown({ currentTarget: input, button: 0, detail: 2 } as never))
-    input.setSelectionRange(4, 8)
-    act(() => f.bindings().onMouseUp({ currentTarget: input, button: 0, detail: 2 } as never))
-
-    f.press('p', { metaKey: true })
-
-    expect([input.selectionStart, input.selectionEnd]).toEqual([4, 8])
-
-    f.press('X')
-    f.press('Escape')
-
-    expect(f.node().text).toBe('one X tail')
-  })
-
-  it('does not replace a whole dragged range when Cmd+P follows a double-click drag', async () => {
-    const f = await fixture({
-      document: { roots: [node('node', 'one word tail')] },
-      services: { askAgent: () => new Promise<never>(() => {}), isAgentEnabled: () => true },
-    })
+  it('does not replace a whole dragged range after a double-click drag', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'one word tail')] } })
     const input = f.input()
     input.focus()
     f.press('R')
@@ -500,7 +441,6 @@ describe('useNodeInputBindings', () => {
       input.dispatchEvent(pointer('pointerup'))
       f.bindings().onMouseUp(mouse as never)
     })
-    f.press('p', { metaKey: true })
     f.press('X')
     f.press('Escape')
 
@@ -2325,25 +2265,6 @@ describe('useNodeInputBindings', () => {
 
     expect(f.snapshot().operationError).toBe('test failure')
     expect(f.node().text).toBe('hello')
-  })
-
-  // @requirement PRODUCT.md §28.1
-  it('does not send stale text to Claude while a save lock prevents committing Replace', async () => {
-    const askAgent = vi.fn(() => new Promise<never>(() => {}))
-    const f = await fixture({ services: { askAgent, isAgentEnabled: () => true } })
-    const input = f.input()
-    input.focus()
-    setCaret(input, 0)
-    f.press('R')
-    f.press('X')
-    vi.spyOn(f.store, 'isPersistenceLocked').mockReturnValue(true)
-
-    f.press('p', { metaKey: true })
-
-    expect(askAgent).not.toHaveBeenCalled()
-    expect(f.bindings().readReplaceDraft?.()).toBe('Xello')
-    expect(f.node().text).toBe('hello')
-    expect(f.result.current.vimMode).toBe('replace')
   })
 
   // @requirement PRODUCT.md §16.2

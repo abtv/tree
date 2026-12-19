@@ -1,4 +1,4 @@
-// An open native `<dialog>` (About, Claude Tool Access, the import, backup and quit-without-saving confirmations) or an
+// An open native `<dialog>` (About, the import, backup and quit-without-saving confirmations) or an
 // `aria-modal` dialog (Global Search, the image preview) takes the keyboard from the notes. The command panel and
 // Archive are not blocking surfaces here: the listeners that must yield to them receive them as `blocked` props, and
 // `workspaceChangeable` in `App.tsx` checks the command panel for the workspace commands.

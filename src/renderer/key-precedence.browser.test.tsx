@@ -138,8 +138,8 @@ async function open(surface: Surface | 'notes', app: Awaited<ReturnType<typeof r
   else if (surface === 'image preview') await userEvent.keyboard('{Meta>}y{/Meta}')
   else if (surface === 'quit prompt') app.store.requestQuitWithoutSavingPrompt()
   else {
-    // About stands for the native modal dialogs: Claude Tool Access and the import and backup confirmations also
-    // open with `showModal()` and focus a button.
+    // About stands for the native modal dialogs: the import and backup confirmations also open with `showModal()`
+    // and focus a button.
     about = installAboutDialog('1.0.0')
     about.show()
   }

@@ -35,28 +35,8 @@ async function notesWrite(write: () => Promise<NotesWriteResult | void>): Promis
 }
 
 export function createElectronEditorServices(): EditorServices {
-  // The experimental Claude answers setting, kept current from the main process. It reads as off
-  // until the main process replies, so an early Cmd+P does nothing rather than asking.
-  let agentEnabled = false
-  // A menu change is newer than the reply to the initial read, whichever arrives first.
-  let agentEnabledChanged = false
-  void window.treeApi.getAgentEnabled().then(
-    (enabled) => {
-      if (!agentEnabledChanged) agentEnabled = enabled
-    },
-    () => undefined,
-  )
-  window.treeApi.onAgentEnabledChanged((enabled) => {
-    agentEnabledChanged = true
-    agentEnabled = enabled
-  })
   return {
     ...(window.treeApi.imageToText === undefined ? {} : { imageToText: window.treeApi.imageToText }),
-    askAgent: window.treeApi.askAgent,
-    isAgentEnabled: () => agentEnabled,
-    now: () => Date.now(),
-    cancelAgent: window.treeApi.cancelAgent,
-    onAgentProgress: window.treeApi.onAgentProgress,
     async load() {
       try {
         return await window.treeApi.load()

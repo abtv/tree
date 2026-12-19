@@ -6,7 +6,6 @@ import {
   displayedNodes,
   deleteLink,
   editNodeContent,
-  insertSubtreeSiblings,
   isValidLocation,
   locateNode,
   normalizeVisibleLocation,
@@ -29,7 +28,6 @@ import {
   type NodeId,
   type TreeNode,
 } from '../domain/document'
-import { agentAnswerOutline, agentUsageSummary } from '../domain/agent-answer'
 import { CUT_CONFLICT_ERROR, GENERIC_OPERATION_ERROR, PASTE_CONFLICT_ERROR } from '../domain/product-messages'
 import type { ClipboardContent } from '../shared/ipc'
 import { readPngDimensions } from '../shared/png-validation'
@@ -84,7 +82,6 @@ import { countDocumentNodes } from './node-count'
 import {
   NotesRecoveryRequiredError,
   systemClock,
-  type AgentRequestView,
   type Clock,
   type EditorServices,
   type EditorSnapshot,
@@ -124,10 +121,6 @@ export type { NodeForest, NodeVisualCommand } from './editor-node-visual-transit
 
 // Long enough to gather the images of one screen as they finish decoding.
 const ATTACHMENT_SIZE_BATCH_DELAY_MS = 100
-
-/** Claude requests of the whole application at once (`docs/PRODUCT.md` §28.3). */
-const MAX_AGENT_REQUESTS = 4
-const AGENT_NOTICE_MILLISECONDS = 15_000
 
 // Document nodes are immutable. Retain their text and links without retaining the subtree.
 function pasteContent({ text, links = [] }: TreeNode) {
@@ -635,132 +628,6 @@ export class EditorStore {
 
   public get imageToTextAvailable(): boolean {
     return this.services.imageToText !== undefined
-  }
-
-  /** Asking requires a writable editor so the question includes pending text edits (§28.1). */
-  public canAskAgent(): boolean {
-    return (
-      this.services.askAgent !== undefined && this.services.isAgentEnabled?.() === true && !this.isPersistenceLocked()
-    )
-  }
-
-  /**
-   * Sends the node's text to Claude and inserts the answer's outline as siblings after the node
-   * (`docs/PRODUCT.md` §28.2). The selection and focus stay where they are.
-   */
-  public async evaluateWithAgent(nodeId: NodeId): Promise<void> {
-    const askAgent = this.services.askAgent
-    if (askAgent === undefined || !this.canAskAgent()) return
-    if (this.runtime.snapshot.status !== 'ready') return
-    const { document: questionDocument, location } = this.runtime.ready()
-    const located = requireNode(questionDocument, nodeId)
-    // The answer goes after the question in its list (§28.2), so a heading whose own list is not
-    // displayed asks nothing: the current parent, like `P` (§20.2.13).
-    if (nodeId === location.currentParentId) return
-    const prompt = located.node.text.trim()
-    if (prompt === '') return
-    // The questions under one parent share a key, so a list answers one question at a time (§28.3).
-    const conversation = located.parent?.id ?? 'top-level'
-    if (this.agentRequests.has(conversation)) {
-      this.showAgentNotice('Claude is still answering in this list.')
-      return
-    }
-    if (this.agentRequests.size >= MAX_AGENT_REQUESTS) {
-      this.showAgentNotice(`At most ${MAX_AGENT_REQUESTS} agent requests can run at once.`)
-      return
-    }
-
-    this.agentProgressSubscription ??= this.services.onAgentProgress?.((key, activity) => {
-      const request = this.agentRequests.get(key)
-      // A canceled request keeps showing `canceling`: main may have sent an activity before the cancel reached it.
-      if (request === undefined || this.agentCanceled.has(key)) return
-      this.agentRequests.set(key, { ...request, activity })
-      this.publishAgentRequests()
-    })
-    this.agentRequests.set(conversation, { conversation, nodeId, startedAt: this.services.now?.() ?? 0 })
-    this.publishAgentRequests()
-    try {
-      const answer = await askAgent(prompt, conversation)
-      // Main may have sent the answer before the cancel reached it.
-      if (this.agentCanceled.has(conversation)) {
-        this.showAgentNotice('Claude request canceled.')
-        return
-      }
-      if (this.runtime.snapshot.status !== 'ready' || this.isPersistenceLocked()) return
-      const state = this.runtime.ready()
-      if (locateNode(state.document, nodeId) === undefined) return
-      const outline = agentAnswerOutline(answer.text)
-      if (outline.length === 0) return
-
-      // One insertion for the whole answer, so its cost does not grow with its lines times the document.
-      const document = insertSubtreeSiblings(state.document, nodeId, 'after', outline, this.createId)
-      // The answer's lists show open, so the whole answer is visible at once.
-      const question = requireNode(document, nodeId)
-      let expansion = state.expansion
-      const pending = question.siblings.slice(question.index + 1, question.index + 1 + outline.length)
-      for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-        if (next.children.length === 0) continue
-        expansion = expandNode(expansion, next.id)
-        pending.push(...next.children)
-      }
-      this.applyStructural(document, state.location, state.focus, expansion)
-      if (answer.usage !== undefined) this.showAgentNotice(agentUsageSummary(answer.usage))
-    } catch (error) {
-      if (this.agentCanceled.has(conversation)) this.showAgentNotice('Claude request canceled.')
-      else this.showAgentNotice(`Claude: ${messageOf(error)}`)
-    } finally {
-      this.agentRequests.delete(conversation)
-      this.agentCanceled.delete(conversation)
-      this.publishAgentRequests()
-    }
-  }
-
-  /**
-   * Stops the pending Claude request of the waiting question itself, which may have moved to another
-   * list, or else of the node's list, if there is one.
-   */
-  public cancelAgentRequest(nodeId: NodeId): void {
-    if (this.runtime.snapshot.status !== 'ready') return
-    const located = locateNode(this.runtime.ready().document, nodeId)
-    if (located === undefined) return
-    const own = [...this.agentRequests.values()].find((request) => request.nodeId === nodeId)
-    const conversation = own?.conversation ?? located.parent?.id ?? 'top-level'
-    if (!this.agentRequests.has(conversation) || this.services.cancelAgent === undefined) return
-    this.agentCanceled.add(conversation)
-    this.agentRequests.set(conversation, { ...this.agentRequests.get(conversation)!, activity: 'canceling' })
-    this.publishAgentRequests()
-    void this.services.cancelAgent(conversation).catch((error: unknown) => this.reportError(error))
-  }
-
-  /** The pending request of each conversation, by parent; one request each. */
-  private readonly agentRequests = new Map<string, AgentRequestView>()
-  private readonly agentCanceled = new Set<string>()
-  private agentProgressSubscription: (() => void) | undefined
-  private agentNoticeTimer: unknown
-
-  /** Shows a short Claude status notice; it clears itself. */
-  private showAgentNotice(message: string): void {
-    if (this.runtime.snapshot.status !== 'ready') return
-    this.runtime.snapshot = { ...this.runtime.snapshot, agentNotice: message }
-    this.runtime.emit()
-    if (this.agentNoticeTimer !== undefined) this.clock.clearTimeout(this.agentNoticeTimer)
-    this.agentNoticeTimer = this.clock.setTimeout(() => {
-      this.agentNoticeTimer = undefined
-      if (this.runtime.snapshot.status !== 'ready' || this.runtime.snapshot.agentNotice === undefined) return
-      const next = { ...this.runtime.snapshot }
-      delete next.agentNotice
-      this.runtime.snapshot = next
-      this.runtime.emit()
-    }, AGENT_NOTICE_MILLISECONDS)
-  }
-
-  private publishAgentRequests(): void {
-    if (this.runtime.snapshot.status !== 'ready') return
-    const next = { ...this.runtime.snapshot }
-    if (this.agentRequests.size > 0) next.agentRequests = [...this.agentRequests.values()]
-    else delete next.agentRequests
-    this.runtime.snapshot = next
-    this.runtime.emit()
   }
 
   public reindexAllImages(): void {

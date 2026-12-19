@@ -45,7 +45,7 @@ Each section number is listed once, with the file that holds its heading.
 | 13, 13.5, 13.5.1, 13.5.2, 13.5.4, 13.5.5, 13.5.6, 13.5.7, 13.5.8, 13.5.9, 13.9, 13.9.1, 13.9.2, 13.9.3, 13.10, 13.10.1, 13.10.2, 13.11 | [persistence.md](architecture/persistence.md) |
 | 13.8, 13.8.1, 13.8.2, 13.8.3, 13.8.4 | [save-scheduling.md](architecture/save-scheduling.md) |
 | 13.7, 14, 14.1, 14.2, 15, 15.1, 15.2 | [attachments-and-clipboard.md](architecture/attachments-and-clipboard.md) |
-| 16, 16.1, 16.2, 16.3, 16.4, 17, 17.1, 17.2, 17.2.1, 17.2.2 | [electron.md](architecture/electron.md) |
+| 16, 16.1, 16.2, 16.3, 16.4, 17, 17.1 | [electron.md](architecture/electron.md) |
 | 13.12, 13.12.1, 13.12.2, 13.12.3, 13.13, 13.13.1, 13.13.2, 13.13.3, 13.13.4, 13.13.5, 13.13.6 | [desktop-data.md](architecture/desktop-data.md) |
 
 ## Retired Numbers
@@ -63,3 +63,4 @@ A number whose content leaves the architecture is listed here with the document 
 | 8.8.2 | Removed with date recognition and highlighting. §8.8.1 covers the remaining emoji popup. |
 | 13.8.5, 13.14, 13.15, 13.15.1–13.15.6, 13.17, 13.17.1–13.17.4, 13.18 | Removed. The browser version left the product (2026-12-17) with its save status, installation, offline package and updates, folder backup and image cleanup; see [ADR 0047](decisions/0047-remove-the-browser-version.md). |
 | 13.16, 13.16.1, 13.16.2 | Removed with the browser version ([ADR 0047](decisions/0047-remove-the-browser-version.md)). §13.13.6 owns the shared archive code and the archive size gap. |
+| 17.2, 17.2.1, 17.2.2 | Removed. Claude answers left the product (2026-12-19) with the Claude Code runner in Electron main, its process, tool policy and request ownership (`PRODUCT.md` Retired Numbers, §28); see [ADR 0050](decisions/0050-remove-claude-answers.md). |

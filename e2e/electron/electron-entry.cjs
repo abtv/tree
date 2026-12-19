@@ -1,6 +1,5 @@
 const { app, ipcMain, nativeTheme } = require('electron')
 const { join } = require('node:path')
-const { installAgentProcessGuard } = require('./agent-process-guard.cjs')
 const { enableHiddenWindows, isolateClipboard } = require('./hidden-windows.cjs')
 const { enableShortcutStub } = require('./shortcut-stub.cjs')
 
@@ -19,12 +18,6 @@ if (isolated) {
   })
 }
 if (isolated || process.env['TREE_E2E_SHORTCUT_STUB'] === '1') enableShortcutStub()
-
-// No test reaches a real agent CLI (docs/DEVELOPMENT.md §12). The guard refuses one by name, and
-// Claude Code is looked up only at the fake command a test names, or at a path that does not exist.
-installAgentProcessGuard()
-globalThis.__treeChildProcess = require('node:child_process')
-process.env['TREE_CLAUDE_PATH'] = process.env['TREE_E2E_FAKE_CLAUDE'] || '/nonexistent/tree-test-claude'
 
 if (process.argv.includes('--tree-test-app-updates')) {
   Object.defineProperty(app, 'isPackaged', { get: () => true })
@@ -211,6 +204,4 @@ workerThreads.Worker = class extends OriginalWorker {
   }
 }
 
-const development = process.argv.find((arg) => /^--tree-test-development-main=\d+$/.test(arg))
-const main = development ? `development-main-${development.split('=')[1]}` : 'main'
-require(join(__dirname, '..', '..', 'out', main, 'index.js'))
+require(join(__dirname, '..', '..', 'out', 'main', 'index.js'))

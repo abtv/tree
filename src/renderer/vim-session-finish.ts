@@ -56,7 +56,6 @@ type VimCommandInterruption =
   | 'history'
   | 'select-all'
   | 'selection-command'
-  | 'text-read'
   | 'command'
 
 function leaveCommandAssembly(vim: VimTextCommandState): void {
@@ -93,10 +92,8 @@ function leaveCharacterVisual(
  * choosing commit flags, clearing owners and changing modes themselves. These policies deliberately
  * differ: Search borrows the current mode, text edits preserve selection, and history retreats the
  * Replace caret. Text edits, navigation, view changes, history and select-all end character Visual
- * mode; Search, a text read, a strikethrough toggle and a fold command keep it with
- * its range. Search (PRODUCT §20.14.7) and a text read (asking Claude about the node, PRODUCT §28.1)
- * commit a Replace edit so the store holds the text; a text read commits an Insert edit too. Both keep
- * every mode.
+ * mode; Search, a strikethrough toggle and a fold command keep it with its range. Search
+ * (PRODUCT §20.14.7) commits a Replace edit so the store holds the text, and keeps every mode.
  * None captures an Insert change for dot-repeat (PRODUCT §20.2.5/6/19).
  */
 export function prepareVimCommand(
@@ -171,12 +168,6 @@ export function prepareVimCommand(
         vim.setMode('normal')
       }
       leaveCommandAssembly(vim)
-      return
-    case 'text-read':
-      if (input !== undefined) vim.finishInsert?.(input)
-      if (mode === 'replace') vim.finishReplace?.(input, 'text-read')
-      if (mode === 'visual' || mode === 'visual-node') clearPending(vim.commandState)
-      else clearCommandAssembly(vim.commandState)
       return
     case 'command':
       leaveCommandAssembly(vim)
@@ -273,10 +264,6 @@ export function finishReplaceSession(
   reason: VimReplaceFinish = 'interruption',
 ): boolean {
   const { store, session: sessionState, commandState, readAuthority, applyCaretState } = deps
-  // Asking about the text does not consume the word waiting for its first replacement key.
-  const draft = sessionState.replace
-  if (reason === 'text-read' && draft?.selectionEnd !== undefined && draft.typed === '') return false
-
   const finish = reason === 'escape' ? 'escape' : 'interruption'
   if (store.isPersistenceLocked()) {
     if (sessionState.replace !== undefined) sessionState.replace.deferredFinish ??= finish
@@ -319,7 +306,7 @@ export function finishReplaceSession(
   const next = editCaretTransition(prior, committedCursor, finalText.length, hasAttachment)
   // A command-driven commit must not rewrite the DOM: the visible text already equals the
   // committed text, and the user's selection is what the command is about to act on.
-  const preserveDomSelection = reason === 'preserve-selection' || reason === 'text-read'
+  const preserveDomSelection = reason === 'preserve-selection'
   if (input !== undefined && !preserveDomSelection) {
     setEditableText(input, finalText)
   }

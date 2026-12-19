@@ -1,9 +1,8 @@
 import { captureFocusRestoration } from './editor-dom'
 
 /**
- * The modal behavior shared by About Tree and Claude Tool Access: Escape, the button and a click
- * outside close the dialog, closing restores the previous focus and selection, and `changed`
- * reports the open state.
+ * The modal behavior of About Tree: Escape, the button and a click outside close the dialog,
+ * closing restores the previous focus and selection, and `changed` reports the open state.
  */
 export function inlineModalDialog(
   dialog: HTMLDialogElement,

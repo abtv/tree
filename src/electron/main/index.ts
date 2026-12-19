@@ -36,14 +36,13 @@ import {
   type BooleanPreferenceStore,
   type WindowBounds,
 } from '../../infrastructure/main/window-state'
-import { type AgentToolAccess, ipcEvents } from '../../shared/ipc'
+import { ipcEvents } from '../../shared/ipc'
 import { RendererState } from './renderer-state'
 import { appearanceThemeSource, type AppearancePreference } from '../../shared/appearance'
 import { applicationMenuTemplate } from './application-menu'
 import { createMenuIcons, type MenuIcons } from './menu-icons'
 import { registerIpcHandlers } from './ipc-handlers'
 import { createImageToText } from './image-to-text'
-import { createAgentRunner } from './agent-runner'
 import { showEditorContextMenu } from './editor-context-menu'
 import { bootstrapApplication, type QuitControl } from './bootstrap'
 import { createNotesArchiveController, type NotesArchiveController } from './notes-archive-controller'
@@ -61,8 +60,6 @@ import {
   windowBackgroundColor,
 } from './window'
 
-declare const __TREE_DEVELOPMENT__: boolean
-
 app.setName('Tree')
 // Privileged schemes must be registered before the app is ready.
 registerRendererScheme(protocol)
@@ -79,7 +76,6 @@ let closeSavedMainWindow: (() => void) | undefined
 let quitControl!: QuitControl
 let alwaysOnTopStore: BooleanPreferenceStore | null = null
 let vimEnabledStore: BooleanPreferenceStore | null = null
-let agent: ReturnType<typeof createDevelopmentAgent> | undefined
 let lineNumbersStore: BooleanPreferenceStore | null = null
 let appearanceStore: AppearancePreferenceStore | null = null
 let selectedAppearance: AppearancePreference = 'system'
@@ -115,38 +111,6 @@ function isAlwaysOnTop(): boolean {
 
 function isVimEnabled(): boolean {
   return vimEnabledStore?.load() ?? false
-}
-
-function createDevelopmentAgent(dataDirectory: string) {
-  const enabled = createBooleanPreferenceStore(join(dataDirectory, 'agent-enabled.json'))
-  const runner = createAgentRunner({
-    homeDirectory: app.getPath('home'),
-    workingDirectory: join(app.getPath('userData'), 'agent'),
-    binaryOverride: process.env['TREE_CLAUDE_PATH'],
-  })
-  app.on('will-quit', () => runner.cancelAll())
-
-  return {
-    ipc: { askAgent: runner.ask, getAgentEnabled: enabled.load },
-    menu: {
-      setAgentEnabled(value: boolean) {
-        if (!rendererState.modalOpen) {
-          enabled.save(value)
-          rendererState.send(ipcEvents.agentEnabledChanged, value)
-        }
-        rebuildApplicationMenu()
-      },
-      showAgentTools() {
-        void runner
-          .toolPolicy()
-          .then(
-            (policy): AgentToolAccess => policy,
-            (error: unknown): AgentToolAccess => ({ error: error instanceof Error ? error.message : String(error) }),
-          )
-          .then((access) => rendererState.sendToLoaded(ipcEvents.agentToolsRequested, access))
-      },
-    },
-  }
 }
 
 function currentAppearance(): AppearancePreference {
@@ -185,7 +149,6 @@ function rebuildApplicationMenu(): void {
       applicationMenuTemplate(
         {
           vimEnabled: isVimEnabled(),
-          agentEnabled: agent?.ipc.getAgentEnabled() ?? false,
           alwaysOnTop: isAlwaysOnTop(),
           appearance: currentAppearance(),
           notes: rendererState.notesMenu,
@@ -238,7 +201,6 @@ function rebuildApplicationMenu(): void {
             }
           },
           setAppearance,
-          ...agent?.menu,
           showAbout: () => {
             rendererState.sendToLoaded(ipcEvents.aboutRequested)
           },
@@ -519,7 +481,6 @@ bootstrapApplication({
     const emojiHistory = createEmojiHistoryStore(join(app.getPath('userData'), 'data', 'emoji-history.json'))
     alwaysOnTopStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'window-always-on-top.json'))
     vimEnabledStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'vim-enabled.json'))
-    if (__TREE_DEVELOPMENT__ && !app.isPackaged) agent = createDevelopmentAgent(dataDirectory)
     lineNumbersStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'line-numbers.json'))
     const noteSize = createNoteSizePreferenceStore(join(app.getPath('userData'), 'data', 'note-size.json'))
     appearanceStore = createAppearancePreferenceStore(join(app.getPath('userData'), 'data', 'appearance.json'))
@@ -536,7 +497,6 @@ bootstrapApplication({
         presentWhenReady()
       },
       ...(imageToText === undefined ? {} : { imageToText }),
-      ...agent?.ipc,
       getUpdateCommands,
       runUpdateCommand: (command) => {
         const item = Menu.getApplicationMenu()?.getMenuItemById(command)

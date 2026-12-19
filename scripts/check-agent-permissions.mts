@@ -59,13 +59,8 @@ checked += documentedWorkflows.length + packageWorkflows.length * 2
 
 // Only the Product Owner runs a release. Every local entry point into the release or its parts is
 // denied in both tools, including argument forms, the Make shortcut, direct script runs and the
-// GitHub CLI release operations. The same holds for the check of Claude answers, which starts the
-// real Claude Code with the owner's account.
+// GitHub CLI release operations.
 const ownerOnlyCommands = [
-  'npm run verify:claude-answers',
-  'npm run verify:claude-answers -- --help',
-  'node scripts/verify-claude-answers.mts',
-  'node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-claude-answers.mts',
   'npm run release',
   'npm run release -- minor',
   'npm run release -- --help',

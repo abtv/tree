@@ -40,59 +40,7 @@
   outline-offset: 3px;
 }
 
-.agent-tools-window {
-  width: 520px;
-  padding-top: 8px;
-  text-align: left;
-}
-
-.agent-tools-window h1 {
-  text-align: center;
-}
-
-.agent-tools-lists {
-  max-height: min(360px, calc(100vh - 220px));
-  overflow-y: auto;
-  padding: 0 12px;
-  border: 1px solid var(--color-location-border);
-  border-radius: 5px;
-}
-
-.agent-tools-lists:focus-visible {
-  outline: 2px solid var(--color-link);
-  outline-offset: 2px;
-}
-
-/* Each heading stays visible while its list scrolls, so every visible tool shows its list. */
-.agent-tools-lists h2 {
-  position: sticky;
-  top: 0;
-  margin: 0;
-  padding: 10px 0 4px;
-  font-size: 13px;
-  background: var(--color-background);
-}
-
-.agent-tools-lists ul {
-  margin: 0 0 10px;
-  padding-left: 18px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 11px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.agent-tools-note {
-  color: var(--color-secondary);
-}
-
-#agent-tools-close {
-  display: block;
-  margin: 6px auto 0;
-}
-
-#about-close,
-#agent-tools-close {
+#about-close {
   margin-top: 6px;
   padding: 5px 24px;
   border: 1px solid var(--color-location-border);
@@ -101,21 +49,19 @@
   background: var(--color-background);
 }
 
-#about-close:hover,
-#agent-tools-close:hover {
+#about-close:hover {
   background: var(--color-disclosure-hover-background);
 }
 
-#about-close:focus-visible,
-#agent-tools-close:focus-visible {
+#about-close:focus-visible {
   outline: 2px solid var(--color-link);
   outline-offset: 2px;
 }
 
 /*
- * Desktop: About Tree and Claude Tool Access use the panel, hairline and selection of Search and
- * Actions. The --workspace-* values come from desktop-workspace.css.
- * Both scale with the text size (`docs/PRODUCT.md` §20.3): --dialog-unit is 1px at the default 15px.
+ * Desktop: About Tree uses the panel, hairline and selection of Search and Actions. The --workspace-*
+ * values come from desktop-workspace.css.
+ * It scales with the text size (`docs/PRODUCT.md` §20.3): --dialog-unit is 1px at the default 15px.
  */
 :root[data-desktop] .about-window {
   --dialog-unit: calc(var(--note-size) / 15);
@@ -169,8 +115,7 @@
   border-radius: 3px;
 }
 
-:root[data-desktop] #about-close,
-:root[data-desktop] #agent-tools-close {
+:root[data-desktop] #about-close {
   display: block;
   box-sizing: border-box;
   width: calc(100% + 2 * (20 * var(--dialog-unit) - var(--panel-inset)));
@@ -185,52 +130,7 @@
 }
 
 /* Focus fills the button like the selected row of Search and Actions, so it needs no ring. */
-:root[data-desktop] #about-close:is(:hover, :focus),
-:root[data-desktop] #agent-tools-close:is(:hover, :focus) {
+:root[data-desktop] #about-close:is(:hover, :focus) {
   outline: none;
   background: var(--workspace-selection);
-}
-
-:root[data-desktop] .agent-tools-window {
-  width: calc(520 * var(--dialog-unit));
-  padding-top: calc(8 * var(--dialog-unit));
-}
-
-:root[data-desktop] .agent-tools-window h1 {
-  margin: calc(10 * var(--dialog-unit)) 0 calc(14 * var(--dialog-unit));
-}
-
-/*
- * The list never collapses: below its floor of 96px at the default size the modal dialog scrolls
- * instead, so large text in a low window keeps both the tools and Close reachable.
- */
-:root[data-desktop] .agent-tools-lists {
-  max-height: max(
-    calc(96 * var(--dialog-unit)),
-    min(calc(360 * var(--dialog-unit)), calc(100vh - 220 * var(--dialog-unit)))
-  );
-  padding: 0 calc(12 * var(--dialog-unit));
-  border-color: var(--workspace-hairline);
-  border-radius: 8px;
-}
-
-:root[data-desktop] .agent-tools-lists ul {
-  margin-bottom: calc(10 * var(--dialog-unit));
-  padding-left: calc(18 * var(--dialog-unit));
-  font-size: max(10px, round(nearest, 11 * var(--dialog-unit), 1px));
-}
-
-:root[data-desktop] .agent-tools-lists:focus-visible {
-  outline: 2px solid var(--color-focus-accent);
-  outline-offset: 2px;
-}
-
-:root[data-desktop] .agent-tools-lists h2 {
-  padding: calc(10 * var(--dialog-unit)) 0 calc(4 * var(--dialog-unit));
-  font-size: inherit;
-  background: var(--workspace-surface);
-}
-
-:root[data-desktop] .agent-tools-note {
-  color: var(--color-shell-text);
 }

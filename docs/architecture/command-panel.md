@@ -16,8 +16,6 @@ Actions use the same services as application menus and toggles, including the qu
 
 The command-panel owner (§8.6.1) derives one available registry for matching and counts from the store's image-to-text availability. Workspace commands (`workspace: true`: Show Archive) stay listed and are enabled while the workspace is ready. The panel merges the menu entries with the available registry and rechecks current availability before execution. The owner also gives each entry a stable `label` from `actionLabel`; `matchCommands` matches it as a case-insensitive substring and, for an empty query, lists the node actions (`isNodeAction`) first among the remaining matches. Filtering does not modify saved history.
 
-Two development-only desktop menu actions lack matching panel commands despite PRODUCT.md §20.2.28. `application-menu.ts` defines **Claude Answers (Experimental)** and **Claude Tool Access** (PRODUCT.md §28). Neither `command-registry.ts` nor `menu-commands.ts` supplies an entry for them.
-
 Performance assessment (PRODUCT.md §22.1): alphabetical order is prepared when the available entries change. Each input change scans the registry entries and the bounded history (§13.4): command filtering is linear in registry entries plus the bounded history and independent of document size. Each panel owner holds one memoized, registry-sized array, plus its labeled copy. Filtering does no document work, disk writes or syncs, and its retained state does not grow.
 
 #### 7.2.2 Focus Capture and Restoration

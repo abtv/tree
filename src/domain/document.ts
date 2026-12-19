@@ -55,7 +55,6 @@ export {
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,
-  insertSubtreeSiblings,
   isValidLocation,
   joinSiblingRange,
   moveSubtree,

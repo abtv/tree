@@ -167,18 +167,6 @@ telemetry of its own. User-invoked features can disclose content:
   `src/electron/main/index.ts`. The URL may itself contain document content.
 * **Clipboard use.** Copying makes selected content available to other applications
   through the system clipboard. Electron accesses it through validated IPC.
-* **Claude answers (local desktop development only, off by default).** Production builds
-  cannot start Claude Code, even with a saved opt-in or a direct IPC request.
-  When enabled in development, `Cmd+P` sends the selected node's text to
-  Anthropic through the installed Claude Code CLI and the user's subscription login
-  (`src/electron/main/agent-runner.ts`). Claude may read and search Jira, Confluence, the
-  third-party sources connected to the Atlassian site, Google Docs, Google Drive and Slack,
-  including private channels and direct messages, through a fixed list of claude.ai connector
-  tools. The only other tool it may use, ToolSearch, loads the definitions of connected tools.
-  The answer, which can hold text of those sources, is saved in the notes. The process runs with the
-  user's operating-system authority and is not a sandbox boundary.
-  `docs/PRODUCT.md` §28.4 owns the tool list and
-  [ADR 0037](decisions/0037-fixed-allow-list-for-claude-answers.md) the remaining risks.
 
 **Accepted risk: renderer-initiated external URLs.** The main process opens
 every HTTP(S) URL that the renderer passes to `window.open`. It does not check that a
@@ -234,7 +222,6 @@ local tests do not establish those controls.
 | Renderer session permission requests, checks and device permissions | `src/electron/main/window.test.ts` | No dedicated Electron E2E case. |
 | Renderer network egress | `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts` checks rejection of an external request. |
 | Disabled spellchecker | `src/electron/main/window.test.ts`, `src/renderer/NodeInput.test.tsx` | `e2e/electron/spellcheck.spec.ts` |
-| Claude answers process and tool controls | `src/electron/main/agent-runner.test.ts` | `e2e/electron/claude-answers.spec.ts` checks the IPC and process path using a fake CLI. The [owner-run check](DEVELOPMENT.md#agent-processes-in-tests) verifies selected behavior of the installed CLI separately. |
 | Renderer origin and local-file reads | `src/electron/main/renderer-protocol.test.ts`, `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts` |
 | Trusted IPC callers and payload validation | `src/electron/main/ipc-security.test.ts`, `src/electron/main/ipc-handlers.test.ts` | `e2e/electron/attachment-validation.spec.ts` |
 | Desktop notes export and import paths and hostile archives | `src/electron/main/ipc-handlers.test.ts` (argument-free notes requests), `src/electron/main/notes-archive-controller.test.ts`, `src/infrastructure/main/notes-archive/desktop-import-job.test.ts` | `e2e/electron/notes-archive-boundary.spec.ts`, `notes-import.spec.ts`, `notes-import-dialog.spec.ts` |

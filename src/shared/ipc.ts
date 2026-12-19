@@ -3,7 +3,6 @@ import type { LinkRange } from '../domain/document'
 import type { AttachmentDimensions } from '../domain/attachment-dimensions'
 import type { NotesArchiveProgress, NotesArchiveSummary } from '../application/notes-archive/export-notes'
 import type { IncomingNotes, NotesCounts } from '../application/notes-archive/import-notes'
-import type { AgentAnswer, AgentUsage } from './agent-types'
 import type { AppearancePreference } from './appearance'
 
 /** Rejects a second notes replacement after the notes were replaced, until the window reloads them. */
@@ -19,8 +18,6 @@ export type NotesWriteResult = 'written' | 'replaced'
 
 export const ipcChannels = {
   imageToText: 'tree:image-to-text',
-  askAgent: 'tree:ask-agent',
-  cancelAgent: 'tree:cancel-agent',
   getUpdateCommands: 'tree:get-update-commands',
   runUpdateCommand: 'tree:run-update-command',
   firstContentReady: 'tree:first-content-ready',
@@ -45,7 +42,6 @@ export const ipcChannels = {
   getAlwaysOnTop: 'tree:get-always-on-top',
   setAlwaysOnTop: 'tree:set-always-on-top',
   getVimEnabled: 'tree:get-vim-enabled',
-  getAgentEnabled: 'tree:get-agent-enabled',
   setVimEnabled: 'tree:set-vim-enabled',
   getLineNumbers: 'tree:get-line-numbers',
   setLineNumbers: 'tree:set-line-numbers',
@@ -73,13 +69,10 @@ export const ipcChannels = {
 export const ipcEvents = {
   updateCommandsChanged: 'tree:update-commands-changed',
   aboutRequested: 'tree:about-requested',
-  agentToolsRequested: 'tree:agent-tools-requested',
   appUpdateRequested: 'tree:app-update-requested',
   appUpdateFinished: 'tree:app-update-finished',
   alwaysOnTopChanged: 'tree:always-on-top-changed',
   vimEnabledChanged: 'tree:vim-enabled-changed',
-  agentEnabledChanged: 'tree:agent-enabled-changed',
-  agentProgress: 'tree:agent-progress',
   appearanceChanged: 'tree:appearance-changed',
   notesProgress: 'tree:notes-progress',
   notesMenuCommand: 'tree:notes-menu-command',
@@ -196,12 +189,6 @@ export function isOutlineMenuState(value: unknown): value is OutlineCommand[] {
   )
 }
 
-export type { AgentAnswer, AgentUsage }
-
-/** The tools Claude may use from Tree now and the listed tools no service offers, or why Tree cannot list them. */
-export type AgentToolAccess =
-  { readonly allowed: readonly string[]; readonly notOffered: readonly string[] } | { readonly error: string }
-
 export type ClipboardPayload =
   { kind: 'text'; text: string; links?: readonly LinkRange[] } | { kind: 'image'; png: Uint8Array }
 
@@ -229,23 +216,12 @@ export type EditorContextMenuCommand = 'cut' | 'copy' | 'paste' | 'selectAll' | 
  */
 export interface TreeApi {
   imageToText?: (attachmentId: string) => Promise<string[]>
-  /**
-   * Sends a prompt to the local Claude Code CLI and resolves with its answer. Every prompt starts a
-   * new Claude session; prompts with the same conversation key run one after another.
-   */
-  askAgent: (prompt: string, conversation: string) => Promise<AgentAnswer>
-  /** Stops the conversation's pending request; it then fails as canceled. */
-  cancelAgent: (conversation: string) => Promise<void>
-  /** Reports what the agent is doing, such as `Atlassian: searchConfluence`; returns the unsubscribe function. */
-  onAgentProgress: (listener: (conversation: string, activity: string) => void) => () => void
   getUpdateCommands: () => Promise<UpdateCommandsState>
   runUpdateCommand: (command: UpdateCommand, version?: string) => Promise<void>
   onUpdateCommandsChanged: (listener: (state: UpdateCommandsState) => void) => () => void
   firstContentReady: () => Promise<void>
   setRendererModalOpen: (open: boolean) => Promise<void>
   onAboutRequested: (listener: () => void) => () => void
-  /** Shows the Claude Tool Access window with the tools Claude may use, or why Tree cannot list them. */
-  onAgentToolsRequested: (listener: (access: AgentToolAccess) => void) => () => void
   setAppUpdateBlocked: (blocked: boolean) => Promise<void>
   checkAppUpdate: () => Promise<void>
   confirmAppUpdate: (id: string, saved: boolean) => Promise<void>
@@ -290,9 +266,6 @@ export interface TreeApi {
   /** Fires when the application menu changes the setting, so the renderer can follow it. */
   onAlwaysOnTopChanged: (listener: (alwaysOnTop: boolean) => void) => () => void
   onVimEnabledChanged: (listener: (vimEnabled: boolean) => void) => () => void
-  /** Whether the experimental Claude answers setting is on; Cmd+P does nothing while it is off. */
-  getAgentEnabled: () => Promise<boolean>
-  onAgentEnabledChanged: (listener: (enabled: boolean) => void) => () => void
   /** Fires when the Edit menu's Search item is chosen. */
   onSearchMenuCommand: (listener: () => void) => () => void
   onOutlineCommand: (listener: (command: OutlineCommand) => void) => () => void

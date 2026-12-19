@@ -15,7 +15,6 @@ import {
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,
-  insertSubtreeSiblings,
   isHttpUrl,
   isValidLocation,
   joinSiblingRange,
@@ -343,7 +342,7 @@ describe('document invariants', () => {
     )
   })
 
-  it('never places a pasted sibling subtree or sibling range replacement below the maximum depth', () => {
+  it('never places a sibling range replacement below the maximum depth', () => {
     const chain = (depth: number): { document: Document; deepestId: string } => {
       let node: TreeNode = { id: `n${depth - 1}`, text: '', children: [] }
       for (let index = depth - 2; index >= 0; index -= 1) {
@@ -361,22 +360,13 @@ describe('document invariants', () => {
           heightOf(candidate) > heightOf(current) ? candidate : current,
         )
         const overDepth = targetDepth + heightOf(tallest) - 1 > MAX_DOCUMENT_DEPTH
-        let nextId = 0
-        const createId = (): string => `copy-${nextId++}`
 
         if (overDepth) {
-          expect(() => insertSubtreeSiblings(document, deepestId, 'after', [tallest], createId)).toThrow(
-            MAX_DOCUMENT_DEPTH_ERROR,
-          )
           expect(() => replaceSiblingRange(document, deepestId, 1, sources)).toThrow(MAX_DOCUMENT_DEPTH_ERROR)
           expect(JSON.parse(JSON.stringify(document))).toEqual(before)
 
           return
         }
-
-        const inserted = insertSubtreeSiblings(document, deepestId, 'after', [tallest], createId)
-
-        expect(maxDepth(inserted)).toBeLessThanOrEqual(MAX_DOCUMENT_DEPTH)
 
         const replaced = replaceSiblingRange(document, deepestId, 1, sources)
 
@@ -907,7 +897,6 @@ describe('document invariants', () => {
           removeTextRange(document, node.id, cursor, cursor + 1),
           insertSiblingAfter(document, node.id, 'new-after'),
           insertSiblingBefore(document, node.id, 'new-before'),
-          insertSubtreeSiblings(document, node.id, 'after', [node], () => `copy-${copiedId++}`),
           replaceSiblingRange(document, node.id, 1, [cloneNodeWithNewIds(node, () => `range-${copiedId++}`)]),
           createFirstChild(document, node.id, 'new-child'),
           splitNode(document, node.id, cursor, 'new-split'),
@@ -979,7 +968,6 @@ describe('document invariants', () => {
       fc.property(forest, fc.nat(), fc.integer({ min: -2, max: 40 }), fc.string(), (rawForest, seed, cursor, text) => {
         const document = materialize(rawForest)
         const node = pick(document, seed)
-        let copiedId = 0
         const reference = (target: Document): [string, number][] =>
           [
             ...allNodes(target).reduce((counts, entry) => {
@@ -998,7 +986,6 @@ describe('document invariants', () => {
             mimeType: 'image/png',
           }),
           insertSiblingBefore(document, node.id, 'new-before'),
-          insertSubtreeSiblings(document, node.id, 'after', [node], () => `copy-${copiedId++}`),
           createFirstChild(document, node.id, 'new-child'),
           splitNode(document, node.id, cursor, 'new-split'),
           deleteNode(document, node.id),

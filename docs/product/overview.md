@@ -27,7 +27,7 @@ The application automatically saves changes.
 The product holds four standing commitments. Their details are owned elsewhere; this section records what they are and which one yields when two of them cannot both be satisfied.
 
 * **Durability.** The user's work is never silently lost. Owned by §16 and its save, recovery, and failure behavior.
-* **Privacy.** Tree keeps the user's content on their machine by default and never uploads notes or attachments in the background. In local development the user can share a node's text by asking Claude about it. [Security](../SECURITY.md#network-egress-and-content-disclosure) describes what leaves the machine.
+* **Privacy.** Tree keeps the user's content on their machine by default and never uploads notes or attachments in the background. [Security](../SECURITY.md#network-egress-and-content-disclosure) describes what leaves the machine.
 * **Vim fidelity.** While Vim editing is enabled, editing text inside a node behaves as Vim does, and every deliberate divergence is recorded with its reason. Owned by §20.2 and [VIM_CONFORMANCE.md](../VIM_CONFORMANCE.md).
 * **Responsiveness.** The application feels immediate, and ordinary editing never develops noticeable pauses. Owned by §20.4 and §22.
 
@@ -50,6 +50,6 @@ The application is a native-feeling macOS application and follows Apple's Human 
 A requirement in this document that deliberately differs from the guidelines takes precedence, and the difference is recorded next to that requirement with its reason. The keyboard-first model (§1) and Vim-inspired editing (§20.2) are such deliberate differences.
 
 The desktop application menu starts with **About Tree**, **Check for Updates…** and
-the current download or installation action (§26). Only local development adds a separator and the Claude answers items (§28) where macOS applications place their settings. A separator precedes Quit Tree. About Tree opens the About dialog, which §9.4 defines.
+the current download or installation action (§26). A separator precedes Quit Tree. About Tree opens the About dialog, which §9.4 defines.
 
 Cmd is the primary modifier on every platform, including the Linux test container, where only native menu accelerators use Ctrl.

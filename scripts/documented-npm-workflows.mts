@@ -4,9 +4,8 @@
 export const DEVELOPMENT_DOCUMENTS = ['docs/DEVELOPMENT.md', 'docs/DEVELOPMENT_REFERENCE.md'] as const
 
 // Only the Product Owner runs these workflows; agents never do. The release is described in
-// docs/releasing.md. The check of Claude answers starts the real Claude Code with the owner's
-// account (docs/DEVELOPMENT.md §12).
-export const OWNER_ONLY_WORKFLOWS = ['npm run release', 'npm run verify:claude-answers'] as const
+// docs/releasing.md.
+export const OWNER_ONLY_WORKFLOWS = ['npm run release'] as const
 
 export type ToolDecision = 'permitted' | 'prompt' | 'denied'
 

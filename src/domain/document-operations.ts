@@ -12,7 +12,6 @@ import {
 } from './document-types'
 import {
   addAttachmentId,
-  addAttachmentIds,
   attachmentSummary,
   countAttachmentIdsByTraversal,
   inheritAttachmentIds,
@@ -308,29 +307,6 @@ export function subtreeHeight(node: TreeNode): number {
 export function wouldExceedMaximumDepth(document: Document, nodeId: NodeId, roots: readonly TreeNode[]): boolean {
   const targetDepth = requireNode(document, nodeId).ancestors.length + 1
   return roots.some((root) => targetDepth + subtreeHeight(root) - 1 > MAX_DOCUMENT_DEPTH)
-}
-
-/**
- * Inserts copies of `sources`, in their order and with new ids, as siblings before or after the node.
- * One structural copy for all of them, so the cost does not grow with their count times the document.
- */
-export function insertSubtreeSiblings(
-  document: Document,
-  nodeId: NodeId,
-  position: 'before' | 'after',
-  sources: readonly TreeNode[],
-  createId: () => NodeId,
-): Document {
-  const located = requireNode(document, nodeId)
-  if (wouldExceedMaximumDepth(document, nodeId, sources)) {
-    throw new Error(MAX_DOCUMENT_DEPTH_ERROR)
-  }
-  const copies = sources.map((source) => cloneNodeWithNewIds(source, createId))
-  const siblings = located.siblings.slice()
-  siblings.splice(located.index + (position === 'after' ? 1 : 0), 0, ...copies)
-  const next = copyToRoot(document, located, siblings)
-  addAttachmentIds(document, next, countAttachmentIdsByTraversal(sources))
-  return next
 }
 
 export function replaceSiblingRange(

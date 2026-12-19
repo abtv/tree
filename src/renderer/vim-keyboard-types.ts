@@ -126,8 +126,8 @@ export type VimPendingCommand = VimCommandCounts &
  */
 export type VimFoldCommand = NodeFoldCommand | 'close-all' | 'open-all'
 
-/** Escape alone completes a count. History also retreats. A text read keeps the mode and selection. */
-export type VimReplaceFinish = 'escape' | 'history' | 'interruption' | 'preserve-selection' | 'text-read'
+/** Escape alone completes a count. History also retreats. */
+export type VimReplaceFinish = 'escape' | 'history' | 'interruption' | 'preserve-selection'
 
 export interface VimInsertCopies {
   nodeId: string

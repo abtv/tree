@@ -88,7 +88,6 @@ export function containerSourceFiles() {
       'electron-process.ts',
       'clipboard-lock.ts',
       'electron-entry.cjs',
-      'agent-process-guard.cjs',
       'hidden-windows.cjs',
       'clipboard-guard.cjs',
       'shortcut-stub.cjs',

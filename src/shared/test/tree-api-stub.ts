@@ -11,16 +11,12 @@ const done = async () => undefined
  */
 export function createTreeApiStub(overrides: Partial<TreeApi> = {}): TreeApi {
   const api: TreeApi = {
-    askAgent: async () => ({ text: '' }),
-    cancelAgent: done,
-    onAgentProgress: noListener,
     getUpdateCommands: async () => ({ 'check-for-updates': false, 'update-app': false }),
     runUpdateCommand: done,
     onUpdateCommandsChanged: noListener,
     firstContentReady: done,
     setRendererModalOpen: done,
     onAboutRequested: noListener,
-    onAgentToolsRequested: noListener,
     setAppUpdateBlocked: done,
     checkAppUpdate: done,
     confirmAppUpdate: done,
@@ -59,8 +55,6 @@ export function createTreeApiStub(overrides: Partial<TreeApi> = {}): TreeApi {
     setNoteSize: done,
     onAlwaysOnTopChanged: noListener,
     onVimEnabledChanged: noListener,
-    getAgentEnabled: async () => false,
-    onAgentEnabledChanged: noListener,
     onSearchMenuCommand: noListener,
     onOutlineCommand: noListener,
     setOutlineMenuState: done,

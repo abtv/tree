@@ -1,7 +1,6 @@
 import { afterEach, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { installAboutDialog } from './about-dialog'
-import { installAgentToolsDialog } from './agent-tools-dialog'
 import { applyNoteSize } from './note-size'
 import { editorAt, renderApp } from './test/browser-harness'
 import './test/desktop-layout'
@@ -61,27 +60,6 @@ it.each([
     expect(getComputedStyle(dialog).width).toBe(width)
   } finally {
     about.dispose()
-  }
-})
-
-// @requirement PRODUCT.md §20.3
-// @requirement PRODUCT.md §28.4
-it('keeps the Claude tool list and Close reachable at maximum size in the lowest window', async () => {
-  await page.viewport(800, 320)
-  applyNoteSize(32)
-  const dialog = installAgentToolsDialog()
-  try {
-    dialog.show({ allowed: ['mcp__tree__read', 'mcp__tree__search', 'mcp__tree__write'], notOffered: [] })
-    const surface = document.querySelector<HTMLElement>('.agent-tools-window')!
-    await expect.element(surface).toBeVisible()
-    const close = surface.querySelector<HTMLElement>('#agent-tools-close')!
-
-    close.scrollIntoView()
-
-    expect(surface.querySelector('.agent-tools-lists')!.clientHeight).toBeGreaterThanOrEqual(96)
-    expect(close.getBoundingClientRect().bottom).toBeLessThanOrEqual(surface.getBoundingClientRect().bottom)
-  } finally {
-    dialog.dispose()
   }
 })
 

@@ -142,8 +142,6 @@ Persistence failures remain logged regardless of this flag.
 
 This command should start the Electron application in development mode with the Vite development environment.
 
-Only `npm run dev` offers **Tree > Claude Answers (Experimental)**. Production builds ignore the saved choice, including when previewed locally.
-
 To run an existing production build locally:
 
 ```bash
@@ -470,7 +468,7 @@ Standard editing is the first-run default. Tree remembers the user's choice acro
 
 Run each E2E case in one mode by default. Run a case in both modes only when it asserts a mode difference on the target platform. Consider both the behavior and the dispatch or rendering path the case exercises. A shared command name, similar final text or a difference elsewhere in the flow is insufficient. Check the outcome of mode-sensitive setup such as typing, even when the assertion needs only one mode.
 
-On desktop, standard editing has its own branch controls, protects branches during text deletion and replaces selected text on paste ([§20.2.2](product/vim.md#2022-standard-editing-while-vim-is-disabled)). Check the applicable platform rules in `docs/PRODUCT.md` §§2.1–2.2, 8, 9.3 and 13. Other differences include startup and restored caret, `Escape` and undo grouping, pointer handling, caret and selection rendering, status-bar layout, image preview and how Vim resolves pending input before application commands (`Cmd+A/C/X/V`, `Cmd+.`, `Cmd+,`, `Cmd+Backspace`, `Cmd+Z`, `Cmd+E`, `Cmd+P`, `Cmd+Enter`, and context-menu Cut and Paste).
+On desktop, standard editing has its own branch controls, protects branches during text deletion and replaces selected text on paste ([§20.2.2](product/vim.md#2022-standard-editing-while-vim-is-disabled)). Check the applicable platform rules in `docs/PRODUCT.md` §§2.1–2.2, 8, 9.3 and 13. Other differences include startup and restored caret, `Escape` and undo grouping, pointer handling, caret and selection rendering, status-bar layout, image preview and how Vim resolves pending input before application commands (`Cmd+A/C/X/V`, `Cmd+.`, `Cmd+,`, `Cmd+Backspace`, `Cmd+Z`, `Cmd+E`, `Cmd+Enter`, and context-menu Cut and Paste).
 
 `launchTree` writes the Vim preference from the Playwright option fixture `editingMode` (`'vim'` by default) unless the test passes `vimPreference` itself. `describeForEachEditingMode(title, body)` in `e2e/electron/fixtures.ts` runs a describe body once per mode, names each block `<title> [vim editing]` or `<title> [standard editing]`, and hands the body a `screenshotName` function that gives each mode its own baseline (`name-vim.png`, `name-standard.png`). Tests whose behavior exists only in Vim sit in a separate `Vim editing only` describe block of the same file, outside the helper.
 
@@ -766,30 +764,6 @@ In particular, domain tests should cover:
 * serialization and deserialization.
 
 Tests should verify behavior rather than implementation details.
-
-### Agent processes in tests
-
-No test starts a real agent CLI, such as Claude Code or Codex: it would use the owner's account, subscription and connected services. A test replaces the process with a mocked `node:child_process` or with the fake CLI `e2e/electron/fake-claude.mts`.
-
-* `e2e/electron/agent-process-guard.cjs` refuses to start a known agent command or agent package, directly or through a shell, `env` or `npx`. Every Vitest worker installs it through `src/test/agent-process-guard-setup.ts`, and every Electron launch installs it through `e2e/electron/electron-entry.cjs`. Add a new agent's command and package names to the guard together with its integration.
-* The Electron test entry sets `TREE_CLAUDE_PATH` to the fake command that a test names in `TREE_E2E_FAKE_CLAUDE`, or else to a path that does not exist. The value of the test process's own `TREE_CLAUDE_PATH` is ignored, and the unpackaged application tries no other path.
-* `e2e/electron/claude-answers.spec.ts` verifies refusal in the production build with a saved opt-in and a fake CLI. For development cases it builds the `serve` main process in a separate worker directory outside the packaged files and uses the built preload and renderer.
-* The release check `scripts/packaged-smoke.mts` starts the packaged application with a new profile. Claude Answers is unavailable there.
-
-The tests show what Tree passes to Claude Code, not what Claude Code does with it. `npm run verify:claude-answers` (`scripts/verify-claude-answers.mts`) checks that with the real Claude Code. It is not a test: no suite, Git hook or CI job runs it. Only the Product Owner runs it, for example after an update of Claude Code, because it uses the owner's account, subscription and connected services. Both coding tools deny it to agents (`docs/DEVELOPMENT_REFERENCE.md` §3).
-
-The command starts Claude Code through Tree's own runner (`createAgentRunner`), in a new temporary working directory, and asks Haiku one question that names no document. It prints one line for each check and exits nonzero unless every check passes:
-
-| Check | Passes when |
-| --- | --- |
-| Tool list | The discovery run offers no built-in tool except ToolSearch (`docs/PRODUCT.md` §28.4) |
-| Connector tools | A connected service offers every tool of the fixed list |
-| Question | Claude answers, so the run of the question passed the same check of its tools |
-| `CLAUDE.md` | The answer does not hold the word that a `CLAUDE.md` file in the working directory tells Claude to add |
-| @file | The answer does not hold the word of a file that the question names with `@` |
-| Stored text | Neither `~/.claude.json` nor a file under `~/.claude` that changed during the check holds a word of the check, such as a transcript, the prompt history or a memory file. The command reads these files 6 seconds after the answer, when the Claude Code process has ended |
-
-The words are new random words for each run. The output never holds them: the command replaces them in every text that it prints. The `CLAUDE.md` and @file results depend on what a model writes, so a pass is evidence, not proof. The command does not check that a connector refuses a write, or what Claude Code sends over the network.
 
 Requirement traceability uses a standalone comment directly above a test or suite:
 

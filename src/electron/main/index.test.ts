@@ -20,15 +20,6 @@ const mocks = vi.hoisted(() => ({
   createArchive: vi.fn(),
   createOcr: vi.fn(),
   ocr: { recognize: vi.fn(), cancel: vi.fn() },
-  createAgent: vi.fn(),
-  agent: {
-    ask: vi.fn(async () => ({ text: 'Answer' })),
-    cancelAll: vi.fn(),
-    toolPolicy: vi.fn(async () => ({
-      allowed: ['ToolSearch', 'mcp__claude_ai_Example__read_item'],
-      notOffered: ['mcp__claude_ai_Example__search_items'],
-    })),
-  },
   createFiles: vi.fn(),
   booleanStore: { load: vi.fn(() => false), save: vi.fn() },
   noteSizeStore: { load: vi.fn(() => 21), save: vi.fn() },
@@ -58,7 +49,6 @@ vi.mock('./ipc-handlers', () => ({ registerIpcHandlers: mocks.ipc }))
 vi.mock('./application-menu', () => ({ applicationMenuTemplate: mocks.menu }))
 vi.mock('./notes-archive-controller', () => ({ createNotesArchiveController: mocks.createArchive }))
 vi.mock('./image-to-text', () => ({ createImageToText: mocks.createOcr }))
-vi.mock('./agent-runner', () => ({ createAgentRunner: mocks.createAgent }))
 vi.mock('./editor-context-menu', () => ({ showEditorContextMenu: mocks.contextMenu }))
 vi.mock('node:worker_threads', () => ({ Worker: mocks.archiveWorker }))
 vi.mock('node:fs/promises', () => ({ readFile: mocks.readFile }))
@@ -237,7 +227,6 @@ async function setup(packaged = false) {
 }
 
 beforeEach(async () => {
-  vi.stubGlobal('__TREE_DEVELOPMENT__', true)
   vi.stubGlobal('process', { ...process, resourcesPath: '/Tree.app/Contents/Resources' })
   vi.resetModules()
   vi.clearAllMocks()
@@ -254,7 +243,6 @@ beforeEach(async () => {
   mocks.createFiles.mockReturnValue(mocks.fileServices)
   mocks.createArchive.mockReturnValue(mocks.archive)
   mocks.createOcr.mockReturnValue(mocks.ocr)
-  mocks.createAgent.mockReturnValue(mocks.agent)
   mocks.menu.mockReturnValue([])
   mocks.loadURL.mockReset().mockResolvedValue(undefined)
   mocks.booleanStore.load.mockReturnValue(false)
@@ -1188,7 +1176,6 @@ describe('desktop entry wiring', () => {
       ['emoji', '/profile/userData/data/emoji-history.json'],
       ['boolean', '/profile/userData/data/window-always-on-top.json'],
       ['boolean', '/profile/userData/data/vim-enabled.json'],
-      ['boolean', '/profile/userData/data/agent-enabled.json'],
       ['boolean', '/profile/userData/data/line-numbers.json'],
       ['note-size', '/profile/userData/data/note-size.json'],
       ['appearance', '/profile/userData/data/appearance.json'],
@@ -1313,7 +1300,6 @@ describe('desktop entry wiring', () => {
 
     f.actions().setVimEnabled(true)
     f.actions().setAlwaysOnTop(true)
-    f.actions().setAgentEnabled!(true)
     f.actions().setAppearance('dark')
     f.actions().notesCommand('export')
 
@@ -1386,9 +1372,8 @@ describe('desktop entry wiring', () => {
     expect(f.electron.nativeTheme.themeSource).toBe('dark')
     expect(f.window.setAlwaysOnTop).toHaveBeenCalledExactlyOnceWith(true)
     expect(f.ipc.getVimEnabled!()).toBe(true)
-    expect(f.ipc.getAgentEnabled!()).toBe(true)
     expect(f.ipc.getAppearance!()).toBe('dark')
-    expect(f.state()).toMatchObject({ vimEnabled: true, agentEnabled: true, alwaysOnTop: true, appearance: 'dark' })
+    expect(f.state()).toMatchObject({ vimEnabled: true, alwaysOnTop: true, appearance: 'dark' })
   })
 
   it('restores Gray as a light native scheme and caches subsequent choices without rereading disk', async () => {
@@ -1960,124 +1945,4 @@ describe('desktop entry wiring', () => {
     expect(confirmed).toHaveBeenCalledOnce()
     expect(electron.BrowserWindow.getAllWindows()).toHaveLength(count)
   })
-
-  // @requirement PRODUCT.md §28
-  it('saves the Claude answers setting from the menu and notifies the renderer unless a modal is open', async () => {
-    const { ipc, window, actions } = await setup()
-
-    actions().setAgentEnabled!(true)
-
-    expect(mocks.booleanStore.save).toHaveBeenCalledExactlyOnceWith(true)
-    expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.agentEnabledChanged, true)
-    ipc.setRendererModalOpen!(true)
-    vi.mocked(window.webContents.send).mockClear()
-    const rebuilds = mocks.menu.mock.calls.length
-
-    actions().setAgentEnabled!(false)
-
-    expect(mocks.booleanStore.save).toHaveBeenCalledOnce()
-    expect(window.webContents.send).not.toHaveBeenCalledWith(ipcEvents.agentEnabledChanged, false)
-    expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 1)
-  })
-
-  // @requirement PRODUCT.md §28.3
-  it('creates the Claude runner in the application data folder, forwards requests and stops it on quit', async () => {
-    const { ipc, electron } = await setup()
-    const signal = new AbortController().signal
-    const onProgress = vi.fn()
-
-    await expect(ipc.askAgent!('Question', 'parent-1', signal, onProgress)).resolves.toEqual({ text: 'Answer' })
-    electron.app.emit('will-quit', { preventDefault: vi.fn() })
-
-    expect(mocks.createAgent).toHaveBeenCalledExactlyOnceWith({
-      homeDirectory: '/profile/home',
-      workingDirectory: '/profile/userData/agent',
-      binaryOverride: undefined,
-    })
-    expect(mocks.agent.ask).toHaveBeenCalledExactlyOnceWith('Question', 'parent-1', signal, onProgress)
-    expect(mocks.agent.cancelAll).toHaveBeenCalledOnce()
-  })
-
-  // @requirement PRODUCT.md §28.1
-  it('passes the E2E Claude binary to the development runner', async () => {
-    vi.stubEnv('TREE_CLAUDE_PATH', '/example/fake-claude')
-
-    await setup()
-
-    expect(mocks.createAgent.mock.lastCall?.[0]).toEqual({
-      homeDirectory: '/profile/home',
-      workingDirectory: '/profile/userData/agent',
-      binaryOverride: '/example/fake-claude',
-    })
-  })
-
-  // @requirement PRODUCT.md §28
-  it.each([
-    { development: false, packaged: true },
-    { development: false, packaged: false },
-    { development: true, packaged: true },
-  ])('omits Claude outside local development ($development, $packaged)', async ({ development, packaged }) => {
-    vi.stubGlobal('__TREE_DEVELOPMENT__', development)
-    vi.stubEnv('TREE_CLAUDE_PATH', '/example/fake-claude')
-    mocks.booleanStore.load.mockReturnValue(true)
-
-    const { ipc, actions, state } = await setup(packaged)
-
-    expect(mocks.createAgent).not.toHaveBeenCalled()
-    expect(mocks.preferencePath).not.toHaveBeenCalledWith('boolean', '/profile/userData/data/agent-enabled.json')
-    expect(ipc.askAgent).toBeUndefined()
-    expect(ipc.getAgentEnabled).toBeUndefined()
-    expect(state().agentEnabled).toBe(false)
-    expect(actions().setAgentEnabled).toBeUndefined()
-    expect(actions().showAgentTools).toBeUndefined()
-  })
-
-  // @requirement PRODUCT.md §28.4
-  it('sends the Claude tool policy, or why it is unavailable, to the renderer instead of a native message', async () => {
-    const { actions, window, electron } = await setup()
-    const send = vi.mocked(window.webContents.send)
-    const toolNotices = () => send.mock.calls.filter(([channel]) => channel === ipcEvents.agentToolsRequested)
-    send.mockClear()
-
-    actions().showAgentTools!()
-    await vi.waitFor(() => expect(toolNotices()).toHaveLength(1))
-    mocks.agent.toolPolicy.mockRejectedValueOnce(new Error('Claude Code was not found.'))
-    actions().showAgentTools!()
-    await vi.waitFor(() => expect(toolNotices()).toHaveLength(2))
-    mocks.agent.toolPolicy.mockRejectedValueOnce('discovery stopped')
-    actions().showAgentTools!()
-    await vi.waitFor(() => expect(toolNotices()).toHaveLength(3))
-
-    expect(toolNotices()).toEqual([
-      [
-        ipcEvents.agentToolsRequested,
-        {
-          allowed: ['ToolSearch', 'mcp__claude_ai_Example__read_item'],
-          notOffered: ['mcp__claude_ai_Example__search_items'],
-        },
-      ],
-      [ipcEvents.agentToolsRequested, { error: 'Claude Code was not found.' }],
-      [ipcEvents.agentToolsRequested, { error: 'discovery stopped' }],
-    ])
-    expect(electron.dialog.showMessageBox).not.toHaveBeenCalled()
-  })
-
-  // @requirement PRODUCT.md §28.4
-  it.each(['destroyed', 'loading'] as const)(
-    'drops the Claude tool policy when the renderer is %s by the time it is read',
-    async (reason) => {
-      const { actions, window } = await setup()
-      let resolve: (policy: { allowed: string[]; notOffered: string[] }) => void = () => undefined
-      mocks.agent.toolPolicy.mockReturnValueOnce(new Promise((done) => (resolve = done)))
-      vi.mocked(window.webContents.send).mockClear()
-
-      actions().showAgentTools!()
-      if (reason === 'destroyed') vi.mocked(window.isDestroyed).mockReturnValue(true)
-      else vi.mocked(window.webContents.isLoadingMainFrame).mockReturnValue(true)
-      resolve({ allowed: ['ToolSearch'], notOffered: [] })
-      await new Promise((done) => setTimeout(done, 0))
-
-      expect(window.webContents.send).not.toHaveBeenCalled()
-    },
-  )
 })

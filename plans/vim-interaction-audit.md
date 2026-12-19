@@ -1,6 +1,6 @@
 # Vim interaction audit
 
-The owner authorized all four findings from the 2026-12-12 state-machine audit of `56feb4c7`, including focused refactoring, verification and commits in Codex. This is the full review list. Work autonomously, in the order below. Keep [Vim behavior](../docs/product/vim.md), [input consistency](../docs/product/interaction.md), [Claude answers](../docs/product/claude-answers.md), [editing](../docs/product/editing.md) and [renderer ownership](../docs/architecture/vim.md) as the boundaries. No new commands, dependencies, platform protocols or persisted state. No material product or architecture decisions delegated.
+The owner authorized all four findings from the 2026-12-12 state-machine audit of `56feb4c7`, including focused refactoring, verification and commits in Codex. This is the full review list. Work autonomously, in the order below. Keep [Vim behavior](../docs/product/vim.md), [input consistency](../docs/product/interaction.md), [editing](../docs/product/editing.md) and [renderer ownership](../docs/architecture/vim.md) as the boundaries. No new commands, dependencies, platform protocols or persisted state. No material product or architecture decisions delegated.
 
 Status: Awaiting owner acceptance. The delivery comprises `38da8247`, `c68f82bd`, `52443246` and the V4 commit that sets this status. Next action: owner verification below.
 
@@ -15,6 +15,8 @@ V1 and V3 use Moderate Risk validation under [Development §9](../docs/DEVELOPME
 
 V3 consumes a pending count and prefix even for an unsupported key or rejected command (§20.2.33). In V2 a drag uses ordinary character overwrite at the native selection start (§20.2.4). Only an unchanged double-click selection has whole-word replacement (§20.2.6). A locked editor cannot commit the question, so no request starts (§§16.2, 28.1). V4 applies the §8.3 successful-edit interruption rule to §8.2.
 
+Claude answers left the product on 2026-12-19 ([ADR 0050](../docs/decisions/0050-remove-claude-answers.md)), so the `Cmd+P` and locked-question parts of V2 no longer apply. Its drag and double-click corrections remain.
+
 ## Owner involvement
 
 Four of four working tasks delivered. V2 review identified two additional cases within the original scope, a double-click drag and a locked draft. Both are covered by the V2 correction. No unresolved recovery attempts. Keep the project limit of two unsuccessful attempts without new evidence per blocker and one administrative retirement after acceptance.
@@ -23,7 +25,7 @@ Use disposable nodes in Vim editing in `npm run dev`. Start each case in Normal 
 
 1. On nonempty text try `R X Cmd+A` and `V Cmd+A`. Both should show VISUAL for the full text. Escape should return to NORMAL.
 2. On the first of three sibling nodes, press `V j g ArrowRight` then `Shift+J`. All three should remain separate and highlighted.
-3. On `alpha beta gamma`, press `R`, drag across the first two words and type `X`. Expect `Xlpha beta gamma`. A plain double-click on `beta` followed by `Y` should replace that word alone. The automated test uses a fake Claude process for `Cmd+P`. No live question is needed.
+3. On `alpha beta gamma`, press `R`, drag across the first two words and type `X`. Expect `Xlpha beta gamma`. A plain double-click on `beta` followed by `Y` should replace that word alone.
 4. On an empty node below `ABC`, press `3i Backspace Escape`. Expect a single `ABC`. From its beginning press `rZ o Backspace Escape 0 l .`. Expect `ZZC` with no new node.
 
 After the keyboard check, the owner must accept this delivery and confirm that no review tasks remain. Only then remove this plan and its index row.

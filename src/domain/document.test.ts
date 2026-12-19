@@ -5,12 +5,12 @@ import {
   attachmentSummary,
   buildNodeIndex,
   cloneNode,
+  cloneNodeWithNewIds,
   collectAttachmentIds,
   createInitialDocument,
   createFirstChild,
   insertSiblingAfter,
   insertSiblingBefore,
-  insertSubtreeSiblings,
   deleteLink,
   deleteNode,
   editNodeContent,
@@ -123,7 +123,9 @@ describe('document operations', () => {
 
     const ids = ['copy', 'copy-child']
 
-    const inserted = insertSubtreeSiblings(document, 'target', 'after', [source], () => ids.shift()!)
+    // A node paste inserts copies this way (`editor-node-visual-transitions.ts`).
+    const replacements = [document.roots[0]!, cloneNodeWithNewIds(source, () => ids.shift()!)]
+    const inserted = replaceSiblingRange(document, 'target', 1, replacements)
     const copy = inserted.roots[1]!
 
     expect(copy).toEqual({
@@ -303,7 +305,7 @@ describe('document operations', () => {
     expect(deepest.children).toEqual([])
   })
 
-  it('rejects a subtree paste or sibling range replacement below the maximum depth', () => {
+  it('rejects a sibling range replacement below the maximum depth', () => {
     let node: TreeNode = { id: `n${MAX_DOCUMENT_DEPTH - 1}`, text: '', children: [] }
     for (let index = MAX_DOCUMENT_DEPTH - 2; index >= 0; index -= 1) {
       node = { id: `n${index}`, text: '', children: [node] }
@@ -318,20 +320,10 @@ describe('document operations', () => {
 
     expect(subtreeHeight(source)).toBe(2)
 
-    expect(() => insertSubtreeSiblings(document, deepestId, 'after', [source], () => 'copy')).toThrow(
-      MAX_DOCUMENT_DEPTH_ERROR,
-    )
     expect(() => replaceSiblingRange(document, deepestId, 1, [source])).toThrow(MAX_DOCUMENT_DEPTH_ERROR)
 
-    let nextId = 0
-
-    const accepted = insertSubtreeSiblings(
-      document,
-      `n${MAX_DOCUMENT_DEPTH - 2}`,
-      'after',
-      [source],
-      () => `copy-${nextId++}`,
-    )
+    const shallower = nodePath(document, `n${MAX_DOCUMENT_DEPTH - 2}`).at(-1)!
+    const accepted = replaceSiblingRange(document, shallower.id, 1, [shallower, source])
 
     expect(() => assertDocument(accepted)).not.toThrow()
   })

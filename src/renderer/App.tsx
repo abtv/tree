@@ -19,7 +19,6 @@ import { deletedNodeCommands } from './deleted-node-commands'
 import { breadcrumbDropTargets } from '../application/drop-targets'
 import { showsTreeRoot } from '../application/displayed-place'
 import { NodeInput } from './NodeInput'
-import { AgentStatus } from './AgentStatus'
 import type { OutlineCommand } from '../shared/ipc'
 import { availableOutlineCommands, useStandardTextTarget } from './standard-actions'
 import { BranchStatus, StandardTools } from './StandardTools'
@@ -486,11 +485,7 @@ export function App({
         commandPanel.open ||
         commandPanel.message !== undefined ||
         state.operationError !== undefined ||
-        (state.status === 'ready' &&
-          (state.saveError !== undefined ||
-            persistenceLocked ||
-            state.agentNotice !== undefined ||
-            (state.agentRequests?.length ?? 0) > 0))
+        (state.status === 'ready' && (state.saveError !== undefined || persistenceLocked))
       }
     />
   ) : (
@@ -677,12 +672,6 @@ export function App({
             </span>
           )}
           {operationError}
-          {state.agentNotice === undefined ? null : (
-            <span className="agent-notice" role="status">
-              {state.agentNotice}
-            </span>
-          )}
-          {state.agentRequests === undefined ? null : <AgentStatus requests={state.agentRequests} />}
           {persistenceLocked ? (
             <span className="save-error persistence-locked" role="alert">
               {SAVE_LOCKED_MESSAGE}
@@ -734,11 +723,6 @@ export function App({
       onContextMenu={() => blankPress.contextMenu()}
       onMouseUp={() => blankPress.settle()}
       onKeyDownCapture={() => blankPress.settle()}
-      onKeyDown={(event) => {
-        // Cmd+P asks Claude in a node editor (`docs/PRODUCT.md` §28.1); elsewhere it does nothing.
-        // Tree has no print command, so the shortcut never opens the browser's Print dialog.
-        if (shortcuts.isPrimary(event) && !event.shiftKey && event.key.toLowerCase() === 'p') event.preventDefault()
-      }}
     >
       <StandardTools
         enabled={standardEnabled}

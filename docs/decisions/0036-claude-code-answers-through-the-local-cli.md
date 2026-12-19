@@ -1,6 +1,6 @@
 # Claude Code Answers Through the Local CLI
 
-Status: Accepted
+Status: Superseded by ADR 0050
 Date: 2026-12-05
 
 [ADR 0037](0037-fixed-allow-list-for-claude-answers.md) amends this decision: it replaces the tool policy below, including web search and the name rule for MCP tools, with a fixed list of connector tools, removes conversations resumed with `--resume`, and changes how answer links are written.

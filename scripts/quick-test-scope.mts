@@ -86,7 +86,7 @@ export const samples: { sources: string[]; tests: string[] }[] = [
   },
   { sources: renderer('StatusBar', 'StatusToggle', 'AlwaysOnTopToggle'), tests: browser('sticky-bars') },
   { sources: renderer('QuitWithoutSavingPrompt'), tests: renderer('App.test.tsx') },
-  { sources: renderer('inline-modal-dialog'), tests: renderer('about-dialog.test.ts', 'agent-tools-dialog.test.ts') },
+  { sources: renderer('inline-modal-dialog'), tests: renderer('about-dialog.test.ts') },
   { sources: ['src/shared/note-size'], tests: renderer('note-size.test.ts') },
   {
     sources: renderer('vim-viewport-motion', 'vim-vertical-navigation'),

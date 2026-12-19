@@ -108,18 +108,6 @@ describe('renderer Electron services', () => {
 
     expect(bridge.setEmojiHistory).toHaveBeenCalledExactlyOnceWith(['heart'])
   })
-
-  it('provides the current time without an IPC call', () => {
-    vi.useFakeTimers()
-    try {
-      vi.setSystemTime(new Date(2026, 9, 9, 0, 1))
-      const services = createElectronEditorServices()
-
-      expect(services.now!()).toBe(new Date(2026, 9, 9, 0, 1).getTime())
-    } finally {
-      vi.useRealTimers()
-    }
-  })
   const api = createTreeApiStub({
     load: vi.fn(async () => null),
     save: vi.fn(async () => 'written' as const),
@@ -139,86 +127,6 @@ describe('renderer Electron services', () => {
     Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: async () => undefined })
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:attachment' })
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
-  })
-
-  // @requirement PRODUCT.md §28
-  it('starts with Claude answers off, then follows the saved setting and menu changes', async () => {
-    let announce!: (enabled: boolean) => void
-    const saved = Promise.resolve(true)
-    const onAgentEnabledChanged: TreeApi['onAgentEnabledChanged'] = (listener) => {
-      announce = listener
-      return () => undefined
-    }
-    window.treeApi = { ...api, getAgentEnabled: () => saved, onAgentEnabledChanged }
-
-    const services = createElectronEditorServices()
-    expect(services.isAgentEnabled!()).toBe(false)
-    await saved
-
-    expect(services.isAgentEnabled!()).toBe(true)
-    announce(false)
-    expect(services.isAgentEnabled!()).toBe(false)
-    announce(true)
-    expect(services.isAgentEnabled!()).toBe(true)
-  })
-
-  // @requirement PRODUCT.md §28
-  it('keeps a menu change that arrives before the saved Claude answers setting', async () => {
-    let announce!: (enabled: boolean) => void
-    let resolveSaved!: (enabled: boolean) => void
-    const saved = new Promise<boolean>((resolve) => {
-      resolveSaved = resolve
-    })
-    const onAgentEnabledChanged: TreeApi['onAgentEnabledChanged'] = (listener) => {
-      announce = listener
-      return () => undefined
-    }
-    window.treeApi = { ...api, getAgentEnabled: () => saved, onAgentEnabledChanged }
-    const services = createElectronEditorServices()
-
-    announce(true)
-    resolveSaved(false)
-    await saved
-
-    expect(services.isAgentEnabled!()).toBe(true)
-  })
-
-  // @requirement PRODUCT.md §28.1
-  it('forwards Claude answer requests and their failures', async () => {
-    const answer = { text: 'Answer', usage: { inputTokens: 10, outputTokens: 2, deniedTools: 0 } }
-    const failure = new Error('Not logged in.')
-    const askAgent = vi.fn<TreeApi['askAgent']>(async () => answer)
-    window.treeApi = { ...api, askAgent }
-    const services = createElectronEditorServices()
-
-    await expect(services.askAgent!('Question', 'parent-1')).resolves.toBe(answer)
-
-    expect(askAgent).toHaveBeenCalledExactlyOnceWith('Question', 'parent-1')
-    // The preload already removed Electron's IPC prefix (docs/architecture/electron.md §17).
-    askAgent.mockRejectedValueOnce(failure)
-    await expect(services.askAgent!('Question', 'parent-1')).rejects.toBe(failure)
-  })
-
-  // @requirement PRODUCT.md §28.3
-  // @requirement PRODUCT.md §28.5
-  it('forwards Claude cancellation, progress and listener disposal for the same conversation', async () => {
-    const cancelAgent = vi.fn<TreeApi['cancelAgent']>(async () => undefined)
-    const dispose = vi.fn()
-    const onAgentProgress: TreeApi['onAgentProgress'] = (listener) => {
-      listener('parent-1', 'Thinking')
-      return dispose
-    }
-    window.treeApi = { ...api, cancelAgent, onAgentProgress }
-    const services = createElectronEditorServices()
-    const progress = vi.fn()
-
-    await services.cancelAgent!('parent-1')
-    const stop = services.onAgentProgress!(progress)
-    stop()
-
-    expect(cancelAgent).toHaveBeenCalledExactlyOnceWith('parent-1')
-    expect(progress).toHaveBeenCalledExactlyOnceWith('parent-1', 'Thinking')
-    expect(dispose).toHaveBeenCalledOnce()
   })
 
   it('does not ask about recovery after a successful load', async () => {
