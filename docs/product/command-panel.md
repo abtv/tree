@@ -23,7 +23,7 @@ Desktop centers a compact action palette in the window space above any visible s
 
 The palette shares Search's responsive margins and padding (§20.14) and the desktop text size (§20.3). Only visible icons, check marks and shortcuts take space. Long action names and empty-state messages wrap. Resizing the window or changing the text size keeps the selected action in view.
 
-Desktop toggle names stay the same in both states. The palette uses `Toggle Sidebar`, `Toggle Line Numbers`, `Toggle Always on Top`, `Toggle Vim Editing`, `Toggle Star`, `Toggle Mark` and `Toggle Strikethrough`. A check mark shows the active state where defined in §20.2.30.
+Desktop toggle names stay the same in both states. The palette uses `Toggle Line Numbers`, `Toggle Always on Top`, `Toggle Vim Editing`, `Toggle Star`, `Toggle Mark` and `Toggle Strikethrough`. A check mark shows the active state where defined in §20.2.30.
 
 In Archive, disabled node actions show no mark or star from the notes, even when the archive is empty.
 
@@ -59,9 +59,6 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `search-all-nodes` | — | Search | — | `⌘F` | Open Search (§20.14) |
 | `quit` | `q` | Quit Tree | — | `⌘Q` | Same as Cmd+Q (§9.1, §16), including save-before-quit, failure and locked-state behavior |
 | `about-tree` | — | About Tree | — | — | Open About (§9.4) |
-| `toggle-sidebar` | — | Hide or show the sidebar | Sidebar hidden | `⌃⌘S` | Same as View > Hide Sidebar and Show Sidebar (§27.4); shows the empty marks pane while nothing is marked |
-| `focus-previous-pane` | — | Focus Previous Pane | — | `⇧⌘[` | Same as Window > Focus Previous Pane (§27.4); disabled while the sidebar is hidden or shows the empty pane |
-| `focus-next-pane` | — | Focus Next Pane | — | `⇧⌘]` | Same as Window > Focus Next Pane (§27.4); disabled while the sidebar is hidden or shows the empty pane |
 | `toggle-always-on-top` | — | Float the window above other windows | Pinned | — | Same as the pin toggle and Window > Float on Top (§2.2, §9.3) |
 | `toggle-vim-editing` | — | Use Vim editing | Vim enabled | — | Same preference change as Edit > Vim Editing (§20.2.1–3) |
 | `toggle-line-numbers` | — | Show line numbers | Numbers visible | `⌃L` (`Ctrl+L`) | Toggle visible-node numbering (§2.1) |
@@ -84,7 +81,7 @@ Results match the corresponding menu item or toggle, including saved preferences
 
 `toggle-vim-editing` remains available while saving is locked and changes only the editing preference. Edit > Vim Editing remains available.
 
-Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `search` opens Search, `focus` moves keyboard focus to a pane, `reindex` refreshes derived search text, and `download` starts a transfer. Standard editor verbs use the editing action (undo, redo, cut, copy, paste, select, add, indent, outdent, move, duplicate or delete). Data verbs name their menu actions. `toggle-sidebar` switches between View > Hide Sidebar and Show Sidebar. `q` is the only alias. `auto` means Automatic.
+Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `search` opens Search, `reindex` refreshes derived search text, and `download` starts a transfer. Standard editor verbs use the editing action (undo, redo, cut, copy, paste, select, add, indent, outdent, move, duplicate or delete). Data verbs name their menu actions. `q` is the only alias. `auto` means Automatic.
 
 Every successfully run command except `quit` moves to the front of history, without duplicates. The reopened panel can run a command while history is loading or being saved. History holds at most 100 commands, dropping the oldest. It persists across restarts as a user preference apart from the document, creates no undo entry and triggers no document save. Normal quit waits for queued history writes. Tree writes this preference once per successful non-quit command, never per keystroke. Missing or unreadable history means an empty history. Names absent from the current registry are ignored.
 

@@ -66,7 +66,6 @@ export const ipcChannels = {
   takeNotesImportNotice: 'tree:notes-take-import-notice',
   showReplacedNotesFolder: 'tree:notes-show-replaced-folder',
   setNotesMenuState: 'tree:notes-set-menu-state',
-  setWorkspaceMenuState: 'tree:set-workspace-menu-state',
   setOutlineMenuState: 'tree:set-outline-menu-state',
 } as const
 
@@ -86,7 +85,6 @@ export const ipcEvents = {
   notesMenuCommand: 'tree:notes-menu-command',
   searchMenuCommand: 'tree:search-menu-command',
   outlineCommand: 'tree:outline-command',
-  workspaceMenuCommand: 'tree:workspace-menu-command',
   quitRequested: 'tree:quit-requested',
   quitFailed: 'tree:quit-failed',
 } as const
@@ -199,38 +197,6 @@ export function isOutlineMenuState(value: unknown): value is OutlineCommand[] {
   )
 }
 
-// The one list of the workspace menu commands: the type and its runtime check both come from it.
-const WORKSPACE_MENU_COMMANDS = ['toggle-sidebar', 'focus-previous-pane', 'focus-next-pane'] as const
-// The one list of the workspace menu state fields: the type, its runtime check and its comparison all come from it.
-// `paneFocusable` tells whether the marks pane lists items that the pane focus commands can reach.
-const WORKSPACE_MENU_STATE_FIELDS = ['available', 'hasSidebar', 'sidebarHidden', 'paneFocusable'] as const
-
-/** The desktop workspace commands of the native menu, such as View > Hide Sidebar and Window > Focus Next Pane. */
-export type WorkspaceMenuCommand = (typeof WORKSPACE_MENU_COMMANDS)[number]
-
-/** Renderer-owned availability of the native workspace commands. */
-export type WorkspaceMenuState = Readonly<Record<(typeof WORKSPACE_MENU_STATE_FIELDS)[number], boolean>>
-
-export function isWorkspaceMenuCommand(value: unknown): value is WorkspaceMenuCommand {
-  return (WORKSPACE_MENU_COMMANDS as readonly unknown[]).includes(value)
-}
-
-/** Whether two workspace menu states agree in every field, so a menu built from one needs no rebuild for the other. */
-export function sameWorkspaceMenuState(left: WorkspaceMenuState, right: WorkspaceMenuState): boolean {
-  return WORKSPACE_MENU_STATE_FIELDS.every((field) => left[field] === right[field])
-}
-
-/** Accept only the boolean fields for workspace menu commands. */
-export function isWorkspaceMenuState(value: unknown): value is WorkspaceMenuState {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  return (
-    Object.keys(value).length === WORKSPACE_MENU_STATE_FIELDS.length &&
-    WORKSPACE_MENU_STATE_FIELDS.every(
-      (field) => Object.hasOwn(value, field) && typeof (value as Record<string, unknown>)[field] === 'boolean',
-    )
-  )
-}
-
 export type { AgentAnswer, AgentUsage }
 
 /** The tools Claude may use from Tree now and the listed tools no service offers, or why Tree cannot list them. */
@@ -332,8 +298,6 @@ export interface TreeApi {
   onSearchMenuCommand: (listener: () => void) => () => void
   onOutlineCommand: (listener: (command: OutlineCommand) => void) => () => void
   setOutlineMenuState: (enabled: readonly OutlineCommand[]) => Promise<void>
-  onWorkspaceMenuCommand: (listener: (command: WorkspaceMenuCommand) => void) => () => void
-  setWorkspaceMenuState: (state: WorkspaceMenuState) => Promise<void>
   /** Notes export and import (PRODUCT §25); one operation runs at a time. */
   chooseNotesExportDestination: () => Promise<NotesFileChoice>
   startNotesExport: () => Promise<NotesExportResult>

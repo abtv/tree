@@ -217,10 +217,6 @@ textarea {
   outline: none;
 }
 
-.tree-app-sidebar .read-only-outline {
-  inset-inline-start: var(--sidebar-width);
-}
-
 .read-only-outline .current-parent-input {
   margin: 0;
 }

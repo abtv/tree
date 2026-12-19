@@ -62,8 +62,6 @@ export interface ViewState {
   readonly expandedIds: Iterable<NodeId>
   readonly starredExpandedIds?: StarredViews
   readonly selectedRowTop?: number
-  readonly tabColumnWidth?: number
-  readonly tabColumnHidden?: true
 }
 
 /** Starred views as the running session keeps them, or as a parsed file holds them. */
@@ -116,19 +114,8 @@ export function serializeState(
       expandedIds,
       ...(starredExpandedIds === undefined ? {} : { starredExpandedIds }),
       ...(view.selectedRowTop === undefined ? {} : { selectedRowTop: view.selectedRowTop }),
-      ...(isTabColumnWidth(view.tabColumnWidth) ? { tabColumnWidth: view.tabColumnWidth } : {}),
-      ...(view.tabColumnHidden === true ? { tabColumnHidden: true as const } : {}),
     },
   }
-}
-
-/**
- * A sidebar width the file keeps: a finite positive number of CSS pixels. The validators accept a value of
- * another shape and parsing drops it, because rejecting the file would load an older generation and lose the
- * latest edits (`docs/PRODUCT.md` §1.1) for a width the next drag restores.
- */
-export function isTabColumnWidth(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
 
 /**
@@ -161,8 +148,9 @@ function hasView(version: unknown): boolean {
 /**
  * Checks the view shape of a state of version 3 or later. An expanded id or a starred view that names no node is
  * tolerated, since it cannot display anything; a malformed view is rejected like any other malformed
- * field. `workspaceTabs`, the tab list that earlier desktop builds saved, is not checked, whatever it holds:
- * Tree ignores it and the file opens at its saved `location` (`docs/ARCHITECTURE.md` §13.5.7).
+ * field. Fields that earlier desktop builds saved are not checked, whatever they hold: `workspaceTabs`, the tab list,
+ * and `tabColumnWidth` and `tabColumnHidden`, the removed sidebar's width and hidden choice. Tree ignores them and
+ * the file opens at its saved `location` (`docs/ARCHITECTURE.md` §13.5.7).
  */
 function assertView(value: Record<string, unknown>): void {
   if (!hasView(value.version)) return
@@ -323,15 +311,11 @@ function parseView(value: Record<string, unknown>, document: Document): Persiste
   const savedStarredViews = value.view.starredExpandedIds as Record<NodeId, NodeId[]> | undefined
   const starredExpandedIds = starredViews(document, starredViewEntries(savedStarredViews), exists)
   const selectedRowTop = value.view.selectedRowTop
-  const tabColumnWidth = value.view.tabColumnWidth
-  // Known fields only, so a saved `workspaceTabs` list is dropped and the next save omits it.
+  // Known fields only, so a saved `workspaceTabs` list and the sidebar fields are dropped and the next save omits them.
   return {
     expandedIds,
     ...(starredExpandedIds === undefined ? {} : { starredExpandedIds }),
     ...(typeof selectedRowTop === 'number' ? { selectedRowTop } : {}),
-    ...(isTabColumnWidth(tabColumnWidth) ? { tabColumnWidth } : {}),
-    // As with the width, another value is dropped rather than rejecting the file (ARCHITECTURE.md §13.5.7).
-    ...(value.view.tabColumnHidden === true ? { tabColumnHidden: true as const } : {}),
   }
 }
 

@@ -158,7 +158,6 @@ describe('notes archive export', () => {
       ...serializeState({ ...live.document, trash: [{ id: 'gone', text: 'Deleted', children: [] }] }, live.location, {
         expandedIds: [],
         selectedRowTop: 14,
-        tabColumnWidth: 240,
       }),
       view: {
         expandedIds: [],

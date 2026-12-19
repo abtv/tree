@@ -76,7 +76,7 @@ test.describe('Normal command panel', () => {
       await window.keyboard.press('d')
       await open(window)
 
-      const commandCount = process.platform === 'darwin' && process.arch === 'arm64' ? 22 : 21
+      const commandCount = process.platform === 'darwin' && process.arch === 'arm64' ? 19 : 18
       await expect(window.locator('.command-count')).toHaveText(`${commandCount} of ${commandCount}`)
 
       await window.keyboard.press('ArrowUp')
@@ -227,8 +227,6 @@ test.describe('Normal command panel', () => {
         'about-tree',
         'check-for-updates',
         'export-notes',
-        'focus-next-pane',
-        'focus-previous-pane',
         'import-notes',
         'quit',
         ...(process.platform === 'darwin' && process.arch === 'arm64' ? ['reindex-all-images'] : []),
@@ -237,7 +235,6 @@ test.describe('Normal command panel', () => {
         'set-appearance-white',
         'show-archive',
         'toggle-line-numbers',
-        'toggle-sidebar',
         'toggle-vim-editing',
         'update-app',
       ])

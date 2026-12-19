@@ -51,5 +51,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0045](0045-archive-format.md) | Protect Large Archives with Document Format 10 | Accepted | 2026-12-13 |
 | [0046](0046-replace-workspace-tabs-with-panes.md) | Replace Workspace Tabs with Panes | Accepted | 2026-12-16 |
 | [0047](0047-remove-the-browser-version.md) | Remove the Browser Version | Accepted | 2026-12-17 |
+| [0048](0048-remove-the-sidebar.md) | Remove the Sidebar | Accepted | 2026-12-19 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

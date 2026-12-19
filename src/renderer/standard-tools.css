@@ -11,9 +11,6 @@
 .tree-app:has(.outline-tools) .location-bar {
   padding-right: 254px;
 }
-body:not(.node-drag-active) .tree-app:has(> .outline-tools) > .sidebar-toggle:enabled {
-  cursor: pointer;
-}
 .outline-tools {
   top: calc((var(--location-bar-height) - var(--toolbar-button-size)) / 2);
   height: var(--toolbar-button-size);

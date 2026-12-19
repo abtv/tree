@@ -6,7 +6,6 @@ import {
   ipcEvents,
   isAppUpdateVersion,
   isOutlineCommand,
-  isWorkspaceMenuCommand,
   type NotesArchiveProgress,
   type NotesMenuCommand,
   type TreeApi,
@@ -111,14 +110,6 @@ export const treeApi: TreeApi = {
     ipcRenderer.on(ipcEvents.searchMenuCommand, handler)
     return () => ipcRenderer.removeListener(ipcEvents.searchMenuCommand, handler)
   },
-  onWorkspaceMenuCommand: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, command: unknown): void => {
-      if (isWorkspaceMenuCommand(command)) listener(command)
-    }
-    ipcRenderer.on(ipcEvents.workspaceMenuCommand, handler)
-    return () => ipcRenderer.removeListener(ipcEvents.workspaceMenuCommand, handler)
-  },
-  setWorkspaceMenuState: (state) => invoke(ipcChannels.setWorkspaceMenuState, state),
   setOutlineMenuState: (enabled) => invoke(ipcChannels.setOutlineMenuState, enabled),
   getAppearance: () => invoke(ipcChannels.getAppearance),
   setAppearance: (value) => invoke(ipcChannels.setAppearance, value),

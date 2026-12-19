@@ -14,8 +14,7 @@ function hasStar(node: TreeNode): boolean {
 
 /**
  * Starred nodes in document order, as Tree shows them (`docs/PRODUCT.md` §20.14.5). A mark alone does not
- * list a node: the marks pane holds marked nodes. Prepared only when opening/clearing Search; unchanged
- * branches reuse their summaries.
+ * list a node. Prepared only when opening/clearing Search; unchanged branches reuse their summaries.
  */
 export function starredNodes(document: Document): readonly NodeResult[] {
   const cached = results.get(document)

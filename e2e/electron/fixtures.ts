@@ -31,8 +31,6 @@ export interface PersistedState {
     expandedIds: string[]
     starredExpandedIds?: Record<string, string[]>
     selectedRowTop?: number
-    tabColumnWidth?: number
-    tabColumnHidden?: true
   }
 }
 

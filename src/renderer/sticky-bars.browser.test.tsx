@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { getSelectionRange, setCaret } from './editor-dom'
 import { editorAt, renderApp } from './test/browser-harness'
-// The desktop app always draws the sidebar button, which only the desktop stylesheet places over the bar.
+// The desktop stylesheet lays out the bars as the app draws them.
 import './test/desktop-layout'
 
 // The location toolbar and status bar stay in place while only the content between them scrolls. These

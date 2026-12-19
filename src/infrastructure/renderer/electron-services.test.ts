@@ -283,7 +283,7 @@ describe('renderer Electron services', () => {
 
     await expect(readAttachment('attachment-1')).resolves.toEqual(bytes)
 
-    // The notes store is editable, so it is the notes workspace with Archive and the sidebar.
+    // The notes store is editable, so it is the notes workspace with Archive.
     expect(services.readOnly).not.toBe(true)
     expect(api.load).toHaveBeenCalledWith()
     expect(api.save).toHaveBeenCalledWith(JSON.stringify(state))

@@ -17,12 +17,7 @@ type Role = 'owner' | 'observer'
  */
 const LISTENERS: { module: string; registrations: number; role: Role; covers: string }[] = [
   { module: 'renderer/renderer-input-lock.ts', registrations: 1, role: 'owner', covers: 'every key while locked' },
-  {
-    module: 'renderer/use-workspace-sidebar.ts',
-    registrations: 1,
-    role: 'owner',
-    covers: 'Ctrl+Cmd+S, Cmd+W and the pane focus keys',
-  },
+  { module: 'renderer/use-inert-close-shortcut.ts', registrations: 1, role: 'owner', covers: 'Cmd+W' },
   { module: 'renderer/use-node-list-drag.ts', registrations: 1, role: 'owner', covers: 'Escape during a drag' },
   { module: 'renderer/StandardTools.tsx', registrations: 1, role: 'owner', covers: 'branch menus, move and shortcuts' },
   { module: 'renderer/use-command-panel.ts', registrations: 1, role: 'owner', covers: 'the command panel' },

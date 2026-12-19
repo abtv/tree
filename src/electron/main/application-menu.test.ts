@@ -2,7 +2,7 @@ import type { MenuItem, MenuItemConstructorOptions, NativeImage } from 'electron
 import { describe, expect, it, vi } from 'vitest'
 import { commandRegistry, type CommandShortcut } from '../../application/command-registry'
 import type { AppearancePreference } from '../../shared/appearance'
-import { outlineCommands, type WorkspaceMenuState } from '../../shared/ipc'
+import { outlineCommands } from '../../shared/ipc'
 import {
   applicationMenuTemplate as createTemplate,
   electronAccelerator,
@@ -32,7 +32,6 @@ function createActions() {
     notesCommand: vi.fn(),
     search: vi.fn(),
     outlineCommand: vi.fn(),
-    workspaceMenuCommand: vi.fn(),
   }
 }
 
@@ -47,7 +46,6 @@ function state(
     alwaysOnTop: boolean
     appearance: AppearancePreference
     modalOpen: boolean
-    workspace: WorkspaceMenuState
   }> = {},
 ) {
   return {
@@ -57,7 +55,6 @@ function state(
     alwaysOnTop: false,
     appearance: 'system' as AppearancePreference,
     notes: { canExport: false, canImport: false, canInstallUpdate: false },
-    workspace: { available: true, hasSidebar: true, sidebarHidden: false } as WorkspaceMenuState,
     ...overrides,
   }
 }
@@ -80,9 +77,6 @@ const NOTES_ITEMS = new Set(['Export Notes…', 'Import Notes…'])
 const SHORTCUT_ITEMS = [
   ['Tree', 'Quit Tree', 'quit', 'CommandOrControl+Q'],
   ['Edit', 'Search…', 'search-all-nodes', 'CommandOrControl+F'],
-  ['View', 'Hide Sidebar', 'toggle-sidebar', 'Control+Command+S'],
-  ['Window', 'Focus Previous Pane', 'focus-previous-pane', 'CommandOrControl+Shift+['],
-  ['Window', 'Focus Next Pane', 'focus-next-pane', 'CommandOrControl+Shift+]'],
 ] as const
 
 // Every item of a template, submenus included.
@@ -179,75 +173,11 @@ describe('application menu template', () => {
     ).toEqual([canExport && !modalOpen, canImport && !modalOpen])
   })
 
-  // Every reported state with and without a modal.
-  const WORKSPACE_MENU_CASES = [false, true].flatMap((available) =>
-    [false, true].flatMap((hasSidebar) => [false, true].map((modalOpen) => ({ available, hasSidebar, modalOpen }))),
-  )
+  // @requirement PRODUCT.md §9.3
+  it('offers no sidebar or pane items', () => {
+    const items = allItems(applicationMenuTemplate(state(), createActions()))
 
-  // @requirement PRODUCT.md §27.4
-  it.each(WORKSPACE_MENU_CASES)(
-    'enables Hide Sidebar for available $available, sidebar $hasSidebar, modal $modalOpen',
-    ({ available, hasSidebar, modalOpen }) => {
-      const template = applicationMenuTemplate(
-        state({ workspace: { available, hasSidebar, sidebarHidden: false, paneFocusable: false }, modalOpen }),
-        createActions(),
-      )
-
-      expect(menuItem(template, 'View', 'Hide Sidebar').enabled).toBe(available && hasSidebar && !modalOpen)
-    },
-  )
-
-  // @requirement PRODUCT.md §27.4
-  it('offers Show Sidebar while the sidebar is hidden and routes it to the same command', () => {
-    const actions = createActions()
-    const template = applicationMenuTemplate(
-      state({ workspace: { available: true, hasSidebar: true, sidebarHidden: true, paneFocusable: false } }),
-      actions,
-    )
-    const show = menuItem(template, 'View', 'Show Sidebar')
-
-    clickWithChecked(show, false)
-
-    expect([show.enabled, show.accelerator, show.registerAccelerator]).toEqual([true, 'Control+Command+S', false])
-    expect(submenuItems(template, 'View').some((item) => item.label === 'Hide Sidebar')).toBe(false)
-    expect(actions.workspaceMenuCommand.mock.calls).toEqual([['toggle-sidebar']])
-  })
-
-  // @requirement PRODUCT.md §27.4
-  it.each(
-    [false, true].flatMap((available) =>
-      [false, true].flatMap((paneFocusable) =>
-        [false, true].map((modalOpen) => ({ available, paneFocusable, modalOpen })),
-      ),
-    ),
-  )(
-    'enables the pane focus items for available $available, focusable pane $paneFocusable, modal $modalOpen',
-    ({ available, paneFocusable, modalOpen }) => {
-      const template = applicationMenuTemplate(
-        state({ workspace: { available, hasSidebar: true, sidebarHidden: false, paneFocusable }, modalOpen }),
-        createActions(),
-      )
-
-      for (const label of ['Focus Previous Pane', 'Focus Next Pane'])
-        expect(menuItem(template, 'Window', label).enabled).toBe(available && paneFocusable && !modalOpen)
-    },
-  )
-
-  // @requirement PRODUCT.md §27.4
-  it('routes the pane focus items to their commands and leaves their keys to the renderer', () => {
-    const actions = createActions()
-    const template = applicationMenuTemplate(
-      state({ workspace: { available: true, hasSidebar: true, sidebarHidden: false, paneFocusable: true } }),
-      actions,
-    )
-    const previous = menuItem(template, 'Window', 'Focus Previous Pane')
-    const next = menuItem(template, 'Window', 'Focus Next Pane')
-
-    clickWithChecked(previous, false)
-    clickWithChecked(next, false)
-
-    expect([previous.registerAccelerator, next.registerAccelerator]).toEqual([false, false])
-    expect(actions.workspaceMenuCommand.mock.calls).toEqual([['focus-previous-pane'], ['focus-next-pane']])
+    expect(items.filter((item) => /\b(Sidebar|Pane)\b/.test(item.label ?? ''))).toEqual([])
   })
 
   // Closing the main window quits Tree, so no item may take Cmd+W, as a close item or the close roles would.
@@ -292,8 +222,6 @@ describe('application menu template', () => {
     [{ key: 'G', shift: true }, 'CommandOrControl+Shift+G'],
     [{ key: 'L', control: true }, 'Control+L'],
     [{ key: 'L', control: true, shift: true }, 'Control+Shift+L'],
-    [{ key: 'S', withControl: true }, 'Control+Command+S'],
-    [{ key: 'S', withControl: true, shift: true }, 'Control+Command+Shift+S'],
   ] as const)('writes the registry shortcut %j as the accelerator %s', (shortcut, accelerator) => {
     expect(electronAccelerator(shortcut)).toBe(accelerator)
   })
@@ -308,7 +236,6 @@ describe('application menu template', () => {
       notesCommand: vi.fn(),
       search: vi.fn(),
       outlineCommand: vi.fn(),
-      workspaceMenuCommand: vi.fn(),
     }
     const items = submenuItems(applicationMenuTemplate(state(), actions), 'Tree')
     const download = submenuItems(
@@ -482,18 +409,9 @@ describe('application menu template', () => {
     ])
     expect(submenuItems(template, 'Tree')[3]?.type).toBe('separator')
     expect(submenuItems(template, 'Edit').map((item) => item.label)).toEqual(['Search…', undefined, 'Vim Editing'])
-    expect(submenuItems(template, 'View').map((item) => item.label ?? item.type)).toEqual([
-      'Hide Sidebar',
-      'separator',
-      'Appearance',
-    ])
+    expect(submenuItems(template, 'View').map((item) => item.label ?? item.type)).toEqual(['Appearance'])
     expect(appearanceItems(template).map((item) => item.label)).toEqual(['Automatic', 'Light', 'Dark', 'Gray', 'White'])
-    expect(submenuItems(template, 'Window').map((item) => item.label ?? item.type)).toEqual([
-      'Focus Previous Pane',
-      'Focus Next Pane',
-      'separator',
-      'Float on Top',
-    ])
+    expect(submenuItems(template, 'Window').map((item) => item.label ?? item.type)).toEqual(['Float on Top'])
   })
 
   // @requirement PRODUCT.md §9.3

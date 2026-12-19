@@ -24,12 +24,6 @@ const exclusions: Record<string, string> = {
   getRestoredSelectedRowTop: 'Read-only startup viewport metadata.',
   registerSelectedRowTopReader: 'Renderer measurement registration requires a viewport harness.',
   noteViewportChange: 'Scroll persistence accounting is covered by save-scheduler tests.',
-  setTabColumnWidth:
-    'A saved view width that changes no document, place or history; editor-store-archive-view tests cover it.',
-  toggleSidebar:
-    'A saved view flag that changes no document, place or history; editor-store-archive-view tests cover it.',
-  openMarkedNode:
-    'Marks pane navigation is covered by focused store tests and real pane click tests, like openSearchResult.',
   registerPendingEditFinisher: 'Renderer edit lifecycle registration requires an input harness.',
   registerAttachmentSources: 'Transient paste sources require an input harness.',
   queueCommandHistoryWrite: 'Panel tests cover ordered preference writes, errors and quit without a document change.',

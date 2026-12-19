@@ -59,7 +59,7 @@ Pressing a node row places the caret, selects text, or starts node movement unde
 
 Node text wraps and the whole text is always shown; a node grows in height to fit its text. Wrapping adds no stored line breaks. Each visual line occupies at most 120 times the width of the editor font's zero glyph, wrapping earlier when the window or indentation leaves less room. This limits displayed width, not the stored text length. In standard editing and Vim Insert, `Enter` creates or splits a node (§5.1). Long unbroken strings wrap within the available text width.
 
-**Known limitation.** In a narrow desktop window, deep indentation can leave no room for the text or caret. Widen the window or hide the sidebar to see more.
+**Known limitation.** In a narrow desktop window, deep indentation can leave no room for the text or caret. Widen the window to see more.
 
 The editor uses the window width without a fixed centered page cap. Rows retain 28px of trailing space, reduced to 12px in compact desktop Vim editing (§2.1.1). The text editor keeps its ordinary inner padding. The bullet remains aligned with the first text line, and an attached image remains beneath the full text. The editable current-parent heading wraps under the same width limit.
 
@@ -133,7 +133,7 @@ This explicit Control shortcut follows the keyboard-first model (§1.3).
 
 ### 2.2 Location Path
 
-In standard desktop editing, a compact toolbar on the right shows icons for Undo, Redo, Search, Command panel and Tree shortcuts. On narrow windows the history buttons yield space first. Archive and Top level stay accessible through the existing navigation. Each tool has an accessible name and shows its name and available shortcut on hover or keyboard focus. Enabled controls, including the sidebar toggle, use the hand pointer. Opening Tree shortcuts shows common editing and navigation keys. Done or Escape dismisses it.
+In standard desktop editing, a compact toolbar on the right shows icons for Undo, Redo, Search, Command panel and Tree shortcuts. On narrow windows the history buttons yield space first. Archive and Top level stay accessible through the existing navigation. Each tool has an accessible name and shows its name and available shortcut on hover or keyboard focus. Enabled controls use the hand pointer. Opening Tree shortcuts shows common editing and navigation keys. Done or Escape dismisses it.
 
 A thin location bar at the top of the application displays the current location.
 
@@ -211,7 +211,7 @@ Dragging visible descendants moves a sibling subtree as one unit. Gaps are resol
 
 A node can be struck through, for example to mark a task as done. A struck-through node draws a line through its text and shows the text in a muted color in every appearance. Hyperlinks inherit that muted color without an underline and remain operable. Inside a selection highlight (§20.2) its text takes the highlight colors and keeps the line. Its circular indicator, disclosure chevron, and attached image are drawn as usual, and its text stays editable.
 
-This presentation applies to Tree, location breadcrumbs, the starred list of global Search, global search results, each node label in their parent paths, and the marks pane (§27.4); path separators remain unstruck. Search-match emphasis remains visible under the line.
+This presentation applies to Tree, location breadcrumbs, the starred list of global Search, global search results and each node label in their parent paths; path separators remain unstruck. Search-match emphasis remains visible under the line.
 
 * Every node has its own state, independent of its parent and children. Striking a node through, returning it to normal, or changing its children never changes another node's state.
 * `Cmd+Enter` toggles the selected node between struck through and normal. It changes only that node: its children keep their own state. It works on every node, including the editable current-parent heading, in every Vim mode and in the same way whether or not Vim mode is enabled. An ordinary click still only places focus or the caret.
@@ -237,7 +237,7 @@ Struck-through nodes are always shown in the Tree view and in Search, including 
 
 `toggle-star-node` in the command panel adds or removes a star on the current real node. It changes only that node, including editable parent headings. It has no default keyboard shortcut. The command shows its active state when the current node is starred.
 
-A starred node also has its own expansion view for the locations below it (§2.4). Stars are separate from marks: the marks pane does not list starred nodes (§27.4).
+A starred node also has its own expansion view for the locations below it (§2.4). Stars are separate from marks.
 
 A node can carry a star or a mark, not both. Adding either flag replaces the other in the same undoable edit. Removing a flag leaves the node without either flag. When older saved or imported notes have both flags on one node, loading keeps only its mark and discards its separate starred expansion view. This needs no separate save.
 
@@ -249,14 +249,14 @@ The star is document content. A toggle is one undoable change, keeps selection a
 
 `toggle-mark-node` in the command panel adds or removes a mark on the current real node. It targets the same node as `toggle-star-node` (§2.6), including editable parent headings. It has no default keyboard shortcut. The command shows its active state when the current node is marked.
 
-A mark does not change a node's location. Striking a marked node through keeps its mark. Search does not list a node with empty input for its mark (§20.14.5), and a mark does not change a node's rank among query results (§20.14.3). On desktop, the marks pane in the sidebar lists the marked nodes and opens them (§27.4).
+A mark does not change a node's location. Striking a marked node through keeps its mark. Search does not list a node with empty input for its mark (§20.14.5), and a mark does not change a node's rank among query results (§20.14.3).
 
 A marked node's circular marker is drawn in a calm teal: `#4a9b8f` in the light appearance, `#6aa99b` in the dark appearance, and `#4c9a93` in Gray and White.
 
 * A marked node with children also draws its outer ring in a soft tint of that teal instead of the neutral ring color; the tint is stronger while the pointer is over the marker.
 * For the current node, the dot uses a stronger teal (`#1c7166`, `#9fe0cf` and `#1a7068` respectively) instead of the text color, so the mark stays visible on the current row.
 * A marked parent heading shows a teal dot where a star would be.
-* Marked Search results and marks pane items show the teal dot to the left of their text.
+* Marked Search results show the teal dot to the left of their text.
 * The indicator is outside editable text and does not change text, caret offsets or the marker's navigation action.
 
 The mark is document content and follows the star's rules (§2.6): a toggle is one undoable change, keeps selection and caret in place, and uses the ordinary pending-save policy and save-failure lock (§16). A pending Vim Replace edit finishes as a separate change before the toggle. Undo/Redo uses the changed node's beginning as its change site (§10). Marks survive restart, content edits and moves. Subtree copies retain each copied node's mark. Newly created nodes start without a mark; splitting retains it on the original identity and joining retains the surviving identity's mark. Older documents load without marks. Text-only clipboard copies contain no mark metadata.

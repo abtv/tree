@@ -355,7 +355,7 @@ test.describe('Standard editing', () => {
         ],
       },
       location: { currentParentId: 'studio', selectedNodeId: 'lamp' },
-      view: { expandedIds: [], tabColumnHidden: true },
+      view: { expandedIds: [] },
     })
     const { app, window: w } = await launchTree(userDataDir, { appearance: 'light' })
 

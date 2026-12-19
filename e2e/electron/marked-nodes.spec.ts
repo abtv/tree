@@ -161,7 +161,7 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     const markedEntries = () =>
       notes.evaluateAll((entries) => entries.map((entry) => entry.querySelector('.node-mark') !== null))
     await expect(heading.locator('> span')).toHaveText('Destinations')
-    // The empty query lists the starred note only; the marked note stays in the marks pane.
+    // The empty query lists the starred note only, not the marked one.
     await expect(popup.getByText('Starred', { exact: true })).toBeVisible()
     await expect(notes.locator('.recent-node-text')).toHaveText(['Alpha'])
     expect(await markedEntries()).toEqual([false])

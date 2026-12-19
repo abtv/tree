@@ -1,4 +1,4 @@
-import type { OutlineCommand, WorkspaceMenuCommand } from '../shared/ipc'
+import type { OutlineCommand } from '../shared/ipc'
 import { dataMenuCommands } from './menu-commands'
 
 const appearanceCommands = [
@@ -22,8 +22,6 @@ export interface CommandServices {
   reindexAllImages?(): Promise<void>
   showAbout?(): Promise<void>
   searchAllNodes?(): Promise<void>
-  /** Runs a desktop workspace command; the native menu sends the same names. */
-  workspaceMenu?(command: WorkspaceMenuCommand): Promise<void>
   quit(): Promise<void>
   toggleAlwaysOnTop(): Promise<void>
   setAppearance(value: CommandAppearance): Promise<void>
@@ -34,8 +32,6 @@ export interface CommandServices {
 export interface CommandContext {
   starred?: boolean
   marked?: boolean
-  /** The user hid the sidebar (`docs/PRODUCT.md` §27.4). */
-  tabColumnHidden?: boolean
   alwaysOnTop: boolean
   appearance: CommandAppearance
   vimEnabled: boolean
@@ -48,8 +44,6 @@ export interface CommandShortcut {
   shift?: boolean
   /** Control in place of the primary modifier. */
   control?: boolean
-  /** Control together with the primary modifier, as in `Ctrl+Cmd+S`. */
-  withControl?: boolean
 }
 
 export interface ApplicationCommand {
@@ -168,34 +162,6 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     },
   },
   {
-    name: 'toggle-sidebar',
-    aliases: [],
-    description: 'Hide or show the sidebar',
-    shortcut: { key: 'S', withControl: true },
-    workspace: true,
-    active: (context) => context.tabColumnHidden === true,
-    run: async (services) => {
-      await services.workspaceMenu?.('toggle-sidebar')
-    },
-  },
-  // Pane focus commands use the names of their Window menu items (`docs/PRODUCT.md` §27.4).
-  ...(
-    [
-      ['focus-previous-pane', 'Focus Previous Pane', { key: '[', shift: true }],
-      ['focus-next-pane', 'Focus Next Pane', { key: ']', shift: true }],
-    ] as const
-  ).map(([name, description, shortcut]): ApplicationCommand => ({
-    name,
-    aliases: [],
-    description,
-    shortcut,
-    workspace: true,
-    active: () => false,
-    run: async (services) => {
-      await services.workspaceMenu?.(name)
-    },
-  })),
-  {
     name: 'quit',
     aliases: ['q'],
     description: 'Quit Tree',
@@ -301,8 +267,6 @@ export function actionLabel(command: ApplicationCommand): string {
       return 'Toggle Vim Editing'
     case 'toggle-line-numbers':
       return 'Toggle Line Numbers'
-    case 'toggle-sidebar':
-      return 'Toggle Sidebar'
     case 'toggle-always-on-top':
       return 'Toggle Always on Top'
     case 'toggle-strikethrough':

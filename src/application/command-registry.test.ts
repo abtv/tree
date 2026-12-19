@@ -97,7 +97,6 @@ describe('command registry', () => {
       'toggle-vim-editing': 'Toggle Vim Editing',
       'toggle-line-numbers': 'Toggle Line Numbers',
       'toggle-always-on-top': 'Toggle Always on Top',
-      'toggle-sidebar': 'Toggle Sidebar',
       'toggle-strikethrough': 'Toggle Strikethrough',
     })
     const quit = commands.find(({ name }) => name === 'quit')!
@@ -115,7 +114,7 @@ describe('command registry', () => {
   it('filters capabilities before matching and history ordering', () => {
     const commands = availableCommands({})
 
-    expect(commands).toHaveLength(17)
+    expect(commands).toHaveLength(14)
 
     const history = ['toggle-always-on-top', 'toggle-vim-editing', 'set-appearance-dark']
     const matches = (query: string) => matchCommands(query, history, commands).map((command) => command.name)
@@ -128,8 +127,6 @@ describe('command registry', () => {
       'toggle-vim-editing',
       'set-appearance-dark',
       'about-tree',
-      'focus-next-pane',
-      'focus-previous-pane',
       'quit',
       'search-all-nodes',
       'set-appearance-auto',
@@ -139,7 +136,6 @@ describe('command registry', () => {
       'show-archive',
       'toggle-line-numbers',
       'toggle-mark-node',
-      'toggle-sidebar',
       'toggle-star-node',
     ])
     expect(history).toEqual(['toggle-always-on-top', 'toggle-vim-editing', 'set-appearance-dark'])
@@ -151,9 +147,6 @@ describe('command registry', () => {
 
     expect(shortcuts.map((command) => [command.name, command.shortcut])).toEqual([
       ['search-all-nodes', { key: 'F' }],
-      ['toggle-sidebar', { key: 'S', withControl: true }],
-      ['focus-previous-pane', { key: '[', shift: true }],
-      ['focus-next-pane', { key: ']', shift: true }],
       ['quit', { key: 'Q' }],
       ['toggle-line-numbers', { key: 'L', control: true }],
     ])
@@ -161,54 +154,36 @@ describe('command registry', () => {
 
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
-  it('marks the workspace commands and delegates them to their services', async () => {
-    const workspaceNames = ['show-archive', 'toggle-sidebar', 'focus-previous-pane', 'focus-next-pane']
+  it('marks the workspace command and delegates it to its service', async () => {
     const desktop = availableCommands({})
-    const workspaceMenu = vi.fn(async () => undefined)
     const showArchive = vi.fn(async () => undefined)
 
-    for (const name of workspaceNames) {
-      await desktop.find((command) => command.name === name)!.run({ workspaceMenu, showArchive } as never, {} as never)
-    }
+    await desktop.find((command) => command.name === 'show-archive')!.run({ showArchive } as never, {} as never)
 
     expect(showArchive).toHaveBeenCalledOnce()
-    expect(workspaceMenu.mock.calls).toEqual([['toggle-sidebar'], ['focus-previous-pane'], ['focus-next-pane']])
     expect(matchCommands('tab', [], desktop)).toEqual([])
-    expect(matchCommands('sidebar', [], desktop).map((command) => command.name)).toEqual(['toggle-sidebar'])
-    expect(matchCommands('pane', [], desktop).map((command) => command.name)).toEqual([
-      'focus-next-pane',
-      'focus-previous-pane',
-    ])
+    expect(matchCommands('sidebar', [], desktop)).toEqual([])
+    expect(matchCommands('pane', [], desktop)).toEqual([])
     expect(desktop.filter((command) => command.workspace === true).map((command) => command.name)).toEqual([
-      'focus-next-pane',
-      'focus-previous-pane',
       'show-archive',
-      'toggle-sidebar',
     ])
     expect(desktop.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search')
   })
 
-  // The tab commands are gone, so a saved history drops them as it drops any unknown name.
+  // The tab, sidebar and pane commands are gone, so a saved history drops them as it drops any unknown name.
   // @requirement PRODUCT.md §20.2.28
-  it('forgets removed tab commands in a saved history', () => {
-    expect(normalizeCommandHistory(['close-tab', 'show-next-tab', 'show-previous-tab', 'toggle-sidebar'])).toEqual([
-      'toggle-sidebar',
-    ])
-  })
-
-  // @requirement PRODUCT.md §27.4
-  it('marks toggle-sidebar active while the sidebar is hidden', () => {
-    const command = commandRegistry.find(({ name }) => name === 'toggle-sidebar')!
-    const context = {
-      alwaysOnTop: false,
-      appearance: 'system',
-      vimEnabled: true,
-      lineNumbers: false,
-    } as const
-    const hidden = { ...context, tabColumnHidden: true }
-
-    expect(command.active(context)).toBe(false)
-    expect(command.active(hidden)).toBe(true)
+  it('forgets removed commands in a saved history', () => {
+    expect(
+      normalizeCommandHistory([
+        'close-tab',
+        'show-next-tab',
+        'show-previous-tab',
+        'toggle-sidebar',
+        'focus-next-pane',
+        'focus-previous-pane',
+        'show-archive',
+      ]),
+    ).toEqual(['show-archive'])
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -243,14 +218,7 @@ describe('command registry', () => {
     ['about', ['about-tree']],
     [
       'toggle',
-      [
-        'toggle-always-on-top',
-        'toggle-line-numbers',
-        'toggle-mark-node',
-        'toggle-sidebar',
-        'toggle-star-node',
-        'toggle-vim-editing',
-      ],
+      ['toggle-always-on-top', 'toggle-line-numbers', 'toggle-mark-node', 'toggle-star-node', 'toggle-vim-editing'],
     ],
     ['mark', ['toggle-mark-node']],
     ['pin', []],
@@ -273,8 +241,6 @@ describe('command registry', () => {
       'set-appearance-light',
       'set-appearance-dark',
       'about-tree',
-      'focus-next-pane',
-      'focus-previous-pane',
       'quit',
       'reindex-all-images',
       'search-all-nodes',
@@ -285,7 +251,6 @@ describe('command registry', () => {
       'toggle-always-on-top',
       'toggle-line-numbers',
       'toggle-mark-node',
-      'toggle-sidebar',
       'toggle-star-node',
       'toggle-vim-editing',
     ])

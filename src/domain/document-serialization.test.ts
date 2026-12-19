@@ -573,15 +573,15 @@ const cases: PersistedStateCase[] = [
   })),
   ...removedAgendaCases(),
   ...removedKeywordViewCases(),
-  // Parsing drops a sidebar width of another shape instead of rejecting the file (ARCHITECTURE.md §13.5.7).
+  // The removed sidebar's width is not read, so no value in it rejects the file (ADR 0048).
   ...[260, 'wide', -1, null, { width: 260 }].map((tabColumnWidth): PersistedStateCase => ({
-    name: `accepts the sidebar width ${JSON.stringify(tabColumnWidth)}`,
+    name: `accepts the removed sidebar width ${JSON.stringify(tabColumnWidth)}`,
     state: { ...validState, version: 7, view: { expandedIds: [], tabColumnWidth } },
     decision: 'accept',
   })),
-  // The same holds for the hidden sidebar flag (ARCHITECTURE.md §13.5.7).
+  // The same holds for the removed hidden sidebar flag (ADR 0048).
   ...[true, false, 'true', null, { hidden: true }].map((tabColumnHidden): PersistedStateCase => ({
-    name: `accepts the hidden sidebar flag ${JSON.stringify(tabColumnHidden)}`,
+    name: `accepts the removed hidden sidebar flag ${JSON.stringify(tabColumnHidden)}`,
     state: { ...validState, version: 7, view: { expandedIds: [], tabColumnHidden } },
     decision: 'accept',
   })),

@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { commandRegistry, type CommandShortcut } from '../application/command-registry'
 import type { Document } from '../domain/document'
-import { createAppHarness, settleApp } from './test/app-harness'
+import { createAppHarness } from './test/app-harness'
 
 // The command registry holds each application shortcut once: the command panel shows it and the native menu
 // derives its accelerator from it (`docs/architecture/command-panel.md` §7.2). The renderer's key handlers match
@@ -22,24 +22,16 @@ const notes: Document = {
   ],
 }
 
-// The `code` of each symbol key on a US keyboard and the character it types with Shift.
-const SYMBOL_KEYS: Readonly<Record<string, { code: string; shifted: string }>> = {
-  '[': { code: 'BracketLeft', shifted: '{' },
-  ']': { code: 'BracketRight', shifted: '}' },
-}
-
 /** The keydown that a US keyboard sends on an Apple platform for a registry shortcut. */
 function shortcutKeydown(shortcut: CommandShortcut): KeyboardEventInit & { key: string } {
-  const symbol = SYMBOL_KEYS[shortcut.key]
-  if (symbol === undefined && !/^[A-Z]$/.test(shortcut.key)) throw new Error(`No key model for ${shortcut.key}`)
-  const shiftKey = shortcut.shift === true
+  if (!/^[A-Z]$/.test(shortcut.key)) throw new Error(`No key model for ${shortcut.key}`)
 
   return {
-    key: symbol === undefined ? shortcut.key.toLowerCase() : shiftKey ? symbol.shifted : shortcut.key,
-    code: symbol?.code ?? `Key${shortcut.key}`,
+    key: shortcut.key.toLowerCase(),
+    code: `Key${shortcut.key}`,
     metaKey: shortcut.control !== true,
-    ctrlKey: shortcut.control === true || shortcut.withControl === true,
-    shiftKey,
+    ctrlKey: shortcut.control === true,
+    shiftKey: shortcut.shift === true,
   }
 }
 
@@ -70,29 +62,6 @@ const CASES: Readonly<Record<string, (f: Harness, press: () => Promise<void>) =>
 
     expect(searchPopup()).toHaveFocus()
   },
-  'toggle-sidebar': async (f, press) => {
-    await settleApp()
-
-    await press()
-
-    // Nothing is marked, so the key shows the empty marks pane for the session (`docs/PRODUCT.md` §27.4).
-    expect(f.store.getSidebarView()).toEqual({ hidden: false, showsEmpty: true })
-    expect(document.querySelector('.marks-pane')).toHaveTextContent('No marked nodes')
-  },
-  // Focus moves into the marks pane, which then lists the marked first node (`docs/PRODUCT.md` §27.4).
-  ...Object.fromEntries(
-    ['focus-previous-pane', 'focus-next-pane'].map((name) => [
-      name,
-      async (f: Harness, press: () => Promise<void>) => {
-        f.store.toggleMarkNode('start')
-        await settleApp()
-
-        await press()
-
-        expect(screen.getByRole('listbox', { name: 'Marked nodes' })).toHaveFocus()
-      },
-    ]),
-  ),
   'toggle-line-numbers': async (_f, press) => {
     const setLineNumbers = vi.fn(async () => undefined)
     Object.assign(window.treeApi, { setLineNumbers })

@@ -31,7 +31,8 @@ async function renderEditor(rich = false) {
   return { editor, container, mode, cancel }
 }
 
-// @requirement PRODUCT.md §27.4
+// A surface such as Search borrows focus this way and keeps Replace pending (`docs/PRODUCT.md` §20.14.7).
+// @requirement PRODUCT.md §20.14.7
 it('a host surface can borrow focus without finishing a Replace session', async () => {
   const { editor, container, mode } = await renderEditor()
   const button = document.createElement('button')

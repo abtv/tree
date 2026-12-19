@@ -2,23 +2,22 @@
 import { expect, launchTree, seedDocument, setMainWindowBounds, test } from './fixtures'
 
 // @requirement PRODUCT.md §20.5
-// @requirement PRODUCT.md §27.4
 // Chromium clicks via Playwright bypass the window's native drag region. Use Electron's
 // own region comparisons to check whether a control's rectangle intercepts actual clicks.
 test(
-  'keeps the sidebar toggle, the marks pane and the home button outside the window drag region in both states',
+  'starts the path after the window controls and keeps the home button and pin outside the window drag region',
   { tag: ['@input', '@render'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       version: 7,
       document: {
         roots: [
-          { id: 'item', text: 'Ideas', starred: true, marked: true, children: [] },
+          { id: 'item', text: 'Ideas', starred: true, children: [] },
           { id: 'draft', text: 'Draft', children: [{ id: 'child', text: 'Task', children: [] }] },
         ],
       },
       location: { currentParentId: 'draft', selectedNodeId: 'child' },
-      view: { expandedIds: [], tabColumnWidth: 200 },
+      view: { expandedIds: [] },
     })
     const launch = async () => {
       const previous = process.env
@@ -72,41 +71,23 @@ test(
       BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition(),
     ))!
     const controlSize = 14
-    const toggle = window.getByRole('button', { name: /Sidebar$/ })
     expect(controls).toEqual({ x: 16, y: 12 })
+    const home = (await window.locator('.location-root').boundingBox())!
+    const icon = (await window.locator('.location-root svg').boundingBox())!
+    const pin = (await window.locator('.always-on-top-toggle').boundingBox())!
 
-    for (const shown of [true, false]) {
-      await expect(toggle).toHaveAttribute('aria-expanded', String(shown))
-      const rect = (await toggle.boundingBox())!
-      const home = (await window.locator('.location-root').boundingBox())!
-      const pin = (await window.locator('.always-on-top-toggle').boundingBox())!
-      expect(pin.y + pin.height / 2).toBe(controls.y + controlSize / 2)
-      expect(await excludes(pin.x, pin.y, pin.width, pin.height), 'whole pin target').toEqual([true, true])
-      expect(await excludes(450, 16, 6, 6), 'control: title strip accepts window drags').toEqual([false, false])
-      expect(await excludes(420, 140, 6, 6), 'control: editor receives clicks').toEqual([true, true])
-      expect
-        .soft(await excludes(rect.x, rect.y, rect.width, rect.height), 'full button, sidebar shown=' + shown)
-        .toEqual([true, true])
-      expect(await excludes(home.x, home.y, home.width, home.height), 'whole home target').toEqual([true, true])
-      if (shown) {
-        const item = (await window.getByRole('option', { name: 'Ideas' }).boundingBox())!
-        expect(await excludes(item.x, item.y, item.width, item.height), 'marks pane item').toEqual([true, true])
-        expect(await excludes(160, 16, 6, 6), 'pane top inset drags the window').toEqual([false, false])
-      } else {
-        // The path starts after the window controls, which current macOS draws 60 points wide, and the toggle; the
-        // home icon sits level with them.
-        const icon = (await window.locator('.location-root svg').boundingBox())!
-        expect((await window.locator('.location-bar').boundingBox())!.x).toBe(0)
-        expect(icon.x).toBeGreaterThan(controls.x + 60)
-        expect(Math.abs(icon.y + icon.height / 2 - (controls.y + controlSize / 2))).toBeLessThanOrEqual(1)
-        expect(home.x - rect.x - rect.width).toBe(12)
-        expect(await excludes(home.x - 6, 14, 1, 18), 'divider stays in the title strip').toEqual([false, false])
-        await expect(window).toHaveScreenshot('sidebar-divider.png', { clip: { x: 0, y: 0, width: 300, height: 78 } })
-      }
-      await toggle.click()
-      await expect(window.locator('.node-input:focus')).toHaveCount(1)
-      await window.mouse.move(700, 350)
-      await expect(toggle).toHaveAttribute('aria-expanded', String(!shown))
-    }
+    // The path starts after the window controls, which current macOS draws 60 points wide, with half a control inset
+    // more of space than the controls keep from the window edge; the home icon and the pin sit level with them.
+    expect((await window.locator('.location-bar').boundingBox())!.x).toBe(0)
+    expect(home.x).toBe(controls.x + 60 + controls.x / 2)
+    expect(Math.abs(icon.y + icon.height / 2 - (controls.y + controlSize / 2))).toBeLessThanOrEqual(1)
+    expect(pin.y + pin.height / 2).toBe(controls.y + controlSize / 2)
+    expect(await excludes(pin.x, pin.y, pin.width, pin.height), 'whole pin target').toEqual([true, true])
+    expect(await excludes(home.x, home.y, home.width, home.height), 'whole home target').toEqual([true, true])
+    expect(await excludes(home.x - 6, 14, 1, 18), 'gap before home drags the window').toEqual([false, false])
+    expect(await excludes(450, 16, 6, 6), 'control: title strip accepts window drags').toEqual([false, false])
+    expect(await excludes(420, 140, 6, 6), 'control: editor receives clicks').toEqual([true, true])
+    await window.mouse.move(700, 350)
+    await expect(window).toHaveScreenshot('location-start.png', { clip: { x: 0, y: 0, width: 300, height: 78 } })
   },
 )

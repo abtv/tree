@@ -138,25 +138,6 @@ test.describe('typing latency', () => {
     expect(typingMs).toBeLessThan(1_000)
   })
 
-  // Typing in a marked node retitles its marks pane item on every key, the costliest pane update.
-  // @requirement PRODUCT.md §22.1
-  // @requirement PRODUCT.md §27.4
-  test('wide-10000-marked-500', async ({ userDataDir }) => {
-    const seed = wideSeed(10_000)
-    const root = (seed.document as { roots: [{ children: Array<{ marked?: true }> }] }).roots[0]
-    root.children.forEach((child, index) => {
-      if (index % 20 === 0) child.marked = true
-    })
-
-    const typingMs = await measureTyping(userDataDir, 'wide-10000-marked-500', seed, {
-      label: 'Node 1',
-      initialText: 'Child 0',
-      parentLabel: 'Current parent',
-    })
-
-    expect(typingMs).toBeLessThan(1_000)
-  })
-
   test('large-10000', async ({ userDataDir }) => {
     await measureTyping(userDataDir, 'large-10000', largeSeed(100, 100), {
       label: 'Node 1',

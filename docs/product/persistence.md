@@ -24,7 +24,7 @@ A save is performed when:
 Editing the characters of an existing hyperlink is a text edit, not a new hyperlink insertion; it follows the word-volume, idle, and quit triggers rather than saving immediately for each changed URL.
 Deleting text beside a hyperlink also does not trigger an immediate save when the hyperlink still covers the same URL.
 
-Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion, and resizing, showing or hiding the sidebar (§27.4) — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
+Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
 
 Only inserted words count toward the volume threshold. Deletions and other changes still reset the idle timer and keep changes pending.
 
@@ -51,6 +51,8 @@ The document must persist between application restarts.
 Every Tree release must open valid notes saved in any document format used by an earlier release. Users can upgrade directly from any earlier release, skipping any number of application releases and document format versions. Tree must preserve the notes when it migrates them and use the current document format on the next save. The one exception is Agenda, removed by [ADR 0040](../decisions/0040-remove-agenda.md): a document opens without the Agenda notes and day folds that an earlier release saved, and the next save omits them.
 
 Tree no longer saves workspace tabs. Notes that an earlier desktop release saved with tabs open at their saved current parent and selected node, which always belong to the live notes, also when the Archive tab was active. Tree ignores the saved tab list, also a damaged one, and the next save omits it. Dropping the tabs changes no document format, so earlier releases still open notes saved by this release.
+
+Tree no longer saves the sidebar's width or the choice to hide it ([ADR 0048](../decisions/0048-remove-the-sidebar.md)). Notes that an earlier release saved with either open as usual. Tree ignores both values, also malformed ones, and the next save omits them. Opening the notes does not trigger a migration write. Dropping the values changes no document format, so earlier releases still open notes saved by this release, with the sidebar shown at its default width.
 
 The desktop application keeps recent document generations. Each save preserves the document it replaces as a retained generation. When a generation written more than 30 seconds ago exists, Tree retains the newest such generation and the generations written after it. An abrupt termination can lose only work newer than the newest surviving generation. Spreading generations over time reduces the chance that a power loss removes every copy, but it does not guarantee it: a power loss can still lose recently flushed data because the storage device's own cache is not forced to stable media.
 
@@ -79,8 +81,7 @@ The following state must be persisted:
 * the current parent, or the root-level location when there is no current parent;
 * the selected node, including a descendant displayed by inline expansion;
 * each node's remembered inline expansion (§2.4);
-* the scroll position, as where the selected node's row sits in the window;
-* on desktop, the sidebar's width and whether the user hid it (§27.4).
+* the scroll position, as where the selected node's row sits in the window.
 
 When the application opens the Tree view at launch, it scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks, or another place is shown. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the location bar at the top), so the selected node is always visible at launch.
 

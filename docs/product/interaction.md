@@ -54,7 +54,7 @@ The shortcuts work while typing in Search or the action palette. Keep focus, the
 
 The current-parent heading scales proportionally. Each note line uses four thirds of the text size rounded up to a whole pixel. The gap between ordinary notes uses one third rounded to the nearest pixel. Line numbers, outline markers, the Vim badge and size feedback scale with the text. Inline images keep their size within the available width. Search and action names use the note size. Their inputs, secondary text, counters and hints scale with it, with limits to keep keyboard hints on one line in narrow windows.
 
-The marks pane (§27.4) and the About Tree (§9.4) and Claude Tool Access (§28.4) dialogs scale with it too. At the default 15 px, marks pane titles are 13 px on 30 px items, and both dialogs keep their default layout. The sidebar keeps its width, and its teal dots keep their size. When a dialog does not fit the window, it scrolls.
+The About Tree (§9.4) and Claude Tool Access (§28.4) dialogs scale with it too. At the default 15 px, both dialogs keep their default layout. When a dialog does not fit the window, it scrolls.
 
 Bullets, outer circles, row stars and disclosure chevrons stop growing at the sizes they reach with 22 px text. The circular control keeps a click target at least 17 px across even when the visible circle shrinks.
 
@@ -91,7 +91,7 @@ Desktop note text uses the system font from first paint. Vim's block covers the 
 The window's top strip holds the window controls (close, minimize, zoom) and the location bar (§2.2), as a macOS toolbar shares the title bar; the window shows no title.
 
 * The strip has the same color as the document background in every appearance. The system title bar is not shown, so the strip never differs in tone from the content below it.
-* While the sidebar (§27.4) is shown, the window controls and the sidebar button sit at its top and the path starts at its right edge. While it is hidden, the path starts after the window controls and the sidebar button, past a short divider.
+* The path starts after the window controls, with the house button first.
 * The strip outside the controls and location path drags the window. Each button takes clicks over its whole area. The window controls keep their standard behavior.
 
 The desktop strip is 38px tall. A thin line separates it from the content, matching the top of the status bar. Notes leave 8px above the heading and keep top-level rows aligned with children under a one-line heading. Short dividers flank Undo and Redo as a group. Windows up to 510px wide omit these two buttons.

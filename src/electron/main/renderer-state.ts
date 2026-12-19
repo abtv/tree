@@ -1,10 +1,4 @@
-import {
-  sameWorkspaceMenuState,
-  type ipcEvents,
-  type NotesMenuState,
-  type OutlineCommand,
-  type WorkspaceMenuState,
-} from '../../shared/ipc'
+import type { ipcEvents, NotesMenuState, OutlineCommand } from '../../shared/ipc'
 
 type RendererEvent = (typeof ipcEvents)[keyof typeof ipcEvents]
 
@@ -18,22 +12,15 @@ export interface RendererWindow {
 }
 
 const NO_NOTES_MENU: NotesMenuState = { canExport: false, canImport: false, canInstallUpdate: false }
-const UNAVAILABLE_WORKSPACE_MENU: WorkspaceMenuState = {
-  available: false,
-  hasSidebar: false,
-  sidebarHidden: false,
-  paneFocusable: false,
-}
 
 /**
  * The main process's copy of what the current renderer reports (`docs/architecture/electron.md` §16.4): the notes
- * and workspace menu states, whether a modal surface such as About is open, and whether the renderer blocks an app
+ * and outline menu states, whether a modal surface such as About is open, and whether the renderer blocks an app
  * update. `reset` forgets all of it when the renderer navigates or is lost. `send` and `sendToLoaded` are the one
  * path for events to the main window.
  */
 export class RendererState {
   private notes = NO_NOTES_MENU
-  private workspace = UNAVAILABLE_WORKSPACE_MENU
   private outline: readonly OutlineCommand[] = []
   private modal = false
   private updateBlocked = false
@@ -42,10 +29,6 @@ export class RendererState {
 
   public get notesMenu(): NotesMenuState {
     return this.notes
-  }
-
-  public get workspaceMenu(): WorkspaceMenuState {
-    return this.workspace
   }
 
   public get outlineMenu(): readonly OutlineCommand[] {
@@ -88,17 +71,9 @@ export class RendererState {
     return true
   }
 
-  /** Stores a reported workspace menu state; false when it equals the stored one, so the menu needs no rebuild. */
-  public setWorkspaceMenu(value: WorkspaceMenuState): boolean {
-    if (sameWorkspaceMenuState(this.workspace, value)) return false
-    this.workspace = value
-    return true
-  }
-
   /** Forgets everything the renderer reported, as a new or lost renderer has reported nothing yet. */
   public reset(): void {
     this.notes = NO_NOTES_MENU
-    this.workspace = UNAVAILABLE_WORKSPACE_MENU
     this.outline = []
     this.modal = false
     this.updateBlocked = false
@@ -119,7 +94,7 @@ export class RendererState {
 
   /**
    * Sends a command only to a loaded main window. A command sent while the main frame loads would reach no
-   * listener, so Search, sidebar, About and Claude tool access commands are dropped instead.
+   * listener, so Search, About and Claude tool access commands are dropped instead.
    */
   public sendToLoaded(channel: RendererEvent, ...args: unknown[]): boolean {
     const window = this.window()

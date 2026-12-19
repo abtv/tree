@@ -51,13 +51,6 @@ export interface PersistedView {
   readonly expandedIds: readonly NodeId[]
   readonly starredExpandedIds?: Readonly<Record<NodeId, readonly NodeId[]>>
   readonly selectedRowTop?: number
-  /**
-   * The width in CSS pixels the desktop sidebar was dragged to. The name predates the sidebar: it was the
-   * workspace tab column (`docs/ARCHITECTURE.md` §13.5.7).
-   */
-  readonly tabColumnWidth?: number
-  /** The user hid the desktop sidebar; absent while it is shown. The name predates the sidebar, as the width's does. */
-  readonly tabColumnHidden?: true
 }
 
 export interface PersistedEditorState {

@@ -1329,7 +1329,6 @@ describe('desktop entry wiring', () => {
     mocks.menu.mockClear()
 
     actions.search()
-    actions.workspaceMenuCommand('toggle-sidebar')
     actions.showAbout()
     actions.notesCommand('export')
     actions.notesCommand('import')
@@ -1734,7 +1733,6 @@ describe('desktop entry wiring', () => {
     vi.mocked(window.webContents.send).mockClear()
 
     actions().search()
-    actions().workspaceMenuCommand('toggle-sidebar')
     actions().showAbout()
     actions().notesCommand('export')
     actions().notesCommand('import')
@@ -1837,52 +1835,15 @@ describe('desktop entry wiring', () => {
     expect(state().outline).toEqual([])
   })
 
-  // @requirement PRODUCT.md §27.4
-  it('publishes workspace menu availability and resets it when the renderer reloads', async () => {
-    const { ipc, window, state, actions } = await setup()
-    const unavailable = { available: false, hasSidebar: false, sidebarHidden: false, paneFocusable: false }
-    const shown = { available: true, hasSidebar: true, sidebarHidden: false, paneFocusable: true }
-    expect(state().workspace).toEqual(unavailable)
-
-    ipc.setWorkspaceMenuState!(shown)
-
-    expect(state().workspace).toEqual(shown)
-    const rebuilds = mocks.menu.mock.calls.length
-    // An equal state in a new object, as every IPC message delivers, does not rebuild the menu.
-    ipc.setWorkspaceMenuState!({ ...shown })
-    expect(mocks.menu).toHaveBeenCalledTimes(rebuilds)
-    ipc.setWorkspaceMenuState!({ ...shown, sidebarHidden: true })
-    expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 1)
-    ipc.setWorkspaceMenuState!({ ...shown, hasSidebar: false, sidebarHidden: true })
-    expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 2)
-    ipc.setWorkspaceMenuState!({ ...shown, hasSidebar: false, sidebarHidden: true, paneFocusable: false })
-    expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 3)
-    vi.mocked(window.webContents.send).mockClear()
-
-    actions().workspaceMenuCommand('toggle-sidebar')
-    actions().workspaceMenuCommand('focus-next-pane')
-
-    expect(vi.mocked(window.webContents.send).mock.calls).toEqual([
-      [ipcEvents.workspaceMenuCommand, 'toggle-sidebar'],
-      [ipcEvents.workspaceMenuCommand, 'focus-next-pane'],
-    ])
-
-    window.webContents.emit('did-start-navigation', {}, 'url', false, true)
-
-    expect(state().workspace).toEqual(unavailable)
-  })
-
   it('blocks main-window actions while About is modal and still permits appearance and quit', async () => {
     const { ipc, window, actions, quit, electron } = await setup()
     ipc.setNotesMenuState!({ canExport: true, canImport: true, canInstallUpdate: true })
-    ipc.setWorkspaceMenuState!({ available: true, hasSidebar: true, sidebarHidden: false, paneFocusable: true })
     ipc.setRendererModalOpen!(true)
     expect((mocks.menu.mock.lastCall![0] as ApplicationMenuState).modalOpen).toBe(true)
     vi.mocked(window.webContents.send).mockClear()
     const rebuilds = mocks.menu.mock.calls.length
 
     actions().search()
-    actions().workspaceMenuCommand('toggle-sidebar')
     actions().notesCommand('export')
     actions().setVimEnabled(true)
     actions().setAlwaysOnTop(true)

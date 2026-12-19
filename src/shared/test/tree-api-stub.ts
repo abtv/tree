@@ -64,8 +64,6 @@ export function createTreeApiStub(overrides: Partial<TreeApi> = {}): TreeApi {
     onSearchMenuCommand: noListener,
     onOutlineCommand: noListener,
     setOutlineMenuState: done,
-    onWorkspaceMenuCommand: noListener,
-    setWorkspaceMenuState: done,
     chooseNotesExportDestination: async () => canceled,
     startNotesExport: async () => canceled,
     chooseNotesImportArchive: async () => canceled,

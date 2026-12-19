@@ -42,10 +42,7 @@ describe('apple shortcut profile', () => {
   })
 
   // @requirement PRODUCT.md §20.2.30
-  it.each([
-    { key: 'L', control: true },
-    { key: 'S', withControl: true },
-  ])('rejects Cmd+$key when the shortcut requires Control', (shortcut) => {
+  it.each([{ key: 'L', control: true }])('rejects Cmd+$key when the shortcut requires Control', (shortcut) => {
     const event = {
       key: shortcut.key.toLowerCase(),
       code: `Key${shortcut.key}`,
@@ -102,11 +99,5 @@ describe('apple shortcut profile', () => {
   // @requirement PRODUCT.md §20.2.30
   it('labels the line-number shortcut with Control', () => {
     expect(APPLE_SHORTCUTS.format({ key: 'l', control: true })).toBe('⌃L')
-  })
-
-  // @requirement PRODUCT.md §27.4
-  it('labels Control with Command in the macOS modifier order', () => {
-    expect(APPLE_SHORTCUTS.format({ key: 's', withControl: true })).toBe('⌃⌘S')
-    expect(APPLE_SHORTCUTS.format({ key: 's', withControl: true, shift: true })).toBe('⌃⇧⌘S')
   })
 })

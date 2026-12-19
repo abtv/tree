@@ -20,9 +20,7 @@ import {
   isAppUpdateVersion,
   isOutlineMenuState,
   type OutlineCommand,
-  isWorkspaceMenuState,
   type NotesMenuState,
-  type WorkspaceMenuState,
   type UpdateCommand,
   type UpdateCommandsState,
 } from '../../shared/ipc'
@@ -85,7 +83,6 @@ export interface IpcHandlerDependencies {
   setNoteSize: (value: number) => void
   notesArchive: NotesArchiveController
   setNotesMenuState: (state: NotesMenuState) => void
-  setWorkspaceMenuState: (state: WorkspaceMenuState) => void
   setOutlineMenuState: (enabled: readonly OutlineCommand[]) => void
 }
 
@@ -123,7 +120,6 @@ export function registerIpcHandlers({
   setNoteSize,
   notesArchive,
   setNotesMenuState,
-  setWorkspaceMenuState,
   setOutlineMenuState,
 }: IpcHandlerDependencies): void {
   const requireTrustedRenderer = (event: IpcInvokeEvent): void => {
@@ -436,13 +432,6 @@ export function registerIpcHandlers({
     requireNoArguments(extra)
     if (!isOutlineMenuState(value)) throw new Error('Invalid outline menu state.')
     setOutlineMenuState(value)
-  })
-
-  ipcMain.handle(ipcChannels.setWorkspaceMenuState, (event, value, ...extra) => {
-    requireTrustedRenderer(event)
-    requireNoArguments(extra)
-    if (!isWorkspaceMenuState(value)) throw new Error('Invalid workspace menu state.')
-    setWorkspaceMenuState(value)
   })
 
   // Notes export and import (PRODUCT §25): the renderer sends commands only, never a path.

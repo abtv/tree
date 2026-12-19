@@ -11,7 +11,7 @@ export class NotesRecoveryRequiredError extends Error {}
 export interface EditorServices {
   /**
    * A transient reference document supports navigation and search but never saves or edits notes. Only an
-   * editable store is the notes workspace with Archive and the sidebar state (`docs/PRODUCT.md` §27).
+   * editable store is the notes workspace with Archive (`docs/PRODUCT.md` §27).
    */
   readOnly?: boolean
   /** A cut or paste can still change the document after its platform I/O finishes. */

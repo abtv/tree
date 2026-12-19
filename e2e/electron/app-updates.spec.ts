@@ -466,7 +466,7 @@ test(
     await setMainWindowBounds(app, { width: 640, height: 480 })
     const bar = window.locator('.status-bar')
     const error = bar.getByRole('alert')
-    // The narrowest window leaves the status bar its full width while the window has no sidebar.
+    // The status bar spans the full window width.
     await expect(bar).toHaveCSS('width', '640px')
     await expect(error).toContainText(/quit and reopen Tree/i)
     expect(await error.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)

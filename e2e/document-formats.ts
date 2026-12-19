@@ -12,18 +12,20 @@ export function savedHistoricalNotes(version: number, edit = '') {
 
 /**
  * The notes of `historicalNotes` as the current version reads them: without keywords, the days and the fold choices
- * of the removed Agenda (ADR 0040) and without the workspace tabs, which Tree ignores. The notes open at
- * the saved location, also when the saved active tab is Archive.
+ * of the removed Agenda (ADR 0040) and without the workspace tabs and the sidebar width and hidden choice
+ * (ADR 0048), which Tree ignores. The notes open at the saved location, also when the saved active tab is Archive.
  */
 export function readHistoricalNotes(version: number, edit = '') {
   const notes = structuredClone(historicalNotes(version, edit)) as ReturnType<typeof historicalNotes> & {
     document: { agendaDays?: unknown }
-    view?: { agendaFolds?: unknown; workspaceTabs?: unknown }
+    view?: { agendaFolds?: unknown; workspaceTabs?: unknown; tabColumnWidth?: unknown; tabColumnHidden?: unknown }
   }
   delete notes.document.keywords
   delete notes.document.agendaDays
   delete notes.view?.agendaFolds
   delete notes.view?.workspaceTabs
+  delete notes.view?.tabColumnWidth
+  delete notes.view?.tabColumnHidden
   return notes
 }
 
@@ -83,7 +85,8 @@ export function historicalNotes(version: number, edit = '') {
             ...(version >= 4 && version <= 8 ? { agendaFolds: { days: [5], overdueWeeks: [4] } } : {}),
             // The only tab showed Agenda.
             ...(version === 8 ? { workspaceTabs: { active: 0, list: [{ agenda: true }] } } : {}),
-            // Archive was the active tab; the location is the live place behind it. Nothing was archived.
+            // Archive was the active tab; the location is the live place behind it. Nothing was archived. The tab
+            // column was dragged wider and hidden (ADR 0038; the sidebar removed in ADR 0048 kept both fields).
             ...(version === 9
               ? {
                   workspaceTabs: {
@@ -93,6 +96,8 @@ export function historicalNotes(version: number, edit = '') {
                       { trash: true },
                     ],
                   },
+                  tabColumnWidth: 260,
+                  tabColumnHidden: true,
                 }
               : {}),
           },

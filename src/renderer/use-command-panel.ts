@@ -12,7 +12,6 @@ import {
   type CommandAppearance,
 } from '../application/command-registry'
 import type { EditorStore } from '../application/editor-store'
-import type { WorkspaceMenuCommand } from '../shared/ipc'
 import type { VimTextCommandState } from './vim-session-finish'
 import { clearPending } from './vim-command-state'
 import { moveSuggestionIndex } from './completion-controller'
@@ -44,17 +43,8 @@ export function useCommandPanel(options: {
   beforeOpen?: () => void
   shortcuts?: ShortcutProfile
   menuCommands?: MenuCommandSource | undefined
-  /**
-   * The workspace commands (`docs/PRODUCT.md` §27). `ready` mirrors whether the menu offers them, `sidebarHidden`
-   * whether the sidebar is not shown, so the command reads Show sidebar, `paneFocusable` whether the pane focus
-   * commands have items to reach, and `run` performs one after the panel has closed.
-   */
-  workspace: {
-    readonly ready: boolean
-    readonly sidebarHidden: boolean
-    readonly paneFocusable: boolean
-    run(command: WorkspaceMenuCommand): void
-  }
+  /** Whether the workspace accepts its commands (`docs/PRODUCT.md` §27), such as Show Archive. */
+  workspaceReady: boolean
 }) {
   const { store, vimEnabled, getVimState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
@@ -66,10 +56,7 @@ export function useCommandPanel(options: {
   const showArchive = options.showArchive
   const menuCommands = options.menuCommands ?? emptyMenuCommands
   const menuEntries = useSyncExternalStore(menuCommands.subscribe, menuCommands.getSnapshot)
-  const workspace = options.workspace
-  const workspaceReady = workspace.ready
-  const tabColumnHidden = workspace.sidebarHidden
-  const paneFocusable = workspace.paneFocusable
+  const workspaceReady = options.workspaceReady
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [selectedName, setSelectedName] = useState<string>()
@@ -96,18 +83,13 @@ export function useCommandPanel(options: {
           command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
             ? { ...command, enabled: canStar }
             : command.workspace === true
-              ? {
-                  ...command,
-                  enabled:
-                    workspaceReady &&
-                    (paneFocusable || (command.name !== 'focus-previous-pane' && command.name !== 'focus-next-pane')),
-                }
+              ? { ...command, enabled: workspaceReady }
               : command,
         ),
         ...standardPanelCommands(options.standard),
         ...menuEntries,
       ].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
-    [imageToTextAvailable, menuEntries, options.standard, canStar, workspaceReady, paneFocusable],
+    [imageToTextAvailable, menuEntries, options.standard, canStar, workspaceReady],
   )
   const paletteCommands = useMemo(
     () => commands.map((command) => ({ ...command, label: actionLabel(command) })),
@@ -192,10 +174,6 @@ export function useCommandPanel(options: {
               showAbout?.()
             },
             searchAllNodes: async () => openSearch?.(),
-            workspaceMenu: async (workspaceCommand) => {
-              // Closing the panel has already restored the editor.
-              workspace.run(workspaceCommand)
-            },
             quit: () => quitTree(store),
             setVimEnabled: applyVimEnabled,
             setLineNumbers: applyLineNumbers,
@@ -237,7 +215,6 @@ export function useCommandPanel(options: {
       vimEnabled,
       menuCommands,
       menuEntries,
-      workspace,
     ],
   )
 
@@ -246,13 +223,7 @@ export function useCommandPanel(options: {
     const vim = getVimState()
     if (vim !== undefined) clearPending(vim.commandState)
     beforeOpen?.()
-    const active = document.activeElement
-    // The marks pane list holds no text: the window selection still lies in the editor it borrowed focus from, and
-    // restoring that selection would move focus back into the editor (`docs/PRODUCT.md` §27.4).
-    restore.current = captureFocusRestoration(
-      active,
-      active instanceof Element && active.matches('.marks-pane-list') ? 'editor' : 'native',
-    )
+    restore.current = captureFocusRestoration(document.activeElement, 'native')
     setInput('')
     setSelectedName(undefined)
     panelAccepted.current = false
@@ -403,7 +374,6 @@ export function useCommandPanel(options: {
       lineNumbers,
       starred,
       marked,
-      tabColumnHidden,
     },
     changeInput: (value: string) => {
       setInput(value)

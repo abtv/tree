@@ -116,7 +116,7 @@ function colorLiterals(source: string): string[] {
 // passes without reading a rule.
 it.each([
   ['shared', styles, '.location-bar {'],
-  ['desktop', desktopStyles, '.marks-pane {'],
+  ['desktop', desktopStyles, '.window-pin {'],
   ['Gray', grayStyles, ":root[data-appearance='gray'] {"],
 ])('reads the %s stylesheet source', (_, source, rule) => {
   expect(source).toContain(rule)

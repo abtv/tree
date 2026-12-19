@@ -19,7 +19,6 @@
   --note-size: 15px;
   --note-line: calc(var(--note-row-height, 25px) - var(--workspace-row-gap));
   --heading-line: calc(var(--note-size) * 2);
-  --chrome-inset: 9px;
   --window-button-inset: 16px;
   --window-button-size: 14px;
   /* Close, minimize and zoom as current macOS draws them (`docs/PRODUCT.md` §20.5). */
@@ -89,32 +88,6 @@
 .location-bar > * {
   -webkit-app-region: no-drag;
 }
-/* Leave the window controls and the toggle clear when the sidebar closes. */
-.tree-app:not(.tree-app-sidebar) .location-bar {
-  padding-inline-start: var(--toolbar-button-start);
-}
-.tree-app:not(.tree-app-sidebar):has(> .sidebar-toggle) .location-bar {
-  --toolbar-button-gap: 12px;
-  padding-inline-start: calc(var(--toolbar-button-start) + var(--toolbar-button-size) + var(--toolbar-button-gap));
-}
-.tree-app:not(.tree-app-sidebar):has(> .sidebar-toggle) .location-root::after {
-  content: '';
-  position: absolute;
-  inset-block: calc((var(--toolbar-button-size) - 15px) / 2);
-  inset-inline-start: calc(var(--toolbar-button-gap) / -2);
-  width: 1px;
-  background: var(--workspace-hairline);
-  pointer-events: none;
-  -webkit-app-region: drag;
-}
-.sidebar-toggle {
-  position: absolute;
-  z-index: 4;
-  top: calc((var(--location-bar-height) - var(--toolbar-button-size)) / 2);
-  left: var(--toolbar-button-start);
-  -webkit-app-region: no-drag;
-}
-.sidebar-toggle,
 .location-root {
   display: grid;
   place-items: center;
@@ -126,44 +99,22 @@
   background: transparent;
   color: var(--workspace-muted);
 }
-:is(.sidebar-toggle, .location-root) svg {
+.location-root svg {
   pointer-events: none;
 }
-body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
+body:not(.node-drag-active) .location-root:enabled:hover {
   color: var(--color-text);
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
-:is(.sidebar-toggle, .location-root):enabled:active {
+.location-root:enabled:active {
   background: color-mix(in srgb, currentColor 15%, transparent);
 }
-:is(.sidebar-toggle, .location-root):focus-visible {
+.location-root:focus-visible {
   outline: 2px solid var(--color-node-mark-focus);
   outline-offset: -2px;
 }
-.sidebar-toggle .status-tooltip {
-  /* Start below the glyph, clear of the pane and the heading. */
-  inset: calc(50% + 11px) auto auto 50%;
-  padding-block: 2px;
-  font-family: var(--workspace-font);
-}
-.sidebar-toggle:enabled:hover:not(:active) .status-tooltip,
-.sidebar-toggle:focus-visible .status-tooltip {
-  visibility: visible;
-  transition: visibility 0s 500ms;
-}
-/* The marks pane forms a sidebar at the left edge of the window, as a macOS sidebar does (`docs/PRODUCT.md` §27.4).
-   The sidebar runs the full window height. The window controls sit in its top inset, which drags the window. A narrow
-   window narrows the sidebar to leave 360px for content until the sidebar reaches its 120px minimum. */
-.tree-app-sidebar {
-  --sidebar-width: min(var(--sidebar-requested-width, 200px), max(120px, calc(100vw - 360px)));
-  padding-inline-start: var(--sidebar-width);
-}
-.tree-app-sidebar::before,
-.tree-app-sidebar::after {
-  left: var(--sidebar-width);
-}
 /* Electron starts a window drag from a drag region even under an element drawn above it, so every overlay that can
-   cover the sidebar takes its own area out of the sidebar's drag region and keeps its clicks. */
+   cover the location bar takes its own area out of the bar's drag region and keeps its clicks. */
 .global-search-popup,
 .action-palette,
 .image-preview-overlay,
@@ -172,138 +123,9 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .emoji-popup {
   -webkit-app-region: no-drag;
 }
-.marks-pane {
-  /* The list starts below the window controls, which sit in the pane's top inset. */
-  --marks-list-top: calc(var(--window-button-inset) + var(--window-button-size) + var(--chrome-inset));
-  timeline-scope: --marks-scroll;
-  --marks-pane-recess: color-mix(in srgb, var(--color-secondary) 10%, var(--color-background));
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: var(--sidebar-width);
-  padding: var(--marks-list-top) var(--chrome-inset) var(--chrome-inset);
-  background: var(--marks-pane-recess);
-  box-shadow: inset -1px 0 var(--workspace-hairline);
-  /* Titles follow the text size: 13px at the default 15px (`docs/PRODUCT.md` §20.3). */
-  font-size: round(nearest, var(--note-size) * 13 / 15, 1px);
-  line-height: 1;
-  user-select: none;
-  -webkit-app-region: drag;
-}
-/* Mixing in the light secondary color would raise the pane on a dark surface, so dark recesses toward black. */
-@media (prefers-color-scheme: dark) {
-  .marks-pane {
-    --marks-pane-recess: color-mix(in srgb, black 22%, var(--color-background));
-  }
-}
-/* The right edge straddles the pane's border, so the pointer finds it from either side. */
-.sidebar-resizer {
-  position: absolute;
-  inset: 0 -4px 0 auto;
-  z-index: 1;
-  width: 8px;
-  cursor: col-resize;
-  -webkit-app-region: no-drag;
-}
-.marks-pane-list {
-  scroll-timeline: --marks-scroll y;
-  scroll-padding-block: 16px;
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  -webkit-app-region: no-drag;
-}
-.marks-pane-empty {
-  margin: 0;
-  padding: 8px 10px;
-  color: var(--workspace-muted);
-  line-height: 1.4;
-}
-.marks-pane::before,
-.marks-pane::after {
-  content: '';
-  position: absolute;
-  left: var(--chrome-inset);
-  right: calc(var(--chrome-inset) + 16px);
-  z-index: 2;
-  height: 20px;
-  pointer-events: none;
-  opacity: 0;
-  animation-timing-function: linear;
-  animation-fill-mode: both;
-  animation-timeline: --marks-scroll;
-}
-.marks-pane::before {
-  top: var(--marks-list-top);
-  background: linear-gradient(var(--marks-pane-recess), transparent);
-  animation-name: scroll-edge-fade-in;
-  animation-range: 0 16px;
-}
-.marks-pane::after {
-  bottom: var(--chrome-inset);
-  background: linear-gradient(transparent, var(--marks-pane-recess));
-  animation-name: scroll-edge-fade-out;
-  animation-range: calc(100% - 16px) 100%;
-}
-.marks-pane-item {
-  position: relative;
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  box-sizing: border-box;
-  /* MarksPane.tsx windows and reveals items by this height: twice the text size, 30px at the default. */
-  height: calc(var(--note-size) * 2);
-  min-width: 0;
-  padding-inline: 26px 8px;
-  border-block: 2px solid transparent;
-  border-radius: 9px;
-  color: var(--workspace-muted);
-  font-weight: 450;
-}
-.marks-pane-item:hover {
-  background: color-mix(in srgb, var(--color-secondary) 7%, var(--marks-pane-recess)) padding-box;
-}
-.marks-pane-item-current,
-.marks-pane-item-current:hover {
-  background: color-mix(in srgb, var(--workspace-accent) 17%, var(--marks-pane-recess)) padding-box;
-  font-weight: 600;
-  color: var(--color-text);
-}
-/* Keyboard focus shows on the item under the cursor, never as a ring around the whole list. */
-.marks-pane-list:focus {
-  outline: none;
-}
-.marks-pane-list:focus .marks-pane-item-cursor {
-  outline: 2px solid var(--color-node-mark-focus);
-  outline-offset: -2px;
-  color: var(--color-text);
-}
-.marks-pane-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.marks-pane-title,
-.location-bar {
-  /* Leave room for accents and descenders inside labels that truncate horizontally. */
-  line-height: 1.4;
-}
-.marks-pane-item > .node-mark {
-  position: absolute;
-  left: 10px;
-  margin: 0;
-}
 .status-bar-overlay {
   position: absolute;
-  inset: auto 0 0 var(--sidebar-width, 0px);
+  inset: auto 0 0;
   z-index: 4;
 }
 /* Keep the notification producers mounted so they can display the next message. */
@@ -359,17 +181,16 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .node-row[data-active-line]::after {
   font-family: 'JetBrains Mono', monospace;
 }
+/* Leave the window controls clear. */
 .location-bar {
-  padding-inline: 8px var(--workspace-heading-start);
+  padding-inline: var(--toolbar-button-start) var(--workspace-heading-start);
   font-size: 13px;
+  /* Leave room for accents and descenders inside labels that truncate horizontally. */
+  line-height: 1.4;
   color: var(--workspace-muted);
 }
 .location-root {
   margin-inline-end: 8px;
-}
-.sidebar-toggle svg {
-  width: 18px;
-  height: 14px;
 }
 .location-root svg {
   width: 18px;

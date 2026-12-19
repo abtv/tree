@@ -73,7 +73,6 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     shutdown: vi.fn(() => null),
   }
   const setNotesMenuState = vi.fn()
-  const setWorkspaceMenuState = vi.fn()
   const setOutlineMenuState = vi.fn()
   const setAppUpdateBlocked = vi.fn()
   const getUpdateCommands = vi.fn<NonNullable<IpcHandlerDependencies['getUpdateCommands']>>(() => ({
@@ -113,7 +112,6 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     setNoteSize,
     notesArchive,
     setNotesMenuState,
-    setWorkspaceMenuState,
     setOutlineMenuState,
   }
   configure?.(dependencies)
@@ -127,7 +125,6 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     getEmojiHistory,
     setEmojiHistory,
     setNotesMenuState,
-    setWorkspaceMenuState,
     setOutlineMenuState,
     notesArchive,
     getAppearance,
@@ -1256,54 +1253,6 @@ it('accepts only bounded distinct outline commands from the trusted window', () 
     'Untrusted renderer IPC call.',
   )
   expect(setOutlineMenuState.mock.calls).toEqual(states.map((state) => [state]))
-})
-
-// @requirement PRODUCT.md §27.4
-it('validates the workspace menu state and forwards it only for a trusted caller', () => {
-  const { handlers, setWorkspaceMenuState } = createHarness()
-  const invoke = handlers.get(ipcChannels.setWorkspaceMenuState)!
-  const event = { senderFrame: { url: rendererUrl } }
-
-  const states = [false, true].flatMap((available) =>
-    [false, true].flatMap((hasSidebar) =>
-      [false, true].flatMap((sidebarHidden) =>
-        [false, true].map((paneFocusable) => ({ available, hasSidebar, sidebarHidden, paneFocusable })),
-      ),
-    ),
-  )
-  for (const value of states) expect(invoke(event, value)).toBeUndefined()
-
-  expect(setWorkspaceMenuState.mock.calls).toEqual(states.map((value) => [value]))
-  const valid = { available: true, hasSidebar: false, sidebarHidden: false, paneFocusable: false }
-  const missing = { available: true, hasSidebar: false, sidebarHidden: false }
-  for (const value of [
-    undefined,
-    null,
-    true,
-    2,
-    'single',
-    '',
-    [true, false, false],
-    {},
-    missing,
-    { ...valid, extra: true },
-    { available: true, hasSidebar: false, extra: false },
-    // The former tab menu state.
-    { available: true, multiple: false, closable: false, hasColumn: false, sidebarHidden: false },
-    { ...valid, hasSidebar: 1 },
-    { ...valid, available: null },
-    { ...valid, sidebarHidden: 'true' },
-    { ...valid, paneFocusable: 'true' },
-    // Four own keys with the fields inherited.
-    Object.assign(Object.create(valid) as object, { a: true, b: true, c: true, d: true }),
-  ]) {
-    expect(() => invoke(event, value)).toThrow('Invalid workspace menu state.')
-  }
-  expect(() => invoke(event, valid, 'extra')).toThrow('This request takes no arguments.')
-  expect(() => invoke({ senderFrame: { url: 'https://untrusted.test/' } }, valid)).toThrow(
-    'Untrusted renderer IPC call.',
-  )
-  expect(setWorkspaceMenuState).toHaveBeenCalledTimes(states.length)
 })
 
 describe('Claude answer handlers', () => {

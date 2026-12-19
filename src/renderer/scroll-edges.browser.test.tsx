@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './test/browser-harness'
-// The desktop app always draws the sidebar button, which only the desktop stylesheet places over the bar.
+// The desktop stylesheet lays out the bars as the app draws them.
 import './test/desktop-layout'
 
 // The scroll-edge fades are scroll-driven CSS animations on the app's pseudo-elements (PRODUCT.md §20.6). These cases

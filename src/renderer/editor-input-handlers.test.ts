@@ -1085,14 +1085,18 @@ describe('editor keyboard handler', () => {
     expect(vim.nodeVisual.selection).toHaveBeenCalled()
   })
 
-  it('keeps modified Tab outside the structural command', () => {
+  // Ctrl+Tab and Ctrl+Shift+Tab are unbound since the sidebar left (`docs/PRODUCT.md` §27).
+  it.each([false, true])('keeps Ctrl+Tab outside the structural command (Shift %s)', (shiftKey) => {
     const store = createStore()
     const input = document.createElement('textarea')
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'node', children: [] }, 'normal')
-    const event = keyEvent(input, 'Tab', { ctrlKey: true })
+    vim.commandState.pending = { count: '3', motionCount: '' }
+    const event = keyEvent(input, 'Tab', { ctrlKey: true, shiftKey })
 
     handle(event)
 
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(vim.commandState.pending).toBeUndefined()
     expect(vim.shiftCurrentNode).not.toHaveBeenCalled()
     expect(store.shiftNodeVisual).not.toHaveBeenCalled()
   })

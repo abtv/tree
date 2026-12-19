@@ -128,23 +128,16 @@ it.each([
   await expect.poll(() => container.querySelector('[data-node-id="Third"]')?.getAttribute('data-depth')).toBe('1')
 })
 
-// @requirement PRODUCT.md §27.4
-it('keeps the sidebar open at its minimum without losing the preferred width', async () => {
+// @requirement PRODUCT.md §27
+it('gives the outline the full window width without a sidebar or its button', async () => {
   await page.viewport(700, 500)
   const { container } = await renderApp({
     vimEnabled: true,
-    document: { roots: [{ id: 'item', text: 'Ideas', marked: true, children: [] }] },
+    document: { roots: [{ id: 'item', text: 'Ideas', children: [] }] },
   })
   await editorAt(container, 1)
-  const contentLeft = () => container.querySelector('.scroll-viewport')!.getBoundingClientRect().left
-  expect(contentLeft()).toBe(200)
 
-  await page.viewport(320, 500)
-
-  await expect.poll(contentLeft).toBe(120)
-  expect(document.body.scrollWidth).toBe(320)
-
-  await page.viewport(700, 500)
-
-  await expect.poll(contentLeft).toBe(200)
+  expect(container.querySelector('.scroll-viewport')!.getBoundingClientRect()).toMatchObject({ left: 0, width: 700 })
+  expect(container.querySelector('.marks-pane, .sidebar-toggle, .sidebar-resizer')).toBeNull()
+  expect(page.getByRole('button', { name: /sidebar/i }).elements()).toEqual([])
 })

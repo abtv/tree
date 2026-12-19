@@ -1,13 +1,7 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { commandRegistry, type CommandShortcut } from '../../application/command-registry'
 import type { AppearancePreference } from '../../shared/appearance'
-import type {
-  NotesMenuCommand,
-  NotesMenuState,
-  OutlineCommand,
-  WorkspaceMenuCommand,
-  WorkspaceMenuState,
-} from '../../shared/ipc'
+import type { NotesMenuCommand, NotesMenuState, OutlineCommand } from '../../shared/ipc'
 import type { MenuIcons } from './menu-icons'
 
 export interface ApplicationMenuState {
@@ -26,7 +20,6 @@ export interface ApplicationMenuState {
   alwaysOnTop: boolean
   appearance: AppearancePreference
   notes: NotesMenuState
-  workspace: WorkspaceMenuState
   outline: readonly OutlineCommand[]
 }
 
@@ -46,7 +39,6 @@ export interface ApplicationMenuActions {
   /** Opens Search (`docs/PRODUCT.md` §20.14). */
   search: () => void
   outlineCommand: (command: OutlineCommand) => void
-  workspaceMenuCommand: (command: WorkspaceMenuCommand) => void
 }
 
 const appearanceItems: ReadonlyArray<{ label: string; value: AppearancePreference }> = [
@@ -59,8 +51,7 @@ const appearanceItems: ReadonlyArray<{ label: string; value: AppearancePreferenc
 
 /** The Electron accelerator of a command registry shortcut, whose primary modifier is implied. */
 export function electronAccelerator(shortcut: CommandShortcut): string {
-  const modifier =
-    shortcut.control === true ? 'Control' : shortcut.withControl === true ? 'Control+Command' : 'CommandOrControl'
+  const modifier = shortcut.control === true ? 'Control' : 'CommandOrControl'
 
   return `${modifier}+${shortcut.shift === true ? 'Shift+' : ''}${shortcut.key}`
 }
@@ -83,10 +74,8 @@ export function applicationMenuTemplate(
   actions: ApplicationMenuActions,
   icons: MenuIcons,
 ): MenuItemConstructorOptions[] {
-  // The renderer handles the sidebar shortcut itself, as it does Search's, so the key keeps working while the
-  // editor holds focus; the menu shows it and runs the same command (docs/PRODUCT.md §27). No item takes
-  // Cmd+W and no item has the close role: closing the main window quits Tree (§9.2), so Cmd+W does nothing.
-  const available = state.workspace.available && !state.modalOpen
+  // No item takes Cmd+W and no item has the close role: closing the main window quits Tree (docs/PRODUCT.md
+  // §9.2), so Cmd+W does nothing.
   const standard = !state.vimEnabled
   const separator = { type: 'separator' as const }
   const item = (label: string, command: OutlineCommand, accelerator?: string): MenuItemConstructorOptions => ({
@@ -232,14 +221,6 @@ export function applicationMenuTemplate(
       submenu: [
         ...(standard ? [item('Command Panel…', 'commands', 'Cmd+Shift+P'), separator] : []),
         {
-          label: state.workspace.sidebarHidden ? 'Show Sidebar' : 'Hide Sidebar',
-          enabled: available && state.workspace.hasSidebar,
-          accelerator: commandAccelerator('toggle-sidebar'),
-          registerAccelerator: false,
-          click: () => actions.workspaceMenuCommand('toggle-sidebar'),
-        },
-        { type: 'separator' },
-        {
           label: 'Appearance',
           submenu: appearanceItems.map(({ label, value }) => ({
             label,
@@ -253,20 +234,6 @@ export function applicationMenuTemplate(
     {
       label: 'Window',
       submenu: [
-        // Focus moves between the marks pane and the tree (`docs/PRODUCT.md` §27.4).
-        ...(
-          [
-            ['Focus Previous Pane', 'focus-previous-pane'],
-            ['Focus Next Pane', 'focus-next-pane'],
-          ] as const
-        ).map(([label, command]): MenuItemConstructorOptions => ({
-          label,
-          enabled: available && state.workspace.paneFocusable,
-          accelerator: commandAccelerator(command),
-          registerAccelerator: false,
-          click: () => actions.workspaceMenuCommand(command),
-        })),
-        { type: 'separator' },
         {
           label: 'Float on Top',
           enabled: !state.modalOpen,

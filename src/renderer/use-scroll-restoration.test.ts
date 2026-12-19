@@ -133,7 +133,7 @@ describe('useScrollRestoration', () => {
     renderHook(() => useScrollRestoration(f.store, true))
 
     f.store.openArchive(0)
-    f.store.setTabColumnWidth(200)
+    f.store.noteViewportChange()
     await f.store.flushPersistence()
 
     expect(f.saves.at(-1)).toMatchObject({ view: { selectedRowTop: 90 } })
@@ -231,7 +231,7 @@ describe('useScrollRestoration', () => {
 
     expect(g.position.top).toBe(230)
 
-    f.store.setTabColumnWidth(200)
+    f.store.noteViewportChange()
     await f.store.flushPersistence()
 
     expect(f.saves.at(-1)).toMatchObject({ view: { selectedRowTop: saved } })

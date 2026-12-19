@@ -1075,8 +1075,8 @@ Tests should cover:
 * preserving the current parent;
 * preserving the selected node;
 * preserving remembered inline expansion and the scroll position;
-* preserving the sidebar width and hidden state;
 * opening notes saved with workspace tabs at their saved place and dropping the tab list (PRODUCT.md §16.1);
+* opening notes saved with the removed sidebar's width or hidden choice and dropping both (PRODUCT.md §16.1);
 * schema version handling;
 * attachment references;
 * attachment cleanup where applicable.

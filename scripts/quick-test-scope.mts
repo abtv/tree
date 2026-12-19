@@ -40,21 +40,10 @@ export const samples: { sources: string[]; tests: string[] }[] = [
     tests: [app('structure'), app('command-shortcuts'), ...browser('key-precedence')],
   },
   {
-    sources: [
-      ...renderer('use-workspace-sidebar', 'sidebar-column', 'sidebar-width', 'workspace-keys'),
-      ...renderer('MarksPane', 'use-stable-marked-node-items', 'marks-pane-keys'),
-      'src/application/workspace-place',
-      'src/application/marked-nodes',
-    ],
+    sources: [...renderer('use-inert-close-shortcut', 'workspace-keys'), 'src/application/workspace-place'],
     tests: [
       app('archive-view'),
-      app('marks-pane'),
-      ...renderer(
-        'workspace-keys.test.ts',
-        'use-workspace-sidebar.test.tsx',
-        'MarksPane.test.tsx',
-        'marks-pane-keys.test.ts',
-      ),
+      ...renderer('workspace-keys.test.ts', 'use-inert-close-shortcut.test.tsx'),
       'src/application/editor-store-archive-view.test.ts',
     ],
   },

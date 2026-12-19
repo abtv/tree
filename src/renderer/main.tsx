@@ -15,7 +15,6 @@ import { createRendererInputLock } from './renderer-input-lock'
 import { BooleanPreference } from './editing-preferences'
 import { installUpdateCommands } from './update-commands'
 import { appearanceColorScheme, type AppearancePreference } from '../shared/appearance'
-import type { WorkspaceMenuCommand, WorkspaceMenuState } from '../shared/ipc'
 import './styles.css'
 import './desktop-workspace.css'
 import { blockExternalDrops } from './external-drop'
@@ -133,12 +132,6 @@ startRendererLifecycle(store, window.treeApi, () => {
 })
 startAppUpdates(store, window.treeApi, menuCommands.feedback.installationFailed, lockInput)
 
-const registerWorkspaceCommands = (run: (command: WorkspaceMenuCommand) => void) =>
-  window.treeApi.onWorkspaceMenuCommand(run)
-const reportWorkspaceMenuState = (state: WorkspaceMenuState): void => {
-  void window.treeApi.setWorkspaceMenuState(state).catch((error: unknown) => store.reportError(error))
-}
-
 // React commits before paint. Allow the editor or error surface a frame before revealing the window.
 let presentationScheduled = false
 function presentFirstContent(): void {
@@ -175,8 +168,6 @@ void Promise.all([
           dataOperations={dataOperations}
           menuCommands={menuCommands}
           updateFeedback={menuCommands.feedback}
-          registerWorkspaceCommands={registerWorkspaceCommands}
-          onWorkspaceMenuStateChange={reportWorkspaceMenuState}
         />
       </ErrorBoundary>
     </StrictMode>,

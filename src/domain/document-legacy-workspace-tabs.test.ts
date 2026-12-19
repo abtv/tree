@@ -24,7 +24,7 @@ function savedWithTabs(workspaceTabs: unknown, saved: Partial<PersistedEditorSta
     document,
     location,
     ...saved,
-    view: { expandedIds: ['a'], selectedRowTop: 40, tabColumnWidth: 260, tabColumnHidden: true, workspaceTabs },
+    view: { expandedIds: ['a'], selectedRowTop: 40, workspaceTabs },
   }
 }
 
@@ -34,12 +34,12 @@ function reopen(stored: unknown): { parsed: PersistedEditorState; saved: Persist
   return { parsed, saved: serializeState(parsed.document, parsed.location, parsed.view) }
 }
 
-const expectedView = { expandedIds: ['a'], selectedRowTop: 40, tabColumnWidth: 260, tabColumnHidden: true }
+const expectedView = { expandedIds: ['a'], selectedRowTop: 40 }
 
 // @requirement PRODUCT.md §16.1.3
 // @requirement PRODUCT.md §16.1.4
 describe('notes saved with workspace tabs', () => {
-  it('open at the saved place and save without the tab list, keeping the sidebar width and hidden choice', () => {
+  it('open at the saved place and save without the tab list', () => {
     const stored = savedWithTabs({
       active: 1,
       list: [
@@ -126,50 +126,21 @@ describe('notes saved with workspace tabs', () => {
 })
 
 // @requirement PRODUCT.md §16.1.4
-describe('saved sidebar width', () => {
-  it('saves and loads the width', () => {
-    const saved = serializeState(document, location, { expandedIds: [], tabColumnWidth: 260 })
-    const reloaded = parsePersistedState(JSON.parse(JSON.stringify(saved)))
+// Builds with the removed sidebar saved its width and hidden choice. Any value they hold, also a malformed one, loads
+// without rejecting the file, which would open an older generation and lose the latest edits.
+describe('notes saved with the removed sidebar', () => {
+  it.each([
+    ['a width and a hidden sidebar', 260, true],
+    ['a malformed width and hidden choice', 'wide', 'true'],
+    ['no values', null, null],
+  ])('open with %s and save without either', (_label, tabColumnWidth, tabColumnHidden) => {
+    const stored = { version: 7, document, location, view: { expandedIds: ['a'], tabColumnWidth, tabColumnHidden } }
 
-    expect(saved.view).toStrictEqual({ expandedIds: [], tabColumnWidth: 260 })
-    expect(reloaded.view).toStrictEqual({ expandedIds: [], tabColumnWidth: 260 })
-  })
+    const { parsed, saved } = reopen(stored)
 
-  // A malformed width does not reject the file, which would load an older generation and lose the latest edits.
-  it.each([['wide'], [0], [-40], [Number.NaN], [Number.POSITIVE_INFINITY], [null]])(
-    'loads and saves no width for %j',
-    (tabColumnWidth) => {
-      const parsed = parsePersistedState({ version: 7, document, location, view: { expandedIds: [], tabColumnWidth } })
-      const saved = serializeState(document, location, {
-        expandedIds: [],
-        tabColumnWidth: tabColumnWidth as number,
-      })
-
-      expect(parsed.view).toStrictEqual({ expandedIds: [] })
-      expect(saved.view).toStrictEqual({ expandedIds: [] })
-    },
-  )
-})
-
-// @requirement PRODUCT.md §16.1.4
-describe('saved hidden sidebar', () => {
-  it('saves and loads a hidden sidebar', () => {
-    const saved = serializeState(document, location, { expandedIds: [], tabColumnHidden: true })
-    const reloaded = parsePersistedState(JSON.parse(JSON.stringify(saved)))
-
-    expect(saved.view).toStrictEqual({ expandedIds: [], tabColumnHidden: true })
-    expect(reloaded.view).toStrictEqual({ expandedIds: [], tabColumnHidden: true })
-  })
-
-  // Only `true` is meaningful; another value does not reject the file and is not saved back.
-  it.each([[false], ['true'], [1], [null], [{}]])('loads and saves a shown sidebar for %j', (tabColumnHidden) => {
-    const parsed = parsePersistedState({ version: 7, document, location, view: { expandedIds: [], tabColumnHidden } })
-    const saved = serializeState(document, location, {
-      expandedIds: [],
-      tabColumnHidden: tabColumnHidden as true,
-    })
-
-    expect(parsed.view).toStrictEqual({ expandedIds: [] })
-    expect(saved.view).toStrictEqual({ expandedIds: [] })
+    expect(validatePersistedState(stored)).toStrictEqual(stored)
+    expect(parsed).toStrictEqual({ version: 7, document, location, view: { expandedIds: ['a'] } })
+    expect(saved).toStrictEqual(parsed)
+    expect(JSON.stringify(saved)).not.toContain('tabColumn')
   })
 })

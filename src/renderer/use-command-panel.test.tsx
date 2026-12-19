@@ -23,12 +23,8 @@ async function setup(
   shortcuts: ShortcutProfile = APPLE_SHORTCUTS,
   menuCommands?: MenuCommandSource,
   getCommandHistory = async (): Promise<string[]> => [],
-  workspace: Parameters<typeof useCommandPanel>[0]['workspace'] = {
-    ready: true,
-    sidebarHidden: false,
-    paneFocusable: true,
-    run: () => undefined,
-  },
+  workspaceReady = true,
+  places: Pick<Parameters<typeof useCommandPanel>[0], 'showArchive'> = {},
 ) {
   const historyWrite = vi.fn(async () => undefined)
   const appearanceWrite = vi.fn<TreeApi['setAppearance']>(async () => undefined)
@@ -64,7 +60,8 @@ async function setup(
       applyLineNumbers: async () => undefined,
       shortcuts,
       menuCommands,
-      workspace,
+      workspaceReady,
+      ...places,
     })
     return (
       <>
@@ -303,83 +300,41 @@ describe('command panel owner', () => {
 
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
-  it('keeps toggle-sidebar disabled while the workspace cannot change', async () => {
-    const run = vi.fn()
-    const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
-      ready: false,
-      sidebarHidden: false,
-      paneFocusable: true,
-      run,
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('runs show-archive only while the workspace accepts commands (%s)', async (workspaceReady, runs) => {
+    const showArchive = vi.fn()
+    const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, workspaceReady, {
+      showArchive,
     })
 
     fireEvent.keyDown(editor, { key: ':' })
-    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'toggle-sidebar' } })
+    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'show-archive' } })
 
-    expect(screen.getByLabelText('Commands').textContent).toBe('toggle-sidebar')
+    expect(screen.getByLabelText('Commands').textContent).toBe('show-archive')
 
     fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
 
-    expect(run).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Command')).toBe(document.activeElement)
-  })
-
-  // @requirement PRODUCT.md §20.2.28
-  // @requirement PRODUCT.md §27.4
-  it('runs toggle-sidebar after closing', async () => {
-    const run = vi.fn(() => {
-      expect(document.activeElement).toBe(editor)
-    })
-    const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
-      ready: true,
-      sidebarHidden: true,
-      paneFocusable: false,
-      run,
-    })
-
-    fireEvent.keyDown(editor, { key: ':' })
-    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'toggle-sidebar' } })
-    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
-
-    await waitFor(() => expect(run).toHaveBeenCalledExactlyOnceWith('toggle-sidebar'))
+    await waitFor(() => expect(showArchive).toHaveBeenCalledTimes(runs))
+    if (runs === 0) expect(screen.getByLabelText('Command')).toBe(document.activeElement)
   })
 
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
-  it('lists no tab commands', async () => {
-    const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
-      ready: true,
-      sidebarHidden: false,
-      paneFocusable: true,
-      run: vi.fn(),
-    })
+  it('lists no tab, sidebar or pane commands', async () => {
+    const { editor } = await setup()
 
     fireEvent.keyDown(editor, { key: ':' })
-    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'tab' } })
+    for (const query of ['tab', 'sidebar', 'pane']) {
+      fireEvent.change(screen.getByLabelText('Command'), { target: { value: query } })
 
-    expect(screen.getByLabelText('Commands').textContent).not.toMatch(/close-tab|next-tab|previous-tab/)
+      expect(screen.getByLabelText('Commands').textContent).not.toMatch(
+        /close-tab|next-tab|previous-tab|toggle-sidebar|focus-next-pane|focus-previous-pane/,
+      )
+    }
   })
 
-  // @requirement PRODUCT.md §20.2.28
-  // @requirement PRODUCT.md §27.4
-  it.each([
-    [true, true],
-    [false, false],
-  ])('runs the pane focus commands only with a focusable pane (%s)', async (paneFocusable, runs) => {
-    const run = vi.fn()
-    const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
-      ready: true,
-      sidebarHidden: false,
-      paneFocusable,
-      run,
-    })
-
-    fireEvent.keyDown(editor, { key: ':' })
-    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'focus-next-pane' } })
-    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
-
-    if (runs) await waitFor(() => expect(run).toHaveBeenCalledExactlyOnceWith('focus-next-pane'))
-    else expect(run).not.toHaveBeenCalled()
-  })
   // @requirement PRODUCT.md §20.2.28
   it('restores backward rich selection endpoints on cancellation', async () => {
     const { editor } = await setup('visual', true, true)

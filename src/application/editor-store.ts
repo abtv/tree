@@ -7,7 +7,6 @@ import {
   deleteLink,
   editNodeContent,
   insertSubtreeSiblings,
-  isTabColumnWidth,
   isValidLocation,
   locateNode,
   normalizeVisibleLocation,
@@ -112,7 +111,6 @@ import {
 import { departedViewOwners, releaseViews } from './expansion-view-retention'
 import { buildVisibleRows, type VisibleRow } from './visible-rows'
 import { searchResultLocation, type WorkspacePlace } from './workspace-place'
-import { markedNodeItems, marksPaneShown, type SidebarView } from './marked-nodes'
 import { ReturnPositions } from './return-positions'
 import { EmojiHistory } from './emoji-history'
 import { runGlobalSearch } from './node-search'
@@ -162,7 +160,6 @@ export class EditorStore {
   /** Whether Archive was opened in this session, so its separate outline keeps its place. */
   private archiveVisited = false
   private readonly workspaceViewListeners = new Set<() => void>()
-  private readonly tabColumnListeners = new Set<() => void>()
   private readonly viewActivationListeners = new Set<() => void>()
   private visibleRowsCache:
     | {
@@ -203,11 +200,9 @@ export class EditorStore {
   private selectedRowTop: number | undefined
   private restoredSelectedRowTop: number | undefined
   private readSelectedRowTop: ((nodeId?: NodeId) => number | undefined) | undefined
-  private tabColumnWidth: number | undefined
-  private sidebarView: SidebarView = { hidden: false, showsEmpty: false }
   /**
-   * Whether this store holds the notes: Archive, the sidebar state and the workspace rules for changing places
-   * (`docs/PRODUCT.md` §27). The read-only Archive outline store has none of them.
+   * Whether this store holds the notes: Archive and the workspace rules for changing places (`docs/PRODUCT.md` §27).
+   * The read-only Archive outline store has neither.
    */
   private readonly notesWorkspace: boolean
   public constructor(
@@ -236,8 +231,6 @@ export class EditorStore {
             expandedIds,
             starredExpandedIds,
             ...(selectedRowTop === undefined ? {} : { selectedRowTop }),
-            ...(this.tabColumnWidth === undefined ? {} : { tabColumnWidth: this.tabColumnWidth }),
-            ...(this.sidebarView.hidden ? { tabColumnHidden: true as const } : {}),
           }
           return { document: state.document, location: state.location, view }
         },
@@ -399,81 +392,6 @@ export class EditorStore {
       navigate(cursor !== undefined && focus.token === token ? cursor : focus.cursor)
     }
     return true
-  }
-
-  /** The width the sidebar was dragged to (`docs/PRODUCT.md` §27.4), or undefined for the default. */
-  public getTabColumnWidth = (): number | undefined => this.tabColumnWidth
-
-  /**
-   * Records a dragged sidebar width. It changes nothing in the document or the place and waits for the next
-   * ordinary save. Only the notes workspace keeps it.
-   */
-  public setTabColumnWidth(width: number): void {
-    if (!this.notesWorkspace || !isTabColumnWidth(width) || width === this.tabColumnWidth) return
-    this.tabColumnWidth = width
-    this.markPersistedChange()
-  }
-
-  /** Whether the user hid the sidebar (`docs/PRODUCT.md` §27.4). */
-  public isTabColumnHidden = (): boolean => this.sidebarView.hidden
-
-  /**
-   * The user's sidebar choices: the saved choice to hide it, and the session's choice to show it while nothing is
-   * marked (`docs/PRODUCT.md` §27.4). `marksPaneShown` combines them with the number of marked nodes.
-   */
-  public getSidebarView = (): SidebarView => this.sidebarView
-
-  public subscribeTabColumn = (listener: () => void): (() => void) => {
-    this.tabColumnListeners.add(listener)
-    return () => this.tabColumnListeners.delete(listener)
-  }
-
-  /**
-   * Hides the sidebar while it is shown and shows it otherwise, also while nothing is marked. Only hiding or showing
-   * a sidebar the user hid changes the saved choice, which waits for the next ordinary save. Only the notes
-   * workspace keeps it.
-   */
-  public toggleSidebar(): void {
-    if (!this.notesWorkspace) return
-    const state = this.runtime.snapshot
-    if (state.status !== 'ready') return
-    const markedCount = markedNodeItems(state.document).length
-    const { hidden } = this.sidebarView
-    const next = marksPaneShown({ ...this.sidebarView, markedCount })
-      ? { hidden: true, showsEmpty: false }
-      : { hidden: false, showsEmpty: markedCount === 0 }
-    this.sidebarView = next
-    if (next.hidden !== hidden) this.markPersistedChange()
-    this.tabColumnListeners.forEach((listener) => listener())
-  }
-
-  /**
-   * Opens a marked node from the marks pane as the current parent with its heading selected, leaving Archive when it
-   * is shown (`docs/PRODUCT.md` §27.4). Choosing a node is a change of place, so the editor ends its input mode first.
-   * The node open already is no change of place: its selection, caret and mode stay.
-   */
-  public openMarkedNode(nodeId: NodeId): void {
-    if (!this.notesWorkspace || this.isMarkedNodeOpen(nodeId)) return
-    if (this.deferWorkspaceNavigation(undefined, () => this.openMarkedNode(nodeId))) return
-    this.finishPendingEdits()
-    const current = this.runtime.ready()
-    if (locateNode(current.document, nodeId) === undefined) return
-    this.endTextSession()
-    const location = { currentParentId: nodeId, selectedNodeId: nodeId }
-    const state = { ...current, location, focus: this.runtime.newFocus(nodeId, 0) }
-    if (this.archivePlace !== undefined) {
-      this.showNotes({ state, returnPositions: this.archivePlace.returnPositions })
-      return
-    }
-    this.viewActivationListeners.forEach((listener) => listener())
-    this.runtime.replaceReady(state, true)
-    this.markPersistedChange()
-  }
-
-  /** Whether the notes main view shows this node as the current parent, which the marks pane highlights. */
-  public isMarkedNodeOpen = (nodeId: NodeId): boolean => {
-    const state = this.runtime.snapshot
-    return this.archivePlace === undefined && state.status === 'ready' && state.location.currentParentId === nodeId
   }
 
   private emitWorkspaceView(): void {
@@ -930,12 +848,6 @@ export class EditorStore {
       // fallback below are defenses for the optional type only; no supported input reaches them.
       this.selectedRowTop = parsed.view?.selectedRowTop
       this.restoredSelectedRowTop = parsed.view?.selectedRowTop
-      // A store without the sidebar never saves, so it ignores the saved width and hidden choice.
-      this.tabColumnWidth = this.notesWorkspace ? parsed.view?.tabColumnWidth : undefined
-      this.sidebarView = {
-        hidden: this.notesWorkspace && parsed.view?.tabColumnHidden === true,
-        showsEmpty: false,
-      }
       this.runtime.installReady({
         status: 'ready',
         document: parsed.document,

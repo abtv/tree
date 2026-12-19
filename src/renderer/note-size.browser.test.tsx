@@ -26,40 +26,20 @@ async function expectSelectionInList(list: Element) {
 }
 
 // @requirement PRODUCT.md §20.3
-it('keeps the size message clear of the Vim badge beside the sidebar', async () => {
+it('keeps the size message clear of the Vim badge in a narrow window', async () => {
   await page.viewport(320, 520)
   applyNoteSize(31)
   const { container } = await renderApp({
     vimEnabled: true,
-    document: { roots: [{ id: 'note', text: 'Weekend', marked: true, children: [] }] },
+    document: { roots: [{ id: 'note', text: 'Weekend', children: [] }] },
   })
   await editorAt(container, 1)
-  await expect.element(container.querySelector<HTMLElement>('.marks-pane')).toBeVisible()
 
   await enlarge()
 
   const message = container.querySelector('.note-size-status')!.getBoundingClientRect()
   const badge = container.querySelector('.vim-mode')!.getBoundingClientRect()
   expect(message.right <= badge.left || message.bottom <= badge.top).toBe(true)
-})
-
-// @requirement PRODUCT.md §20.3
-// @requirement PRODUCT.md §27.4
-it('scales marks pane titles and items with the text size', async () => {
-  await page.viewport(640, 480)
-  const { container } = await renderApp({
-    vimEnabled: false,
-    document: { roots: [{ id: 'note', text: 'Weekend', marked: true, children: [] }] },
-  })
-  await editorAt(container, 1)
-  const item = container.querySelector<HTMLElement>('.marks-pane-item')!
-  await expect.element(item).toBeVisible()
-  const geometry = () => [getComputedStyle(item).fontSize, item.getBoundingClientRect().height]
-  expect(geometry()).toEqual(['13px', 30])
-
-  await enlarge()
-
-  expect(geometry()).toEqual(['14px', 32])
 })
 
 // @requirement PRODUCT.md §9.4

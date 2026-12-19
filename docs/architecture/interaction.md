@@ -36,7 +36,7 @@ A top-level React error boundary wraps the application in `src/renderer/ErrorBou
 * the completion and command-panel hooks and the command panel;
 * the Search popup;
 * the image preview and its transform hook;
-* the workspace sidebar hook and workspace keys;
+* the inert close shortcut hook and workspace keys;
 * the outline of Archive, its navigation and its whole-branch cut command.
 
 A module whose profile parameter is optional defaults to `APPLE_SHORTCUTS`. Tests can inject a profile double. No module-level mutable state exists, and no key event allocates.
@@ -75,14 +75,14 @@ History itself is never walked. Documents that share a node index hold the same 
 
 No single dispatcher owns the keyboard; under §20 one would add more machinery than the guards below. Modules register `keydown` listeners on `window`, `document` or `globalThis`, either directly or through an array of event names. A key event reaches them in this order: window capture, document capture, the React root's capture handler in `App.tsx` (which consumes no key), the focused element, React bubble handlers, document bubble, then window bubble. Within one target and phase, listeners run in registration order, which changes when an effect registers again, so no rule depends on that order, with one exception: the renderer input lock registers its window-capture listener when the entry point creates the lock (`src/renderer/main.tsx`), before the App renders, so it runs before every App listener. Each owner yields through explicit guards:
 
-* `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` reports an open native `<dialog>` (About, Claude Tool Access, the import and quit-without-saving confirmations) or an `aria-modal` dialog (Global Search, the image preview). Global Search, Ctrl+L and the sidebar toggle do nothing while it is true. The sidebar shortcut listener still claims `Ctrl+Cmd+S` (`preventDefault`) before `toggleSidebar` in `App.tsx` refuses the action.
-* The command panel and Archive are not blocking surfaces. Global Search receives the open command panel through its `blocked` prop; `toggleSidebar` in `App.tsx` refuses while the command panel, the image preview or the quit prompt is open. The workspace keys and Ctrl+L also ignore a key whose target is inside `[role="dialog"]`.
+* `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` reports an open native `<dialog>` (About, Claude Tool Access, the import and quit-without-saving confirmations) or an `aria-modal` dialog (Global Search, the image preview). Global Search and Ctrl+L do nothing while it is true.
+* The command panel and Archive are not blocking surfaces. Global Search receives the open command panel through its `blocked` prop. The inert `Cmd+W` listener and Ctrl+L also ignore a key whose target is inside `[role="dialog"]`.
 * An owner that acts calls `preventDefault` and stops propagation (`stopImmediatePropagation`, `stopPropagation`, or React `stopPropagation` in the React root handler). Some owners only call `preventDefault`; later listeners that must yield check `event.defaultPrevented` (`AttachmentPreview.tsx`, `use-image-preview-transform.ts`, `use-popup-navigation.ts`).
 
 | Module | Target | Keys it owns |
 | --- | --- | --- |
 | `renderer-input-lock.ts` | window capture, while quit or an update holds the lock | every key |
-| `use-workspace-sidebar.ts` | window capture | `Ctrl+Cmd+S`, `Cmd+W`, `Cmd+Shift+[`/`]`, `Ctrl+Tab`, `Ctrl+Shift+Tab` (desktop only) |
+| `use-inert-close-shortcut.ts` | window capture, outside dialogs | `Cmd+W`, which it consumes without an action |
 | `use-node-list-drag.ts` | window capture, during a drag | Escape |
 | `StandardTools.tsx` | document capture, while a standard desktop overlay is open | Escape, row menu navigation and Enter, shortcut sheet dismissal |
 | `GlobalSearchPopup.tsx` | document capture | `Cmd+F`, Vim Normal `/`; while open, its navigation keys and Escape |
@@ -93,15 +93,13 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 | `AttachmentPreview.tsx`, `use-image-preview-transform.ts` | document capture and window bubble, while open | Escape, Tab trap, zoom and pan |
 | `use-popup-navigation.ts` | document capture, Vim only | `h`/`j`/`k`/`l` and Escape on popup buttons |
 
-The focused marks pane list reads its own keys in a React handler on the list (`marks-pane-keys.ts`), after the document-capture owners above: Search and the command panel open first when their keys apply, and the pane opens them itself for `/` and `:` that they leave, such as Vim `:` while the tree keeps Insert mode.
-
 `use-node-input-bindings.ts` (two listeners), `active-line-highlight.ts`, `viewport-reveal.ts`, `use-left-command-key.ts` and `use-scroll-restoration.ts` observe keys and never consume them.
 
-`key-precedence.browser.test.tsx` declares every registration with its role and fails when a module adds or removes one, in either form. It runs Escape, `Cmd+F` and `/` in Vim editing against the notes, the command panel, Search, the image preview, the quit prompt and About with real key events. The other owned keys (Ctrl+L, `Cmd+W`, the pane focus keys, a drag's Escape, popup navigation, preview zoom and pan, the input lock) are tested in their own module tests and specs.
+`key-precedence.browser.test.tsx` declares every registration with its role and fails when a module adds or removes one, in either form. It runs Escape, `Cmd+F` and `/` in Vim editing against the notes, the command panel, Search, the image preview, the quit prompt and About with real key events. The other owned keys (Ctrl+L, `Cmd+W`, a drag's Escape, popup navigation, preview zoom and pan, the input lock) are tested in their own module tests and specs.
 
 Keys are not the only way the browser edits a node editor, because rich fields and textareas stay natively editable in every Vim mode (§8.4.1). `blockNativeEdits` in `src/renderer/native-edit-guard.ts` is a document-capture `beforeinput` listener that `use-node-input-bindings.ts` registers. Outside Insert and Replace it rejects every edit the browser is about to make in a `.node-input`, and in every mode it rejects native formatting, whose markup a node never stores. Two edits stay: those of a text composition, which the browser does not let a page cancel, and a native cut, which has already written the clipboard and which the cut handler records as an edit (PRODUCT.md §20.2.27). One listener covers every source: keys the Vim handler leaves to the browser, such as Option combinations and `Cmd+B`, menu actions and system text services. Consuming those keys at `keydown` is rejected: it would also take browser shortcuts and native caret motion, and it would miss edits that start without a key. `native-edit-guard.browser.test.tsx` presses the keys in Chromium against rich fields and textareas.
 
-The main process enables application menu items from a different list: `syncModal` in `src/renderer/main.tsx` reports About, Claude Tool Access, an open `alertdialog` (the quit-without-saving prompt) and the input-locked phase of a confirmed quit. Global Search, the image preview, the quit prompt and the command panel disable the workspace menu items through the workspace menu state (`canChange` of `useWorkspaceSidebar`); the pane focus items also need `paneFocusable`, a shown pane that lists items. Changing either list changes the menu, which is user-visible.
+The main process enables application menu items from a different list: `syncModal` in `src/renderer/main.tsx` reports About, Claude Tool Access, an open `alertdialog` (the quit-without-saving prompt) and the input-locked phase of a confirmed quit. Outline menu items, Show Archive among them, follow the outline menu state that the renderer reports. Changing that list changes the menu, which is user-visible.
 
 ---
 

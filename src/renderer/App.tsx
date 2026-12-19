@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { flushSync } from 'react-dom'
 import { EditorStore } from '../application/editor-store'
 import { displayedNodes, locateNode, nodePath, requireNode, type TreeNode } from '../domain/document'
 import { COLLAPSED_EXPANSION_STATE, isNodeExpanded } from '../application/expansion-state'
@@ -33,7 +32,6 @@ import { SCROLL_VIEWPORT_CLASS } from './scroll-viewport'
 import { useScrollRestoration } from './use-scroll-restoration'
 import { useLeftCommandKey } from './use-left-command-key'
 import type { VimMode } from './vim-editing'
-import { blockingSurfaceOpen } from './blocking-surface'
 import { APPLE_SHORTCUTS } from './shortcut-profile'
 import type { DesktopDataOperations } from '../application/notes-archive/desktop-data-operations'
 import { DesktopDataActivity } from './DataActivityPanel'
@@ -42,15 +40,10 @@ import { useLineNumbers } from './use-line-numbers'
 import { BooleanPreference, type EditingPreferences } from './editing-preferences'
 import { UpdateStatus } from './UpdateStatus'
 import { useActiveLineHighlight } from './use-active-line-highlight'
-import { captureFocusRestoration, getCaret } from './editor-dom'
+import { getCaret } from './editor-dom'
 import { NoteSizeStatus, StatusBar } from './StatusBar'
 import { NOTE_SIZE_COMMAND } from './note-size'
-import { sidebarWidthStyle } from './sidebar-width'
-import { MarksPane, type MarksPaneControl } from './MarksPane'
-import { useStableMarkedNodeItems } from './use-stable-marked-node-items'
-import { marksPaneShown } from '../application/marked-nodes'
-import { useWorkspaceSidebar } from './use-workspace-sidebar'
-import type { WorkspaceMenuCommand, WorkspaceMenuState } from '../shared/ipc'
+import { useInertCloseShortcut } from './use-inert-close-shortcut'
 
 interface AppProps {
   startupPreferences?: EditingPreferences
@@ -62,10 +55,6 @@ interface AppProps {
   /** The saved Vim editing preference, read before the first render so no frame shows the wrong mode. */
   initialVimEnabled?: boolean
   initialLineNumbers?: boolean
-  /** Connects the native workspace menu commands; returns the disconnect function. */
-  registerWorkspaceCommands?: (run: (command: WorkspaceMenuCommand) => void) => () => void
-  /** Reports which native workspace menu commands apply. */
-  onWorkspaceMenuStateChange?: (state: WorkspaceMenuState) => void
   dataOperations?: DesktopDataOperations
   updateFeedback?: import('./update-feedback').UpdateFeedback
 }
@@ -80,8 +69,6 @@ export function App({
   startupPreferences,
   onContentReady,
   initialLineNumbers = false,
-  registerWorkspaceCommands,
-  onWorkspaceMenuStateChange,
   dataOperations,
   updateFeedback,
   menuCommands,
@@ -89,12 +76,6 @@ export function App({
 }: AppProps): React.JSX.Element {
   const { lineNumbers, applyLineNumbers } = useLineNumbers(initialLineNumbers, store)
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
-  const sidebarView = useSyncExternalStore(store.subscribeTabColumn, store.getSidebarView)
-  const markedItems = useStableMarkedNodeItems(state.status === 'ready' ? state.document : undefined)
-  // The sidebar holds the marks pane; it hides itself while nothing is marked (`docs/PRODUCT.md` §27.4).
-  const showsSidebar = marksPaneShown({ ...sidebarView, markedCount: markedItems.length })
-  // Focus can move into a shown pane that lists items; the empty pane has nothing to choose.
-  const paneFocusable = showsSidebar && markedItems.length > 0
   const [previewAttachmentId, setPreviewAttachmentId] = useState<string>()
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const archiveShown = useSyncExternalStore(store.subscribeWorkspaceView, store.isArchiveOpen)
@@ -187,7 +168,6 @@ export function App({
     vimTextCommandState,
     completionPopup,
     acceptCompletion,
-    getSelectedEditor,
     readEditorCaret,
   } = useNodeInputBindings({
     standardActions: standardEnabled,
@@ -238,39 +218,15 @@ export function App({
       active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
     )
   }, [vimTextCommandState])
-  // The marks pane takes keyboard focus through its control and gives it back to the tree (`docs/PRODUCT.md` §27.4).
-  const marksPane = useRef<MarksPaneControl | null>(null)
-  const returnFromPaneNow = useRef<() => void>(() => undefined)
-  const focusMainView = (): void => {
-    if (marksPane.current?.hasFocus()) returnFromPaneNow.current()
-  }
   // The one preparation for every change of place (`docs/PRODUCT.md` §20.7): opening or leaving Archive, going to
   // the root, and a Search result or destination. It prepares the editor as a view change does. Returns the caret of
   // the place being left, read from the live editor, when one has focus.
   const prepareForPlaceChange = (): number | undefined => {
-    // A change of place from the marks pane, such as a Search result, first gives the tree its focus back, so the
-    // pending edit finishes and the place being left records its live caret.
-    focusMainView()
     if (trashOpen) return undefined
     beforeViewChange()
     const focused = document.activeElement
     return focused instanceof HTMLElement && focused.matches('.node-input') ? getCaret(focused) : undefined
   }
-  const paneReturn = useRef<() => void>(() => undefined)
-  // Opening the panel can replace an Insert caret with a Normal block.
-  // Let the editor project the result before lending focus back to the same list item.
-  const withTreeFocus = useCallback((run: () => void) => {
-    const list = document.activeElement
-    if (!(list instanceof HTMLElement) || !marksPane.current?.hasFocus()) return run()
-
-    paneReturn.current()
-    try {
-      flushSync(run)
-    } finally {
-      paneReturn.current = captureFocusRestoration()
-      list.focus({ preventScroll: true })
-    }
-  }, [])
   const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
   const showArchive = (): void => {
     if (state.status !== 'ready' || trashOpen) return
@@ -283,19 +239,8 @@ export function App({
     const current = store.getSnapshot()
     if (current.status === 'ready') store.showNotesRoot(cursor ?? current.focus.cursor)
   }
-  // Workspace commands need no open dialog, update block or command panel (`docs/PRODUCT.md` §27). The panel runs
-  // its commands after it closes, so it checks the rest.
+  // Workspace commands need no update block (`docs/PRODUCT.md` §27).
   const workspaceReady = state.status === 'ready' && !updateBlocked
-  const workspaceCommand = useRef<(command: WorkspaceMenuCommand) => void>(() => undefined)
-  const panelWorkspace = useMemo(
-    () => ({
-      ready: workspaceReady,
-      sidebarHidden: !showsSidebar,
-      paneFocusable,
-      run: (command: WorkspaceMenuCommand) => workspaceCommand.current(command),
-    }),
-    [workspaceReady, showsSidebar, paneFocusable],
-  )
   const { textTarget, setArchiveRange } = useStandardTextTarget(standardEnabled, trashOpen)
   const standardCommand = useRef<((command: OutlineCommand) => void) | null>(null)
   const archive = trashOpen ? trashStore : undefined
@@ -313,7 +258,7 @@ export function App({
       window.setTimeout(() => openGlobalSearch.current?.(), 0)
     },
     menuCommands: menuCommands ?? dataOperations?.menuCommands,
-    workspace: panelWorkspace,
+    workspaceReady,
     shortcuts,
     store,
     vimEnabled,
@@ -333,97 +278,12 @@ export function App({
       }
       if (vimEnabled && vimTextCommandState.mode === 'insert') {
         // Interrupt typing without recording a dot repeat, then capture the Normal block for dismissal.
-        withTreeFocus(() => {
-          beforeViewChange()
-          setVimEditing(true)
-        })
+        beforeViewChange()
+        setVimEditing(true)
       }
     },
   })
-  const canChangeWorkspace = workspaceReady && !commandPanel.open
-  // Dialogs are not React state here, so each workspace command also checks for an open one.
-  const workspaceChangeable = (fromPanel = false): boolean =>
-    (fromPanel ? workspaceReady : canChangeWorkspace) && !blockingSurfaceOpen()
-  const toggleSidebar = (fromPanel = false): void => {
-    if (workspaceChangeable(fromPanel)) store.toggleSidebar()
-  }
-  // Choosing a marks pane item opens the node as the current parent and focuses the tree (`docs/PRODUCT.md` §27.4).
-  // The pane gets stable callbacks, so it renders only when its items or highlight change.
-  // Keyboard focus moves between the marks pane and the tree (`docs/PRODUCT.md` §27.4). The pane borrows the tree's
-  // focus as Search does: the tree keeps its mode, selection and caret, and gets them back when focus returns.
-  const switchPaneNow = useRef<(fromPanel: boolean) => void>(() => undefined)
-  const openCommandPanelNow = useRef<() => void>(() => undefined)
-  const openMarkedNodeNow = useRef<(nodeId: string) => void>(() => undefined)
-  useLayoutEffect(() => {
-    returnFromPaneNow.current = () => {
-      const restore = paneReturn.current
-      paneReturn.current = () => undefined
-      // Archive owns its caret even when the pane took focus from a toolbar button.
-      if (trashOpen) {
-        outlineControls.current?.focusSelectedRow()
-        return
-      }
-      restore()
-      if (document.activeElement?.matches('.node-input')) return
-      // No live editor returned, so the selected node takes focus.
-      const current = store.getSnapshot()
-      if (current.status === 'ready') store.selectNode(current.location.selectedNodeId, current.focus.cursor)
-    }
-    switchPaneNow.current = (fromPanel) => {
-      if (marksPane.current?.hasFocus()) {
-        returnFromPaneNow.current()
-        return
-      }
-      const active = document.activeElement
-      if (!paneFocusable || !workspaceChangeable(fromPanel) || globalSearchOpen || isEditorComposing(active)) return
-      // The tree keeps its mode as it does while Search borrows focus: a pending command ends, a Replace edit reaches
-      // the notes and Replace mode stays.
-      if (trashOpen) outlineControls.current?.prepareOverlay()
-      else {
-        const input = active instanceof HTMLElement && active.matches('.node-input') ? active : undefined
-        const prepare = () => prepareVimCommand(vimTextCommandState, 'search-open', input)
-        // Committing a link can replace the textarea. Capture the new editor after that handoff.
-        if (vimTextCommandState.mode === 'replace') flushSync(prepare)
-        else prepare()
-      }
-      // A toolbar button can have focus while the selected editor still owns the live range.
-      paneReturn.current = captureFocusRestoration(trashOpen ? active : (getSelectedEditor() ?? null))
-      marksPane.current?.focus()
-    }
-    openCommandPanelNow.current = commandPanel.openPanel
-    openMarkedNodeNow.current = (nodeId) => {
-      if (!workspaceChangeable() || globalSearchOpen) return
-      // A key in the pane first gives the tree its focus back, as a Search result does, so leaving the place reads the
-      // live editor.
-      focusMainView()
-      // The node open already is no change of place, so the editor keeps its mode.
-      if (store.isMarkedNodeOpen(nodeId)) return
-      prepareForPlaceChange()
-      store.openMarkedNode(nodeId)
-    }
-  })
-  const openMarkedNode = useCallback((nodeId: string) => openMarkedNodeNow.current(nodeId), [])
-  const returnFromPane = useCallback(() => returnFromPaneNow.current(), [])
-  const searchFromPane = useCallback(() => openGlobalSearch.current?.(), [])
-  // The panel's opener changes with every App render, so the pane reaches it through a ref and stays memoized.
-  const commandsFromPane = useCallback(() => openCommandPanelNow.current(), [])
-  const resizeSidebar = useCallback((width: number) => store.setTabColumnWidth(width), [store])
-  useWorkspaceSidebar({
-    shortcuts,
-    canChange: canChangeWorkspace && !globalSearchOpen,
-    sidebarHidden: !showsSidebar,
-    paneFocusable,
-    toggle: () => toggleSidebar(),
-    switchPane: () => switchPaneNow.current(false),
-    registerMenuCommands: registerWorkspaceCommands,
-    onMenuStateChange: onWorkspaceMenuStateChange,
-  })
-  useLayoutEffect(() => {
-    workspaceCommand.current = (command) => {
-      if (command === 'toggle-sidebar') toggleSidebar(true)
-      else switchPaneNow.current(true)
-    }
-  })
+  useInertCloseShortcut(shortcuts)
   const activeLineRoot = useRef<HTMLElement | null>(null)
   const blankPress = useMemo(() => createBlankPressFocus(), [])
   const refreshActiveLine = useActiveLineHighlight(activeLineRoot)
@@ -678,23 +538,8 @@ export function App({
   const path = state.location.currentParentId === null ? [] : nodePath(state.document, state.location.currentParentId)
   const topLevel = showsTreeRoot(state)
 
-  const sidebarAction = showsSidebar ? 'Hide Sidebar' : 'Show Sidebar'
-
   const content = (
     <>
-      {showsSidebar ? (
-        <MarksPane
-          items={markedItems}
-          currentId={trashOpen ? undefined : state.location.currentParentId}
-          vimEnabled={vimEnabled}
-          control={marksPane}
-          onOpen={openMarkedNode}
-          onSearch={searchFromPane}
-          onCommands={commandsFromPane}
-          onRemovedWithFocus={returnFromPane}
-          onResize={resizeSidebar}
-        />
-      ) : null}
       {trashOpen && trashStore ? (
         <ReadOnlyOutline
           refreshActiveLine={refreshActiveLine}
@@ -723,32 +568,6 @@ export function App({
           dropParentId={breadcrumbTarget}
         />
       )}
-      {/* Electron processes drag regions in document order. Exclude the controls after the column and the bar. */}
-      <button
-        type="button"
-        className="sidebar-toggle"
-        aria-label={sidebarAction}
-        aria-expanded={showsSidebar}
-        disabled={!canChangeWorkspace || globalSearchOpen}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => toggleSidebar()}
-      >
-        <svg aria-hidden="true" width="20" height="16" viewBox="0 0 20 16" fill="none">
-          <g stroke="currentColor" strokeWidth="1.5">
-            <rect x=".75" y=".75" width="18.5" height="14.5" rx="3" />
-            <path d="M7 .75v14.5" />
-          </g>
-          <path
-            d="M3.5 4.75h.75M3.5 8h.75M3.5 11.25h.75"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-        </svg>
-        <span aria-hidden="true" className="status-tooltip">
-          {sidebarAction} {shortcuts.format({ key: 'S', withControl: true })}
-        </span>
-      </button>
       <GlobalSearchPopup
         openRef={openGlobalSearch}
         onOpenChange={setGlobalSearchOpen}
@@ -775,8 +594,6 @@ export function App({
         }}
         beforeVisit={prepareForPlaceChange}
         visitDestination={(destination) => {
-          // Even an already displayed destination takes focus without changing place or mode.
-          focusMainView()
           if (destination === 'trash') {
             showArchive()
             return
@@ -913,10 +730,7 @@ export function App({
   return (
     <main
       ref={activeLineRoot}
-      className={`tree-app vim-state-${vimMode}${leftCommandKeyPressed ? ' left-command-down' : ''}${
-        showsSidebar ? ' tree-app-sidebar' : ''
-      }`}
-      style={sidebarWidthStyle(store.getTabColumnWidth())}
+      className={`tree-app vim-state-${vimMode}${leftCommandKeyPressed ? ' left-command-down' : ''}`}
       onMouseDown={(event) => blankPress.press(event.nativeEvent)}
       onContextMenu={() => blankPress.contextMenu()}
       onMouseUp={() => blankPress.settle()}

@@ -57,8 +57,6 @@ const desktopMembers = {
   onSearchMenuCommand: true,
   onOutlineCommand: true,
   setOutlineMenuState: true,
-  onWorkspaceMenuCommand: true,
-  setWorkspaceMenuState: true,
   chooseNotesExportDestination: true,
   startNotesExport: true,
   chooseNotesImportArchive: true,
@@ -762,40 +760,4 @@ it('delivers the Search menu command without its payload and disposes the listen
   remove()
 
   expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.searchMenuCommand, handler)
-})
-
-// @requirement PRODUCT.md §27.4
-it('delivers only supported workspace menu commands, removes the exact listener and forwards the menu state', async () => {
-  const { treeApi } = await import('./index')
-  const listener = vi.fn()
-  mocks.on.mockClear()
-  mocks.removeListener.mockClear()
-  mocks.invoke.mockClear()
-  const remove = treeApi.onWorkspaceMenuCommand(listener)
-  const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value: unknown) => void
-
-  for (const value of [
-    'new-tab',
-    'close-tab',
-    'previous-tab',
-    'next-tab',
-    'toggle-sidebar',
-    'focus-previous-pane',
-    'focus-next-pane',
-    'focus-pane',
-    'tree',
-    '',
-    null,
-    {},
-    ['toggle-sidebar'],
-  ])
-    handler({}, value)
-  remove()
-  const state = { available: true, hasSidebar: true, sidebarHidden: false, paneFocusable: true }
-  await treeApi.setWorkspaceMenuState(state)
-
-  expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:workspace-menu-command')
-  expect(listener.mock.calls).toEqual([['toggle-sidebar'], ['focus-previous-pane'], ['focus-next-pane']])
-  expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.workspaceMenuCommand, handler)
-  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('tree:set-workspace-menu-state', state)
 })

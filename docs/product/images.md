@@ -107,7 +107,7 @@ A completed image insertion is flushed to local storage before the document that
 
 An attached image is displayed inline beneath its node's text.
 
-Inline images fit within 200×200 CSS pixels and the available width of the row after indentation and margins. They keep their aspect ratio and never grow beyond their natural size. The reserved space follows the same limits as the window or sidebar changes width.
+Inline images fit within 200×200 CSS pixels and the available width of the row after indentation and margins. They keep their aspect ratio and never grow beyond their natural size. The reserved space follows the same limits as the window changes width.
 
 An image with a stored size (§17) occupies its fitted box from the first frame in which its row is displayed, before its bytes load, so the rows below it do not move when it appears. This holds when a branch opens, when a list window moves to rows not yet displayed, for example after `G`, and when a node is left. When the decoded image's size differs from the stored size, the image is displayed at its decoded size and Tree corrects the stored size without an Undo step or a save of its own; the next ordinary save writes it.
 

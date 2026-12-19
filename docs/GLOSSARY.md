@@ -98,11 +98,9 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Location path** (product) — The route from the root through the ancestors to the current parent. On desktop the visible editable heading supplies the final segment. `PRODUCT.md §2.2`. *Avoid:* breadcrumb. *In code:* `breadcrumbDropTargets`.
 
-**Main view** (product) — The desktop window's one view of the notes or of Archive, right of the sidebar. The notes keep their place while Archive is shown. `PRODUCT.md §27`, ADR 0046. *Avoid:* tab, editor pane. *In code:* `isArchiveOpen`, `WorkspacePlace`.
+**Main view** (product) — The desktop window's one view of the notes or of Archive. The notes keep their place while Archive is shown. `PRODUCT.md §27`, ADR 0046, ADR 0048. *Avoid:* tab, editor pane, sidebar. *In code:* `isArchiveOpen`, `WorkspacePlace`.
 
 **Marked node** (domain) — A node that has a mark. `PRODUCT.md §2.7`, ADR 0029. *In code:* `marked`.
-
-**Marks pane** (product) — The read-only list of marked live nodes in the sidebar. Choosing an item opens that node in the main view. Focus Next Pane and Focus Previous Pane move keyboard focus between it and the tree. It hides by itself while nothing is marked. `PRODUCT.md §27.4`, ADR 0046. *Avoid:* tab column, bookmarks. *UI:* Sidebar in menus. *In code:* `MarksPane.tsx`, `markedNodeItems`.
 
 **Match level** (domain) — How closely a global search result matches the query, from 1, a full match, to 5, a match that needs recognized image text or an ancestor. Levels 1 to 3 are strong matches; levels 4 and 5 are weak. `PRODUCT.md §20.14.3`, `ARCHITECTURE.md §13.3.2`. *In code:* `MatchLevel`, `matchLevel`.
 
@@ -139,8 +137,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Schema version** (domain) — The version number of the persisted document format. `ARCHITECTURE.md §13.5`. *Avoid:* document version. *In code:* `PersistedEditorState.version`.
 
 **Selected node** (domain) — The node whose text contains the caret. `PRODUCT.md §2`. *Avoid:* current node, focused node, active node, active row. *In code:* `selectedNodeId`.
-
-**Sidebar** (product) — The desktop column left of the main view that holds the marks pane. Dragging its right edge changes its width, and View > Hide Sidebar hides it; both are saved with the notes. `PRODUCT.md §27.4`, `ARCHITECTURE.md §13.5.7`, ADR 0046. *Avoid:* tab column. *In code:* `sidebar-column.tsx`, `SidebarView`, `tabColumnWidth`, `tabColumnHidden` (the saved field names predate the sidebar).
 
 **Standard editing** (product) — Text editing while Vim editing is disabled. It has no modes. `PRODUCT.md §20.2.2`.
 

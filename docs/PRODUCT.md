@@ -28,7 +28,7 @@ Each section number is listed once, with the file that holds its heading.
 | 20.12 | [completion.md](product/completion.md) |
 | 22, 22.1, 22.2 | [non-functional.md](product/non-functional.md) |
 | 24, 24.2, 24.3, 24.4, 25, 25.1, 25.2, 25.3, 25.4 | [desktop-data.md](product/desktop-data.md) |
-| 27, 27.4, 27.6 | [Workspace, sidebar and Archive](product/workspace.md) |
+| 27, 27.6 | [Workspace and Archive](product/workspace.md) |
 | 28, 28.1, 28.2, 28.3, 28.4, 28.5 | [claude-answers.md](product/claude-answers.md) |
 
 ## Retired Numbers
@@ -41,7 +41,7 @@ A number whose content leaves the specification is listed here with the document
 | 20.14.1 | Removed. Recent nodes and their saved history left the product (2026-11-22); see §20.14.5 for the initial results. |
 | 20.13 | Removed. `#` tags, `@` people and `&` events left the product (2026-11-29), with their highlighting, completion, typed lowercasing and search terms; keywords were removed later (§20.16). Existing marker text stays ordinary text. |
 | 20.14.4 | Removed with §20.13: global Search has no marker suggestions, and `#`, `@` and `&` terms match literal text (§20.14.3). |
-| 20.14.6 | Removed. The separate starred list is part of Global Search (§20.14.5), and the marks pane lists marked nodes (§27.4). |
+| 20.14.6 | Removed. The separate starred list is part of Global Search (§20.14.5). |
 | 20.2.18 | Removed. The Vim-surround commands `ys`, `yss`, `ds`, `cs` and character Visual `S` left the product (2026-12-01); §20.2.27 states how those keys now behave. |
 | 23, 23.1, 23.3–23.15 | Removed. Agenda left the product (2026-12-09), with its week view, day notes, Search destination, `show-agenda` and `show-tree` commands, `<Leader>p` and browser menu items; see [ADR 0040](decisions/0040-remove-agenda.md). §16 states how a document saved with Agenda notes opens. |
 | 23.2 | Removed. Day membership left with §23 and date recognition with §20.11. |
@@ -54,3 +54,4 @@ A number whose content leaves the specification is listed here with the document
 | 20.16, 20.16.1, 20.16.5 | Removed. Tree no longer marks or suggests keywords. §16 covers older documents. |
 | 1.4, 24.1, 24.5, 24.6, 24.7 | Removed. The browser version left the product (2026-12-17) with its static hosting, browser menu, device editing policy, browser storage, installation and storage protection, folder backup, Restore from Folder, offline access and app updates; see [ADR 0047](decisions/0047-remove-the-browser-version.md). §24 keeps the notes archive, and the desktop application still imports archives that the browser version exported. |
 | 1.5 | Removed with the browser version (2026-12-17): no host selected the Ctrl keyboard modifiers outside Apple platforms. Cmd is the primary modifier everywhere (§1.3); see [ADR 0047](decisions/0047-remove-the-browser-version.md). |
+| 27.4 | Removed. The sidebar left the product (2026-12-19) with its marks pane, width, hidden choice and sidebar button, View > Hide Sidebar, Window > Focus Next Pane and Focus Previous Pane, the `toggle-sidebar`, `focus-next-pane` and `focus-previous-pane` commands and their shortcuts; see [ADR 0048](decisions/0048-remove-the-sidebar.md). §27 states how those keys now behave and §16.1 how notes saved with the sidebar's width or hidden choice open. |

@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import { test, expect, launchTree, seedDocument } from './fixtures'
 
-// The window has one main view (PRODUCT.md §27). App.archive-view.test.tsx and use-workspace-sidebar.test.tsx own the
+// The window has one main view (PRODUCT.md §27). App.archive-view.test.tsx and use-inert-close-shortcut.test.tsx own the
 // renderer key rules; this file keeps the real Electron menu and trusted keys.
 test.describe('Workspace shortcuts', () => {
   const seed = {
@@ -19,7 +19,8 @@ test.describe('Workspace shortcuts', () => {
         { id: 'b', text: 'Beta', children: [{ id: 'b1', text: 'Beta one', children: [] }] },
       ],
     },
-    location: { currentParentId: 'a', selectedNodeId: 'a1' },
+    // The second child can move with Tab or Shift+Tab, so a former shortcut that acted as Tab would show.
+    location: { currentParentId: 'a', selectedNodeId: 'a2' },
   }
 
   async function visitSearch(window: Page, result: string): Promise<void> {
@@ -33,9 +34,9 @@ test.describe('Workspace shortcuts', () => {
   // @requirement PRODUCT.md §20.14.5
   // @requirement PRODUCT.md §20.14.7
   // @requirement PRODUCT.md §27
-  // Native menu accelerators and the absence of tab menu items need the real Electron menu.
+  // Native menu accelerators and the absence of tab, sidebar and pane menu items need the real Electron menu.
   test(
-    'opens Search with Cmd+F alone, ignores the former search and tab shortcuts and opens results in place',
+    'opens Search with Cmd+F alone, ignores the former search, tab and sidebar shortcuts and opens results in place',
     { tag: ['@input', '@boundary'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, seed)
@@ -44,26 +45,27 @@ test.describe('Workspace shortcuts', () => {
       const input = popup.getByRole('searchbox')
       const parent = window.getByRole('textbox', { name: 'Current parent', exact: true })
       const first = window.getByRole('textbox', { name: 'Node 1', exact: true })
+      const second = window.getByRole('textbox', { name: 'Node 2', exact: true })
+      const secondRow = window.locator('[data-node-id="a2"]')
       const menus = () =>
         app.evaluate(({ Menu }) => {
           const items = Menu.getApplicationMenu()?.items ?? []
           const submenu = (label: string) => items.find((entry) => entry.label === label)?.submenu?.items ?? []
-          const sidebar = submenu('View').find((entry) => entry.label.endsWith(' Sidebar'))
           return {
             window: submenu('Window').map((entry) => entry.label),
-            sidebar: sidebar && { label: sidebar.label, enabled: sidebar.enabled },
+            removed: items
+              .flatMap((menu) => menu.submenu?.items ?? [])
+              .map((entry) => entry.label)
+              .filter((label) => /\b(Sidebar|Pane)\b/.test(label)),
           }
         })
 
-      // The window has no tabs, so the Window menu holds no tab items, only the pane focus items. Nothing is marked, so
-      // the marks pane is hidden and View offers Show Sidebar.
-      expect(await menus()).toEqual({
-        window: ['Focus Previous Pane', 'Focus Next Pane', '', 'Float on Top'],
-        sidebar: { label: 'Show Sidebar', enabled: true },
-      })
+      // The window has no tabs, sidebar or panes, so no menu offers them.
+      expect(await menus()).toEqual({ window: ['Float on Top'], removed: [] })
+      await expect(second).toBeFocused()
+      const depth = (await secondRow.getAttribute('data-depth'))!
 
-      // The former shortcuts open nothing and leave the note text unchanged; Option would otherwise type `ƒ`. The pane
-      // focus keys do nothing either while the pane is hidden.
+      // The former shortcuts open nothing and leave the notes unchanged; Option would otherwise type `ƒ`.
       for (const shortcut of [
         'Meta+t',
         'Meta+;',
@@ -74,6 +76,7 @@ test.describe('Workspace shortcuts', () => {
         'Meta+1',
         'Meta+9',
         'Meta+w',
+        'Control+Meta+s',
         'Meta+Shift+BracketLeft',
         'Meta+Shift+BracketRight',
         'Control+Tab',
@@ -82,12 +85,19 @@ test.describe('Workspace shortcuts', () => {
         await window.keyboard.press(shortcut)
 
         await expect(popup, shortcut).toHaveCount(0)
-        await expect(first, shortcut).toBeFocused()
+        await expect(second, shortcut).toBeFocused()
+        await expect(second, shortcut).toHaveValue('Alpha two')
         await expect(first, shortcut).toHaveValue('Alpha one')
+        await expect(secondRow, shortcut).toHaveAttribute('data-depth', depth)
         await expect(parent, shortcut).toHaveValue('Alpha')
-        await expect(window.locator('.marks-pane'), shortcut).toHaveCount(0)
       }
       expect(app.process().exitCode).toBeNull()
+
+      // Plain Tab does move this row, so the unchanged depth above is meaningful.
+      await window.keyboard.press('Tab')
+      await expect(secondRow).not.toHaveAttribute('data-depth', depth)
+      await window.keyboard.press('Shift+Tab')
+      await expect(secondRow).toHaveAttribute('data-depth', depth)
 
       await window.keyboard.press('Meta+f')
 
@@ -99,7 +109,7 @@ test.describe('Workspace shortcuts', () => {
 
       await expect(input).toBeFocused()
       await window.keyboard.press('Escape')
-      await expect(first).toBeFocused()
+      await expect(second).toBeFocused()
       await expect(parent).toHaveValue('Alpha')
 
       await visitSearch(window, 'Beta one')
