@@ -17,12 +17,12 @@ import {
   type CreateInflater,
 } from './zip-reader'
 
-/** The image store of the notes that an import replaces. */
+/**
+ * Where an import writes the images it accepts. The desktop import writes into its own staging directory,
+ * which starts empty and is discarded when the import does not finish.
+ */
 export interface ImportImageStore {
-  /** Returns the stored bytes, or `undefined` when no image is stored under `id`. */
-  readImage(id: AttachmentId): Promise<unknown>
   writeImage(id: AttachmentId, bytes: Uint8Array): Promise<void>
-  removeImages(ids: readonly AttachmentId[]): Promise<void>
 }
 
 export interface NotesImportPorts {
@@ -48,14 +48,10 @@ export interface IncomingNotes extends NotesCounts {
 export interface PreparedNotesImport extends IncomingNotes {
   /** The archive's `document.json`, validated; the retired keywords field is omitted. */
   readonly head: PersistedEditorState
-  /** Images this import wrote; they are removed when it does not finish. */
-  readonly stagedIds: readonly AttachmentId[]
 }
 
 export const invalidDocumentMessage = (reason: string) => `document.json does not contain valid Tree notes. ${reason}`
 export const invalidImageMessage = (name: string, reason: string) => `“${name}” is not a usable image. ${reason}`
-export const conflictingImageMessage = (name: string) =>
-  `“${name}” differs from an image that is already stored with the same ID.`
 
 /** Counts the notes in a saved document, or reports that there is none or that it is invalid. */
 export function summarizeStoredNotes(head: unknown): NotesCounts | 'none' | 'invalid' {
@@ -91,16 +87,10 @@ function parseDocument(bytes: Uint8Array): { head: PersistedEditorState; documen
   }
 }
 
-const sameBytes = (stored: unknown, bytes: Uint8Array) =>
-  stored instanceof Uint8Array &&
-  stored.byteLength === bytes.byteLength &&
-  stored.every((byte, index) => byte === bytes[index])
-
 /**
- * Validates a notes archive and stores the images its document references, without changing the
- * stored document (PRODUCT §24.4). Images are read, validated and written one at a time; an image
- * that is already stored with equal bytes is kept, and different bytes reject the archive. On any
- * failure the images written so far are removed, so the current notes stay as they were.
+ * Validates a notes archive and writes the images its document references through the image port,
+ * without changing the stored document (PRODUCT §24.4). Images are read, validated and written one at
+ * a time. A failure stops at the current image; the caller discards what was written.
  */
 export async function prepareNotesImport(
   file: ArchiveFile,
@@ -145,45 +135,30 @@ export async function prepareNotesFromSource(
   if (ids.length >= limits.entries) throw new NotesArchiveError('The notes have more images than Tree allows.')
   let totalBytes = documentBytes.byteLength
 
-  const stagedIds: AttachmentId[] = []
   let imageCount = 0
-  try {
-    ports.onProgress?.({ imagesDone: 0, imageCount: ids.length })
-    for (const [index, id] of ids.entries()) {
-      const bytes = await source.readImage(id)
-      const name = `attachments/${id}.png`
-      if (bytes !== undefined) {
-        totalBytes += bytes.byteLength
-        if (bytes.byteLength > limits.imageBytes || totalBytes > limits.archiveBytes) {
-          throw new NotesArchiveError(`“${name}” is larger than Tree allows.`)
-        }
-        try {
-          await ports.validateImage(bytes)
-        } catch (error) {
-          throw new NotesArchiveError(invalidImageMessage(name, error instanceof Error ? error.message : String(error)))
-        }
-        const stored = await ports.images.readImage(id)
-        if (stored === undefined) {
-          // Recorded first: a write that fails may still have stored the image.
-          stagedIds.push(id)
-          await ports.images.writeImage(id, bytes)
-        } else if (!sameBytes(stored, bytes)) {
-          throw new NotesArchiveError(conflictingImageMessage(name))
-        }
-        imageCount += 1
+  ports.onProgress?.({ imagesDone: 0, imageCount: ids.length })
+  for (const [index, id] of ids.entries()) {
+    const bytes = await source.readImage(id)
+    const name = `attachments/${id}.png`
+    if (bytes !== undefined) {
+      totalBytes += bytes.byteLength
+      if (bytes.byteLength > limits.imageBytes || totalBytes > limits.archiveBytes) {
+        throw new NotesArchiveError(`“${name}” is larger than Tree allows.`)
       }
-      ports.onProgress?.({ imagesDone: index + 1, imageCount: ids.length })
+      try {
+        await ports.validateImage(bytes)
+      } catch (error) {
+        throw new NotesArchiveError(invalidImageMessage(name, error instanceof Error ? error.message : String(error)))
+      }
+      await ports.images.writeImage(id, bytes)
+      imageCount += 1
     }
-  } catch (error) {
-    // A failed removal leaves only images that no document references.
-    if (stagedIds.length > 0) await ports.images.removeImages(stagedIds).catch(() => {})
-    throw error
+    ports.onProgress?.({ imagesDone: index + 1, imageCount: ids.length })
   }
   return {
     head,
     nodeCount: countDocumentNodes(document),
     imageCount,
     missingImageCount: ids.length - imageCount,
-    stagedIds,
   }
 }

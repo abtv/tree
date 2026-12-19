@@ -76,13 +76,10 @@ export function descriptorArchiveFile(descriptor: number): ArchiveFile {
   }
 }
 
-/** The import's own empty staging directory: nothing is stored there yet, so no image can conflict. */
+/** The import's own staging directory; the main process discards it when the import does not finish. */
 function stagingImageStore(directory: string): ImportImageStore {
   return {
-    readImage: async () => undefined,
     writeImage: async (id, bytes) => writeDurableFile(join(directory, `${id}.png`), bytes),
-    // The main process discards the whole staging directory when the import does not finish.
-    removeImages: async () => {},
   }
 }
 

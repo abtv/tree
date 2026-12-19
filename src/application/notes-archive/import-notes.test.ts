@@ -4,7 +4,6 @@ import { buildZip, memoryFile, passThroughInflater, type ZipBuildEntry } from '.
 import { ARCHIVE_LIMITS, NotesArchiveError } from './archive-policy'
 import type { NotesArchiveProgress } from './export-notes'
 import {
-  conflictingImageMessage,
   invalidDocumentMessage,
   invalidImageMessage,
   prepareNotesImport,
@@ -34,22 +33,15 @@ const image = (id: string, ...data: number[]): ZipBuildEntry => ({
   data: new Uint8Array(data),
 })
 
-function memoryStore(initial: Record<string, unknown> = {}) {
-  const stored = new Map<string, unknown>(Object.entries(initial))
+function memoryStore() {
+  const stored = new Map<string, Uint8Array>()
   const events: string[] = []
-  const store: ImportImageStore & { stored: Map<string, unknown>; events: string[] } = {
+  const store: ImportImageStore & { stored: Map<string, Uint8Array>; events: string[] } = {
     stored,
     events,
-    async readImage(id) {
-      return stored.get(id)
-    },
     async writeImage(id, bytes) {
       events.push(`write ${id}`)
       stored.set(id, bytes)
-    },
-    async removeImages(ids) {
-      events.push(`remove ${ids.join(',')}`)
-      for (const id of ids) stored.delete(id)
     },
   }
   return store
@@ -116,16 +108,16 @@ describe('notes archive import preparation', () => {
     const images = memoryStore()
 
     await expect(prepareSource({ archiveBytes: bytes.length + 3 }, images)).rejects.toThrow('attachments/b.png')
-    expect(images.events).toEqual(['write a', 'remove a'])
+    expect(images.events).toEqual(['write a'])
     // Exact limits are accepted, including the document entry in the entry count.
     await expect(
       prepareSource({ documentBytes: bytes.length, imageBytes: 2, archiveBytes: bytes.length + 4, entries: 3 }),
     ).resolves.toMatchObject({ imageCount: 2 })
   })
 
-  it('validates the document and stores referenced images without replacing the head', async () => {
+  it('validates the document and writes the referenced images without replacing the head', async () => {
     const head = headWithImages(['c', 'a', 'missing', 'b', 'a'])
-    const images = memoryStore({ b: new Uint8Array([2, 2]) })
+    const images = memoryStore()
     const progress: NotesArchiveProgress[] = []
     const prepared = await prepare(
       buildZip([image('c', 3), documentEntry(head), image('a', 1), image('b', 2, 2), image('unreferenced', 9)]),
@@ -134,10 +126,9 @@ describe('notes archive import preparation', () => {
     )
 
     expect(prepared.head).toEqual(head)
-    expect(prepared).toMatchObject({ nodeCount: 7, imageCount: 3, missingImageCount: 1, stagedIds: ['a', 'c'] })
-    // An equal stored image is kept as it is.
-    expect(images.events).toEqual(['write a', 'write c'])
-    expect([...images.stored.keys()].sort()).toEqual(['a', 'b', 'c'])
+    expect(prepared).toMatchObject({ nodeCount: 7, imageCount: 3, missingImageCount: 1 })
+    expect(images.events).toEqual(['write a', 'write b', 'write c'])
+    expect(images.stored.get('b')).toEqual(new Uint8Array([2, 2]))
     expect(progress).toEqual([
       { imagesDone: 0, imageCount: 4 },
       { imagesDone: 1, imageCount: 4 },
@@ -155,7 +146,7 @@ describe('notes archive import preparation', () => {
       images: memoryStore(),
     })
 
-    expect(prepared).toMatchObject({ nodeCount: 2, imageCount: 0, missingImageCount: 0, stagedIds: [] })
+    expect(prepared).toMatchObject({ nodeCount: 2, imageCount: 0, missingImageCount: 0 })
   })
 
   it('rejects an archive without a valid document', async () => {
@@ -187,82 +178,46 @@ describe('notes archive import preparation', () => {
     )
   })
 
-  it('removes the images it wrote when a later image is unusable', async () => {
-    const images = memoryStore({ keep: new Uint8Array([5]) })
+  it('stops at an unusable image without writing it or any later image', async () => {
+    const images = memoryStore()
 
-    const archive = buildZip([documentEntry(headWithImages(['a', 'b', 'keep'])), image('a', 1), image('b', 0)])
+    const archive = buildZip([
+      documentEntry(headWithImages(['a', 'b', 'c'])),
+      image('a', 1),
+      image('b', 0),
+      image('c', 3),
+    ])
 
     expect(await rejection(prepare(archive, images))).toBe(
       invalidImageMessage('attachments/b.png', 'Attachment data is not a valid PNG image.'),
     )
-    expect(images.events).toEqual(['write a', 'remove a'])
-    expect([...images.stored.keys()]).toEqual(['keep'])
+    expect(images.events).toEqual(['write a'])
   })
 
-  it('never replaces a stored image with different bytes', async () => {
-    // A shorter stored prefix and equal values in another array type are different images.
-    for (const stored of [new Uint8Array([1, 2]), new Uint8Array([1]), new Int8Array([1, 4]), 'not bytes']) {
-      const images = memoryStore({ b: stored })
-
-      const archive = buildZip([documentEntry(headWithImages(['a', 'b'])), image('a', 1), image('b', 1, 4)])
-
-      expect(await rejection(prepare(archive, images))).toBe(conflictingImageMessage('attachments/b.png'))
-      expect(images.stored.get('b')).toBe(stored)
-      expect(images.stored.has('a')).toBe(false)
-    }
-  })
-
-  it('removes written images when an entry is damaged or storage fails', async () => {
+  it('reports a damaged entry and passes on a failed image write', async () => {
     const images = memoryStore()
 
     const damaged = buildZip([documentEntry(headWithImages(['a', 'b'])), image('a', 1), { ...image('b', 1), crc32: 1 }])
 
     expect(await rejection(prepare(damaged, images))).toBe(damagedEntryMessage('attachments/b.png'))
-    expect(images.events).toEqual(['write a', 'remove a'])
+    expect(images.events).toEqual(['write a'])
 
     const full = memoryStore()
     full.writeImage = async () => {
-      throw new Error('QuotaExceededError')
+      throw new Error('No space left on device')
     }
 
     const archive = buildZip([documentEntry(headWithImages(['a'])), image('a', 1)])
 
-    await expect(prepare(archive, full)).rejects.toThrow('QuotaExceededError')
-    // The image may have been written before the failure, so it is removed too.
-    expect(full.events).toEqual(['remove a'])
+    await expect(prepare(archive, full)).rejects.toThrow('No space left on device')
   })
 
-  it('removes nothing when it fails before writing an image', async () => {
-    const images = memoryStore()
-
-    const archive = buildZip([documentEntry(headWithImages(['a'])), image('a', 0)])
-    await rejection(prepare(archive, images))
-
-    expect(images.events).toEqual([])
-  })
-
-  it('states document, image and conflict problems in the wording of PRODUCT §24.4', () => {
+  it('states document and image problems in the wording of PRODUCT §24.4', () => {
     expect(invalidDocumentMessage('The text is not valid JSON.')).toBe(
       'document.json does not contain valid Tree notes. The text is not valid JSON.',
     )
     expect(invalidImageMessage('attachments/a1.png', 'Attachment is too large.')).toBe(
       '“attachments/a1.png” is not a usable image. Attachment is too large.',
-    )
-    expect(conflictingImageMessage('attachments/a1.png')).toBe(
-      '“attachments/a1.png” differs from an image that is already stored with the same ID.',
-    )
-  })
-
-  it('keeps the original failure when removing written images fails', async () => {
-    const images = memoryStore()
-    images.removeImages = async () => {
-      throw new Error('removal failed')
-    }
-
-    const archive = buildZip([documentEntry(headWithImages(['a', 'b'])), image('a', 1), image('b', 0)])
-
-    expect(await rejection(prepare(archive, images))).toBe(
-      invalidImageMessage('attachments/b.png', 'Attachment data is not a valid PNG image.'),
     )
   })
 })

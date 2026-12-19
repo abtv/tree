@@ -353,11 +353,7 @@ describe('desktop export job', () => {
     const prepared = await prepareNotesImport(memoryFile(archive), {
       createInflater,
       validateImage: async () => {},
-      images: {
-        readImage: async (id) => images.get(id),
-        writeImage: async (id, bytes) => void images.set(id, bytes),
-        removeImages: async () => {},
-      },
+      images: { writeImage: async (id, bytes) => void images.set(id, bytes) },
     })
 
     expect(prepared.head).toEqual(head)
@@ -384,7 +380,7 @@ describe('desktop export job', () => {
     const prepared = await prepareNotesImport(memoryFile(new Uint8Array(await readFile(temporaryPath))), {
       createInflater,
       validateImage: async () => {},
-      images: { readImage: async () => undefined, writeImage: async () => {}, removeImages: async () => {} },
+      images: { writeImage: async () => {} },
     })
 
     expect(prepared.head).toEqual(older)
