@@ -59,7 +59,6 @@ Node
 ├── attachment?
 ├── struckThrough?
 ├── starred?
-├── marked?
 └── children
 ```
 

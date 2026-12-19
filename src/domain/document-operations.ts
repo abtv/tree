@@ -72,7 +72,6 @@ function cloneNodeShallow(node: TreeNode, createId?: () => NodeId): BuildNode {
     ...(node.attachment === undefined ? {} : { attachment: { ...node.attachment } }),
     ...(node.struckThrough === true ? { struckThrough: true as const } : {}),
     ...(node.starred === true ? { starred: true as const } : {}),
-    ...(node.marked === true ? { marked: true as const } : {}),
     children: [],
   }
 }
@@ -118,7 +117,6 @@ function contentReplacement(
     ...(attachment === undefined ? {} : { attachment }),
     ...(node.struckThrough === true ? { struckThrough: true as const } : {}),
     ...(node.starred === true ? { starred: true as const } : {}),
-    ...(node.marked === true ? { marked: true as const } : {}),
     children: node.children,
   }
 }
@@ -711,25 +709,7 @@ export function toggleStarNode(document: Document, nodeId: NodeId): Document {
   const located = requireNode(document, nodeId)
   const replacement = { ...located.node }
   if (replacement.starred) delete replacement.starred
-  else {
-    delete replacement.marked
-    replacement.starred = true
-  }
-  const result = replaceNode(document, located, replacement)
-  shareIndex(document, result)
-  inheritAttachmentIds(document, result)
-  return result
-}
-
-/** Toggle one node's mark (`docs/PRODUCT.md` §2.7) without changing its identity, children, or content. */
-export function toggleMarkNode(document: Document, nodeId: NodeId): Document {
-  const located = requireNode(document, nodeId)
-  const replacement = { ...located.node }
-  if (replacement.marked) delete replacement.marked
-  else {
-    delete replacement.starred
-    replacement.marked = true
-  }
+  else replacement.starred = true
   const result = replaceNode(document, located, replacement)
   shareIndex(document, result)
   inheritAttachmentIds(document, result)

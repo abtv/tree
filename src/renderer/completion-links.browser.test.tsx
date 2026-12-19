@@ -83,45 +83,41 @@ it('uses the same selection colors in Replace and Insert for plain text and link
 })
 
 // @requirement PRODUCT.md §2.6
-// @requirement PRODUCT.md §2.7
-it.each(['starred', 'marked'] as const)(
-  'preserves the %s indicator and literal text in a deleted heading',
-  async (flag) => {
-    const { store } = await renderApp({
-      vimEnabled: true,
-      document: {
-        roots: [{ id: 'live', text: 'Notes', children: [] }],
-        trash: [
-          {
-            id: 'branch',
-            text: 'Trip 2026-12-13 or 2026-02-31',
-            [flag]: true,
-            children: [{ id: 'leaf', text: 'Tickets', children: [] }],
-          },
-        ],
-      },
-    })
-    await focusedNode()
-    store.openArchive(0)
-    await expect.element(page.getByText('Trip', { exact: false })).toHaveFocus()
+it('preserves the star indicator and literal text in a deleted heading', async () => {
+  const { store } = await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: [{ id: 'live', text: 'Notes', children: [] }],
+      trash: [
+        {
+          id: 'branch',
+          text: 'Trip 2026-12-13 or 2026-02-31',
+          starred: true,
+          children: [{ id: 'leaf', text: 'Tickets', children: [] }],
+        },
+      ],
+    },
+  })
+  await focusedNode()
+  store.openArchive(0)
+  await expect.element(page.getByText('Trip', { exact: false })).toHaveFocus()
 
-    await userEvent.keyboard('{Enter}')
+  await userEvent.keyboard('{Enter}')
 
-    await expect.element(page.getByText('Tickets')).toHaveFocus()
-    const heading = element('.read-only-outline .current-parent')
-    const marker = getComputedStyle(heading, '::before')
-    expect(marker.content).not.toBe('none')
-    expect(marker.clipPath.startsWith('polygon')).toBe(flag === 'starred')
-    expect(heading).toHaveTextContent('Trip 2026-12-13 or 2026-02-31')
-    expect(heading.querySelector('.date-text, .date-like-text')).toBeNull()
+  await expect.element(page.getByText('Tickets')).toHaveFocus()
+  const heading = element('.read-only-outline .current-parent')
+  const marker = getComputedStyle(heading, '::before')
+  expect(marker.content).not.toBe('none')
+  expect(marker.clipPath.startsWith('polygon')).toBe(true)
+  expect(heading).toHaveTextContent('Trip 2026-12-13 or 2026-02-31')
+  expect(heading.querySelector('.date-text, .date-like-text')).toBeNull()
 
-    await userEvent.keyboard('gg')
+  await userEvent.keyboard('gg')
 
-    const input = heading.querySelector('.current-parent-input')!
-    expect(input).toHaveFocus()
-    expect(getComputedStyle(heading, '::after').height).toBe(getComputedStyle(input).lineHeight)
-  },
-)
+  const input = heading.querySelector('.current-parent-input')!
+  expect(input).toHaveFocus()
+  expect(getComputedStyle(heading, '::after').height).toBe(getComputedStyle(input).lineHeight)
+})
 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §2.5

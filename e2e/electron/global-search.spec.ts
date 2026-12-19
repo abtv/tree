@@ -648,7 +648,7 @@ test.describe('Opened results', () => {
     async ({ userDataDir }) => {
       const children = Array.from({ length: 150 }, (_, i) => ({ id: `r${i}`, text: `Search row ${i}`, children: [] }))
       seedDocument(userDataDir, {
-        document: { roots: [{ id: 'a', text: 'Parent', marked: true, children }] },
+        document: { roots: [{ id: 'a', text: 'Parent', children }] },
         location: { currentParentId: 'a', selectedNodeId: 'r0' },
       })
       const { window } = await launchTree(userDataDir, { vimPreference: false })

@@ -202,7 +202,6 @@ export function applicationMenuTemplate(
               item('Move to…', 'move'),
               separator,
               item('Toggle Star', 'star'),
-              item('Toggle Mark', 'mark'),
               item('Strikethrough', 'strike', 'Cmd+Enter'),
               separator,
               item('Cut Branch', 'cutBranch'),

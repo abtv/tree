@@ -15,7 +15,7 @@ Each section number is listed once, with the file that holds its heading.
 | Sections | File |
 | --- | --- |
 | 1, 1.1, 1.2, 1.3 | [overview.md](product/overview.md) |
-| 2, 2.1, 2.1.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 3, 18, 19 | [tree-model.md](product/tree-model.md) |
+| 2, 2.1, 2.1.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.8, 3, 18, 19 | [tree-model.md](product/tree-model.md) |
 | 4, 4.1, 4.2, 4.3, 5, 5.1, 6, 6.1, 7, 7.1, 8, 8.1, 8.2, 8.3, 10, 11 | [editing.md](product/editing.md) |
 | 12, 13, 13.1, 13.2, 14 | [clipboard-and-paste.md](product/clipboard-and-paste.md) |
 | 15, 15.1, 17, 17.1 | [images.md](product/images.md) |
@@ -55,3 +55,4 @@ A number whose content leaves the specification is listed here with the document
 | 1.4, 24.1, 24.5, 24.6, 24.7 | Removed. The browser version left the product (2026-12-17) with its static hosting, browser menu, device editing policy, browser storage, installation and storage protection, folder backup, Restore from Folder, offline access and app updates; see [ADR 0047](decisions/0047-remove-the-browser-version.md). §24 keeps the notes archive, and the desktop application still imports archives that the browser version exported. |
 | 1.5 | Removed with the browser version (2026-12-17): no host selected the Ctrl keyboard modifiers outside Apple platforms. Cmd is the primary modifier everywhere (§1.3); see [ADR 0047](decisions/0047-remove-the-browser-version.md). |
 | 27.4 | Removed. The sidebar left the product (2026-12-19) with its marks pane, width, hidden choice and sidebar button, View > Hide Sidebar, Window > Focus Next Pane and Focus Previous Pane, the `toggle-sidebar`, `focus-next-pane` and `focus-previous-pane` commands and their shortcuts; see [ADR 0048](decisions/0048-remove-the-sidebar.md). §27 states how those keys now behave and §16.1 how notes saved with the sidebar's width or hidden choice open. |
+| 2.7 | Removed. Marks left the product (2026-12-19) with their teal markers, ring tint, heading dot and Search dot, the `toggle-mark-node` command, Outline > Toggle Mark and the branch menu's Mark item; see [ADR 0049](decisions/0049-remove-marks.md). §2.6 states how notes saved with marks open, and a node that was both starred and marked keeps its star. |

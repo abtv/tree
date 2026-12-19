@@ -46,13 +46,7 @@ export function CommandPanel({
         >
           {command.label && (
             <span aria-hidden="true" className="action-symbol">
-              {command.name === 'toggle-mark-node' ? (
-                <span className="node-mark" />
-              ) : command.name === 'toggle-star-node' ? (
-                '☆'
-              ) : command.name === 'show-archive' ? (
-                <ArchiveIcon />
-              ) : null}
+              {command.name === 'toggle-star-node' ? '☆' : command.name === 'show-archive' ? <ArchiveIcon /> : null}
             </span>
           )}
           <span className="command-name" hidden={!!command.label}>

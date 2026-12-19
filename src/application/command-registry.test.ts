@@ -52,14 +52,6 @@ describe('command registry', () => {
     expect(command.description.trim().length).toBeGreaterThan(0)
   })
 
-  // @requirement PRODUCT.md §2.7
-  // @requirement PRODUCT.md §20.2.30
-  it('describes the mark command without a day, because a mark has no date', () => {
-    const mark = commandRegistry.find((command) => command.name === 'toggle-mark-node')!
-
-    expect(mark.description).toBe('Mark or unmark the selected node')
-  })
-
   it('prioritizes exact names and aliases over history and prefix matches', () => {
     const command = (name: string, aliases: string[] = []): ApplicationCommand => ({
       name,
@@ -80,10 +72,12 @@ describe('command registry', () => {
     const commands = commandRegistry.map((command) => ({ ...command, label: actionLabel(command) }))
     const find = (query: string) => matchCommands(query, [], commands).map((command) => command.name)
 
-    expect(find('TOGGLE MARK')).toEqual(['toggle-mark-node'])
-    expect(find('Toggle Star')).toEqual(['toggle-star-node'])
+    expect(find('TOGGLE STAR')).toEqual(['toggle-star-node'])
     expect(find('toggle vim')).toEqual(['toggle-vim-editing'])
-    expect(find('toggle-mark-node')).toEqual(['toggle-mark-node'])
+    expect(find('toggle-star-node')).toEqual(['toggle-star-node'])
+    // Marks left the product (ADR 0049), so the former command and its label find nothing.
+    expect(find('Toggle Mark')).toEqual([])
+    expect(find('toggle-mark-node')).toEqual([])
     expect(find('q')[0]).toBe('quit')
   })
 
@@ -92,7 +86,6 @@ describe('command registry', () => {
     const toggles = commands.filter(({ name }) => name.startsWith('toggle-'))
 
     expect(Object.fromEntries(toggles.map((command) => [command.name, actionLabel(command)]))).toEqual({
-      'toggle-mark-node': 'Toggle Mark',
       'toggle-star-node': 'Toggle Star',
       'toggle-vim-editing': 'Toggle Vim Editing',
       'toggle-line-numbers': 'Toggle Line Numbers',
@@ -114,7 +107,7 @@ describe('command registry', () => {
   it('filters capabilities before matching and history ordering', () => {
     const commands = availableCommands({})
 
-    expect(commands).toHaveLength(14)
+    expect(commands).toHaveLength(13)
 
     const history = ['toggle-always-on-top', 'toggle-vim-editing', 'set-appearance-dark']
     const matches = (query: string) => matchCommands(query, history, commands).map((command) => command.name)
@@ -135,7 +128,6 @@ describe('command registry', () => {
       'set-appearance-white',
       'show-archive',
       'toggle-line-numbers',
-      'toggle-mark-node',
       'toggle-star-node',
     ])
     expect(history).toEqual(['toggle-always-on-top', 'toggle-vim-editing', 'set-appearance-dark'])
@@ -181,6 +173,7 @@ describe('command registry', () => {
         'toggle-sidebar',
         'focus-next-pane',
         'focus-previous-pane',
+        'toggle-mark-node',
         'show-archive',
       ]),
     ).toEqual(['show-archive'])
@@ -216,11 +209,8 @@ describe('command registry', () => {
     ['show', ['show-archive']],
     ['tree', ['about-tree']],
     ['about', ['about-tree']],
-    [
-      'toggle',
-      ['toggle-always-on-top', 'toggle-line-numbers', 'toggle-mark-node', 'toggle-star-node', 'toggle-vim-editing'],
-    ],
-    ['mark', ['toggle-mark-node']],
+    ['toggle', ['toggle-always-on-top', 'toggle-line-numbers', 'toggle-star-node', 'toggle-vim-editing']],
+    ['mark', []],
     ['pin', []],
     ['keyword', []],
     ['q', ['quit']],
@@ -250,7 +240,6 @@ describe('command registry', () => {
       'show-archive',
       'toggle-always-on-top',
       'toggle-line-numbers',
-      'toggle-mark-node',
       'toggle-star-node',
       'toggle-vim-editing',
     ])
@@ -282,7 +271,6 @@ describe('command registry', () => {
       showAbout: vi.fn(async () => undefined),
       searchAllNodes: vi.fn(async () => undefined),
       toggleStarNode: vi.fn(async () => undefined),
-      toggleMarkNode: vi.fn(async () => undefined),
       quit: vi.fn(async () => undefined),
       toggleAlwaysOnTop: vi.fn(async () => undefined),
       setAppearance: vi.fn(async () => undefined),
@@ -301,7 +289,6 @@ describe('command registry', () => {
     expect(services.showAbout).toHaveBeenCalledExactlyOnceWith()
     expect(services.searchAllNodes).toHaveBeenCalledExactlyOnceWith()
     expect(services.toggleStarNode).toHaveBeenCalledExactlyOnceWith()
-    expect(services.toggleMarkNode).toHaveBeenCalledExactlyOnceWith()
     expect(services.quit).toHaveBeenCalledExactlyOnceWith()
     expect(services.toggleAlwaysOnTop).toHaveBeenCalledExactlyOnceWith()
     expect(services.setVimEnabled).toHaveBeenCalledExactlyOnceWith(false)
@@ -344,13 +331,7 @@ describe('command registry', () => {
       lineNumbers: false,
     } as const
 
-    for (const name of [
-      'toggle-star-node',
-      'toggle-mark-node',
-      'reindex-all-images',
-      'about-tree',
-      'search-all-nodes',
-    ]) {
+    for (const name of ['toggle-star-node', 'reindex-all-images', 'about-tree', 'search-all-nodes']) {
       const command = commandRegistry.find((candidate) => candidate.name === name)!
 
       expect(command.active(state)).toBe(false)
@@ -359,10 +340,5 @@ describe('command registry', () => {
 
     const star = commandRegistry.find((command) => command.name === 'toggle-star-node')!
     expect(star.active({ ...state, starred: true })).toBe(true)
-
-    // @requirement PRODUCT.md §2.7
-    const mark = commandRegistry.find((command) => command.name === 'toggle-mark-node')!
-    expect(mark.active({ ...state, marked: true })).toBe(true)
-    expect(mark.active({ ...state, starred: true })).toBe(false)
   })
 })

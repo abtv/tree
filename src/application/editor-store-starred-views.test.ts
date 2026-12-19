@@ -54,8 +54,7 @@ afterEach(() => vi.useRealTimers())
 
 // @requirement PRODUCT.md §2.4
 describe('expansion views of starred nodes', () => {
-  // @requirement PRODUCT.md §2.7
-  it('switches to root folds on marking a star and restores its own folds on undo', async () => {
+  it('switches to root folds on removing a star and restores its own folds on undo', async () => {
     const services = persistence({
       version: 7,
       document: document(),
@@ -65,10 +64,9 @@ describe('expansion views of starred nodes', () => {
     const store = await open(services)
     expect(rows(store)).toEqual(['project', 'notes', 'note'])
 
-    store.toggleMarkNode()
+    store.toggleStarNode()
     await store.flushPersistence()
 
-    expect(store.starTarget?.marked).toBe(true)
     expect(store.starTarget?.starred).toBeUndefined()
     expect(rows(store)).toEqual(['project', 'task', 'notes'])
     expect(services.saved().view?.starredExpandedIds).toBeUndefined()
@@ -76,8 +74,34 @@ describe('expansion views of starred nodes', () => {
     store.undo()
 
     expect(store.starTarget?.starred).toBe(true)
-    expect(store.starTarget?.marked).toBeUndefined()
     expect(rows(store)).toEqual(['project', 'notes', 'note'])
+  })
+
+  // @requirement PRODUCT.md §20.14.5
+  it('lists only starred nodes when Search opens, not a node an older build marked', async () => {
+    const services = persistence({
+      version: 7,
+      document: {
+        roots: [
+          { id: 'plain', text: 'Plain', children: [{ id: 'child', text: 'Child', children: [] }] },
+          { id: 'star', text: 'Star', starred: true, children: [] },
+          { id: 'mark', text: 'Mark', marked: true, children: [] } as TreeNode,
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'plain' },
+      view: { expandedIds: [] },
+    })
+    const store = await open(services)
+
+    store.editText('plain', 'Edited')
+    store.enter()
+
+    expect(store.initialSearchResults().map((entry) => entry.id)).toEqual(['star'])
+    // The capacity counts the four notes.
+    expect(store.searchResultCapacity()).toBe(4)
+    const publish = vi.fn()
+    store.searchAll('', publish)
+    expect(publish).toHaveBeenCalledExactlyOnceWith([])
   })
 
   it('keeps separate folds in the root view and a starred node’s view across navigation and relaunch', async () => {

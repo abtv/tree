@@ -26,7 +26,7 @@ it('reserves a line for a blank Archive heading and a focused standard image cap
     vimEnabled: false,
     document: {
       roots: [{ id: 'live', text: 'Live', children: [] }],
-      trash: [{ id: 'blank', text: '', marked: true, children: [child] }],
+      trash: [{ id: 'blank', text: '', children: [child] }],
     },
   })
   await editorAt(container, 1)

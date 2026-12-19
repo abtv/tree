@@ -743,8 +743,6 @@ export function GlobalSearchPopup({
                           <span className="node-star" role="img" aria-label="Starred">
                             ★
                           </span>
-                        ) : item.marked ? (
-                          <span className="node-mark" role="img" aria-label="Marked" />
                         ) : null}
                         <span
                           className={`recent-node-text${item.struckThrough && item.imageExcerpt === undefined ? ' node-text-struck' : ''}`}

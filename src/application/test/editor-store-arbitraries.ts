@@ -63,7 +63,6 @@ export const command = fc.record({
     'join',
     'moveToParent',
     'strike',
-    'mark',
     'workspaceView',
   ),
   a: fc.nat({ max: 1_000 }),
@@ -97,7 +96,6 @@ export type CommandAction = {
     | 'moveToParent'
     | 'strike'
     | 'star'
-    | 'mark'
     | 'workspaceView'
   a: number
   b: number
@@ -111,13 +109,7 @@ export function workspaceViewChoice({ a }: Pick<CommandAction, 'a'>): 'open-arch
   return choice === 1 ? 'close-archive' : 'notes-root'
 }
 
-const REACHABLE_FROM_ARCHIVE: ReadonlySet<CommandAction['kind']> = new Set([
-  'undo',
-  'redo',
-  'star',
-  'mark',
-  'workspaceView',
-])
+const REACHABLE_FROM_ARCHIVE: ReadonlySet<CommandAction['kind']> = new Set(['undo', 'redo', 'star', 'workspaceView'])
 
 export type ClipboardRef = { current: { kind: 'text'; text: string } | { kind: 'image'; png: Uint8Array } }
 
@@ -341,9 +333,6 @@ export async function applyCommand(
     }
     case 'star':
       store.toggleStarNode()
-      break
-    case 'mark':
-      store.toggleMarkNode()
       break
     case 'workspaceView': {
       // Archive shares the document, history and folds with the notes, which keep their place (PRODUCT §27.6).

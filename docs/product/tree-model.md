@@ -51,7 +51,7 @@ Nodes with children display a disclosure chevron to the left of their circular i
 
 In standard desktop editing, the focused or hovered row shows a drag grip (§11) on the left and a **Branch actions** button (ellipsis) on the right. Archived rows omit the grip. The button or a secondary click on the row's enter control opens actions for that row. Secondary click in text retains its own menu (§13.2). Escape or a click outside dismisses the row menu. Up and Down highlight available actions and Enter runs the highlighted action.
 
-Actions create or duplicate nodes (§5.1), indent and outdent like Tab and Shift+Tab, move a branch, toggle its star, mark or strikethrough, cut, copy or paste branches (§27.6), or delete a branch (§8.1). Star and mark preserve the editor selection, including when invoked for another row. **Move to…** offers Top level and destination nodes, with search across notes. Exclude the moving branch and its descendants. A move appends the branch to the chosen list and selects it. Cancel or Escape leaves the editor and selection in place.
+Actions create or duplicate nodes (§5.1), indent and outdent like Tab and Shift+Tab, move a branch, toggle its star or strikethrough, cut, copy or paste branches (§27.6), or delete a branch (§8.1). Star preserves the editor selection, including when invoked for another row. **Move to…** offers Top level and destination nodes, with search across notes. Exclude the moving branch and its descendants. A move appends the branch to the chosen list and selects it. Cancel or Escape leaves the editor and selection in place.
 
 Node text is always edited inline. A node must not have a persistent input border or card-like container.
 
@@ -229,7 +229,7 @@ The state belongs to the node and travels with it:
 * Copying and pasting text through the system clipboard does not transfer the node's struck-through state.
 * Saving and reopening the application keeps every node's state, including the parent states that earlier versions derived from their children. A document saved before struck-through nodes existed opens with every node normal.
 
-Struck-through nodes are always shown in the Tree view and in Search, including marked and starred results.
+Struck-through nodes are always shown in the Tree view and in Search, including starred results.
 
 ---
 
@@ -237,29 +237,13 @@ Struck-through nodes are always shown in the Tree view and in Search, including 
 
 `toggle-star-node` in the command panel adds or removes a star on the current real node. It changes only that node, including editable parent headings. It has no default keyboard shortcut. The command shows its active state when the current node is starred.
 
-A starred node also has its own expansion view for the locations below it (§2.4). Stars are separate from marks.
+A starred node also has its own expansion view for the locations below it (§2.4).
 
-A node can carry a star or a mark, not both. Adding either flag replaces the other in the same undoable edit. Removing a flag leaves the node without either flag. When older saved or imported notes have both flags on one node, loading keeps only its mark and discards its separate starred expansion view. This needs no separate save.
+Earlier versions could also mark a node. Marks left the product on 2026-12-19 ([ADR 0049](../decisions/0049-remove-marks.md)). Saved or imported notes with marks open as usual: each mark is dropped, a node that was both starred and marked keeps its star and its starred expansion view, and the next save omits the mark (§16.1). Opening them needs no separate save.
 
 A small star replaces the node's circular marker. For the current node, the star itself takes the focused marker's text color; no circular focus dot is drawn over it. The editable parent heading shows a larger star to the left of its text, centered vertically on the first line. Starred Search results also show the star to the left of their text. The indicator is outside editable text and does not change text, caret offsets or the marker's navigation action.
 
 The star is document content. A toggle is one undoable change, keeps selection and caret in place, and uses the ordinary pending-save policy and save-failure lock (§16). A pending Vim Replace edit finishes as a separate change before the toggle, returning to Normal mode. Undo/Redo uses the changed node's beginning as its change site (§10). Stars survive restart, content edits and moves. Subtree copies retain each copied node's star. Newly created nodes start without a star; splitting retains it on the original identity and joining retains the surviving identity's star. Older documents load without stars. Text-only clipboard copies contain no star metadata.
-
-### 2.7 Marked Nodes
-
-`toggle-mark-node` in the command panel adds or removes a mark on the current real node. It targets the same node as `toggle-star-node` (§2.6), including editable parent headings. It has no default keyboard shortcut. The command shows its active state when the current node is marked.
-
-A mark does not change a node's location. Striking a marked node through keeps its mark. Search does not list a node with empty input for its mark (§20.14.5), and a mark does not change a node's rank among query results (§20.14.3).
-
-A marked node's circular marker is drawn in a calm teal: `#4a9b8f` in the light appearance, `#6aa99b` in the dark appearance, and `#4c9a93` in Gray and White.
-
-* A marked node with children also draws its outer ring in a soft tint of that teal instead of the neutral ring color; the tint is stronger while the pointer is over the marker.
-* For the current node, the dot uses a stronger teal (`#1c7166`, `#9fe0cf` and `#1a7068` respectively) instead of the text color, so the mark stays visible on the current row.
-* A marked parent heading shows a teal dot where a star would be.
-* Marked Search results show the teal dot to the left of their text.
-* The indicator is outside editable text and does not change text, caret offsets or the marker's navigation action.
-
-The mark is document content and follows the star's rules (§2.6): a toggle is one undoable change, keeps selection and caret in place, and uses the ordinary pending-save policy and save-failure lock (§16). A pending Vim Replace edit finishes as a separate change before the toggle. Undo/Redo uses the changed node's beginning as its change site (§10). Marks survive restart, content edits and moves. Subtree copies retain each copied node's mark. Newly created nodes start without a mark; splitting retains it on the original identity and joining retains the surviving identity's mark. Older documents load without marks. Text-only clipboard copies contain no mark metadata.
 
 ### 2.8 Horizontal Line Nodes
 

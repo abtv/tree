@@ -275,7 +275,6 @@ export function* searchNodes(document: Document, query: string): Generator<undef
         ...(excerpt === undefined ? {} : { imageExcerpt: excerpt }),
         ...(firstVisible === undefined ? {} : { firstMatch: firstVisible }),
       }
-      // A mark does not change the section.
       const section = (node.starred ? 0 : 2) + (level < firstWeakLevel ? 0 : 1)
       addToRun(frame, sections[section]!, section, { level, length: node.text.trim().length, result })
     }

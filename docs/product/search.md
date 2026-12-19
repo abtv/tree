@@ -46,8 +46,8 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 * Typing that reuses the completed result list, such as adding whitespace or repeating an identical term, does not reset its scroll position or selected result.
 * Nonempty whitespace text is preserved like other node content.
 * Top-level nodes show a small muted house icon beside the title, with the accessible label `Top level`. They have no path line.
-* Entries have no leading stripe. Each marked or starred entry is identified by its mark or star indicator only. On desktop the star has the shape and default size of a Tree row's star, and every indicator and icon is centered vertically on the capital letters of its title.
-* The desktop destination row `Top level` leads with the house icon. Its title aligns with titles that have a leading star or mark. The small house icon of a top-level node stays after its title.
+* Entries have no leading stripe. Each starred entry is identified by its star indicator only. On desktop the star has the shape and default size of a Tree row's star, and every indicator and icon is centered vertically on the capital letters of its title.
+* The desktop destination row `Top level` leads with the house icon. Its title aligns with titles that have a leading star. The small house icon of a top-level node stays after its title.
 * Titles and section headings follow §20.3, defaulting to 15 px and 12 px respectively. Thin inset dividers mark group boundaries, including runs of top-level results, and every one stays visible while the selection moves.
 * Search selects the whole result with a rounded fill. Selection does not change row geometry or text alignment.
 * Trailing scroll space is reserved only for overflowing node results. A list that fits has no extra trailing space.
@@ -56,7 +56,7 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 
 #### 20.14.3 Query Terms and Ancestor Context
 
-* On desktop, Search lists matching destinations in `Top level`, `Archive` order, followed by matching starred nodes, then other matching nodes. A mark does not raise a node's rank: a marked node that is not starred is an ordinary match. A destination matches when every query term is a literal substring of its name, using the same per-term smart case as nodes; a destination has no ancestors, so no other text contributes.
+* On desktop, Search lists matching destinations in `Top level`, `Archive` order, followed by matching starred nodes, then other matching nodes. A destination matches when every query term is a literal substring of its name, using the same per-term smart case as nodes; a destination has no ancestors, so no other text contributes.
 * A matching destination counts in the result total and uses its icon (§20.14.2), with matches highlighted like node text. When it matches, the main heading reads `Destinations` and the other results follow under a `Results` heading, as in the initial list (§20.14.5). Without a matching destination the main heading reads `Results`. Choosing one follows §20.14.7.
 * Each node appears once. Within the starred nodes and within the ordinary ones, each match has one of these levels, best first:
   1. a full match;
@@ -78,7 +78,7 @@ Query preparation and matching retain only the current terms, result list and an
 
 #### 20.14.5 Initial Results
 
-* With empty input the popup lists starred nodes (§2.6). In Archive these are the starred deleted nodes. A mark alone does not list a node. No other nodes appear, and editing or visiting a node does not add it to this list.
+* With empty input the popup lists starred nodes (§2.6). In Archive these are the starred deleted nodes. No other nodes appear, and editing or visiting a node does not add it to this list.
 * On desktop, `Top level` and `Archive` appear first under `Destinations`. The starred rows, when present, follow under the heading `Starred`.
 * Starred rows keep document order. A node precedes its descendants, and siblings keep their order. Names do not affect the order. Node rows use the path presentation of §20.14.2.
 * Typing replaces the initial list with matching results, including matching destinations (§20.14.3), and changes the main heading to `Results`, or to `Destinations` when a destination matches, in the same heading row. Clearing the query restores the initial list. Titles and paths follow edits and moves.

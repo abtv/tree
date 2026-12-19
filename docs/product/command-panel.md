@@ -23,9 +23,9 @@ Desktop centers a compact action palette in the window space above any visible s
 
 The palette shares Search's responsive margins and padding (§20.14) and the desktop text size (§20.3). Only visible icons, check marks and shortcuts take space. Long action names and empty-state messages wrap. Resizing the window or changing the text size keeps the selected action in view.
 
-Desktop toggle names stay the same in both states. The palette uses `Toggle Line Numbers`, `Toggle Always on Top`, `Toggle Vim Editing`, `Toggle Star`, `Toggle Mark` and `Toggle Strikethrough`. A check mark shows the active state where defined in §20.2.30.
+Desktop toggle names stay the same in both states. The palette uses `Toggle Line Numbers`, `Toggle Always on Top`, `Toggle Vim Editing`, `Toggle Star` and `Toggle Strikethrough`. A check mark shows the active state where defined in §20.2.30.
 
-In Archive, disabled node actions show no mark or star from the notes, even when the archive is empty.
+In Archive, disabled node actions show no star from the notes, even when the archive is empty.
 
 Command identifiers are case-sensitive; leading and trailing spaces are ignored. A command matches a prefix beginning at any hyphen-separated segment: `appearance`, `dark`, and `set-app` match `set-appearance-dark`. Aliases match only exactly. Desktop also matches substrings of the displayed action name, including spaces, ignoring case.
 
@@ -63,7 +63,6 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `toggle-vim-editing` | — | Use Vim editing | Vim enabled | — | Same preference change as Edit > Vim Editing (§20.2.1–3) |
 | `toggle-line-numbers` | — | Show line numbers | Numbers visible | `⌃L` (`Ctrl+L`) | Toggle visible-node numbering (§2.1) |
 | `toggle-star-node` | — | Star or unstar the selected node | Selected node starred | — | Toggle the star of the selected real node (§2.6) |
-| `toggle-mark-node` | — | Mark or unmark the selected node | Selected node marked | — | Toggle the mark of the selected real node (§2.7) |
 | `set-appearance-auto` | — | Follow the system appearance | Automatic | — | Same as View > Appearance > Automatic (§20.5) |
 | `set-appearance-light` | — | Use the light appearance | Light | — | Same as View > Appearance > Light |
 | `set-appearance-dark` | — | Use the dark appearance | Dark | — | Same as View > Appearance > Dark |
@@ -73,7 +72,7 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `show-archive` | — | Show Archive | — | — | Shows Archive in the main view (§27.6) |
 | `import-notes` | — | Import Notes… | — | — | Same as File > Import Notes… (§24–25) |
 
-With Vim off, desktop also lists the actions of §9.3 under their visible labels. The identifiers are `undo`, `redo`, `cut`, `copy`, `paste`, `select-all`, `add-item-below`, `add-child`, `indent`, `outdent`, `move-branch`, `toggle-strikethrough`, `cut-branch`, `copy-branch`, `paste-branch`, `duplicate-branch`, `delete-branch` and `show-shortcuts`. Edit and branch commands count as node actions for sorting, except history actions. Star, mark, Archive and search reuse their existing entries. Opening the command panel is the entry point itself.
+With Vim off, desktop also lists the actions of §9.3 under their visible labels. The identifiers are `undo`, `redo`, `cut`, `copy`, `paste`, `select-all`, `add-item-below`, `add-child`, `indent`, `outdent`, `move-branch`, `toggle-strikethrough`, `cut-branch`, `copy-branch`, `paste-branch`, `duplicate-branch`, `delete-branch` and `show-shortcuts`. Edit and branch commands count as node actions for sorting, except history actions. Star, Archive and search reuse their existing entries. Opening the command panel is the entry point itself.
 
 The desktop application also lists `check-for-updates` and the current update action, `download-update` or `update-app` (§26).
 

@@ -13,13 +13,14 @@ import {
   isDisplayed,
   materialize,
   type ClipboardRef,
+  type CommandAction,
 } from './test/editor-store-arbitraries'
 
 function sameNode(a: TreeNode, b: TreeNode): boolean {
   if (a === b) return true
   if (a.id !== b.id || a.text !== b.text) return false
   if ((a.attachment?.id ?? null) !== (b.attachment?.id ?? null)) return false
-  if (a.struckThrough !== b.struckThrough || a.starred !== b.starred || a.marked !== b.marked) return false
+  if (a.struckThrough !== b.struckThrough || a.starred !== b.starred) return false
   const aLinks = a.links ?? []
   const bLinks = b.links ?? []
   if (aLinks.length !== bLinks.length) return false
@@ -61,7 +62,20 @@ function expectRestoredLocation(store: EditorStore, hadEffect: boolean, document
 // This property drives undo and redo itself, so the generated sequence excludes the 'undo' and
 // 'redo' command kinds: mixing them in would make it impossible to tell whether a given history
 // entry came from a generated command or from the property's own probing.
-const nonHistoryCommand = command.filter((action) => action.kind !== 'undo' && action.kind !== 'redo')
+// The star toggle joins here as the flag-only change, at about the weight of one shared command kind. The shared
+// generator leaves it out because a star also switches the expansion view, which that model does not follow.
+const nonHistoryCommand: fc.Arbitrary<CommandAction> = fc.oneof(
+  { arbitrary: command.filter((action) => action.kind !== 'undo' && action.kind !== 'redo'), weight: 20 },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant('star' as const),
+      a: fc.nat({ max: 1_000 }),
+      b: fc.nat({ max: 1_000 }),
+      text: fc.string(),
+    }),
+    weight: 1,
+  },
+)
 
 describe('EditorStore undo and redo semantics', () => {
   it('undoes each command to the document it changed, and redo replays it back', async () => {

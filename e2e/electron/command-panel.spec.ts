@@ -76,7 +76,7 @@ test.describe('Normal command panel', () => {
       await window.keyboard.press('d')
       await open(window)
 
-      const commandCount = process.platform === 'darwin' && process.arch === 'arm64' ? 19 : 18
+      const commandCount = process.platform === 'darwin' && process.arch === 'arm64' ? 18 : 17
       await expect(window.locator('.command-count')).toHaveText(`${commandCount} of ${commandCount}`)
 
       await window.keyboard.press('ArrowUp')
@@ -85,12 +85,12 @@ test.describe('Normal command panel', () => {
 
       await window.keyboard.press('Control+n')
 
-      await expect(window.getByRole('option', { selected: true })).toContainText('Toggle Mark')
+      await expect(window.getByRole('option', { selected: true })).toContainText('Toggle Star')
 
       await window.keyboard.press('ArrowDown')
       await window.keyboard.press('Control+p')
 
-      await expect(window.getByRole('option', { selected: true })).toContainText('Toggle Mark')
+      await expect(window.getByRole('option', { selected: true })).toContainText('Toggle Star')
 
       await window.getByRole('combobox').pressSequentially('appearance')
 
@@ -222,7 +222,6 @@ test.describe('Normal command panel', () => {
         'set-appearance-auto',
         'set-appearance-light',
         'set-appearance-dark',
-        'toggle-mark-node',
         'toggle-star-node',
         'about-tree',
         'check-for-updates',
@@ -509,12 +508,12 @@ test.describe('Command panel application shortcut', () => {
         await window.keyboard.press('Meta+Shift+p')
         const palette = window.getByRole('dialog', { name: 'Actions' })
         await expect(palette.getByRole('combobox', { name: 'Command' })).toBeFocused()
-        await palette.getByRole('combobox').fill('Toggle Mark')
-        await expect(palette.getByRole('option', { selected: true })).toContainText('Toggle Mark')
+        await palette.getByRole('combobox').fill('Toggle Star')
+        await expect(palette.getByRole('option', { selected: true })).toContainText('Toggle Star')
         await window.keyboard.press('Enter')
         await window.keyboard.press('Meta+Shift+p')
-        await palette.getByRole('combobox').fill('Toggle Mark')
-        await expect(palette.getByRole('option')).toContainText('Toggle Mark')
+        await palette.getByRole('combobox').fill('Toggle Star')
+        await expect(palette.getByRole('option')).toContainText('Toggle Star')
         await expect(palette.locator('.command-state')).toHaveText('✓')
         await window.keyboard.press('Escape')
 

@@ -159,12 +159,11 @@ export const NodeRow = memo(function NodeRow({
         </>
       )}
       {onEnter === undefined || (readOnly && !hasChildren) ? (
-        <span aria-hidden="true" className={enterClass} data-starred={node.starred} data-marked={node.marked} />
+        <span aria-hidden="true" className={enterClass} data-starred={node.starred} />
       ) : (
         <button
           aria-label={`Enter node ${index + 1}`}
           data-starred={node.starred}
-          data-marked={node.marked}
           title={actions ? 'Open branch' : nodeFlagsLabel(node)}
           onContextMenu={
             actions

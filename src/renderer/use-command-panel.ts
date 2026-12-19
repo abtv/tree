@@ -73,14 +73,13 @@ export function useCommandPanel(options: {
   const panelAccepted = useRef(false)
   const starTarget = options.readOnly ? undefined : store.starTarget
   const starred = starTarget?.starred === true
-  const marked = starTarget?.marked === true
   const canStar = starTarget !== undefined
   const imageToTextAvailable = store.imageToTextAvailable === true
   const commands = useMemo(
     () =>
       [
         ...availableCommands({ imageToText: imageToTextAvailable }).map((command) =>
-          command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
+          command.name === 'toggle-star-node'
             ? { ...command, enabled: canStar }
             : command.workspace === true
               ? { ...command, enabled: workspaceReady }
@@ -165,9 +164,6 @@ export function useCommandPanel(options: {
             toggleStarNode: async () => {
               store.toggleStarNode()
             },
-            toggleMarkNode: async () => {
-              store.toggleMarkNode()
-            },
             reindexAllImages: async () => store.reindexAllImages(),
             showArchive: async () => showArchive?.(),
             showAbout: async () => {
@@ -180,7 +176,7 @@ export function useCommandPanel(options: {
             toggleAlwaysOnTop,
             setAppearance: applyAppearance,
           },
-          { alwaysOnTop, appearance, vimEnabled, lineNumbers, starred, marked },
+          { alwaysOnTop, appearance, vimEnabled, lineNumbers, starred },
         )
         if (command.name !== 'quit') {
           const name = command.name
@@ -199,7 +195,6 @@ export function useCommandPanel(options: {
     [
       close,
       starred,
-      marked,
       openSearch,
       showAbout,
       showArchive,
@@ -373,7 +368,6 @@ export function useCommandPanel(options: {
       vimEnabled,
       lineNumbers,
       starred,
-      marked,
     },
     changeInput: (value: string) => {
       setInput(value)

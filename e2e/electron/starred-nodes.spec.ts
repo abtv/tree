@@ -1,7 +1,7 @@
 // @editing-modes: vim
 import { test, expect, launchTree, seedDocument, setMainWindowBounds } from './fixtures'
 
-// The star command's saved flag across restarts runs with the mark in marked-nodes.spec.ts.
+// The star command's saved flag across restarts runs in starred-nodes-restart.spec.ts.
 test.describe('Star presentation', { tag: '@render' }, () => {
   test.use({ editingMode: 'vim' })
 

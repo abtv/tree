@@ -171,7 +171,6 @@ export const outlineCommands = [
   'outdent',
   'move',
   'star',
-  'mark',
   'strike',
   'copyBranch',
   'cutBranch',

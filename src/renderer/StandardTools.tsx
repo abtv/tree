@@ -51,7 +51,6 @@ const paths = {
   outdent: 'M3 5h18M3 19h18M12 10h9M12 14h9M7 9l-3 3 3 3',
   move: 'M3 18v-3a6 6 0 0 1 6-6h11m-5-5 5 5-5 5',
   star: 'm12 2 3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z',
-  mark: 'M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z',
   strike: 'M17 6c-4-4-12-2-10 3M3 12h18m-6 0c6 4 0 12-9 6',
   copyBranch: 'M8 8h12v13H8ZM4 16V3h11',
   cutBranch: 'M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 8l12 12M8 16 20 4',
@@ -271,7 +270,6 @@ function Tools(
                   {item('move', 'Move to…')}
                   <hr />
                   {item('star', target.node.starred ? 'Remove star' : 'Star')}
-                  {item('mark', target.node.marked ? 'Unmark' : 'Mark')}
                   {item('strike', target.node.struckThrough ? 'Remove strikethrough' : 'Strikethrough', '⌘↩')}
                   <hr />
                 </>

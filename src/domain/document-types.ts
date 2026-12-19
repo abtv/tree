@@ -27,8 +27,6 @@ export interface TreeNode {
   /** Present only on a struck-through node (`docs/PRODUCT.md` §2.5); it never affects the children. */
   readonly struckThrough?: true
   readonly starred?: true
-  /** Present only on a marked node (`docs/PRODUCT.md` §2.7). */
-  readonly marked?: true
   readonly children: readonly TreeNode[]
 }
 
@@ -78,7 +76,6 @@ export interface BuildNode {
   attachment?: AttachmentReference
   struckThrough?: true
   starred?: true
-  marked?: true
   children: BuildNode[]
 }
 

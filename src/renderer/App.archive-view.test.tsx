@@ -400,7 +400,7 @@ it('releases a cut image when Visual delete replaces both Vim sources', async ()
   await f.toNotes()
   await f.keys('Vd')
 
-  for (let i = 0; i < HISTORY_LIMIT; i++) f.store.toggleMarkNode()
+  for (let i = 0; i < HISTORY_LIMIT; i++) f.store.toggleStarNode()
   await f.store.flushPersistence()
 
   expect(f.attachments.has('photo')).toBe(false)
@@ -419,7 +419,7 @@ it.each([
   await f.keys(notesKeys)
   expect(f.snapshot().document.roots.map((node) => node.id)).toEqual(['live'])
 
-  for (let i = 0; i < HISTORY_LIMIT; i++) f.store.toggleMarkNode()
+  for (let i = 0; i < HISTORY_LIMIT; i++) f.store.toggleStarNode()
   f.attachments.set('unreferenced', new Uint8Array([2]))
   await f.store.flushPersistence()
   await settleApp()
@@ -653,7 +653,7 @@ it.each([true, false])('keeps live titles and flags out of Archive actions (empt
   const f = await createAppHarness({
     vimEnabled: !empty,
     document: {
-      roots: [{ id: 'live', text: 'Private title', marked: true, children: [] }],
+      roots: [{ id: 'live', text: 'Private title', starred: true, children: [] }],
       ...(empty ? {} : { trash: [{ id: 'old', text: 'Deleted branch', children: [] }] }),
     },
   })
@@ -665,10 +665,9 @@ it.each([true, false])('keeps live titles and flags out of Archive actions (empt
   const panel = screen.getByRole('listbox', { name: 'Application commands' })
   expect(panel).not.toHaveTextContent('Private title')
   expect(panel).not.toHaveTextContent('Node actions')
-  expect(panel.querySelector('#command-toggle-mark-node .command-state')).toBeEmptyDOMElement()
-  for (const name of ['toggle-star-node', 'toggle-mark-node']) {
-    expect(panel.querySelector('#command-' + name)).toHaveAttribute('aria-disabled', 'true')
-  }
+  expect(panel.querySelector('#command-toggle-star-node .command-state')).toBeEmptyDOMElement()
+  expect(panel.querySelector('#command-toggle-star-node')).toHaveAttribute('aria-disabled', 'true')
+  expect(panel.querySelector('#command-toggle-mark-node')).toBeNull()
 })
 
 const searchTitles = (): (string | null)[] =>

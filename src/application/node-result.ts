@@ -16,7 +16,6 @@ export interface NodeResult {
   readonly parentId?: string
   readonly struckThrough?: true
   readonly starred?: true
-  readonly marked?: true
   readonly pathStruckMatches?: readonly TextMatch[]
   readonly imageExcerpt?: SearchImageExcerpt
   /** Where the earliest query match starts in the node's own text; absent when only other text matched. */
@@ -57,13 +56,10 @@ export function completionPath(ancestors: readonly TreeNode[]): Pick<NodeResult,
   }
 }
 
-export function nodePresentation(
-  node: TreeNode,
-): Pick<NodeResult, 'struckThrough' | 'starred' | 'marked' | 'attachment'> {
+export function nodePresentation(node: TreeNode): Pick<NodeResult, 'struckThrough' | 'starred' | 'attachment'> {
   return {
     ...(node.struckThrough ? { struckThrough: true as const } : {}),
     ...(node.starred ? { starred: true as const } : {}),
-    ...(node.marked ? { marked: true as const } : {}),
     ...(node.attachment === undefined
       ? {}
       : {

@@ -116,7 +116,7 @@ it('retains rows during refinement without allowing stale activation, then repla
 it.each([
   { starred: [], options: ['Top level', 'Archive'] },
   {
-    starred: [{ id: 'star', text: 'Star', path: null, starred: true, marked: true } satisfies NodeResult],
+    starred: [{ id: 'star', text: 'Star', path: null, starred: true } satisfies NodeResult],
     options: ['Top level', 'Archive', '★Star'],
   },
 ])('heads the starred part of the empty-query list Starred ($options)', ({ starred, options }) => {
@@ -142,7 +142,6 @@ it.each([
   expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(options)
   expect(screen.getByText('Destinations')).toBeInTheDocument()
   expect(screen.queryAllByText('Starred')).toHaveLength(starred.length)
-  expect(screen.queryByText(/Marked/)).toBeNull()
 })
 
 // @requirement PRODUCT.md §20.14

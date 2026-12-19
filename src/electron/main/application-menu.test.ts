@@ -133,7 +133,6 @@ describe('application menu template', () => {
       ['Outline', 'Strikethrough', 'strike', 'Cmd+Enter'],
       ['Outline', 'Move to…', 'move'],
       ['Outline', 'Toggle Star', 'star'],
-      ['Outline', 'Toggle Mark', 'mark'],
       ['Outline', 'Show Archive', 'archive'],
       ['Outline', 'Copy Branch', 'copyBranch'],
       ['Outline', 'Cut Branch', 'cutBranch'],
@@ -174,10 +173,10 @@ describe('application menu template', () => {
   })
 
   // @requirement PRODUCT.md §9.3
-  it('offers no sidebar or pane items', () => {
+  it('offers no sidebar, pane or mark items', () => {
     const items = allItems(applicationMenuTemplate(state(), createActions()))
 
-    expect(items.filter((item) => /\b(Sidebar|Pane)\b/.test(item.label ?? ''))).toEqual([])
+    expect(items.filter((item) => /\b(Sidebar|Pane|Mark)\b/.test(item.label ?? ''))).toEqual([])
   })
 
   // Closing the main window quits Tree, so no item may take Cmd+W, as a close item or the close roles would.

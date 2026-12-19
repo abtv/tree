@@ -18,7 +18,6 @@ export interface PersistedNode {
   attachment?: { id: string; mimeType: string; searchText?: string }
   links?: { start: number; end: number; url: string }[]
   struckThrough?: true
-  marked?: true
   starred?: true
   children: PersistedNode[]
 }

@@ -461,7 +461,6 @@ describe('EditorStore', () => {
     it.each([
       ['split', (store: EditorStore) => store.createSiblingOrFirstChild(1), false],
       ['star', (store: EditorStore) => store.toggleStarNode(), false],
-      ['mark', (store: EditorStore) => store.toggleMarkNode(), false],
       ['child', (store: EditorStore) => store.createChild(), false],
       ['add below', (store: EditorStore) => store.addOutlineItem('below'), false],
       ['counted insertion', (store: EditorStore) => store.insertInTextSession('root', 0, 'more'), false],

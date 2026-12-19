@@ -259,9 +259,11 @@ test.describe('Standard editing', () => {
     await menu('budget', 'Star')
     await expect(row('budget').locator('.node-enter-control')).toHaveAttribute('data-starred', 'true')
     await expect(row('museum').locator('.node-input')).toBeFocused()
-    await menu('budget', 'Mark')
-    await expect(row('budget').locator('.node-enter-control')).toHaveAttribute('data-marked', 'true')
-    await menu('budget', 'Strikethrough ⌘↩')
+    await row('budget').locator('.branch-more').click()
+    await expect(w.getByRole('menuitem', { name: 'Remove star', exact: true })).toBeVisible()
+    // Marks left the product (ADR 0049), so the branch menu offers no mark item.
+    await expect(w.getByRole('menuitem', { name: /mark/i })).toHaveCount(0)
+    await w.getByRole('menuitem', { name: 'Strikethrough ⌘↩', exact: true }).click()
     await expect(row('budget').locator('.node-input')).toHaveClass(/node-input-struck/)
     await menu('travel', 'Duplicate branch')
     await expect(w.getByRole('button', { name: 'Actions for Travel plans' })).toHaveCount(2)
@@ -343,7 +345,6 @@ test.describe('Standard editing', () => {
           {
             id: 'projects',
             text: 'Projects',
-            marked: true,
             children: [
               {
                 id: 'research',

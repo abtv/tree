@@ -101,7 +101,6 @@ export function availableOutlineCommands(
     if (!target || archive || locked) return false
     switch (command) {
       case 'star':
-      case 'mark':
       case 'strike':
       case 'child':
         return true
@@ -154,10 +153,6 @@ export function runStandardAction(
   }
   if (command === 'star') {
     store.toggleStarNode(id)
-    return
-  }
-  if (command === 'mark') {
-    store.toggleMarkNode(id)
     return
   }
   if (command === 'move') return show('move', cursor)

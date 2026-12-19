@@ -221,7 +221,7 @@ After the volume-triggered save, the scenario replaces the child's final punctua
 
 The scenario edits the parent in Vim Insert, then undoes, redoes and undoes the edit, leaving the child unchanged. It opens Search with Vim Normal `/`, requires an empty query, searches for the parent, checks the matching parent and child results, moves between them with ArrowUp/ArrowDown, cancels with Escape and checks restored focus, then searches again and confirms the child with Enter, checking its real parent context and focused text. It then searches for the parent from the root and verifies that Search opens the parent directly, focuses its editable heading and shows the child.
 
-The same scenario uses the command panel, opened with Vim `:`, to mark the parent and star the child. It opens Search with an empty query and checks that only the starred child, with its star indicator, follows Top level and Archive; the marked parent is not listed. Escape closes Search with the editable parent heading focused.
+The same scenario uses the command panel, opened with Vim `:`, to star the child. It opens Search with an empty query and checks that only the starred child, with its star indicator, follows Top level and Archive; the unstarred parent is not listed. Escape closes Search with the editable parent heading focused.
 
 Build first with `npm run build`, then run `npm run test:smoke:electron`. The smoke command does not build. It fails before starting the application when its build output (`out/main/index.js`) is missing or older than any file under `src/`, so a stale build cannot produce a result. Linux Electron requires a display (CI supplies Xvfb), and disables Chromium's sandbox only in Linux CI.
 

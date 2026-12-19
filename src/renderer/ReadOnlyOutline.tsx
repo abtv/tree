@@ -356,12 +356,7 @@ function ReadyReadOnlyOutline({
       >
         <div className={empty ? 'empty-archive' : current ? 'editor-shell' : 'editor-shell editor-shell-top-level'}>
           {current === undefined ? null : (
-            <div
-              className="current-parent"
-              data-color-depth={path.length - 1}
-              data-starred={current.starred}
-              data-marked={current.marked}
-            >
+            <div className="current-parent" data-color-depth={path.length - 1} data-starred={current.starred}>
               {renderText(current, true)}
             </div>
           )}

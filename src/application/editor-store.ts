@@ -18,7 +18,6 @@ import {
   replayLinkedTextSplices,
   removeTextRange,
   requireNode,
-  toggleMarkNode,
   toggleStrikethrough,
   toggleStarNode,
   type AttachmentId,
@@ -271,16 +270,6 @@ export class EditorStore {
     this.finishPendingEdits()
     const state = this.runtime.ready()
     this.applyStructural(toggleStarNode(state.document, target.id), state.location, state.focus)
-    return true
-  }
-
-  /** Marks or unmarks the node `starTarget` names (`docs/PRODUCT.md` §2.7). */
-  public toggleMarkNode(id?: NodeId): boolean {
-    const target = this.flagTarget(id)
-    if (target === undefined) return false
-    this.finishPendingEdits()
-    const state = this.runtime.ready()
-    this.applyStructural(toggleMarkNode(state.document, target.id), state.location, state.focus)
     return true
   }
 

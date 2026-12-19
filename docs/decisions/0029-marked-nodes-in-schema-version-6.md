@@ -1,9 +1,9 @@
 # Marked Nodes in Schema Version 6
 
-Status: Accepted
+Status: Superseded by ADR 0049
 Date: 2026-11-20
 
-[ADR 0035](0035-persist-agenda-day-subtrees.md) replaces the Agenda projection that this decision extends: Agenda no longer lists marked nodes under Today, and a mark does not change a node's location (`PRODUCT.md §2.7`). The schema field below remains in use.
+[ADR 0049](0049-remove-marks.md) removes marks: saves no longer write `marked`, readers accept and drop it, and a node that was both starred and marked keeps its star. Before that, [ADR 0035](0035-persist-agenda-day-subtrees.md) replaced the Agenda projection that this decision extends: Agenda no longer listed marked nodes under Today, and a mark did not change a node's location.
 
 ## Context
 

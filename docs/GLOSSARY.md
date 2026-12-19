@@ -100,8 +100,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Main view** (product) — The desktop window's one view of the notes or of Archive. The notes keep their place while Archive is shown. `PRODUCT.md §27`, ADR 0046, ADR 0048. *Avoid:* tab, editor pane, sidebar. *In code:* `isArchiveOpen`, `WorkspacePlace`.
 
-**Marked node** (domain) — A node that has a mark. `PRODUCT.md §2.7`, ADR 0029. *In code:* `marked`.
-
 **Match level** (domain) — How closely a global search result matches the query, from 1, a full match, to 5, a match that needs recognized image text or an ancestor. Levels 1 to 3 are strong matches; levels 4 and 5 are weak. `PRODUCT.md §20.14.3`, `ARCHITECTURE.md §13.3.2`. *In code:* `MatchLevel`, `matchLevel`.
 
 **Mode** (product) — A Vim interaction mode: Insert, Normal, Visual or Replace. `PRODUCT.md §20.2.4`. *Avoid:* editing mode for the choice between standard editing and Vim editing.
@@ -142,7 +140,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Starred node** (domain) — A node that has a star. It has its own expansion view. `PRODUCT.md §2.6`, ADR 0027, ADR 0028. *In code:* `starred`.
 
-**Structural command** (domain) — A change to the document that is not a text edit inside one node. It includes a star, mark or strike-through toggle, and it is one history entry. `PRODUCT.md §10`. *Avoid:* node command, structural action.
+**Structural command** (domain) — A change to the document that is not a text edit inside one node. It includes a star or strike-through toggle, and it is one history entry. `PRODUCT.md §10`. *Avoid:* node command, structural action.
 
 **Structural sharing** (architecture) — The invariant that a domain operation returns a new document that shares every unchanged subtree with its input by reference. `ARCHITECTURE.md §11`, ADR 0004.
 

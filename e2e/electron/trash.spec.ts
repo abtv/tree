@@ -482,7 +482,7 @@ test.describe('Archive Vim navigation', () => {
     const branch = {
       id: 'trip',
       text: 'Trip 2026-12-13',
-      marked: true,
+      starred: true,
       children: [
         { ...note('path', text), links: [{ start: 0, end: text.length, url: text }] },
         { ...note('done', url), links: [link], struckThrough: true, starred: true },

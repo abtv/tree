@@ -140,21 +140,20 @@ it('puts matching stars first and ranks each of the starred and ordinary section
 })
 
 // @requirement PRODUCT.md §20.14.3
-it('puts matching starred nodes first and ranks marked nodes as ordinary matches', () => {
+it('puts matching starred nodes first and keeps ordinary matches in their runs', () => {
   const work = searchNodes(
     {
       roots: [
         { id: 'plain', text: 'Plain note', children: [] },
         { id: 'star', text: 'Star note', starred: true, children: [] },
         {
-          id: 'mark-parent',
-          text: 'Marked note',
-          marked: true,
-          children: [{ id: 'mark-child', text: 'Marked child note', marked: true, children: [] }],
+          id: 'parent',
+          text: 'Parent note',
+          children: [{ id: 'child', text: 'Child note', children: [] }],
         },
-        { id: 'mark-star', text: 'Marked starred note', marked: true, starred: true, children: [] },
-        { id: 'mark-root', text: 'Second marked note', marked: true, children: [] },
-        { id: 'unmatched', text: 'Meeting', marked: true, children: [] },
+        { id: 'second-star', text: 'Second starred note', starred: true, children: [] },
+        { id: 'second', text: 'Second plain note', children: [] },
+        { id: 'unmatched', text: 'Meeting', children: [] },
       ],
     },
     'note',
@@ -163,17 +162,9 @@ it('puts matching starred nodes first and ranks marked nodes as ordinary matches
   let next = work.next()
   while (!next.done) next = work.next()
 
-  // The top-level run precedes the run of `mark-parent`'s children, which holds `mark-child`.
-  expect(next.value.map(({ id }) => id)).toEqual([
-    'star',
-    'mark-star',
-    'plain',
-    'mark-parent',
-    'mark-root',
-    'mark-child',
-  ])
-  expect(next.value[1]).toMatchObject({ marked: true, starred: true })
-  expect(next.value[3]).toMatchObject({ marked: true })
+  // The top-level run precedes the run of `parent`'s children, which holds `child`.
+  expect(next.value.map(({ id }) => id)).toEqual(['star', 'second-star', 'plain', 'parent', 'second', 'child'])
+  expect(next.value[1]).toMatchObject({ starred: true })
 })
 
 function ids(roots: Document['roots'], query: string): string[] {
@@ -188,10 +179,10 @@ it('puts full matches first inside each of the starred and ordinary groups', () 
   const roots: Document['roots'] = [
     { id: 'plain-part', text: 'Alpha plan', children: [] },
     { id: 'star-part', text: 'Alpha plan B', starred: true, children: [] },
-    { id: 'mark-part', text: 'Plan alpha', marked: true, children: [] },
+    { id: 'other-part', text: 'Plan alpha', children: [] },
     { id: 'plain-full', text: 'alpha', children: [] },
     { id: 'star-full', text: 'ALPHA', starred: true, children: [] },
-    { id: 'mark-full', text: 'Alpha', marked: true, children: [] },
+    { id: 'other-full', text: 'Alpha', children: [] },
     { id: 'plain-full-later', text: 'Alpha', children: [] },
   ]
 
@@ -199,10 +190,10 @@ it('puts full matches first inside each of the starred and ordinary groups', () 
     'star-full',
     'star-part',
     'plain-full',
-    'mark-full',
+    'other-full',
     'plain-full-later',
     'plain-part',
-    'mark-part',
+    'other-part',
   ])
 })
 
@@ -214,16 +205,6 @@ it.each(['Alpha', 'Plan alpha'])('keeps an isolated starred match ahead of ordin
   ]
 
   expect(ids(roots, 'alpha')).toEqual(['starred', 'ordinary'])
-})
-
-// @requirement PRODUCT.md §20.14.3
-it('keeps a marked match in document order after an equally ranked ordinary one', () => {
-  const roots: Document['roots'] = [
-    { id: 'ordinary', text: 'Alpha note', children: [] },
-    { id: 'marked', text: 'Alpha plan', marked: true, children: [] },
-  ]
-
-  expect(ids(roots, 'alpha')).toEqual(['ordinary', 'marked'])
 })
 
 // @requirement PRODUCT.md §20.14.3
@@ -264,7 +245,7 @@ it('judges a full match by the node own text, not by its ancestors', () => {
 })
 
 // @requirement PRODUCT.md §20.14.3
-it('publishes starred matches before ordinary and marked matches in one list', () => {
+it('publishes starred matches before ordinary matches in one list', () => {
   const scheduled: (() => void)[] = []
   const publish = vi.fn()
 
@@ -273,7 +254,7 @@ it('publishes starred matches before ordinary and marked matches in one list', (
       roots: [
         { id: 'plain', text: 'Mass', children: [] },
         { id: 'star', text: 'Mass', starred: true, children: [] },
-        { id: 'mark', text: 'Mass', marked: true, children: [] },
+        { id: 'later', text: 'Mass', children: [] },
       ],
     },
     'Mass',
@@ -290,23 +271,20 @@ it('publishes starred matches before ordinary and marked matches in one list', (
   expect(publish).toHaveBeenCalledExactlyOnceWith([
     expect.objectContaining({ id: 'star', starred: true }),
     expect.objectContaining({ id: 'plain' }),
-    expect.objectContaining({ id: 'mark', marked: true }),
+    expect.objectContaining({ id: 'later' }),
   ])
 })
 
 // @requirement PRODUCT.md §20.14.3
-it.each([
-  { flags: { starred: true as const }, expected: ['priority', 'plain'] },
-  { flags: { marked: true as const }, expected: ['plain', 'priority'] },
-])('keeps only starred nodes as a priority group when nothing else ranks ($flags)', ({ flags, expected }) => {
+it('keeps starred nodes as a priority group when nothing else ranks', () => {
   const source: Document = {
     roots: [
       { id: 'plain', text: 'Note', children: [] },
-      { id: 'priority', text: 'Note', ...flags, children: [] },
+      { id: 'priority', text: 'Note', starred: true, children: [] },
     ],
   }
 
-  expect(results('note', source).map(({ id }) => id)).toEqual(expected)
+  expect(results('note', source).map(({ id }) => id)).toEqual(['priority', 'plain'])
 })
 
 // @requirement PRODUCT.md §20.14.2

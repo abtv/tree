@@ -244,8 +244,7 @@ it('starts a new typing undo entry after opening the same node from Search', asy
 })
 
 // @requirement PRODUCT.md §2.6
-// @requirement PRODUCT.md §2.7
-it.each(['starred', 'marked'] as const)('finishes pending text before toggling %s', async (flag) => {
+it('finishes pending text before toggling a star', async () => {
   vi.useFakeTimers()
   const store = await setup()
   let pending = true
@@ -262,20 +261,20 @@ it.each(['starred', 'marked'] as const)('finishes pending text before toggling %
   }
   const originalText = root().text
 
-  const changed = flag === 'starred' ? store.toggleStarNode() : store.toggleMarkNode()
+  const changed = store.toggleStarNode()
 
   expect(changed).toBe(true)
-  expect(root()).toMatchObject({ text: 'Buffered text', [flag]: true })
+  expect(root()).toMatchObject({ text: 'Buffered text', starred: true })
 
   store.editText('root', 'Later text')
   store.undo()
 
-  expect(root()).toMatchObject({ text: 'Buffered text', [flag]: true })
+  expect(root()).toMatchObject({ text: 'Buffered text', starred: true })
 
   store.undo()
 
   expect(root().text).toBe('Buffered text')
-  expect(root()[flag]).not.toBe(true)
+  expect(root().starred).not.toBe(true)
 
   store.undo()
 

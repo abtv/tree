@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { starredNodes } from './starred-nodes'
 import type { Document, TreeNode } from '../domain/document'
-import { toggleMarkNode, toggleStarNode } from '../domain/document'
+import { toggleStarNode } from '../domain/document'
 
 const node = (id: string, text: string, children: TreeNode[] = [], starred?: true): TreeNode => ({
   id,
@@ -72,42 +72,27 @@ it('lists completed stars and reuses the prepared list', () => {
 })
 
 // @requirement PRODUCT.md §20.14.5
-it('lists only starred nodes, keeping the mark of a node that is also starred', () => {
+it('lists only starred nodes, with their parent path, under unstarred ancestors', () => {
   const document: Document = {
     roots: [
       node('star-a', 'Alpha', [], true),
-      { ...node('mark-z', 'Zulu'), marked: true },
-      node('plain', 'Plain', [{ ...node('mark-star', 'Marked child', [], true), marked: true }]),
-      { ...node('mark-b', 'Bravo', [node('star-child', 'Child', [], true)]), marked: true },
+      node('zulu', 'Zulu'),
+      node('plain', 'Plain', [node('child-star', 'Starred child', [], true)]),
+      node('bravo', 'Bravo', [node('star-child', 'Child', [], true)]),
       node('star-c', 'Charlie', [], true),
     ],
   }
 
   const results = starredNodes(document)
 
-  expect(results.map((item) => item.id)).toEqual(['star-a', 'mark-star', 'star-child', 'star-c'])
+  expect(results.map((item) => item.id)).toEqual(['star-a', 'child-star', 'star-child', 'star-c'])
   expect(results[1]).toEqual({
-    id: 'mark-star',
-    text: 'Marked child',
+    id: 'child-star',
+    text: 'Starred child',
     path: 'Plain',
     parentId: 'plain',
     starred: true,
-    marked: true,
   })
-})
-
-// @requirement PRODUCT.md §20.14.5
-it('keeps a starred node listed when its mark is removed and omits a node with only a mark', () => {
-  const document: Document = {
-    roots: [{ ...node('0', 'Zero', [], true), marked: true }, { ...node('1', 'One'), marked: true }, node('2', 'Two')],
-  }
-
-  expect(starredNodes(document).map((entry) => entry.id)).toEqual(['0'])
-
-  const changed = toggleMarkNode(document, '0')
-
-  expect(starredNodes(changed).map((entry) => entry.id)).toEqual(['0'])
-  expect(starredNodes(changed)[0]).not.toHaveProperty('marked')
 })
 
 it('reuses a star-free subtree summary across immutable document changes', () => {

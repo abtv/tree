@@ -234,8 +234,8 @@ export async function happyPath(driver: SmokeDriver) {
     Array.from(document.querySelectorAll('.node-row .node-input')).some(input =>
       ${editorText}(input) === ${JSON.stringify(treeChild)})`)
 
-  // The empty query lists starred nodes, not the matches from a text search; a mark alone does not list a node.
-  const runToggle = async (name: 'toggle-mark-node' | 'toggle-star-node') => {
+  // The empty query lists starred nodes, not the matches from a text search.
+  const runToggle = async (name: 'toggle-star-node') => {
     await restored.press(focused, ':')
     await restored.waitFor(`return document.activeElement?.matches(${JSON.stringify(commandInput)})`)
     await restored.type(commandInput, name)
@@ -244,7 +244,6 @@ export async function happyPath(driver: SmokeDriver) {
     await restored.press(commandInput, 'Enter')
     await restored.waitFor(`return !document.querySelector('.command-panel') && !!document.querySelector('${focused}')`)
   }
-  await runToggle('toggle-mark-node')
   await restored.press(focused, 'j')
   await restored.waitFor(selectedText(treeChild))
   await runToggle('toggle-star-node')

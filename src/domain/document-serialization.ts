@@ -386,8 +386,7 @@ function walkNodes(
       candidate.id.length === 0 ||
       typeof candidate.text !== 'string' ||
       (candidate.struckThrough !== undefined && candidate.struckThrough !== true) ||
-      (candidate.starred !== undefined && candidate.starred !== true) ||
-      (candidate.marked !== undefined && candidate.marked !== true)
+      (candidate.starred !== undefined && candidate.starred !== true)
     ) {
       throw new Error('A saved node is invalid.')
     }
@@ -410,8 +409,9 @@ function walkNodes(
         ...(links.length === 0 ? {} : { links }),
         ...(attachment === undefined ? {} : { attachment }),
         ...(candidate.struckThrough === true ? { struckThrough: true as const } : {}),
-        ...(candidate.starred === true && candidate.marked !== true ? { starred: true as const } : {}),
-        ...(candidate.marked === true ? { marked: true as const } : {}),
+        // Marks left the product (ADR 0049): a saved `marked` field is ignored, whatever it holds, and a node that
+        // was also starred keeps its star.
+        ...(candidate.starred === true ? { starred: true as const } : {}),
         children: [],
       }
       frame.output.push(node)

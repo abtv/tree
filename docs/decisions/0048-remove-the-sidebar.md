@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-19
 
+[ADR 0049](0049-remove-marks.md) removes the marks that this decision kept.
+
 ## Context
 
 [ADR 0046](0046-replace-workspace-tabs-with-panes.md) split the desktop window into two panes: a sidebar at the left edge that held the marks pane, and the one main view of the notes or Archive. The sidebar could be resized and hidden, both choices were saved with the notes, and keyboard focus moved between the panes with Focus Next Pane and Focus Previous Pane. Every window drew a sidebar button in the location bar, also while nothing was marked. On 2026-12-19 the Product Owner decided to remove the sidebar because they do not use it.

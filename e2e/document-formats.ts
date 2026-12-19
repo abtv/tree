@@ -12,8 +12,9 @@ export function savedHistoricalNotes(version: number, edit = '') {
 
 /**
  * The notes of `historicalNotes` as the current version reads them: without keywords, the days and the fold choices
- * of the removed Agenda (ADR 0040) and without the workspace tabs and the sidebar width and hidden choice
- * (ADR 0048), which Tree ignores. The notes open at the saved location, also when the saved active tab is Archive.
+ * of the removed Agenda (ADR 0040), the workspace tabs, the sidebar width and hidden choice (ADR 0048) and the
+ * marks (ADR 0049), which Tree ignores. The notes open at the saved location, also when the saved active tab is
+ * Archive.
  */
 export function readHistoricalNotes(version: number, edit = '') {
   const notes = structuredClone(historicalNotes(version, edit)) as ReturnType<typeof historicalNotes> & {
@@ -26,6 +27,8 @@ export function readHistoricalNotes(version: number, edit = '') {
   delete notes.view?.workspaceTabs
   delete notes.view?.tabColumnWidth
   delete notes.view?.tabColumnHidden
+  delete (notes.document.roots[0]!.children[0] as { marked?: unknown }).marked
+  delete (notes.document.roots[1] as { marked?: unknown }).marked
   return notes
 }
 
@@ -49,6 +52,8 @@ export function historicalNotes(version: number, edit = '') {
               },
               children: [],
               ...(version >= 5 ? { starred: true } : {}),
+              // Builds before the star and mark exclusivity rule could save both flags; the star stays (ADR 0049).
+              ...(version >= 6 ? { marked: true } : {}),
             },
             {
               id: 'branch',
@@ -61,6 +66,7 @@ export function historicalNotes(version: number, edit = '') {
             },
           ],
         },
+        // Format 6 and later could mark a node; marks left the product (ADR 0049).
         { id: 'other', text: 'Other root', children: [], ...(version >= 6 ? { marked: true } : {}) },
       ],
       ...(version >= 7 ? { keywords: ['Nested', 'Other root'] } : {}),

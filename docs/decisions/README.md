@@ -32,7 +32,7 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0026](0026-on-device-summarization.md) | On-Device Summarization | Superseded by ADR 0031 | 2026-11-12 |
 | [0027](0027-starred-nodes-in-schema-version-5.md) | Starred Nodes in Schema Version 5 | Accepted | 2026-11-16 |
 | [0028](0028-expansion-views-of-starred-nodes.md) | Expansion Views of Starred Nodes | Accepted | 2026-11-19 |
-| [0029](0029-marked-nodes-in-schema-version-6.md) | Marked Nodes in Schema Version 6 | Accepted | 2026-11-20 |
+| [0029](0029-marked-nodes-in-schema-version-6.md) | Marked Nodes in Schema Version 6 | Superseded by ADR 0049 | 2026-11-20 |
 | [0030](0030-persisted-agenda-fold-choices.md) | Persisted Agenda Fold Choices (amends ADR 0020) | Superseded by ADR 0040 | 2026-11-21 |
 | [0031](0031-remove-on-device-summarization.md) | Remove On-Device Summarization | Accepted | 2026-11-21 |
 | [0032](0032-document-keywords-in-schema-version-7.md) | Document Keywords in Schema Version 7 | Accepted | 2026-11-28 |
@@ -52,5 +52,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0046](0046-replace-workspace-tabs-with-panes.md) | Replace Workspace Tabs with Panes | Accepted | 2026-12-16 |
 | [0047](0047-remove-the-browser-version.md) | Remove the Browser Version | Accepted | 2026-12-17 |
 | [0048](0048-remove-the-sidebar.md) | Remove the Sidebar | Accepted | 2026-12-19 |
+| [0049](0049-remove-marks.md) | Remove Marks | Accepted | 2026-12-19 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

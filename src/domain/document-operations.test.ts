@@ -26,7 +26,6 @@ import {
   retainedAttachmentSummary,
   shiftSiblingRange,
   splitNode,
-  toggleMarkNode,
   toggleStarNode,
   toggleStrikethrough,
   type Document,
@@ -94,17 +93,17 @@ it('releases only matching cut roots and shares unrelated branches and the live 
 })
 const link = { start: 0, end: url.length, url }
 
-// @requirement PRODUCT.md §2.7
-it('keeps the mark on the original node after editing and splitting', () => {
+// @requirement PRODUCT.md §2.6
+it('keeps the star on the original node after editing and splitting', () => {
   const document: Document = {
-    roots: [{ id: 'task', text: 'Task', marked: true, children: [] }],
+    roots: [{ id: 'task', text: 'Task', starred: true, children: [] }],
   }
 
   const edited = editNodeContent(document, 'task', 'Task follow-up', [])
   const split = splitNode(edited, 'task', 4, 'follow-up')
 
-  expect(edited.roots[0]).toMatchObject({ id: 'task', text: 'Task follow-up', marked: true })
-  expect(split.roots.map(({ id, marked }) => [id, marked])).toEqual([
+  expect(edited.roots[0]).toMatchObject({ id: 'task', text: 'Task follow-up', starred: true })
+  expect(split.roots.map(({ id, starred }) => [id, starred])).toEqual([
     ['task', true],
     ['follow-up', undefined],
   ])
@@ -230,7 +229,6 @@ describe('document operation content and retention outcomes', () => {
       pasteText(document, 'root', 0, '!'),
       pasteMultilineText(document, 'root', 0, ['a', 'b'], ['new']),
       attachImage(document, 'root', attachment),
-      toggleMarkNode(document, 'nested'),
       toggleStarNode(document, 'nested'),
       insertSubtreeSiblings(document, 'root', 'after', [{ id: 'source', text: '', children: [] }], () => 'copy'),
       toggleStrikethrough(document, 'root', 'other')!,
@@ -250,7 +248,6 @@ describe('document operation content and retention outcomes', () => {
     expect(attachmentSummary(initial)).toBe(attachmentSummary(createFirstChild(initial, 'empty', 'child')))
   })
   it.each([
-    ['marked', toggleMarkNode],
     ['starred', toggleStarNode],
     ['struckThrough', (document: Document, id: string) => toggleStrikethrough(document, id, id)],
   ] as const)('finds a %s node after editing without rescanning an untouched branch', (flag, toggle) => {
@@ -313,7 +310,7 @@ describe('document operation content and retention outcomes', () => {
   it('clones all nested content without sharing mutable copies', () => {
     const leaf: TreeNode = { id: 'leaf', text: url, links: [link], attachment, starred: true, children: [] }
     const document: Document = {
-      roots: [{ id: 'root', text: url, links: [link], attachment, marked: true, children: [leaf] }],
+      roots: [{ id: 'root', text: url, links: [link], attachment, struckThrough: true, children: [leaf] }],
     }
 
     const cloned = cloneNode(document.roots[0]!)

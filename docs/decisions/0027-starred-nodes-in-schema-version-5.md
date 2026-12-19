@@ -5,6 +5,8 @@ Date: 2026-11-16
 
 Commit `317143c4` (2026-11-22) removed the recent-node history. Empty Search now lists marked nodes, then starred nodes ([Search §13.3.4](../architecture/search.md#1334-starred-entries)).
 
+[ADR 0049](0049-remove-marks.md) removes marks and with them the exclusivity rule below: a saved node that has both flags now keeps its star and its expansion view, and empty Search lists only starred nodes.
+
 ## Context
 
 The owner requested persistent per-node stars and explicitly approved copying stars with nodes. Existing readers reconstruct only known node fields, so accepting stars under schema 4 would let an older build silently remove them.

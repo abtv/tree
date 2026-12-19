@@ -33,7 +33,7 @@ it('reuses unchanged branch summaries after editing a 10000-node document', () =
   expect(performance.now() - start).toBeLessThan(2000)
 })
 
-it('lists 3000 starred nodes among 6000 flagged nodes in document order within budget', () => {
+it('lists 3000 starred nodes among 6000 nodes, half struck through, in document order within budget', () => {
   const document: Document = {
     roots: Array.from({ length: 100 }, (_, release) => ({
       id: `release-${release}`,
@@ -42,7 +42,7 @@ it('lists 3000 starred nodes among 6000 flagged nodes in document order within b
         id: `${release}-${index}`,
         text: `${59 - index} - Shared task title`,
         children: [],
-        ...(index % 2 === 0 ? { marked: true as const } : { starred: true as const }),
+        ...(index % 2 === 0 ? { struckThrough: true as const } : { starred: true as const }),
       })),
     })),
   }

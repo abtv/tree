@@ -18,7 +18,6 @@ export interface CommandCapabilities {
 export interface CommandServices {
   showArchive?(): Promise<void>
   toggleStarNode?(): Promise<void>
-  toggleMarkNode?(): Promise<void>
   reindexAllImages?(): Promise<void>
   showAbout?(): Promise<void>
   searchAllNodes?(): Promise<void>
@@ -31,7 +30,6 @@ export interface CommandServices {
 
 export interface CommandContext {
   starred?: boolean
-  marked?: boolean
   alwaysOnTop: boolean
   appearance: CommandAppearance
   vimEnabled: boolean
@@ -62,7 +60,7 @@ export interface ApplicationCommand {
 }
 
 // Standard desktop actions share the same availability and dispatch as the native menu.
-// Star, mark and Archive already have registry entries in both editing modes.
+// Star and Archive already have registry entries in both editing modes.
 const standardCommands = [
   ['undo', 'undo', 'Undo', { key: 'Z' }],
   ['redo', 'redo', 'Redo', { key: 'Z', shift: true }],
@@ -121,15 +119,6 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     active: (context) => context.starred === true,
     run: async (services) => {
       await services.toggleStarNode?.()
-    },
-  },
-  {
-    name: 'toggle-mark-node',
-    aliases: [],
-    description: 'Mark or unmark the selected node',
-    active: (context) => context.marked === true,
-    run: async (services) => {
-      await services.toggleMarkNode?.()
     },
   },
   {
@@ -251,7 +240,6 @@ export function matchCommands(
 
 function isNodeAction(name: string): boolean {
   return (
-    name === 'toggle-mark-node' ||
     name === 'toggle-star-node' ||
     standardCommands.some(([command, key]) => key === name && !['undo', 'redo', 'help'].includes(command))
   )
@@ -259,8 +247,6 @@ function isNodeAction(name: string): boolean {
 
 export function actionLabel(command: ApplicationCommand): string {
   switch (command.name) {
-    case 'toggle-mark-node':
-      return 'Toggle Mark'
     case 'toggle-star-node':
       return 'Toggle Star'
     case 'toggle-vim-editing':
