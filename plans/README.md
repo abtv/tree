@@ -4,6 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
+| [Held press owner](held-press-owner.md) | In progress | T1: map the transition table to the hook tests and add the missing ones |
 | [Faster local checks and Electron CI](test-speed.md) | Deferred | No execution authorized. Start W1 only after explicit owner activation |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
