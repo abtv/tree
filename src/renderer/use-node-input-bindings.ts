@@ -1063,6 +1063,10 @@ export function useNodeInputBindings({
       document.removeEventListener('contextmenu', onContextMenu, true)
       document.removeEventListener('selectionchange', onSelectionChange)
       document.removeEventListener('keydown', onKeyDown, true)
+      // The reset drops a held press without ending a Visual mode it followed. The application never
+      // reruns this effect after mount: its dependencies are a constant shortcut profile, one store
+      // and state setters. A dependency that can change while a button is held must keep the owner
+      // across the rerun instead, since the new listeners lose no event.
       owner.reset()
       globalThis.removeEventListener('pointermove', onMove, true)
       globalThis.removeEventListener('pointerup', onRelease, true)
