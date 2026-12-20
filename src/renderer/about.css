@@ -69,15 +69,15 @@
   width: calc(300 * var(--dialog-unit));
   padding: calc(20 * var(--dialog-unit)) 0 0;
   border: 1px solid var(--workspace-hairline);
-  border-radius: 16px;
+  border-radius: var(--workspace-panel-radius);
   font-family: var(--workspace-font);
   font-size: round(nearest, 13 * var(--dialog-unit), 1px);
   background: var(--workspace-panel);
-  box-shadow: 0 12px 42px var(--workspace-panel-shadow);
+  box-shadow: var(--workspace-panel-shadow);
 }
 
 :root[data-desktop] .about-window::backdrop {
-  background: var(--color-search-backdrop);
+  background: var(--color-panel-backdrop);
 }
 
 :root[data-desktop] .about-window main {

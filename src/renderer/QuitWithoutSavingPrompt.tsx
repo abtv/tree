@@ -69,7 +69,7 @@ export function QuitWithoutSavingPrompt({
           <button ref={cancelButton} type="button" onClick={onCancel}>
             Cancel
           </button>
-          <button type="button" onClick={onQuit}>
+          <button className="destructive-action" type="button" onClick={onQuit}>
             Quit without saving
           </button>
         </div>

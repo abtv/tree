@@ -465,7 +465,7 @@ export function App({
         <span className="command-count">
           {commandPanel.matches.length} of {commandPanel.total}
         </span>
-        <span>↑ ↓ Navigate</span>
+        <span>↑↓ Select</span>
         <span>↵ Run</span>
         <span>Esc Close</span>
       </footer>

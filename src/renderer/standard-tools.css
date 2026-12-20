@@ -169,12 +169,10 @@
 }
 .outline-popover {
   background: var(--workspace-panel);
-  box-shadow:
-    0 10px 32px var(--workspace-panel-shadow),
-    0 1px 5px var(--color-popup-shadow);
+  box-shadow: var(--workspace-panel-shadow);
   border: 1px solid var(--workspace-hairline);
   padding: 6px;
-  border-radius: 12px;
+  border-radius: var(--workspace-panel-radius);
   z-index: 90;
   width: min(248px, calc(100vw - 20px));
   max-height: calc(100vh - var(--status-bar-height) - 24px);
@@ -210,7 +208,7 @@
 .outline-popover hr {
   margin: 5px;
   border: 0;
-  border-top: 1px solid var(--workspace-hairline);
+  border-top: 1px solid var(--workspace-divider);
 }
 .outline-popover kbd {
   margin-left: auto;

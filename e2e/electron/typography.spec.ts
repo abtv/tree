@@ -89,6 +89,7 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
   // @requirement PRODUCT.md §20.3
   // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §20.2.28
+  // @requirement PRODUCT.md §20.5
   test('keeps the query and selection visible while resizing Search and actions', async ({ userDataDir }) => {
     const children = Array.from({ length: 80 }, (_, i) => ({
       id: `trip-${i}`,
@@ -136,6 +137,12 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
 
     await window.keyboard.press('ArrowDown')
     await expect(search.getByLabel('Result position')).toHaveText('19 / 80')
+    const searchField = (await input.boundingBox())!
+    const results = (await search.getByRole('listbox').boundingBox())!
+    const gap = results.y - searchField.y - searchField.height
+    expect(gap).toBeGreaterThan(0)
+    await expect(input).toHaveCSS('outline-style', 'solid')
+
     await window.keyboard.press('Escape')
     await expect(node(window, 1)).toBeFocused()
     await expect(node(window, 1)).toHaveCSS('font-size', '10px')
@@ -144,6 +151,13 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
     const palette = window.locator('.action-palette')
     const selected = palette.getByRole('option', { selected: true })
     await expect(palette).toHaveCSS('width', '304px')
+    const actionField = palette.locator('.command-input-line')
+    const field = (await actionField.boundingBox())!
+    const actions = (await palette.getByRole('listbox').boundingBox())!
+    expect(field.height).toBe(searchField.height)
+    expect(actions.y - field.y - field.height).toBeCloseTo(gap)
+    await expect(actionField).toHaveCSS('outline-style', 'solid')
+    await expect(palette.locator('footer span')).toHaveText([/\d+ of \d+/, '↑↓ Select', '↵ Run', 'Esc Close'])
     await expect(selected.locator('.command-description')).toHaveCSS('font-size', '10px')
     await expect(palette.locator('footer')).toHaveCSS('font-size', '10px')
     await window.keyboard.press('ArrowUp')
@@ -155,6 +169,7 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
     await expect(selected.locator('.command-description')).toHaveCSS('font-size', '22px')
     await expect(selected).toBeInViewport({ ratio: 0.99 })
     await expect(palette.locator('footer')).toHaveCSS('font-size', '13px')
+    expect(await palette.locator('footer').evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true)
     await expect(palette.getByRole('combobox')).toBeFocused()
   })
 

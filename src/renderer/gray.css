@@ -76,11 +76,6 @@
   color: var(--color-text);
 }
 
-:root:is([data-appearance='gray'], [data-appearance='white']) .node-search-input:focus {
-  outline: none;
-  border-color: var(--color-secondary);
-}
-
 :root:is([data-appearance='gray'], [data-appearance='white']) .node-search-input::placeholder {
   color: var(--color-secondary);
   opacity: 1;
@@ -88,10 +83,6 @@
 
 :root:is([data-appearance='gray'], [data-appearance='white']) .node-search-results-heading {
   border-bottom-color: var(--color-search-divider);
-}
-
-:root:is([data-appearance='gray'], [data-appearance='white']) .node-search-footer {
-  border-top-color: var(--color-search-divider);
 }
 
 :root:is([data-appearance='gray'], [data-appearance='white']) .node-search-section-title,

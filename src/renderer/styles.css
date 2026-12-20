@@ -80,12 +80,11 @@
 
 :root {
   --color-popup-shadow: rgba(0, 0, 0, 0.12);
-  --color-search-backdrop: rgba(0, 0, 0, 0.18);
+  --color-panel-backdrop: rgb(0 0 0 / 12%);
   --color-search-selection-background: #ebd89f;
   --color-search-selection-border: #8c784d;
   --color-panel-shadow: rgba(0, 0, 0, 0.2);
   --color-dialog-shadow: #0004;
-  --color-import-backdrop: rgba(0, 0, 0, 0.3);
   /* Every color is defined once here or in the single dark override. The selection highlight is
      one background/foreground pair per appearance, shared by the Visual row, Visual text
      selection, selected hyperlinks, and the Vim mode badge. */
@@ -1429,8 +1428,7 @@ body.node-drag-invalid * {
   inset: calc(var(--location-bar-height) + 12px) 16px auto auto;
 }
 
-.data-activity button,
-.import-confirmation button {
+.data-activity button {
   flex: none;
   padding: 3px 10px;
   border: 1px solid var(--color-location-border);
@@ -1444,42 +1442,6 @@ body.node-drag-invalid * {
 .data-activity button:hover,
 .data-activity button:focus {
   background: var(--color-location-border);
-}
-
-.import-confirmation {
-  max-width: min(560px, calc(100vw - 64px));
-  box-sizing: border-box;
-  padding: 24px;
-  border: 1px solid var(--color-location-border);
-  border-radius: 12px;
-  background: var(--color-background);
-  color: var(--color-text);
-  box-shadow: 0 6px 24px var(--color-panel-shadow);
-  font:
-    13px/1.5 system-ui,
-    sans-serif;
-  overflow-wrap: anywhere;
-}
-
-.import-confirmation::backdrop {
-  background: var(--color-import-backdrop);
-}
-.import-confirmation h2 {
-  margin-top: 0;
-  font-size: 17px;
-}
-.import-confirmation-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.import-confirmation button:disabled {
-  opacity: 0.5;
-}
-.import-confirmation button:focus {
-  outline: 2px solid var(--color-text);
-  outline-offset: 2px;
 }
 
 .data-activity button:focus {
@@ -1510,26 +1472,13 @@ body.node-drag-invalid * {
   border: 0;
   display: grid;
   place-items: center;
-  padding: 32px;
+  padding: 16px;
   background: transparent;
 }
 
+.import-confirmation::backdrop,
 .quit-without-saving-overlay::backdrop {
-  background: var(--color-scrim);
-}
-
-.quit-without-saving {
-  max-width: 420px;
-  padding: 24px;
-  border-radius: 6px;
-  background: var(--color-white);
-  color: var(--color-ink);
-}
-
-.quit-without-saving-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
+  background: var(--color-panel-backdrop);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1541,7 +1490,7 @@ body.node-drag-invalid * {
      (https://github.com/bbatsov/zenburn-emacs). Tree text uses document depth so
      focusing a parent preserves each node's color (docs/PRODUCT.md §20.5). */
   :root {
-    --color-search-backdrop: rgba(0, 0, 0, 0.3);
+    --color-panel-backdrop: rgb(0 0 0 / 22%);
     --color-search-selection-background: #242424;
     --color-search-selection-border: #989888;
     --color-grid-dot: transparent;
@@ -1655,7 +1604,7 @@ body.node-drag-invalid * {
   background: var(--color-background);
   box-shadow:
     0 8px 28px var(--color-popup-shadow),
-    0 0 0 100vmax var(--color-search-backdrop);
+    0 0 0 100vmax var(--color-panel-backdrop);
   padding: 22px 14px 0;
   font-size: 15px;
 }

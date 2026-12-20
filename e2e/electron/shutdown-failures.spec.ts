@@ -66,8 +66,12 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
   )
 
   for (const surface of ['About', 'Search'] as const) {
+    // @requirement PRODUCT.md §16.2
+    // @requirement PRODUCT.md §20.5
     test(`keeps the failed-save alert above ${surface} and returns focus on Cancel`, async ({ userDataDir }) => {
+      const appearance = surface === 'About' ? 'light' : 'dark'
       const { app, window } = await launchTree(userDataDir)
+      await window.emulateMedia({ colorScheme: appearance })
       allowRendererError(exactMessage('Changes could not be saved: save blocked'))
       allowRendererError(exactMessage('Operation failed: save blocked'))
       allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
@@ -86,12 +90,18 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
         await previous.fill('unfinished')
       }
       await expect(previous).toBeFocused()
+      const background = await previous.evaluate(
+        (input) => getComputedStyle(input.closest('dialog, .global-search-popup')!).backgroundColor,
+      )
 
       await clickApplicationMenuQuit(app)
 
       const alert = window.getByRole('alertdialog')
       const cancel = alert.getByRole('button', { name: 'Cancel' })
       await expect(cancel).toBeFocused()
+      const panel = alert.locator('.quit-without-saving')
+      await expect(panel).toHaveCSS('background-color', background)
+      await expect(panel).toHaveScreenshot(`quit-confirmation-${appearance}.png`)
       await expect
         .poll(() =>
           cancel.evaluate((button) => {
@@ -101,7 +111,10 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
         )
         .toBe(true)
       await window.keyboard.press('Tab')
-      await expect(alert.getByRole('button', { name: 'Quit without saving' })).toBeFocused()
+      const quit = alert.getByRole('button', { name: 'Quit without saving' })
+      await expect(quit).toBeFocused()
+      await expect(quit).toHaveCSS('outline-style', 'solid')
+      await expect(cancel).toHaveCSS('outline-style', 'none')
       await window.keyboard.press('Shift+Tab')
       await expect(cancel).toBeFocused()
       await window.keyboard.press('Meta+f')

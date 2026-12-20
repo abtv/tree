@@ -78,6 +78,10 @@ The command panel (§20.2.28) exposes the same five choices using `set-appearanc
 
 Every appearance preserves the same semantic presentation rules across application surfaces. Palettes may change colors, but must not change completion, link operability, selection or search-match behavior. Struck-through nodes follow §2.5 everywhere, including hyperlinks and parent paths. Global Search result matches follow §20.14. The palette-specific choices below apply only to their stated surfaces.
 
+Search, the action palette, About Tree, branch popovers and import and quit confirmations share a thin border, rounded corners and a soft shadow. In Dark they are slightly lighter than the document. All except branch popovers dim the window lightly.
+
+Search and the action palette match field height, tint, inset focus ring and gap before the list. Confirmation buttons wrap as needed and show a ring on focus. `Replace Notes` and `Quit without saving` use the error color.
+
 Text selections use the current appearance's highlight colors, including a word selected in Replace. Selected hyperlinks use the same foreground and background as the surrounding text selection in every appearance and editing mode. Any link highlight retained when focus moves to another control keeps that appearance's selection colors.
 
 Save-error and inline image-error messages remain legible against the document surface in every appearance. Dark uses a lighter muted red for these messages. Light, Gray, and White use darker error colors.
@@ -113,7 +117,7 @@ The Gray appearance adapts Dayfox from [Nightfox](https://github.com/EdenEast/ni
 
 White uses the Gray palette and styling with a pure white (`#ffffff`) document and window background. Tints derived from the background use the white surface.
 
-Search and command results use the current Tree row's muted selection fill. Search focus uses a visible secondary-color border; paths, labels and hints use the secondary text color, and separators are subdued. Visual selections, text selections and the Visual badge share a stronger gray-violet highlight with the ordinary text color. These choices do not change the Light and Dark palettes. The palette's MIT attribution is retained in the distributed stylesheet.
+Search and command results use the current Tree row's muted selection fill. The field focus ring uses a muted gray-violet. Paths, labels and hints use the secondary text color, and separators are subdued. Visual selections, text selections and the Visual badge share a stronger gray-violet highlight with the ordinary text color. These choices do not change the Light and Dark palettes. The palette's MIT attribution is retained in the distributed stylesheet.
 
 In Gray and White, the Normal and Insert badges, and the `READ ONLY` badge of Archive, use the ordinary text color on a lighter fill of the same gray-violet; the Replace badge uses that fill with the error text color. Application-drawn tooltips use the secondary gray-violet as their background.
 

@@ -21,7 +21,7 @@ Opening also dismisses the current five-second export-success notice (§24.3, §
 
 Desktop centers a compact action palette in the window space above any visible status bar. The status bar has no button for opening the palette. The palette shows `Find an action…`, one list of actions without headings or node titles, shortcuts and navigation hints. Shortcut labels appear on small keycaps. The palette and Search share a tinted selection. Disabled commands remain visible. Any visible status bar stays visible. The action list scrolls to reveal the selected action.
 
-The palette shares Search's responsive margins and padding (§20.14) and the desktop text size (§20.3). Only visible icons, check marks and shortcuts take space. Long action names and empty-state messages wrap. Resizing the window or changing the text size keeps the selected action in view.
+The palette shares Search's responsive margins and padding (§20.14) and the desktop text size (§20.3). Its footer shows the count and the hints `↑↓ Select`, `↵ Run` and `Esc Close`. Only visible icons, check marks and shortcuts take space. Long action names and empty-state messages wrap. Resizing the window or changing the text size keeps the selected action in view.
 
 Desktop toggle names stay the same in both states. The palette uses `Toggle Line Numbers`, `Toggle Always on Top`, `Toggle Vim Editing`, `Toggle Star` and `Toggle Strikethrough`. A check mark shows the active state where defined in §20.2.30.
 

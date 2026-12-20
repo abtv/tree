@@ -12,6 +12,7 @@ import {
   launchTree,
   node,
   seedDocument,
+  setMainWindowBounds,
   test,
 } from './fixtures'
 
@@ -20,6 +21,7 @@ describeForEachEditingMode('desktop import confirmation input', () => {
 
   // @requirement PRODUCT.md §25.3
   // @requirement PRODUCT.md §20.2.29
+  // @requirement PRODUCT.md §20.5
   test(
     'preserves editor focus on Cancel and Escape, and exports before replacement with the dialog open',
     { tag: '@boundary' },
@@ -28,7 +30,8 @@ describeForEachEditingMode('desktop import confirmation input', () => {
         document: { roots: [{ id: 'old', text: 'Current synthetic note', children: [] }] },
         location: { currentParentId: null, selectedNodeId: 'old' },
       })
-      const path = join(userDataDir, 'Import.zip')
+      const archiveName = 'Trip plans with notes and photos from the coast.zip'
+      const path = join(userDataDir, archiveName)
       const destination = join(userDataDir, 'Export.zip')
 
       writeFileSync(
@@ -75,6 +78,7 @@ describeForEachEditingMode('desktop import confirmation input', () => {
         { path, destination },
       )
       for (const cancel of ['button', 'escape'] as const) {
+        if (cancel === 'escape') await setMainWindowBounds(app, { width: 320, height: 320 })
         await clickApplicationMenuItem(app, 'File', 'Import Notes…')
         const dialog = window.getByRole('dialog')
 
@@ -83,6 +87,20 @@ describeForEachEditingMode('desktop import confirmation input', () => {
         const cancelButton = dialog.getByRole('button', { name: 'Cancel', exact: true })
 
         await expect(cancelButton).toBeFocused()
+        await expect(dialog.getByRole('heading')).toBeInViewport({ ratio: 1 })
+        await expect(cancelButton).toBeInViewport({ ratio: 1 })
+        await expect(cancelButton).toHaveCSS('outline-style', 'solid')
+        expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+
+        if (cancel === 'escape') {
+          const details = dialog.locator('.import-confirmation-body')
+          expect(await details.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+          await window.keyboard.press('PageDown')
+
+          await expect.poll(() => details.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+          await expect(dialog.getByRole('heading')).toBeInViewport({ ratio: 1 })
+          await expect(cancelButton).toBeFocused()
+        }
 
         await window.keyboard.press('l')
 
@@ -109,10 +127,15 @@ describeForEachEditingMode('desktop import confirmation input', () => {
         await window.keyboard.press('Tab')
 
         await expect(dialog.getByRole('button', { name: 'Export Current Notes First' })).toBeFocused()
+        await expect(dialog.getByRole('button', { name: 'Export Current Notes First' })).toBeInViewport({ ratio: 1 })
 
         await window.keyboard.press('Tab')
 
-        await expect(dialog.getByRole('button', { name: 'Replace Notes', exact: true })).toBeFocused()
+        const replace = dialog.getByRole('button', { name: 'Replace Notes', exact: true })
+        await expect(replace).toBeFocused()
+        await expect(replace).toBeInViewport({ ratio: 1 })
+        await expect(replace).toHaveCSS('outline-style', 'solid')
+        await expect(cancelButton).toHaveCSS('outline-style', 'none')
 
         await window.keyboard.press('Tab')
 
@@ -169,6 +192,7 @@ describeForEachEditingMode('desktop import confirmation input', () => {
       await window.keyboard.press('Enter')
 
       await expect(dialog).toContainText('Export failed.')
+      await expect(dialog.getByRole('status')).toBeInViewport({ ratio: 1 })
       await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
 
       await app.evaluate(({ dialog }, destination) => {
@@ -192,7 +216,7 @@ describeForEachEditingMode('desktop import confirmation input', () => {
 
       await expect(node(window, 1)).toHaveValue('Incoming note')
       await expect(window.getByRole('complementary', { name: 'Notes activity' })).toContainText(
-        'Imported “Import.zip”.',
+        `Imported “${archiveName}”.`,
       )
       await expect(window.getByRole('button', { name: 'OK', exact: true })).toBeFocused()
 

@@ -3,13 +3,19 @@
   --workspace-font: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   font-family: var(--workspace-font);
   --workspace-hairline: color-mix(in srgb, var(--color-text) 13%, transparent);
+  --workspace-divider: color-mix(in srgb, var(--color-text) 9%, transparent);
   --workspace-accent: var(--color-focus-accent);
   --workspace-star: #a97221;
   --workspace-muted: color-mix(in srgb, var(--color-secondary) 60%, var(--color-text));
   --workspace-guide: color-mix(in srgb, var(--color-secondary) 25%, transparent);
   --workspace-panel: color-mix(in srgb, white 68%, var(--color-background));
   --workspace-choice: color-mix(in srgb, var(--workspace-accent) 12%, var(--workspace-panel));
-  --workspace-panel-shadow: #0003;
+  --workspace-panel-shadow: 0 10px 30px rgb(0 0 0 / 12%), 0 2px 6px rgb(0 0 0 / 5%);
+  --workspace-panel-radius: 16px;
+  --workspace-control-radius: 9px;
+  --workspace-field: color-mix(in srgb, var(--workspace-accent) 4%, var(--workspace-panel));
+  --workspace-field-focus: color-mix(in srgb, var(--workspace-accent) 70%, transparent);
+  --workspace-button: color-mix(in srgb, var(--color-text) 4%, transparent);
   --workspace-match: #ffe49b;
   --workspace-match-ink: #31291c;
   --color-grid-dot: transparent;
@@ -38,7 +44,7 @@
 @media (prefers-color-scheme: dark) {
   :root[data-desktop] {
     --workspace-star: var(--color-level-1);
-    --workspace-panel: color-mix(in srgb, black 20%, var(--color-background));
+    --workspace-panel: color-mix(in srgb, var(--color-background), white 3%);
     --workspace-match: #84662e;
     --workspace-match-ink: #fff4dc;
   }
@@ -417,6 +423,8 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   --panel-inset: clamp(8px, 2.5vw, 12px);
   --row-inset: var(--panel-inset);
   --panel-input-size: min(var(--note-size) + 2px, 8vw);
+  --panel-field-height: calc(21px + round(up, var(--panel-input-size) * 4 / 3, 1px));
+  --panel-field-gap: 8px;
   --panel-secondary-size: max(10px, round(nearest, var(--note-size) * 0.8, 1px));
   /* Keep all keyboard hints on one line in the minimum-width window. */
   --panel-hint-size: min(var(--panel-secondary-size), 18px, round(down, 4.25vw, 1px));
@@ -430,10 +438,10 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   color: var(--color-text);
   background: var(--workspace-panel);
   border: 1px solid var(--workspace-hairline);
-  border-radius: 16px;
+  border-radius: var(--workspace-panel-radius);
   box-shadow:
-    0 12px 42px var(--workspace-panel-shadow),
-    0 0 0 100vmax var(--color-search-backdrop);
+    var(--workspace-panel-shadow),
+    0 0 0 100vmax var(--color-panel-backdrop);
 }
 .global-search-popup {
   --panel-width: 690px;
@@ -448,15 +456,34 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   flex: none;
   gap: var(--row-inset);
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: var(--panel-field-gap);
+}
+.node-search-input,
+.action-palette .command-input-line {
+  height: var(--panel-field-height);
+  padding: 0 var(--row-inset);
+  border: 0;
+  border-radius: var(--workspace-control-radius);
+  background: var(--workspace-field);
+  box-shadow: inset 0 0 0 1px var(--workspace-hairline);
+  font-size: var(--panel-input-size);
 }
 .node-search-input {
-  padding: 9px var(--row-inset) 9px calc(var(--text-inset) - 1px);
+  padding-inline-start: var(--text-inset);
   flex: 1;
   width: auto;
-  background: var(--workspace-panel);
-  border-radius: 9px;
-  font-size: var(--panel-input-size);
+}
+.action-palette .command-input-line {
+  flex: none;
+  align-items: center;
+  gap: var(--column-gap);
+  margin-bottom: var(--panel-field-gap);
+}
+.node-search-input:focus,
+.action-palette .command-input-line:focus-within {
+  outline: 2px solid var(--workspace-field-focus);
+  outline-offset: -2px;
+  box-shadow: none;
 }
 .node-search-query-line::before,
 .action-palette .command-input-line::before {
@@ -484,10 +511,6 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   color: var(--workspace-muted);
   font-size: calc(var(--panel-hint-size) + 1px);
   font-weight: 500;
-}
-.node-search-input:focus {
-  outline: 2px solid var(--workspace-accent);
-  outline-offset: -1px;
 }
 /* Chromium shows the clear button only while the field is focused or hovered; an inactive window has neither. */
 .node-search-input::-webkit-search-cancel-button {
@@ -543,7 +566,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 }
 .recent-node-group-divider {
   inset-inline: var(--row-inset);
-  border-color: var(--workspace-hairline);
+  border-color: var(--workspace-divider);
 }
 .recent-node-row > .recent-node-path {
   grid-column: 1;
@@ -640,8 +663,9 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   color: var(--color-text);
   box-shadow: none;
 }
-.global-search-popup .recent-node-row.command-row-selected {
-  border-radius: 8px;
+.global-search-popup .recent-node-row.command-row-selected,
+.action-palette .command-row {
+  border-radius: var(--workspace-control-radius);
 }
 .recent-node-entry .node-search-match {
   background: var(--workspace-match);
@@ -658,12 +682,13 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   font-size: var(--panel-hint-size);
   line-height: calc(4 / 3);
   padding-block: 8px;
-  color: var(--color-shell-text);
+  color: var(--workspace-muted);
+  border-top: 1px solid var(--workspace-divider);
   opacity: 1;
 }
 .action-palette {
   --panel-width: 470px;
-  --action-header-height: calc(21px + round(up, var(--panel-input-size) * 4 / 3, 1px));
+  --action-header-height: calc(var(--panel-field-height) + var(--panel-field-gap));
   --action-footer-height: calc(16px + round(up, var(--panel-hint-size) * 4 / 3, 1px));
   --action-list-height: min(380px, 55vh);
   --action-open-height: calc(
@@ -679,16 +704,6 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   flex-direction: column;
   overflow: hidden;
 }
-.action-palette .command-input-line {
-  box-sizing: border-box;
-  height: var(--action-header-height);
-  flex: none;
-  align-items: center;
-  gap: var(--column-gap);
-  padding: 8px var(--row-inset) 12px;
-  border-bottom: 1px solid var(--workspace-hairline);
-  font-size: var(--panel-input-size);
-}
 .action-palette .command-panel {
   position: static;
   background: transparent;
@@ -701,7 +716,6 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   color: var(--color-shell-text);
 }
 .action-palette .command-row {
-  border-radius: 7px;
   font-size: min(var(--panel-secondary-size), 18px);
   gap: var(--column-gap);
   padding: 6px var(--row-inset);
@@ -734,15 +748,14 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   display: flex;
   box-sizing: border-box;
   height: var(--action-footer-height);
-  gap: var(--row-inset);
+  gap: min(0.8em, 2.5vw);
+  white-space: nowrap;
   flex: none;
   padding-inline: var(--row-inset);
   align-items: center;
-  border-top: 1px solid var(--workspace-hairline);
 }
 @media (max-width: 360px) {
   .action-palette footer {
-    gap: 6px;
     padding-inline: 6px;
   }
 }
@@ -763,9 +776,101 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   padding: 1px 5px;
   border-radius: 5px;
   color: var(--workspace-muted);
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
-  box-shadow: inset 0 -1px var(--workspace-hairline);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  box-shadow: inset 0 0 0 1px var(--workspace-divider);
 }
 .action-palette .command-row-selected .command-shortcut {
   color: inherit;
+}
+
+.import-confirmation,
+.quit-without-saving {
+  --confirmation-inset: clamp(16px, 4vw, 24px);
+  max-width: min(560px, 100vw - 32px);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: var(--confirmation-inset);
+  border: 1px solid var(--workspace-hairline);
+  border-radius: var(--workspace-panel-radius);
+  background: var(--workspace-panel);
+  box-shadow: var(--workspace-panel-shadow);
+  color: var(--color-text);
+  font: 13px/1.5 var(--workspace-font);
+  overflow-wrap: anywhere;
+}
+/* Scrolling the dialog itself adds a Tab stop in Chromium. Keep the title and actions
+   visible while the archive details scroll, including with keys from a focused button. */
+.import-confirmation[open] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.import-confirmation h2 {
+  margin: var(--confirmation-inset) var(--confirmation-inset) 0;
+  font-size: 17px;
+}
+.import-confirmation-body {
+  overflow: auto;
+  padding-inline: var(--confirmation-inset);
+}
+.import-confirmation-body p {
+  margin: 1em 0 0;
+}
+.import-confirmation-body p:empty {
+  margin: 0;
+}
+.import-confirmation-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 1em 0 var(--confirmation-inset);
+  background: var(--workspace-panel);
+}
+.quit-without-saving {
+  max-width: min(420px, 100vw - 32px);
+}
+.quit-without-saving p {
+  margin: 0 0 20px;
+}
+.import-confirmation-actions,
+.quit-without-saving-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-height: 400px) {
+  .import-confirmation {
+    --confirmation-inset: 12px;
+    line-height: 1.35;
+  }
+  .import-confirmation-body p {
+    margin-top: 6px;
+  }
+  .import-confirmation-actions {
+    padding-top: 6px;
+    gap: 8px;
+  }
+}
+:is(.import-confirmation, .quit-without-saving) button {
+  padding: 5px 12px;
+  background: var(--workspace-button);
+  color: inherit;
+  border: 1px solid var(--workspace-hairline);
+  border-radius: var(--workspace-control-radius);
+  font: inherit;
+  font-weight: 500;
+}
+:is(.import-confirmation, .quit-without-saving) .destructive-action {
+  color: var(--color-save-error);
+}
+:is(.import-confirmation, .quit-without-saving) button:disabled {
+  opacity: 0.5;
+}
+:is(.import-confirmation, .quit-without-saving) button:enabled:hover {
+  background: var(--workspace-choice);
+}
+:is(.import-confirmation, .quit-without-saving) button:focus {
+  outline: 2px solid var(--workspace-accent);
+  outline-offset: 2px;
 }
