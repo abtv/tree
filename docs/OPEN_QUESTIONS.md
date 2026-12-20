@@ -106,7 +106,7 @@ Support requires repeated mouse transitions for sibling moves and a shortcut tha
 ## TD-008: Followed Visual mode after a listener rerun during a press
 
 Kind: technical
-Status: Idea
+Status: Exploring
 
 ### Question
 
@@ -119,3 +119,13 @@ A shortcut profile change, or a future effect dependency, that reruns the listen
 ### What would settle it
 
 A hook test that follows a drag into Visual mode, changes the shortcut profile with the fixture's `changeShortcuts` and then releases. If Visual mode stays with a range no settle chose, decide with the Product Owner whether the cleanup ends the followed mode. If the release settles it as usual, close the question.
+
+### Evidence
+
+- 2026-12-20 — Usage evidence, a temporary hook test: after a drag followed into character Visual mode, a `changeShortcuts` rerun and the release, the mode stayed Visual. `d` then deleted the followed range `bcd` while the native selection showed `bcde`.
+- 2026-12-20 — Repository fact: the application never reruns the listener effect after mount. `App.tsx` passes the module constant `APPLE_SHORTCUTS`, `main.tsx` creates one `EditorStore`, and the effect's other dependencies derive from React state setters and that store.
+
+### Counter-hypotheses and tradeoffs
+
+- Leave the cleanup as it is: no user can reach the state today, and a comment at the reset names the condition for a future dependency.
+- Keep the press across a rerun by not resetting the owner: the owner outlives the effect, and listeners are replaced without losing an event, so the press would follow and settle as usual. This changes the behavior that "forgets a held press when its listeners are installed again" pins.
