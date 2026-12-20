@@ -154,12 +154,19 @@ function Tools(
       // Include the borders and a 10px gap. CSS tracks messages appearing or wrapping while open.
       menu.style.top = `clamp(8px, ${box.top - 5}px, 100vh - var(--status-bar-height) - ${menu.scrollHeight + 12}px)`
     }
+    const restore = panel.kind === 'help' ? captureFocusRestoration(document.activeElement, 'native') : undefined
+    if (restore) menu.focus({ preventScroll: true })
+    const dismiss = () => {
+      if (!blockingSurfaceOpen(menu)) close()
+    }
+    // A row menu has fixed anchor coordinates and never owns focus. Resizing invalidates them.
+    const resize = panel.kind === 'menu' ? close : dismiss
     const outside = (event: Event) => {
       if (event.target instanceof Element && !menu.contains(event.target) && !panel.anchor?.contains(event.target))
-        close()
+        dismiss()
     }
     const key = (e: KeyboardEvent) => {
-      if (e.isComposing) return
+      if (e.isComposing || blockingSurfaceOpen(menu)) return
       if (e.key === 'Escape') {
         e.stopImmediatePropagation()
         e.preventDefault()
@@ -168,10 +175,12 @@ function Tools(
         e.stopImmediatePropagation()
         e.preventDefault()
         const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:enabled'))
-        const index = items.findIndex((item) => item.hasAttribute('data-highlight'))
-        if (e.key === 'Enter') items[index]?.click()
+        const selected = items.find((item) => item.hasAttribute('data-highlight'))
+        if (e.key === 'Enter') selected?.click()
         else {
-          items[index]?.removeAttribute('data-highlight')
+          // The first arrow starts at the edge even when the pointer is over a row.
+          const index = selected && selected.dataset.highlight !== 'pointer' ? items.indexOf(selected) : -1
+          selected?.removeAttribute('data-highlight')
           const next =
             items[e.key === 'ArrowDown' ? (index + 1) % items.length : index <= 0 ? items.length - 1 : index - 1]
           next?.setAttribute('data-highlight', '')
@@ -184,20 +193,28 @@ function Tools(
         e.stopImmediatePropagation()
         controls[(index + (e.shiftKey ? -1 : 1) + controls.length) % controls.length]?.focus()
       } else if (panel.kind === 'help') {
-        e.preventDefault()
         e.stopImmediatePropagation()
+        // Use native arrow scrolling. Page and boundary jumps must stop an ongoing smooth scroll.
+        if (['ArrowDown', 'ArrowUp', ' '].includes(e.key)) return
+        e.preventDefault()
+        if (e.key === 'Home' || e.key === 'End') menu.scrollTop = e.key === 'Home' ? 0 : menu.scrollHeight
+        if (e.key === 'PageDown' || e.key === 'PageUp')
+          menu.scrollTop += e.key === 'PageDown' ? menu.clientHeight : -menu.clientHeight
+        if (e.key === 'Tab') menu.querySelector('button')?.focus()
         if (e.key === 'Enter') close()
       } else if (panel.kind === 'menu' && !['Control', 'Meta', 'Alt', 'Shift'].includes(e.key)) close()
     }
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('keydown', key, true)
     document.addEventListener('scroll', outside, true)
-    window.addEventListener('resize', close)
+    window.addEventListener('resize', resize)
     return () => {
       document.removeEventListener('pointerdown', outside, true)
       document.removeEventListener('keydown', key, true)
       document.removeEventListener('scroll', outside, true)
-      window.removeEventListener('resize', close)
+      window.removeEventListener('resize', resize)
+      // React can remove the sheet before cleanup, returning focus to the document.
+      if (document.activeElement === document.body || menu.contains(document.activeElement)) restore?.()
     }
   }, [panel, blocked, panelOpen, missing, close])
 
@@ -218,6 +235,17 @@ function Tools(
       role="menuitem"
       data-action={action}
       disabled={!items.includes(action)}
+      onPointerMove={({ currentTarget }) => {
+        // A menu scrolling under a stationary pointer must keep the arrow selection.
+        const selected = overlay.current?.querySelector('[data-highlight]')
+        if (selected === currentTarget || currentTarget.disabled) return
+        const kind = selected?.getAttribute('data-highlight') ?? 'pointer'
+        selected?.removeAttribute('data-highlight')
+        currentTarget.setAttribute('data-highlight', kind)
+      }}
+      onPointerLeave={({ currentTarget }) => {
+        if (currentTarget.dataset.highlight === 'pointer') currentTarget.removeAttribute('data-highlight')
+      }}
       onClick={() => run(action, panel?.id)}
     >
       <Icon name={action} />
@@ -250,6 +278,7 @@ function Tools(
         <div
           key={panel.kind}
           ref={overlay}
+          tabIndex={panel.kind === 'help' ? -1 : undefined}
           data-editor-focus-borrow
           role={panel.kind === 'menu' ? 'menu' : 'dialog'}
           aria-modal={panel.kind !== 'menu' || undefined}

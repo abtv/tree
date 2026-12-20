@@ -218,8 +218,14 @@
   font-size: 12px;
   font-variant-ligatures: none;
 }
-.outline-popover button:enabled:is(:hover, [data-highlight]) {
+.outline-popover:not(.outline-menu) button:enabled:hover,
+.outline-menu button:enabled[data-highlight],
+.outline-help button:focus {
   background: var(--workspace-choice);
+}
+.outline-help:focus {
+  border-color: var(--workspace-accent);
+  outline: none;
 }
 .outline-popover button[data-action='delete'],
 .outline-popover button[data-action='delete'] svg {

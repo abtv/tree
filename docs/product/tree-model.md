@@ -49,7 +49,7 @@ Nodes with one or more direct children display a muted outer circle surrounding 
 
 Nodes with children display a disclosure chevron to the left of their circular indicator: it points right when the node is collapsed and down when it is expanded. Clicking it expands or collapses that node inline without entering it, moving the text caret, or editing the node. Leaf rows retain the same text alignment without an active disclosure control. The selected node has a separate visible focus indication, whether or not it has children: its bullet is drawn in the ordinary text color instead of the muted gutter color, with the same size and center as the bullet of an unselected node. The editable current-parent heading has no disclosure chevron.
 
-In standard desktop editing, the focused or hovered row shows a drag grip (§11) on the left and a **Branch actions** button (ellipsis) on the right. Archived rows omit the grip. The button or a secondary click on the row's enter control opens actions for that row. Secondary click in text retains its own menu (§13.2). Escape or a click outside dismisses the row menu. Up and Down highlight available actions and Enter runs the highlighted action.
+In standard desktop editing, focused or hovered rows show a left drag grip (§11) and a right **Branch actions** button (ellipsis). Archive omits the grip. The button or a secondary click on the bullet opens that row’s menu. Text keeps its own menu (§13.2). Escape or an outside click dismisses the menu. Pointer movement or arrows highlight one enabled action. The first Down or Up starts at the first or last action. Enter runs the highlighted action.
 
 Actions create or duplicate nodes (§5.1), indent or outdent like Tab or Shift+Tab, move branches, toggle stars or strikethrough, cut, copy or paste branches (§27.6), or delete them (§8.1). Star preserves the editor selection even on another row.
 
@@ -135,7 +135,7 @@ This explicit Control shortcut follows the keyboard-first model (§1.3).
 
 ### 2.2 Location Path
 
-In standard desktop editing, a compact toolbar on the right shows icons for Undo, Redo, Search, Command panel and Tree shortcuts. On narrow windows the history buttons yield space first. Archive and Top level stay accessible through the existing navigation. Each tool has an accessible name and shows its name and available shortcut on hover or keyboard focus. Enabled controls use the hand pointer. Opening Tree shortcuts shows common editing and navigation keys. Done or Escape dismisses it.
+In standard desktop editing, a compact toolbar on the right shows icons for Undo, Redo, Search, Command panel and Tree shortcuts. On narrow windows the history buttons yield space first. Archive and Top level stay accessible through the existing navigation. Each tool has an accessible name and shows its name and available shortcut on hover or keyboard focus. Enabled controls use the hand pointer. Opening Tree shortcuts shows common editing and navigation keys. The list takes focus. Arrow and page keys scroll it. Home and End jump to its limits. Tab focuses Done. Done, Enter or Escape closes the list and restores the previous focus and selection.
 
 A thin location bar at the top of the application displays the current location.
 

@@ -121,6 +121,79 @@ it('keeps the branch menu above a message that wraps while the menu is open', as
 })
 
 // @requirement PRODUCT.md §2.1
+it('shows one branch action when alternating the pointer and the keyboard', async () => {
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: { roots: [{ id: 'work', text: 'Work', children: [] }] },
+  })
+  const editor = await editorAt(container, 1)
+  const open = page.getByRole('button', { name: 'Actions for Work' })
+  await open.click()
+  const menu = page.getByRole('menu').element()
+  const highlighted = () =>
+    [...menu.querySelectorAll('button')]
+      .filter((item) => getComputedStyle(item).backgroundColor !== 'rgba(0, 0, 0, 0)')
+      .map((item) => item.textContent)
+
+  await userEvent.hover(page.getByRole('menuitem', { name: 'Copy branch' }))
+  expect(highlighted()).toEqual(['Copy branch'])
+  await userEvent.keyboard('{ArrowUp}')
+
+  expect(highlighted()).toEqual(['Delete branch'])
+  await userEvent.hover(page.getByRole('menuitem', { name: 'Star' }))
+  expect(highlighted()).toEqual(['Star'])
+  await userEvent.keyboard('{Enter}')
+
+  expect(document.activeElement).toBe(editor)
+  await open.click()
+  await expect.element(page.getByRole('menuitem', { name: 'Remove star' })).toBeVisible()
+  await userEvent.hover(page.getByRole('menuitem', { name: 'Remove star' }))
+  await userEvent.keyboard('{Enter}')
+  await expect.element(page.getByRole('menu')).not.toBeInTheDocument()
+  expect(document.activeElement).toBe(editor)
+
+  await open.click()
+  await expect.element(page.getByRole('menuitem', { name: 'Star', exact: true })).toBeVisible()
+  await userEvent.keyboard('{Escape}')
+})
+
+// @requirement PRODUCT.md §2.2
+it('scrolls Tree shortcuts by keyboard and returns to the selected text', async () => {
+  await page.viewport(320, 320)
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: { roots: [{ id: 'work', text: 'Work', children: [] }] },
+  })
+  const editor = await editorAt(container, 1)
+  await userEvent.keyboard('{Meta>}a{/Meta}')
+  const before = getSelectionRange(editor)
+  expect(before).toEqual({ start: 0, end: 4 })
+
+  await userEvent.click(button(container, 'Tree shortcuts'))
+  const help = page.getByRole('dialog', { name: 'Tree shortcuts' }).element()
+  const done = page.getByRole('button', { name: /Done/ })
+  expect(help.scrollHeight).toBeGreaterThan(help.clientHeight)
+  await userEvent.keyboard('{ArrowDown}')
+
+  await expect.poll(() => help.scrollTop).toBeGreaterThan(0)
+  await userEvent.keyboard('{End}')
+  expect(help.scrollTop).toBe(help.scrollHeight - help.clientHeight)
+  await userEvent.keyboard('{Home}')
+  expect(help.scrollTop).toBe(0)
+  await userEvent.keyboard('{PageDown}')
+  expect(help.scrollTop).toBe(help.scrollHeight - help.clientHeight)
+  await userEvent.keyboard('{PageUp}')
+  expect(help.scrollTop).toBe(0)
+  await userEvent.keyboard('{Tab}')
+  await expect.element(done).toHaveFocus()
+  await userEvent.keyboard('{Enter}')
+
+  expect(help.isConnected).toBe(false)
+  expect(document.activeElement).toBe(editor)
+  expect(getSelectionRange(editor)).toEqual(before)
+})
+
+// @requirement PRODUCT.md §2.1
 it('centers Move to independently of the row menu and scrolls only its destinations', async () => {
   await page.viewport(320, 320)
   const { container } = await renderApp({

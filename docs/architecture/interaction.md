@@ -84,7 +84,7 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 | `renderer-input-lock.ts` | window capture, while quit or an update holds the lock | every key |
 | `use-inert-close-shortcut.ts` | window capture, outside dialogs | `Cmd+W`, which it consumes without an action |
 | `use-node-list-drag.ts` | window capture, during a drag | Escape |
-| `StandardTools.tsx` | document capture, while a standard desktop overlay is open | Escape, row menu navigation and Enter, shortcut sheet dismissal |
+| `StandardTools.tsx` | document capture, while a standard desktop overlay is open and no other modal covers it | Escape, row menu navigation and Enter, Move to… Tab order, shortcut sheet focus and dismissal. The sheet uses native arrow scrolling and explicit Page Up, Page Down, Home and End jumps. |
 | `GlobalSearchPopup.tsx` | document capture | `Cmd+F`, Vim Normal `/`; while open, its navigation keys and Escape |
 | `use-command-panel.ts` | document capture | `Cmd+Shift+P`, Vim `:`; while open, its keys and Escape |
 | `use-line-numbers.ts` | document capture | `Ctrl+L` |

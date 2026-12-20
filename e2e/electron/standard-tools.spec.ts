@@ -102,6 +102,25 @@ test.describe('Standard editing', () => {
       await expect(node(w, 2)).toBeFocused()
     }
     await w.evaluate(() => window.treeApi.setAppearance('light'))
+    await setMainWindowBounds(app, { width: 900, height: 640 })
+    await expect.poll(() => w.evaluate(() => innerWidth)).toBe(900)
+    await more('Travel plans')
+    const branchMenu = w.locator('.outline-menu')
+    await expect(branchMenu).toBeVisible()
+    expect((await branchMenu.boundingBox())!.x).toBeGreaterThan(320)
+    await clickApplicationMenuItem(app, 'Tree', 'About Tree')
+    const about = w.locator('#app-about-dialog')
+    await expect(about.getByRole('button', { name: 'Close' })).toBeFocused()
+    await setMainWindowBounds(app, { width: 320, height: 320 })
+    await expect.poll(() => w.evaluate(() => innerWidth)).toBe(320)
+    await expect(branchMenu).toHaveCount(0)
+    await w.keyboard.press('Escape')
+
+    await expect(about).toBeHidden()
+    await expect(node(w, 2)).toBeFocused()
+
+    await setMainWindowBounds(app, { width: 780, height: 560 })
+    await expect.poll(() => w.evaluate(() => innerWidth)).toBe(780)
     await more('Travel plans')
     await w.keyboard.press('ArrowDown')
     await w.keyboard.press('Enter')
@@ -378,6 +397,34 @@ test.describe('Standard editing', () => {
       expect(path.x + path.width).toBeLessThanOrEqual(tools.x)
     }
     await expect(w.locator('.location-bar')).toHaveScreenshot('minimum-location.png')
+
+    await w.getByRole('button', { name: 'Tree shortcuts' }).click()
+    const help = w.getByRole('dialog', { name: 'Tree shortcuts' })
+    await expect(help).toBeFocused()
+    const done = help.getByRole('button', { name: /Done/ })
+    await expect(done).not.toBeInViewport()
+    await w.keyboard.press('PageDown')
+    await expect(done).toBeInViewport({ ratio: 1 })
+
+    await clickApplicationMenuItem(app, 'Tree', 'About Tree')
+    const about = w.locator('#app-about-dialog')
+    await expect(about.getByRole('button', { name: 'Close' })).toBeFocused()
+    await w.keyboard.press('Escape')
+    await expect(about).toBeHidden()
+    await expect(help).toBeFocused()
+    await expect(done).toBeInViewport({ ratio: 1 })
+
+    await clickApplicationMenuItem(app, 'Tree', 'About Tree')
+    await expect(about).toBeVisible()
+    await setMainWindowBounds(app, { width: 340, height: 340 })
+    await expect.poll(() => w.evaluate(() => innerWidth)).toBe(340)
+    await about.getByRole('button', { name: 'Close' }).click()
+    await expect(help).toBeFocused()
+
+    await w.keyboard.press('Escape')
+    await expect(node(w, 1)).toBeFocused()
+    await setMainWindowBounds(app, { width: 320, height: 320 })
+    await expect.poll(() => w.evaluate(() => innerWidth)).toBe(320)
 
     await w.getByRole('button', { name: 'Command panel (⇧⌘P)' }).click()
 
