@@ -1083,6 +1083,22 @@ export function useNodeInputBindings({
       // A cell press follows it too: the first extension is when its anchor can be written safely.
       if (pointerPhase === 'held' && holdsPressedEditor(pressed)) settlePointerSelection(pressed, false)
     }
+    // The Normal block a click on a character of the pressed editor leaves.
+    const placeClickCaret = (pressed: HeldTextPress, cell: number): void => {
+      const nodeId = [...inputs.current.entries()].find(([, candidate]) => candidate === pressed.input)?.[0]
+      const state = store.getSnapshot()
+      if (nodeId === undefined || state.status !== 'ready') return
+      const target = requireNode(state.document, nodeId).node
+      applyCaretState(
+        nodeId,
+        pointerCaretTransition(
+          caretProjection.current.authority.caret,
+          cell,
+          target.text.length,
+          target.attachment !== undefined,
+        ),
+      )
+    }
     // A Visual command typed while the press is still held reads the native selection. A range that
     // left a rich field is therefore kept within the pressed node before the key is handled,
     // as the release would keep it; the key gives up the native drag.
@@ -1094,6 +1110,23 @@ export function useNodeInputBindings({
         ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)
       )
         return
+      // Escape cancels the press whatever it was selecting, by cell or natively. The browser still
+      // extends its drag while the button stays down, so the selection change and the release keep
+      // the block on the caret authority's character from here on (PRODUCT §20.2.6).
+      const mode = caretProjection.current.mode
+      const cancelled =
+        event.key === 'Escape' && (mode === 'visual' || mode === 'normal' || mode === 'visual-node')
+          ? heldPointer
+          : undefined
+      if (cancelled !== undefined) cancelled.escapedInput = pressed.input
+      if (cancelled !== undefined && mode === 'visual-node') {
+        // Whole-node Visual mode follows no text selection, so Escape leaves the press as the click
+        // its release would have been: the block replaces what the press selected, on the character
+        // under the pointer, and the mode change that follows keeps it.
+        heldTextPress.current = undefined
+        placeClickCaret(pressed, textCellAtPoint(pressed.input, pressed.point.x, pressed.point.y))
+        return
+      }
       if (pressed.pressCell !== undefined) {
         // The key gives up the press: its command may edit the text or change the mode, so neither a
         // later move nor the release settles the press again. The moving end of the native drag can
@@ -1101,19 +1134,7 @@ export function useNodeInputBindings({
         heldTextPress.current = undefined
         if (pressed.followedMode !== 'visual') {
           // A still press is a click on the pressed character, so the key acts there, as after a click.
-          const nodeId = [...inputs.current.entries()].find(([, candidate]) => candidate === pressed.input)?.[0]
-          const state = store.getSnapshot()
-          if (nodeId === undefined || state.status !== 'ready' || caretProjection.current.mode !== 'normal') return
-          const target = requireNode(state.document, nodeId).node
-          applyCaretState(
-            nodeId,
-            pointerCaretTransition(
-              caretProjection.current.authority.caret,
-              pressed.pressCell,
-              target.text.length,
-              target.attachment !== undefined,
-            ),
-          )
+          if (mode === 'normal') placeClickCaret(pressed, pressed.pressCell)
           return
         }
         const next = pointerCellTransition(
@@ -1124,11 +1145,7 @@ export function useNodeInputBindings({
         if (next.mode === 'visual') setSelectionRange(pressed.input, next.anchorBoundary, next.focusBoundary)
         return
       }
-      const mode = caretProjection.current.mode
-      if (event.key === 'Escape' && (mode === 'visual' || mode === 'normal') && heldPointer !== undefined) {
-        heldPointer.escapedInput = pressed.input
-        heldTextPress.current = undefined
-      }
+      if (cancelled !== undefined) heldTextPress.current = undefined
       if (pressed.followedMode !== 'visual') return
       if (isSelectionWithin(pressed.input)) return
       const endpoints = heldEndpoints(pressed)

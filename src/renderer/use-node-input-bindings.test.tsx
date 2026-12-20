@@ -4496,6 +4496,108 @@ describe('useNodeInputBindings', () => {
     expect(f.node().text).toHaveLength('alpha beta'.length - 1)
   })
 
+  // @requirement PRODUCT.md §20.2.6
+  it.each([
+    ['drag', 3.25, [1, 3], 'visual', [3, 4], 'abcef'],
+    ['still press', 1.75, [1, 1], 'normal', [1, 2], 'acdef'],
+  ] as const)(
+    'keeps the Normal block where Escape left it while a cancelled %s is still held',
+    async (_gesture, pointerX, native, followed, block, edited) => {
+      const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+      const input = f.input()
+      input.focus()
+
+      fireEvent.pointerDown(input, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 1.25 })
+      input.setSelectionRange(1, 1)
+      fireEvent.pointerMove(input, { pointerType: 'mouse', pointerId: 1, clientX: pointerX })
+      input.setSelectionRange(native[0], native[1], 'forward')
+
+      expect(f.result.current.vimMode).toBe(followed)
+
+      fireEvent.keyDown(input, { key: 'Escape' })
+      f.press('Escape')
+
+      expect(f.result.current.vimMode).toBe('normal')
+      expect([input.selectionStart, input.selectionEnd]).toEqual(block)
+
+      // The button is still down, so the browser goes on extending its drag from the press.
+      input.setSelectionRange(1, 5, 'forward')
+      fireEvent(document, new Event('selectionchange'))
+
+      expect(f.result.current.vimMode).toBe('normal')
+      expect([input.selectionStart, input.selectionEnd]).toEqual(block)
+
+      input.setSelectionRange(1, 6, 'forward')
+      fireEvent.pointerUp(input, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 5.25 })
+
+      expect(f.result.current.vimMode).toBe('normal')
+      expect([input.selectionStart, input.selectionEnd]).toEqual(block)
+
+      f.press('x')
+
+      expect(f.node().text).toBe(edited)
+    },
+  )
+
+  // @requirement PRODUCT.md §20.2.6
+  it.each([
+    ['drag in the focused node', 1, 'b'],
+    ['double-click in the focused node', 2, 'b'],
+    ['drag in the other node of the range', 1, 'a'],
+  ] as const)(
+    'leaves the Normal block under the pointer when Escape cancels a %s held in whole-node Visual mode',
+    async (_gesture, clicks, pressedId) => {
+      const f = await fixture({ document: { roots: [node('a', 'abcdef'), node('b', 'uvwxyz')] } })
+      const first = f.input('a')
+      f.input('b')
+      const input = f.input(pressedId)
+      first.focus()
+      f.press('V', {}, 'a')
+      f.press('j', {}, 'a')
+
+      expect(f.result.current.vimMode).toBe('visual-node')
+      expect(f.snapshot().location.selectedNodeId).toBe('b')
+
+      const pointer = { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 1.25 }
+      fireEvent.pointerDown(input, pointer)
+      fireEvent.mouseDown(input, { ...pointer, detail: clicks })
+      if (pressedId === 'a')
+        // The native press focuses the other editor, which selects its node with the caret it last held.
+        await act(async () => {
+          input.focus()
+          f.store.selectNode('a', 5)
+        })
+      input.setSelectionRange(1, 1)
+      fireEvent.pointerMove(input, { pointerType: 'mouse', pointerId: 1, clientX: 3.25 })
+      input.setSelectionRange(1, 3, 'forward')
+
+      expect(f.result.current.vimMode).toBe('visual-node')
+
+      fireEvent.keyDown(input, { key: 'Escape' })
+      f.press('Escape', {}, pressedId)
+
+      // The text the press selected goes with the mode: the block is on the character under the pointer.
+      expect(f.result.current.vimMode).toBe('normal')
+      expect(f.result.current.selection).toBeUndefined()
+      expect([input.selectionStart, input.selectionEnd]).toEqual([3, 4])
+
+      input.setSelectionRange(1, 5, 'forward')
+      fireEvent(document, new Event('selectionchange'))
+
+      expect([input.selectionStart, input.selectionEnd]).toEqual([3, 4])
+
+      input.setSelectionRange(1, 6, 'forward')
+      fireEvent.pointerUp(input, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 5.25 })
+
+      expect(f.result.current.vimMode).toBe('normal')
+      expect([input.selectionStart, input.selectionEnd]).toEqual([3, 4])
+
+      f.press('x', {}, pressedId)
+
+      expect(f.node(pressedId).text).toBe(pressedId === 'a' ? 'abcef' : 'uvwyz')
+    },
+  )
+
   it('cancels a held Shift-click before its native selection arrives', async () => {
     const f = await fixture({ document: { roots: [node('node', 'alpha beta')] } })
     const input = f.input()
