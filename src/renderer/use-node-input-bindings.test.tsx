@@ -4520,11 +4520,20 @@ describe('useNodeInputBindings', () => {
       expect(f.result.current.vimMode).toBe('normal')
       expect([input.selectionStart, input.selectionEnd]).toEqual(block)
 
-      // The button is still down, so the browser goes on extending its drag from the press.
+      // The button is still down, so the browser goes on extending its drag from the press, after
+      // it dispatches each move of the pointer.
+      fireEvent.pointerMove(input, { pointerType: 'mouse', pointerId: 1, clientX: 4.5 })
       input.setSelectionRange(1, 5, 'forward')
       fireEvent(document, new Event('selectionchange'))
 
       expect(f.result.current.vimMode).toBe('normal')
+      expect([input.selectionStart, input.selectionEnd]).toEqual(block)
+
+      // A selection that grows without a move, as the browser's autoscroll can make it, gives way to
+      // the block too, at its selection change and at the release.
+      input.setSelectionRange(1, 6, 'forward')
+      fireEvent(document, new Event('selectionchange'))
+
       expect([input.selectionStart, input.selectionEnd]).toEqual(block)
 
       input.setSelectionRange(1, 6, 'forward')
@@ -4581,6 +4590,7 @@ describe('useNodeInputBindings', () => {
       expect(f.result.current.selection).toBeUndefined()
       expect([input.selectionStart, input.selectionEnd]).toEqual([3, 4])
 
+      fireEvent.pointerMove(input, { pointerType: 'mouse', pointerId: 1, clientX: 4.5 })
       input.setSelectionRange(1, 5, 'forward')
       fireEvent(document, new Event('selectionchange'))
 
@@ -4597,6 +4607,227 @@ describe('useNodeInputBindings', () => {
       expect(f.node(pressedId).text).toBe(pressedId === 'a' ? 'abcef' : 'uvwyz')
     },
   )
+
+  // @requirement PRODUCT.md §20.2.6
+  it.each([
+    ['y', 'normal', [1, 2], 'abcdef'],
+    ['o', 'visual', [1, 4], 'abcdef'],
+    ['c', 'insert', [1, 1], 'aef'],
+  ] as const)(
+    'keeps the selection %s left while the drag that key gave up is still held',
+    async (key, mode, kept, text) => {
+      const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+      const input = f.input()
+      input.focus()
+      const move = { pointerType: 'mouse', pointerId: 1 }
+      // The browser extends a range, and moves a caret, to the pointer after it dispatches the move.
+      const drift = (clientX: number): void => {
+        fireEvent.pointerMove(input, { ...move, clientX })
+        if (mode === 'insert') input.setSelectionRange(text.length, text.length)
+        else input.setSelectionRange(kept[0], text.length, 'forward')
+      }
+
+      fireEvent.pointerDown(input, { ...move, button: 0, clientX: 1.25 })
+      input.setSelectionRange(1, 1)
+      fireEvent.pointerMove(input, { ...move, clientX: 3.25 })
+      input.setSelectionRange(1, 3, 'forward')
+
+      expect(f.result.current.vimMode).toBe('visual')
+
+      fireEvent.keyDown(input, { key })
+      f.press(key)
+
+      expect(f.result.current.vimMode).toBe(mode)
+      expect(f.node().text).toBe(text)
+      expect([input.selectionStart, input.selectionEnd]).toEqual(kept)
+
+      drift(2.25)
+      fireEvent(document, new Event('selectionchange'))
+
+      expect(f.result.current.vimMode).toBe(mode)
+      expect([input.selectionStart, input.selectionEnd]).toEqual(kept)
+
+      // A key that arrives before the selection change acts on the kept selection too.
+      drift(2.5)
+      fireEvent.keyDown(input, { key: 'Shift' })
+
+      expect([input.selectionStart, input.selectionEnd]).toEqual(kept)
+
+      drift(2.75)
+      fireEvent.pointerUp(input, { ...move, button: 0, clientX: 2.75 })
+
+      expect(f.result.current.vimMode).toBe(mode)
+      expect([input.selectionStart, input.selectionEnd]).toEqual(kept)
+      if (mode === 'visual') {
+        // The Visual commands still use the range the key left.
+        f.press('d')
+
+        expect(f.node().text).toBe('aef')
+      }
+    },
+  )
+
+  // @requirement PRODUCT.md §20.2.6
+  it('keeps the caret of an edit that no key made while the press a key gave up is still held', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+    const pointer = { pointerType: 'mouse', pointerId: 1 }
+    fireEvent.pointerDown(input, { ...pointer, button: 0, clientX: 1.25 })
+    input.setSelectionRange(1, 1)
+    fireEvent.pointerMove(input, { ...pointer, clientX: 3.25 })
+    input.setSelectionRange(1, 3, 'forward')
+    fireEvent.keyDown(input, { key: 'c' })
+    f.press('c')
+
+    expect(f.result.current.vimMode).toBe('insert')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 1])
+
+    // The pointer moves without moving the caret under it. Text then arrives without a key, as from a
+    // paste whose clipboard read was pending or from the emoji picker, with its caret after it.
+    fireEvent.pointerMove(input, { ...pointer, clientX: 1.5 })
+    input.value = 'aXYef'
+    input.setSelectionRange(3, 3)
+    act(() => f.bindings().onTextChange({ currentTarget: input } as never))
+    fireEvent(document, new Event('selectionchange'))
+
+    expect(f.node().text).toBe('aXYef')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
+
+    fireEvent.pointerUp(input, { ...pointer, button: 0, clientX: 1.5 })
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
+  })
+
+  // @requirement PRODUCT.md §20.2.25
+  it.each(['y', 'Escape'])(
+    'restores with gv the selection a held drag had made when %s ended the press',
+    async (key) => {
+      const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+      const input = f.input()
+      input.focus()
+      const pointer = { pointerType: 'mouse', pointerId: 1 }
+      fireEvent.pointerDown(input, { ...pointer, button: 0, clientX: 1.25 })
+      input.setSelectionRange(1, 1)
+      fireEvent.pointerMove(input, { ...pointer, clientX: 3.25 })
+      input.setSelectionRange(1, 3, 'forward')
+
+      fireEvent.keyDown(input, { key })
+      f.press(key)
+      fireEvent.pointerUp(input, { ...pointer, button: 0, clientX: 3.25 })
+
+      expect(f.result.current.vimMode).toBe('normal')
+
+      f.press('g')
+      f.press('v')
+
+      expect(f.result.current.vimMode).toBe('visual')
+      expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4])
+    },
+  )
+
+  // @requirement PRODUCT.md §20.2.6
+  it.each(['double-click', 'shift-click'])(
+    'gives up a held %s for a key, whose result the later movement keeps',
+    async (gesture) => {
+      const f = await fixture({ document: { roots: [node('node', 'alpha beta')] } })
+      const input = f.input()
+      input.focus()
+      const pointer = { pointerType: 'mouse', pointerId: 1, button: 0, clientX: 7, shiftKey: gesture === 'shift-click' }
+      fireEvent.pointerDown(input, pointer)
+      fireEvent.mouseDown(input, { ...pointer, detail: gesture === 'double-click' ? 2 : 1 })
+      input.setSelectionRange(6, 10)
+      fireEvent(document, new Event('selectionchange'))
+
+      expect(f.result.current.vimMode).toBe('visual')
+
+      fireEvent.keyDown(input, { key: 'y' })
+      f.press('y')
+
+      expect(f.result.current.vimMode).toBe('normal')
+      expect([input.selectionStart, input.selectionEnd]).toEqual([6, 7])
+
+      // The native press goes on extending by word, which the mode no longer follows.
+      fireEvent.pointerMove(input, { pointerType: 'mouse', pointerId: 1, clientX: 2 })
+      input.setSelectionRange(0, 7, 'backward')
+      fireEvent(document, new Event('selectionchange'))
+
+      expect(f.result.current.vimMode).toBe('normal')
+      expect([input.selectionStart, input.selectionEnd]).toEqual([6, 7])
+
+      fireEvent.pointerUp(input, pointer)
+
+      expect(f.result.current.vimMode).toBe('normal')
+      expect([input.selectionStart, input.selectionEnd]).toEqual([6, 7])
+    },
+  )
+
+  // @requirement PRODUCT.md §20.2.6
+  it('leaves a caret under the pointer when a key gives up a press held in whole-node Visual mode', async () => {
+    const f = await fixture({ document: { roots: [node('a', 'abcdef'), node('b', 'uvwxyz')] } })
+    const input = f.input('a')
+    f.input('b')
+    input.focus()
+    f.press('V', {}, 'a')
+    const pointer = { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 1.25 }
+    fireEvent.pointerDown(input, pointer)
+    fireEvent.mouseDown(input, { ...pointer, detail: 1 })
+    input.setSelectionRange(1, 1)
+    fireEvent.pointerMove(input, { pointerType: 'mouse', pointerId: 1, clientX: 3.25 })
+    input.setSelectionRange(1, 3, 'forward')
+
+    // A count keeps whole-node Visual mode, which shows a caret and no text selection.
+    fireEvent.keyDown(input, { key: '2' })
+    f.press('2', {}, 'a')
+
+    expect(f.result.current.vimMode).toBe('visual-node')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
+
+    fireEvent.pointerMove(input, { pointerType: 'mouse', pointerId: 1, clientX: 5.25 })
+    input.setSelectionRange(5, 5)
+    fireEvent(document, new Event('selectionchange'))
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
+
+    // The key gave up the press, so its release is not the click that ends the mode.
+    fireEvent.pointerUp(input, { ...pointer, clientX: 5.25 })
+
+    expect(f.result.current.vimMode).toBe('visual-node')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
+
+    f.press('Escape', {}, 'a')
+
+    expect(f.result.current.vimMode).toBe('normal')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 4])
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('keeps the Normal block in the node a key moved to while the press it gave up is still held', async () => {
+    const f = await fixture({ document: { roots: [node('a', 'abcdef'), node('b', 'uvwxyz')] } })
+    const first = f.input('a')
+    const second = f.input('b')
+    first.focus()
+    fireEvent.pointerDown(first, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 2.25 })
+    first.setSelectionRange(2, 2)
+
+    fireEvent.keyDown(first, { key: 'j' })
+    f.press('j', {}, 'a')
+
+    expect(document.activeElement).toBe(second)
+    expect([second.selectionStart, second.selectionEnd]).toEqual([2, 3])
+
+    // The pointer is still over the first node; the browser extends the selection of the focused one.
+    fireEvent.pointerMove(first, { pointerType: 'mouse', pointerId: 1, clientX: 4.25 })
+    second.setSelectionRange(0, 3, 'backward')
+    fireEvent(document, new Event('selectionchange'))
+
+    expect([second.selectionStart, second.selectionEnd]).toEqual([2, 3])
+
+    fireEvent.pointerUp(first, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 4.25 })
+
+    expect(f.result.current.vimMode).toBe('normal')
+    expect([second.selectionStart, second.selectionEnd]).toEqual([2, 3])
+  })
 
   it('cancels a held Shift-click before its native selection arrives', async () => {
     const f = await fixture({ document: { roots: [node('node', 'alpha beta')] } })
@@ -4780,14 +5011,13 @@ describe('useNodeInputBindings', () => {
 
     fireEvent.pointerDown(editor, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 7 })
     fireEvent.mouseDown(editor, { button: 0, detail: 2 })
-    // A key before the press has selected anything leaves the native selection alone.
+    // A modifier key leaves the press and its native selection alone.
     getSelection()!.collapse(text, 7)
-    fireEvent.keyDown(editor, { key: 'z' })
+    fireEvent.keyDown(editor, { key: 'Shift' })
 
     expect(getSelection()!.isCollapsed).toBe(true)
 
     follow(text, 6, text, 10)
-    fireEvent.keyDown(editor, { key: 'y' })
 
     expect(f.result.current.vimMode).toBe('visual')
     expect(getSelection()!.toString()).toBe('beta')
@@ -4798,6 +5028,64 @@ describe('useNodeInputBindings', () => {
 
     expect(f.result.current.vimMode).toBe('visual')
     expect(getSelection()!.toString()).toBe('beta')
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('keeps the word of a rich editor while a held double-click press that a key gave up moves on', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'alpha beta')] } })
+    const editor = document.createElement('div')
+    editor.tabIndex = 0
+    editor.textContent = 'alpha beta'
+    document.body.append(editor)
+    f.bindings().inputRef(editor)
+    editor.focus()
+    const text = editor.firstChild!
+
+    fireEvent.pointerDown(editor, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 7 })
+    fireEvent.mouseDown(editor, { button: 0, detail: 2 })
+    act(() => {
+      getSelection()!.setBaseAndExtent(text, 6, text, 10)
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+
+    expect(f.result.current.vimMode).toBe('visual')
+
+    // A key gives up the press even when it is no Visual command.
+    fireEvent.keyDown(editor, { key: 'z' })
+
+    // The native press goes on selecting by word as the pointer moves, which is undone.
+    fireEvent.pointerMove(editor, { pointerType: 'mouse', pointerId: 1, clientX: 2 })
+    act(() => {
+      getSelection()!.setBaseAndExtent(text, 10, text, 0)
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+
+    expect(f.result.current.vimMode).toBe('visual')
+    expect(getSelection()!.toString()).toBe('beta')
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('stops keeping the selection a key left once a context menu takes the held press', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+    const pointer = { pointerType: 'mouse', pointerId: 1 }
+    fireEvent.pointerDown(input, { ...pointer, button: 0, clientX: 1.25 })
+    input.setSelectionRange(1, 1)
+    fireEvent.pointerMove(input, { ...pointer, clientX: 3.25 })
+    input.setSelectionRange(1, 3, 'forward')
+    fireEvent.keyDown(input, { key: 'o' })
+    f.press('o')
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4])
+
+    // The menu can swallow the release, so later moves are not those of a held drag.
+    fireEvent.contextMenu(input)
+    fireEvent.pointerMove(input, { ...pointer, clientX: 4.5 })
+    input.setSelectionRange(2, 5, 'forward')
+    fireEvent(document, new Event('selectionchange'))
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 5])
   })
 
   // @requirement PRODUCT.md §20.2.6

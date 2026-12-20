@@ -289,13 +289,16 @@ export function useNodeListDrag({
     const outsideList = (event: PointerEvent): boolean =>
       event.target instanceof Node && !listRef.current?.contains(event.target)
     // An active drag claims Escape before document-level owners can act on it. A pending hold only cancels,
-    // leaving Escape to the focused editor and its popups.
+    // leaving the key to the focused editor and its popups, and any key but a modifier alone cancels
+    // it: a key typed during the press belongs to the text, not to a node movement.
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
-      if (resolved.phase === 'dragging') {
-        event.preventDefault()
-        event.stopPropagation()
+      if (resolved.phase === 'pending') {
+        if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) cancelDrag()
+        return
       }
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
       cancelDrag()
     }
     const onBlur = (): void => cancelDrag()

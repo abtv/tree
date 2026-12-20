@@ -1044,6 +1044,33 @@ describe('NodeList drag interaction', () => {
     expect(container.querySelector('.node-row-dragging')).toBeNull()
   })
 
+  // @requirement PRODUCT.md §11
+  it.each([
+    { key: 'x', outcome: 'cancels', drags: false },
+    { key: 'Shift', outcome: 'keeps', drags: true },
+  ])('$outcome a pending hold when $key is typed and passes the key on', ({ key, drags }) => {
+    vi.useFakeTimers()
+    mockRowRects()
+    const { container } = renderRows()
+    const row = rowElements(container)[0]!
+    const documentOwner = vi.fn()
+    document.addEventListener('keydown', documentOwner, true)
+    pointerDownAt(row, 13)
+
+    const typed = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    act(() => {
+      row.dispatchEvent(typed)
+    })
+    document.removeEventListener('keydown', documentOwner, true)
+
+    expect(documentOwner).toHaveBeenCalledTimes(1)
+    expect(typed.defaultPrevented).toBe(false)
+
+    act(() => vi.advanceTimersByTime(HOLD_ACTIVATION_MS))
+
+    expect(container.querySelector('.node-row-dragging') !== null).toBe(drags)
+  })
+
   it('ends the visual freeze without releasing the caret when the source row disappears', () => {
     vi.useFakeTimers()
     mockRowRects()

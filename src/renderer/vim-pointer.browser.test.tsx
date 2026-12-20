@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { cdp, userEvent } from 'vitest/browser'
 import { center, path } from './test/drag-pointer'
 import type { TreeNode } from '../domain/document'
+import { HOLD_ACTIVATION_MS } from './node-drag'
 import { editorAt, renderApp } from './test/browser-harness'
 import './test/desktop-layout'
 
@@ -84,8 +85,8 @@ function characterPoint(element: HTMLElement) {
 
 type Point = { x: number; y: number }
 
-/** The pointer while its button is still down: it can move on, and Escape can be pressed under it. */
-type HeldPointer = { move: (to: Point) => Promise<void>; escape: () => Promise<void> }
+/** The pointer while its button is still down: it can move on, and Escape or a letter key can be pressed under it. */
+type HeldPointer = { move: (to: Point) => Promise<void>; key: (name: string) => Promise<void> }
 
 async function drag(
   from: Point,
@@ -128,14 +129,17 @@ async function drag(
       position = target
     }
     // The key goes through the same protocol as the pointer, so the hold clock stays paused for it.
-    const escape = async (): Promise<void> => {
-      const key = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }
-      await session.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key })
-      await session.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
+    const key = async (name: string): Promise<void> => {
+      const event =
+        name === 'Escape'
+          ? { key: name, code: name, windowsVirtualKeyCode: 27 }
+          : { key: name, code: `Key${name.toUpperCase()}`, windowsVirtualKeyCode: name.toUpperCase().charCodeAt(0) }
+      await session.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...event })
+      await session.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event })
     }
     try {
       await move(to)
-      await whileHeld?.({ move, escape })
+      await whileHeld?.({ move, key })
     } finally {
       await session.send('Input.dispatchMouseEvent', {
         type: 'mouseReleased',
@@ -219,7 +223,7 @@ for (const rich of [false, true]) {
       expect(mode()).toBe('VISUAL')
       expect(selectedText(editor)).toBe('beta')
 
-      await pointer.escape()
+      await pointer.key('Escape')
 
       expect(mode()).toBe('NORMAL')
 
@@ -237,7 +241,7 @@ for (const rich of [false, true]) {
 
     // Escape on a press that has not left its character keeps the block on that character.
     await drag(at(7, 0.8), at(7, 0.8), 4, 1, async (pointer) => {
-      await pointer.escape()
+      await pointer.key('Escape')
       await pointer.move(at(13))
 
       await expect.poll(() => selectedText(editor), { interval: 10 }).toBe('e')
@@ -268,7 +272,7 @@ for (const rich of [false, true]) {
       await drag(from, to, 4, 1, async (pointer) => {
         expect(mode()).toBe('VISUAL NODE')
 
-        await pointer.escape()
+        await pointer.key('Escape')
 
         // The text the press selected goes with the mode, before the pointer moves again.
         expect(mode()).toBe('NORMAL')
@@ -286,6 +290,127 @@ for (const rich of [false, true]) {
       expect(selectedText(editor)).toBe(character)
       expect(blockStart(editor)).toBe(offset)
     }
+  })
+
+  it(`keeps what a key left while the ${kind} drag that key gave up is still held`, async () => {
+    const { editor, at } = await mountText()
+
+    // y leaves the Normal block on the first selected character, from a single press and from a
+    // double-click that selects by word. The native drag would extend a selection from it.
+    for (const [from, to, clicks, selected] of [
+      [at(6), at(9, 0.8), 1, 'beta'],
+      [at(7), at(12), 2, 'beta gamma'],
+    ] as const) {
+      await drag(from, to, 4, clicks, async (pointer) => {
+        expect(mode()).toBe('VISUAL')
+        expect(selectedText(editor)).toBe(selected)
+
+        await pointer.key('y')
+
+        expect(mode()).toBe('NORMAL')
+
+        await pointer.move(at(15))
+
+        await expect.poll(() => selectedText(editor), { interval: 10 }).toBe('b')
+        expect(mode()).toBe('NORMAL')
+        expect(blockStart(editor)).toBe(6)
+      })
+
+      expect(mode()).toBe('NORMAL')
+      expect(selectedText(editor)).toBe('b')
+      expect(blockStart(editor)).toBe(6)
+    }
+
+    // o keeps character Visual mode with the range its commands use.
+    await drag(at(6), at(9, 0.8), 4, 1, async (pointer) => {
+      await pointer.key('o')
+      await pointer.move(at(13))
+
+      await expect.poll(() => selectedText(editor), { interval: 10 }).toBe('beta')
+      expect(mode()).toBe('VISUAL')
+    })
+
+    expect(mode()).toBe('VISUAL')
+    expect(selectedText(editor)).toBe('beta')
+
+    await userEvent.keyboard('{Escape}')
+
+    // c leaves the Insert caret where the selection began. The native drag would move it to the pointer.
+    await drag(at(6), at(9, 0.8), 4, 1, async (pointer) => {
+      await pointer.key('c')
+
+      expect(mode()).toBe('INSERT')
+
+      await pointer.move(at(13))
+
+      await expect.poll(() => blockStart(editor), { interval: 10 }).toBe(6)
+      expect(selectedText(editor)).toBe('')
+    })
+
+    expect(mode()).toBe('INSERT')
+
+    await userEvent.keyboard('XY{Escape}')
+
+    await expect
+      .poll(() => (editor instanceof HTMLTextAreaElement ? editor.value : editor.textContent), { interval: 10 })
+      .toBe(content('alpha XY gamma'))
+  })
+
+  // @requirement PRODUCT.md §11
+  it(`keeps the mode a key left on a still ${kind} press held past the node-drag hold`, async () => {
+    const { editor, at } = await mountText()
+
+    await drag(at(7, 0.8), at(7, 0.8), 4, 1, async (pointer) => {
+      // v on the pressed character starts character Visual mode there.
+      await pointer.key('v')
+
+      expect(mode()).toBe('VISUAL')
+      expect(selectedText(editor)).toBe('e')
+
+      // The hold that turns a still press into a node drag passes, and the page renders twice.
+      vi.advanceTimersByTime(HOLD_ACTIVATION_MS)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+
+      expect(document.querySelector('.node-row-dragging')).toBeNull()
+      expect(mode()).toBe('VISUAL')
+      expect(selectedText(editor)).toBe('e')
+      expect(document.activeElement).toBe(editor)
+    })
+
+    expect(mode()).toBe('VISUAL')
+    expect(selectedText(editor)).toBe('e')
+  })
+
+  it(`leaves a caret under the pointer when a key gives up a ${kind} press held in whole-node Visual mode`, async () => {
+    const { editor, at } = await mountText()
+    await userEvent.keyboard('V')
+
+    await drag(at(6), at(8, 0.8), 4, 1, async (pointer) => {
+      expect(mode()).toBe('VISUAL NODE')
+
+      // o keeps whole-node Visual mode, which shows a caret and no text selection.
+      await pointer.key('o')
+
+      expect(mode()).toBe('VISUAL NODE')
+      await expect.poll(() => selectedText(editor), { interval: 10 }).toBe('')
+      expect(blockStart(editor)).toBe(8)
+
+      await pointer.move(at(13))
+
+      await expect.poll(() => blockStart(editor), { interval: 10 }).toBe(8)
+      expect(selectedText(editor)).toBe('')
+    })
+
+    // The key gave up the press, so its release is not the click that ends the mode.
+    expect(mode()).toBe('VISUAL NODE')
+    expect(blockStart(editor)).toBe(8)
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(mode()).toBe('NORMAL')
+    await expect.poll(() => selectedText(editor), { interval: 10 }).toBe('t')
+    expect(blockStart(editor)).toBe(8)
   })
 
   it(`places the Normal block on the last character of a wrapped ${kind} line clicked past its end`, async () => {
