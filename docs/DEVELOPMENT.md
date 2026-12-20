@@ -249,7 +249,7 @@ Tests should primarily cover domain and application behavior.
 
 Domain tests must not require Electron or a browser environment.
 
-Vitest uses the Node.js environment by default. Renderer tests opt into jsdom when behavior requires a DOM.
+Vitest uses the Node.js environment by default. Renderer tests opt into jsdom when behavior requires a DOM. jsdom reports an exception thrown in a document listener without failing the test, so a test of a listener asserts its outcome, and a guard whose removal only throws in a listener survives mutation.
 
 Browser component tests (`src/**/*.browser.test.{ts,tsx}`, [ADR 0033](decisions/0033-browser-component-test-tier.md)) render the real App and store with `npm run test:browser` in headless Google Chrome on macOS or Playwright Chromium elsewhere (`config/testing/vitest.browser.config.mts`). They load the production stylesheet and bundled font and send trusted input through `userEvent` from `vitest/browser`. `src/renderer/test/browser-harness.tsx` substitutes only host services. Use them for layout, focus, caret, selection and key-by-key input that jsdom cannot reproduce and that need no Electron boundary. They make no committed screenshot baselines. `npm run check` runs them. The tier starts a local server, so a focused run inside the Claude Code sandbox needs the sandbox exclusion described in [Development Reference §3](DEVELOPMENT_REFERENCE.md#3-agent-tool-configuration).
 
