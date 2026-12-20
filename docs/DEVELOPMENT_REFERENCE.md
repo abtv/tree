@@ -130,7 +130,9 @@ candidates. Two `macos-15` shards run `playwright.macos.config.ts` with
 `--ignore-snapshots`; screenshot baselines are compared only locally
 ([Development Guide §9](DEVELOPMENT.md#screenshot-rendering-scale)). Two
 `ubuntu-24.04` shards run `playwright.linux.config.ts` under Xvfb. Each macOS shard uses
-three workers. Each Linux shard uses four. macOS has a 20-minute job limit; Linux has a
+three workers for hidden windows. After its parallel run, the first Mac runs all
+`@native-focus` tests serially so no other Electron launch competes for desktop focus.
+Each Linux shard uses four workers. macOS has a 20-minute job limit; Linux has a
 12-minute limit. Linux retains zero retries; macOS retains the regression
 configuration's single CI retry. The stable
 `Require all Electron E2E shards to pass` check requires both platform groups to

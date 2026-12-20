@@ -52,7 +52,12 @@ jobs:
       # Screenshot baselines are compared only on the machine that captured them: the hosted runner
       # rasterizes glyphs differently, so it runs every case without its pixel comparisons.
       - name: Run Electron end-to-end tests
-        run: npx playwright test -c config/testing/playwright.macos.config.ts --shard=${{ matrix.shard }}/2 --workers=3 --ignore-snapshots
+        run: npx playwright test -c config/testing/playwright.macos.config.ts --grep-invert @native-focus --shard=${{ matrix.shard }}/2 --workers=3 --ignore-snapshots
+
+      # Give visible windows exclusive use of the desktop after the parallel Electron launches.
+      - name: Run native focus tests
+        if: matrix.shard == 1
+        run: npx playwright test -c config/testing/playwright.macos.config.ts --grep @native-focus --workers=1 --ignore-snapshots --output=test-results/focus
 
       - name: Upload Playwright report
         if: always()

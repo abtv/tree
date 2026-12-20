@@ -75,12 +75,16 @@ it('runs complementary Electron configurations without adding automatic suite ex
   expect(macos['runs-on']).toBe('macos-15')
   expect(macos['timeout-minutes']).toBe(20)
   expect(macos.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
-  expect(macos.steps).toContainEqual(
+  const macTests = 'npx playwright test -c config/testing/playwright.macos.config.ts'
+  expect(macos.steps.filter((step) => step.run?.startsWith(macTests))).toEqual([
     expect.objectContaining({
-      // The hosted runner rasterizes glyphs differently from the machine that captured the baselines.
-      run: 'npx playwright test -c config/testing/playwright.macos.config.ts --shard=${{ matrix.shard }}/2 --workers=3 --ignore-snapshots',
+      run: macTests + ' --grep-invert @native-focus --shard=${{ matrix.shard }}/2 --workers=3 --ignore-snapshots',
     }),
-  )
+    expect.objectContaining({
+      if: 'matrix.shard == 1',
+      run: macTests + ' --grep @native-focus --workers=1 --ignore-snapshots --output=test-results/focus',
+    }),
+  ])
   expect(linux['runs-on']).toBe('ubuntu-24.04')
   expect(linux['timeout-minutes']).toBe(12)
   expect(linux.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })

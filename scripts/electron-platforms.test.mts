@@ -20,7 +20,7 @@ interface Case extends Spec {
   key: string
 }
 
-function discover(config: string, mode: 'hidden' | 'visible' | 'ci' = 'hidden', shard?: 1 | 2): Case[] {
+function discover(config: string, mode: 'hidden' | 'visible' | 'ci' = 'hidden', shard?: 1 | 2 | 'focus'): Case[] {
   // --list loads the real configuration and parameterized tests without running
   // global setup, launching Electron, or touching the system clipboard.
   const result = spawnSync(
@@ -30,7 +30,8 @@ function discover(config: string, mode: 'hidden' | 'visible' | 'ci' = 'hidden', 
       'test',
       '-c',
       `config/testing/playwright${config}.config.ts`,
-      ...(shard ? [`--shard=${shard}/2`] : []),
+      ...(shard === 'focus' ? ['--grep', '@native-focus'] : shard ? [`--shard=${shard}/2`] : []),
+      ...(config === '.macos' && typeof shard === 'number' ? ['--grep-invert', '@native-focus'] : []),
       '--list',
       '--reporter=json',
     ],
@@ -105,7 +106,15 @@ it('allocates every discovered Electron case with only the declared platform ove
   // These tests transfer real desktop focus. The quit-confirmation case in the same file stays hidden on Linux.
   const needsFocus = (spec: Case) => spec.tags.includes('@native-focus')
   const nativeFocus = visible.filter(needsFocus)
+
+  const serial = discover('.macos', 'ci', 'focus')
+  const parallel = [...discover('.macos', 'ci', 1), ...discover('.macos', 'ci', 2)]
+
   expect(nativeFocus).toHaveLength(3)
+  expect(keys(serial)).toEqual(keys(nativeFocus))
+  expect(parallel.filter(needsFocus)).toEqual([])
+  expect(parallel.length + serial.length).toBe(macos.length)
+  expect(keys([...parallel, ...serial])).toEqual(macosKeys)
   expect(hidden.filter(needsFocus)).toEqual([])
   const needsDesktop = (spec: Case) =>
     needsFocus(spec) || spec.tags.includes('@native-clipboard') || spec.tags.includes('@native-shortcut')
