@@ -247,6 +247,7 @@ function Tools(
       </div>
       {panel && (
         <div
+          key={panel.kind}
           ref={overlay}
           data-editor-focus-borrow
           role={panel.kind === 'menu' ? 'menu' : 'dialog'}
@@ -367,12 +368,14 @@ function MovePicker({ store, id, cursor, close }: { store: EditorStore; id: stri
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <button onClick={() => move(null)}>Top level</button>
-      {options.map((row) => (
-        <button key={row.id} onClick={() => move(row.id)}>
-          <span>{row.text || 'Untitled'}</span>
-        </button>
-      ))}
+      <div className="outline-destinations">
+        <button onClick={() => move(null)}>Top level</button>
+        {options.map((row) => (
+          <button key={row.id} onClick={() => move(row.id)}>
+            <span>{row.text || 'Untitled'}</span>
+          </button>
+        ))}
+      </div>
       <hr />
       <button onClick={close}>
         Cancel<kbd>Esc</kbd>

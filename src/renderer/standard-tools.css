@@ -237,6 +237,13 @@
   transform: translate(-50%, -50%);
   width: min(330px, 92vw);
 }
+.outline-move {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+}
+.outline-destinations {
+  overflow-y: auto;
+}
 .outline-move input {
   box-sizing: border-box;
   width: calc(100% - 16px);

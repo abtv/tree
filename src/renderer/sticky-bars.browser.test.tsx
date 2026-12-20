@@ -120,6 +120,36 @@ it('keeps the branch menu above a message that wraps while the menu is open', as
   expect(document.activeElement).toBe(editor)
 })
 
+// @requirement PRODUCT.md §2.1
+it('centers Move to independently of the row menu and scrolls only its destinations', async () => {
+  await page.viewport(320, 320)
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: {
+      roots: Array.from({ length: 20 }, (_, i) => ({ id: String(i), text: 'Item ' + i, children: [] })),
+    },
+  })
+  const editor = await editorAt(container, 1)
+
+  await page.getByRole('button', { name: 'Actions for Item 0' }).click()
+  await page.getByRole('menuitem', { name: 'Move to…' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Move to' }).element()
+  const box = dialog.getBoundingClientRect()
+  expect(box.left + box.width / 2).toBeCloseTo(innerWidth / 2, 0)
+  expect(box.top + box.height / 2).toBeCloseTo(innerHeight / 2, 0)
+  const input = page.getByPlaceholder('Find a destination').element()
+  const cancel = page.getByRole('button', { name: /Cancel/ }).element()
+  const last = page.getByRole('button', { name: 'Item 19', exact: true }).element()
+  last.scrollIntoView({ block: 'nearest' })
+
+  expect(input.getBoundingClientRect().top).toBeGreaterThan(box.top)
+  expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(cancel.getBoundingClientRect().top)
+  expect(cancel.getBoundingClientRect().bottom).toBeLessThan(box.bottom)
+  await userEvent.click(cancel)
+  expect(document.activeElement).toBe(editor)
+})
+
 // @requirement PRODUCT.md §20.2.7
 // @requirement PRODUCT.md §20.12
 it('keeps the selected emoji visible when a message shortens the popup', async () => {

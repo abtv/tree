@@ -218,6 +218,8 @@ test.describe('Standard editing', () => {
     await w.getByRole('menuitem', { name: 'Move to…' }).click()
     await w.getByPlaceholder('Find a destination').fill('the')
     await expect(w.locator('.outline-move').getByText('Walk along the river')).toBeVisible()
+    await expect(w.getByRole('dialog', { name: 'Move to' })).toBeInViewport({ ratio: 1 })
+    await expect(w.getByPlaceholder('Find a destination')).toBeFocused()
     await expect(w.locator('.outline-move').getByText('Confirm the hotel')).toHaveCount(0)
     await w.keyboard.press('Escape')
     await expect(node(w, 2)).toBeFocused()

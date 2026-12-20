@@ -51,7 +51,9 @@ Nodes with children display a disclosure chevron to the left of their circular i
 
 In standard desktop editing, the focused or hovered row shows a drag grip (§11) on the left and a **Branch actions** button (ellipsis) on the right. Archived rows omit the grip. The button or a secondary click on the row's enter control opens actions for that row. Secondary click in text retains its own menu (§13.2). Escape or a click outside dismisses the row menu. Up and Down highlight available actions and Enter runs the highlighted action.
 
-Actions create or duplicate nodes (§5.1), indent and outdent like Tab and Shift+Tab, move a branch, toggle its star or strikethrough, cut, copy or paste branches (§27.6), or delete a branch (§8.1). Star preserves the editor selection, including when invoked for another row. **Move to…** offers Top level and destination nodes, with search across notes. Exclude the moving branch and its descendants. A move appends the branch to the chosen list and selects it. Cancel or Escape leaves the editor and selection in place.
+Actions create or duplicate nodes (§5.1), indent or outdent like Tab or Shift+Tab, move branches, toggle stars or strikethrough, cut, copy or paste branches (§27.6), or delete them (§8.1). Star preserves the editor selection even on another row.
+
+**Move to…** always opens centered above the status bar. It offers Top level and searchable notes, excluding the branch and its descendants. Only destinations scroll. Moving appends the branch to the chosen list and selects it. Cancel or Escape preserves the editor and selection.
 
 Node text is always edited inline. A node must not have a persistent input border or card-like container.
 
