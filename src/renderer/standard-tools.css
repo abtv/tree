@@ -168,13 +168,14 @@
   visibility: hidden;
 }
 .outline-popover {
+  font-size: var(--dialog-text);
   background: var(--workspace-panel);
   box-shadow: var(--workspace-panel-shadow);
   border: 1px solid var(--workspace-hairline);
-  padding: 6px;
+  padding: calc(6 * var(--dialog-unit));
   border-radius: var(--workspace-panel-radius);
   z-index: 90;
-  width: min(248px, calc(100vw - 20px));
+  width: min(248 * var(--dialog-unit), 100vw - 20px);
   max-height: calc(100vh - var(--status-bar-height) - 24px);
   overflow: auto;
   box-sizing: border-box;
@@ -186,9 +187,11 @@
   width: 100%;
   justify-content: flex-start;
   box-sizing: border-box;
-  height: 29px;
-  padding: 0 9px;
-  gap: 10px;
+  height: auto;
+  min-height: max(24px, 29 * var(--dialog-unit));
+  padding: calc(3 * var(--dialog-unit)) min(9 * var(--dialog-unit), 3vw);
+  gap: min(10 * var(--dialog-unit), 3vw);
+  overflow-wrap: anywhere;
 }
 .outline-popover strong,
 .outline-popover button span {
@@ -198,22 +201,26 @@
   overflow: hidden;
 }
 .outline-popover strong {
-  padding: 6px 9px;
-  font-size: 12px;
+  padding: calc(6 * var(--dialog-unit)) calc(9 * var(--dialog-unit));
+  font-size: var(--dialog-secondary);
   color: var(--workspace-muted);
 }
 .outline-popover svg {
+  flex: none;
+  width: round(nearest, 17 * var(--dialog-unit), 1px);
+  height: round(nearest, 17 * var(--dialog-unit), 1px);
   color: var(--workspace-muted);
 }
 .outline-popover hr {
-  margin: 5px;
+  margin: calc(5 * var(--dialog-unit));
   border: 0;
   border-top: 1px solid var(--workspace-divider);
 }
 .outline-popover kbd {
   margin-left: auto;
   color: var(--workspace-muted);
-  font-size: 12px;
+  font-size: var(--dialog-secondary);
+  white-space: nowrap;
   font-variant-ligatures: none;
 }
 .outline-popover:not(.outline-menu) button:enabled:hover,
@@ -230,8 +237,8 @@
   color: var(--color-save-error);
 }
 .outline-popover p {
-  margin: 6px 9px;
-  font-size: 12px;
+  margin: calc(6 * var(--dialog-unit)) calc(9 * var(--dialog-unit));
+  font-size: var(--dialog-secondary);
   color: var(--workspace-muted);
 }
 .outline-move,
@@ -239,10 +246,11 @@
   top: calc((100vh - var(--status-bar-height)) / 2);
   left: 50%;
   transform: translate(-50%, -50%);
-  width: min(330px, 92vw);
+  width: min(330 * var(--dialog-unit), 92vw);
 }
 .outline-move {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
 }
 .outline-destinations {
@@ -250,9 +258,9 @@
 }
 .outline-move input {
   box-sizing: border-box;
-  width: calc(100% - 16px);
-  margin: 4px 8px 8px;
-  padding: 6px;
+  width: calc(100% - 16 * var(--dialog-unit));
+  margin: calc(4 * var(--dialog-unit)) calc(8 * var(--dialog-unit)) calc(8 * var(--dialog-unit));
+  padding: calc(6 * var(--dialog-unit));
   font: inherit;
   background: var(--color-background);
   color: inherit;

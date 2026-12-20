@@ -45,7 +45,11 @@ export function QuitWithoutSavingPrompt({
       document.removeEventListener('keydown', onKeyDown, true)
       surface.close()
       onChange?.()
-      if (previous?.isConnected) previous.focus({ preventScroll: true })
+      if (previous?.isConnected) {
+        previous.focus({ preventScroll: true })
+        // Resizing the alert can move the underlying dialog's control out of view.
+        if (previous.closest('dialog[open]')) previous.scrollIntoView?.({ block: 'nearest' })
+      }
     }
   }, [onCancel, onChange])
 

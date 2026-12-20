@@ -64,14 +64,13 @@
  * It scales with the text size (`docs/PRODUCT.md` §20.3): --dialog-unit is 1px at the default 15px.
  */
 :root[data-desktop] .about-window {
-  --dialog-unit: calc(var(--note-size) / 15);
   --panel-inset: calc(12 * var(--dialog-unit));
   width: calc(300 * var(--dialog-unit));
   padding: calc(20 * var(--dialog-unit)) 0 0;
   border: 1px solid var(--workspace-hairline);
   border-radius: var(--workspace-panel-radius);
   font-family: var(--workspace-font);
-  font-size: round(nearest, 13 * var(--dialog-unit), 1px);
+  font-size: var(--dialog-text);
   background: var(--workspace-panel);
   box-shadow: var(--workspace-panel-shadow);
 }
@@ -94,7 +93,7 @@
 
 :root[data-desktop] .about-window h1 {
   margin: calc(12 * var(--dialog-unit)) 0 calc(2 * var(--dialog-unit));
-  font-size: round(nearest, 17 * var(--dialog-unit), 1px);
+  font-size: var(--dialog-title);
   font-weight: 600;
 }
 
@@ -106,7 +105,7 @@
   display: block;
   margin-bottom: calc(14 * var(--dialog-unit));
   color: var(--color-shell-text);
-  font-size: max(10px, round(nearest, 12 * var(--dialog-unit), 1px));
+  font-size: var(--dialog-secondary);
 }
 
 :root[data-desktop] .about-window a:focus-visible {
@@ -126,7 +125,7 @@
   border-radius: 8px;
   background: transparent;
   font: inherit;
-  font-size: round(nearest, 14 * var(--dialog-unit), 1px);
+  font-size: max(10px, round(nearest, 14 * var(--dialog-unit), 1px));
 }
 
 /* Focus fills the button like the selected row of Search and Actions, so it needs no ring. */

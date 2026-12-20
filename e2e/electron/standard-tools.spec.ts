@@ -123,6 +123,13 @@ test.describe('Standard editing', () => {
     await expect.poll(() => w.evaluate(() => innerWidth)).toBe(780)
     await more('Travel plans')
     await w.keyboard.press('ArrowDown')
+    await w.keyboard.press('Meta+Shift+Equal')
+
+    await expect(branchMenu).toHaveCSS('font-size', '14px')
+    await expect(branchMenu.locator('[data-highlight]')).toHaveText('Add item below')
+    await expect(node(w, 2)).toBeFocused()
+
+    await w.keyboard.press('Meta+-')
     await w.keyboard.press('Enter')
     await expect(node(w, 5)).toBeFocused()
     await expect(node(w, 5)).toHaveValue('')
@@ -197,6 +204,13 @@ test.describe('Standard editing', () => {
     unlockSystemClipboard()
     await archive.getByRole('button', { name: 'Actions for Travel plans' }).click()
     await expect(page.getByRole('menuitem', { name: 'Cut branch' })).toBeVisible()
+    await page.keyboard.press('Meta+-')
+
+    await expect(page.getByRole('menu')).toHaveCSS('font-size', '12px')
+    await expect(archive.locator('.row-selection')).toHaveText('Travel plans')
+
+    await page.keyboard.press('Meta+=')
+    await expect(page.getByRole('menu')).toHaveCSS('font-size', '13px')
 
     await lockSystemClipboard()
     await page.getByRole('menuitem', { name: 'Cut branch' }).click()
@@ -241,6 +255,14 @@ test.describe('Standard editing', () => {
     await expect(w.getByRole('dialog', { name: 'Move to' })).toBeInViewport({ ratio: 1 })
     await expect(w.getByPlaceholder('Find a destination')).toBeFocused()
     await expect(w.locator('.outline-move').getByText('Confirm the hotel')).toHaveCount(0)
+
+    await w.keyboard.press('Meta+=')
+
+    const query = w.getByPlaceholder('Find a destination')
+    await expect(query).toHaveCSS('font-size', '14px')
+    await expect(query).toBeFocused()
+    await expect(query).toHaveValue('the')
+    await w.keyboard.press('Meta+-')
     await w.keyboard.press('Escape')
     await expect(node(w, 2)).toBeFocused()
     expect(
@@ -400,6 +422,11 @@ test.describe('Standard editing', () => {
 
     await w.getByRole('button', { name: 'Tree shortcuts' }).click()
     const help = w.getByRole('dialog', { name: 'Tree shortcuts' })
+    await expect(help).toBeFocused()
+    await w.keyboard.press('Meta+-')
+    await expect(help).toHaveCSS('font-size', '12px')
+    await w.keyboard.press('Meta+=')
+    await expect(help).toHaveCSS('font-size', '13px')
     await expect(help).toBeFocused()
     const done = help.getByRole('button', { name: /Done/ })
     await expect(done).not.toBeInViewport()

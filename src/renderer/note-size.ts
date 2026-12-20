@@ -2,7 +2,7 @@ import { DEFAULT_NOTE_SIZE, MAX_NOTE_SIZE, MIN_NOTE_SIZE } from '../shared/note-
 import { blockingSurfaceOpen } from './blocking-surface'
 import { ROW_HEIGHT_ESTIMATE } from './list-window'
 import { refreshViewportContext } from './scroll-viewport'
-import type { ShortcutProfile } from './shortcut-profile'
+import { isZoomShortcut, type ShortcutProfile } from './shortcut-profile'
 
 export const NOTE_SIZE_COMMAND = 'tree-note-size-command'
 
@@ -36,11 +36,14 @@ export function installNoteSize(
   let current = currentNoteSize()
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || event.altKey) return
-    if (!shortcuts.isPrimary(event) || shortcuts.hasNonPrimaryCtrl(event)) return
-    if (!['+', '=', '-'].includes(event.key)) return
-    const search = event.target instanceof Element ? event.target.closest('.global-search-popup') : null
-    if (blockingSurfaceOpen(search)) return
+    if (event.defaultPrevented || !isZoomShortcut(shortcuts, event)) return
+    // Native dialogs can cover another surface, including an image preview.
+    const target = event.target instanceof HTMLElement ? event.target : null
+    const native = target?.closest('dialog[open]')
+    if (!native) {
+      const popup = target?.closest('[role="dialog"][aria-modal="true"]')
+      if (popup?.matches('.image-preview') || blockingSurfaceOpen(popup)) return
+    }
 
     event.preventDefault()
     event.stopPropagation()
@@ -49,11 +52,12 @@ export function installNoteSize(
     if (changed) {
       current = next
       applyNoteSize(current)
+      if (native && target !== native) target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
       // Keep the current size usable even if the desktop preference cannot be saved.
       void save(current).catch(() => undefined)
     }
 
-    // A command at the limit still dismisses suggestions and ends a run of vertical motions.
+    // A command at the limit still ends a run of vertical motions.
     window.dispatchEvent(new CustomEvent(NOTE_SIZE_COMMAND, { detail: changed }))
     show(current)
     window.clearTimeout(timer)

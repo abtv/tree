@@ -57,6 +57,17 @@ export interface ShortcutKeyEvent extends ShortcutModifierEvent {
   altKey: boolean
 }
 
+/** Shared by desktop text sizing, image zoom and menus that keep their current selection. */
+export function isZoomShortcut(profile: ShortcutProfile, event: KeyboardEvent): boolean {
+  return (
+    !event.isComposing &&
+    !event.altKey &&
+    profile.isPrimary(event) &&
+    !profile.hasNonPrimaryCtrl(event) &&
+    ['+', '=', '-'].includes(event.key)
+  )
+}
+
 /**
  * Whether a keydown presses a primary-modifier shortcut with exactly its Shift and without Option (Alt). The
  * reported character decides when it is a Latin letter, so a layout such as Dvorak keeps its own letters. Only when

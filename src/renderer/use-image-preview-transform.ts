@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { constrainPreview, INITIAL_PREVIEW_TRANSFORM, zoomPreview } from './image-preview-transform'
-import type { ShortcutProfile } from './shortcut-profile'
+import { isZoomShortcut, type ShortcutProfile } from './shortcut-profile'
 
 /** Input and geometry belong to the preview surface, without changing editor or document state. */
 export function useImagePreviewTransform(vimEnabled: boolean, shortcuts: ShortcutProfile) {
@@ -39,9 +39,8 @@ export function useImagePreviewTransform(vimEnabled: boolean, shortcuts: Shortcu
       else pan(event.deltaX * unit, event.deltaY * unit)
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.altKey) return
-      if (shortcuts.isPrimary(event) && !shortcuts.hasNonPrimaryCtrl(event)) {
-        if (!['+', '=', '-'].includes(event.key)) return
+      if (event.defaultPrevented || event.isComposing || event.altKey || document.querySelector('dialog[open]')) return
+      if (isZoomShortcut(shortcuts, event)) {
         event.preventDefault()
         event.stopPropagation()
         zoom(event.key === '-' ? 1 / 1.25 : 1.25)

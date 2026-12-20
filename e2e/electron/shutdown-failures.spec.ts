@@ -22,6 +22,7 @@ import {
   restoreSaves,
   seedDocument,
   setCursor,
+  setMainWindowBounds,
   test,
   tryReadPersisted,
   typeInto,
@@ -67,6 +68,7 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
 
   for (const surface of ['About', 'Search'] as const) {
     // @requirement PRODUCT.md §16.2
+    // @requirement PRODUCT.md §20.3
     // @requirement PRODUCT.md §20.5
     test(`keeps the failed-save alert above ${surface} and returns focus on Cancel`, async ({ userDataDir }) => {
       const appearance = surface === 'About' ? 'light' : 'dark'
@@ -115,6 +117,21 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
       await expect(quit).toBeFocused()
       await expect(quit).toHaveCSS('outline-style', 'solid')
       await expect(cancel).toHaveCSS('outline-style', 'none')
+
+      if (surface === 'About') await setMainWindowBounds(app, { width: 320, height: 320 })
+      for (let i = 0; i < 9; i++) await window.keyboard.press('Meta+=')
+
+      await expect(quit).toBeFocused()
+      await expect(quit).toHaveCSS('font-size', '21px')
+      expect(await panel.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
+      await expect(alert.getByRole('paragraph')).toBeInViewport({ ratio: 1 })
+      await expect(quit).toBeInViewport({ ratio: 1 })
+
+      if (surface === 'Search') {
+        for (let i = 0; i < 9; i++) await window.keyboard.press('Meta+-')
+
+        await expect(quit).toHaveCSS('font-size', '13px')
+      }
       await window.keyboard.press('Shift+Tab')
       await expect(cancel).toBeFocused()
       await window.keyboard.press('Meta+f')
@@ -139,6 +156,7 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
 
       await expect(alert).toHaveCount(0)
       await expect(previous).toBeFocused()
+      await expect(previous).toBeInViewport({ ratio: 1 })
       if (surface !== 'About') await expect(previous).toHaveValue('unfinished')
       await restoreSaves(app)
     })

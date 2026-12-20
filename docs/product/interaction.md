@@ -48,13 +48,13 @@ Desktop uses the proportional system font for notes, paths, and action names. Ke
 font is distributed under the SIL Open Font License 1.1; the application source remains under the
 project's MIT license.
 
-In the desktop workspace, `Cmd++` and `Cmd+=` increase note text by 1 px and `Cmd+-` decreases it by 1 px. Notes, Archive, global Search and the action palette share one size between 10 and 32 px. Tree saves the size as a desktop preference and restores it on launch or reload without showing a status message. A missing or invalid preference defaults to 15 px.
+`Cmd++` and `Cmd+=` increase the desktop text size by 1 px. `Cmd+-` decreases it by 1 px. Notes, Archive, Search, the action palette and Tree's dialogs and menus share one size from 10 to 24 px. Tree saves changes and restores the size silently on launch or reload. A missing or invalid preference defaults to 15 px.
 
-The shortcuts work while typing in Search or the action palette. Keep focus, the query and its text selection, the selected result or action, and the underlying editor selection and mode. Keep the selected item visible after reflow. Other modal dialogs take precedence, including image preview, where these keys zoom only the image (§17.1).
+The shortcuts work inside each panel, including its fields. Keep it open with focus, query, text selection, highlighted action or result and underlying editor selection and mode intact. Keep the selected item visible after reflow. Image preview zooms only the image (§17.1). A dialog over it changes text size instead.
 
 The current-parent heading scales proportionally. Each note line uses four thirds of the text size rounded up to a whole pixel. The gap between ordinary notes uses one third rounded to the nearest pixel. Line numbers, outline markers, the Vim badge and size feedback scale with the text. Inline images keep their size within the available width. Search and action names use the note size. Their icons, inputs, secondary text, counters and hints scale with it. In narrow windows, magnifiers fit the input text size and keyboard hints stay on one line.
 
-The About Tree dialog (§9.4) scales with it too. At the default 15 px, it keeps its default layout. When it does not fit the window, it scrolls.
+About Tree (§9.4), branch actions, Move to, Tree shortcuts, import and quit scale text, icons, buttons and spacing. Keep their default layout at 15 px. Allow wrapping and scrolling in small windows (§25.3).
 
 Outline markers (bullets, outer circles, stars in rows and headings, and disclosure chevrons) stop growing at the sizes they reach with 22 px text. The circular control keeps a click target at least 17 px across even when the visible circle shrinks.
 

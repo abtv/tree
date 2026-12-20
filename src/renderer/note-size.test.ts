@@ -36,14 +36,14 @@ it('bounds repeated shortcuts and restarts feedback at the limit', () => {
   expect(show).toHaveBeenLastCalledWith(16)
 
   for (let i = 0; i < 20; i++) press('=', { repeat: true })
-  expect(show).toHaveBeenLastCalledWith(32)
-  expect(noteRowHeight()).toBe(54)
-  expect(contextMargin(54, 600)).toBe(54)
+  expect(show).toHaveBeenLastCalledWith(24)
+  expect(noteRowHeight()).toBe(40)
+  expect(contextMargin(40, 600)).toBe(40)
 
   vi.advanceTimersByTime(4000)
   press('=')
   vi.advanceTimersByTime(4999)
-  expect(show).toHaveBeenLastCalledWith(32)
+  expect(show).toHaveBeenLastCalledWith(24)
 
   vi.advanceTimersByTime(1)
   expect(show).toHaveBeenLastCalledWith(undefined)
@@ -52,7 +52,7 @@ it('bounds repeated shortcuts and restarts feedback at the limit', () => {
   expect(show).toHaveBeenLastCalledWith(10)
   expect(noteRowHeight()).toBe(17)
   expect(contextMargin(17, 600)).toBe(17)
-  expect(save).toHaveBeenCalledTimes(17 + 22)
+  expect(save).toHaveBeenCalledTimes(9 + 14)
   expect(save).toHaveBeenLastCalledWith(10)
 })
 
@@ -73,7 +73,7 @@ it('restores size silently and keeps resizing after a failed preference write', 
   expect(show).toHaveBeenLastCalledWith(19)
 })
 
-it('leaves typing, other modifiers, composition and dialogs alone', () => {
+it('leaves typing, other modifiers, composition and keys outside an open dialog alone', () => {
   expect(press('=', { metaKey: false })).toBe(false)
   expect(press('+', { altKey: true })).toBe(false)
   expect(press('-', { ctrlKey: true })).toBe(false)
@@ -90,7 +90,7 @@ it('leaves typing, other modifiers, composition and dialogs alone', () => {
 })
 
 // @requirement PRODUCT.md §20.3
-it('only lets a size command through the Search dialog when no other dialog is open', () => {
+it('routes size commands to a modal over Search and leaves the background alone', () => {
   const search = document.createElement('div')
   search.className = 'global-search-popup'
   search.setAttribute('role', 'dialog')
@@ -107,6 +107,10 @@ it('only lets a size command through the Search dialog when no other dialog is o
     dialog.open = true
     expect(press('=', {}, input)).toBe(false)
     expect(save).toHaveBeenCalledTimes(1)
+
+    const button = dialog.appendChild(document.createElement('button'))
+    expect(press('-', {}, button)).toBe(true)
+    expect(save).toHaveBeenLastCalledWith(15)
   } finally {
     dialog.remove()
     search.remove()

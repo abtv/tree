@@ -83,6 +83,13 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
 
     await expect(node(restarted.window, 1)).toHaveCSS('font-size', '20px')
     await expect(restarted.window.locator('.note-size-status')).toHaveCount(0)
+
+    for (let i = 0; i < 5; i++) await restarted.window.keyboard.press('Meta+=')
+
+    await expect(restarted.window.locator('.note-size-status')).toHaveText('Font size 24 px')
+    await restarted.window.reload()
+    await expect(node(restarted.window, 1)).toHaveCSS('font-size', '24px')
+    await expect(restarted.window.locator('.note-size-status')).toHaveCount(0)
   })
 
   // The standard status bar appears on the first size change, reducing the available result height.

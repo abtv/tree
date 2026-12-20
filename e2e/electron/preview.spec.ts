@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { onePixelPng } from '../../src/shared/png-test-utils'
 import {
+  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   firePaste,
@@ -73,6 +74,7 @@ test.describe('inline image presentation (mode-independent)', () => {
 
 describeForEachEditingMode('image preview', ({ mode, screenshotName }) => {
   // @requirement PRODUCT.md §17.1
+  // @requirement PRODUCT.md §20.3
   test(
     'zooms and pans only the image, keeps the close button available, and resets on reopening',
     { tag: '@render' },
@@ -129,6 +131,27 @@ describeForEachEditingMode('image preview', ({ mode, screenshotName }) => {
       await expect(image).toBeVisible()
       expect(await image.boundingBox()).toEqual(initial)
       await expect(close).toBeFocused()
+
+      if (mode === 'standard') {
+        await clickApplicationMenuItem(app, 'Tree', 'About Tree')
+        const about = window.getByRole('dialog', { name: 'Tree', exact: true })
+        const button = about.getByRole('button', { name: 'Close', exact: true })
+        await expect(button).toBeFocused()
+
+        await window.keyboard.press('Meta+Shift+Equal')
+
+        await expect(about).toHaveCSS('font-size', '14px')
+        await expect(button).toBeFocused()
+        expect(await image.boundingBox()).toEqual(initial)
+
+        await window.keyboard.press('Escape')
+
+        await expect(about).toBeHidden()
+        await expect(close).toBeFocused()
+        await window.keyboard.press('Meta+=')
+        await expect.poll(async () => (await image.boundingBox())!.width).toBeCloseTo(initial.width * 1.25, 0)
+        await expect(node(window, 1)).toHaveCSS('font-size', '16px')
+      }
 
       // Enter activates the focused close button natively and never reaches the editor.
       await window.keyboard.press('Enter')

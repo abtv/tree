@@ -371,6 +371,7 @@ export function GlobalSearchPopup({
     if (openRef !== undefined) openRef.current = show
     const keydown = (event: KeyboardEvent): void => {
       if (blocked || isEditorComposing(event.target)) return
+      if (open && event.target instanceof Element && event.target.closest('dialog[open]')) return
       const queryComposing = event.target === input.current && (event.isComposing || session.isComposing())
       if (queryComposing && (event.key === 'Tab' || event.key === 'Escape')) {
         // Browser defaults would tab out of the modal or clear the native search input while the
@@ -415,7 +416,7 @@ export function GlobalSearchPopup({
       if (
         blocked ||
         items === undefined ||
-        (event.target instanceof Element && event.target.closest('.global-search-popup'))
+        (event.target instanceof Element && event.target.closest('.global-search-popup, dialog[open]'))
       )
         return
       event.preventDefault()

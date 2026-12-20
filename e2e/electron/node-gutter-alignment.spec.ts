@@ -145,9 +145,9 @@ test.describe('node gutter alignment', { tag: '@render' }, () => {
     })
     expect(hitsOutsideRing).toBe(true)
 
-    for (let i = 0; i < 22; i++) await window.keyboard.press('Meta+=')
+    for (let i = 0; i < 14; i++) await window.keyboard.press('Meta+=')
 
-    await expect(parent.locator('.line-number')).toHaveCSS('font-size', '23px')
+    await expect(parent.locator('.line-number')).toHaveCSS('font-size', '18px')
     expect(await indent()).toBe(14)
     const ring = (await button.boundingBox())!
     const chevron = (await arrow.boundingBox())!

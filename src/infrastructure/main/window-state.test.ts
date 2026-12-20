@@ -118,14 +118,16 @@ describe('createNoteSizePreferenceStore', () => {
     const store = createNoteSizePreferenceStore(path)
 
     expect(store.load()).toBe(15)
-    for (const size of [10, 21, 32]) {
+    for (const size of [10, 21, 24]) {
       store.save(size)
+      store.save(25)
+      store.save(32)
       store.save(33)
 
       expect(createNoteSizePreferenceStore(path).load()).toBe(size)
     }
 
-    for (const content of ['9', '33', '15.5', '"20"', 'null', 'not json']) {
+    for (const content of ['9', '25', '32', '33', '15.5', '"20"', 'null', 'not json']) {
       writeFileSync(path, content)
 
       expect(store.load()).toBe(15)

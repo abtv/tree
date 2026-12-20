@@ -354,15 +354,16 @@ describe('main IPC handlers', () => {
     expect(() => set(untrusted, 20)).toThrow('Untrusted')
     expect(() => get(event, 20)).toThrow()
     expect(() => set(event, 20, 'extra')).toThrow()
-    for (const value of [undefined, '20', 9, 33, 10.5, NaN, Infinity]) {
+    for (const value of [undefined, '20', 9, 25, 32, 33, 10.5, NaN, Infinity]) {
       expect(() => set(event, value)).toThrow('Invalid note size.')
     }
     expect(getNoteSize).not.toHaveBeenCalled()
     expect(setNoteSize).not.toHaveBeenCalled()
 
     expect(get(event)).toBe(19)
-    set(event, 20)
-    expect(setNoteSize).toHaveBeenCalledExactlyOnceWith(20)
+    set(event, 10)
+    set(event, 24)
+    expect(setNoteSize.mock.calls).toEqual([[10], [24]])
   })
 
   it('cancels only a named quit request from the trusted renderer', () => {

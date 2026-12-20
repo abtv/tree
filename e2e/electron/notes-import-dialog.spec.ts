@@ -21,6 +21,7 @@ describeForEachEditingMode('desktop import confirmation input', () => {
 
   // @requirement PRODUCT.md §25.3
   // @requirement PRODUCT.md §20.2.29
+  // @requirement PRODUCT.md §20.3
   // @requirement PRODUCT.md §20.5
   test(
     'preserves editor focus on Cancel and Escape, and exports before replacement with the dialog open',
@@ -58,7 +59,7 @@ describeForEachEditingMode('desktop import confirmation input', () => {
           },
         ]),
       )
-      const { app, window } = await launchTree(userDataDir)
+      const { app, window } = await launchTree(userDataDir, { appearance: 'light' })
 
       await expect(node(window, 1)).toHaveValue('Current synthetic note')
 
@@ -94,6 +95,17 @@ describeForEachEditingMode('desktop import confirmation input', () => {
 
         if (cancel === 'escape') {
           const details = dialog.locator('.import-confirmation-body')
+          for (let i = 0; i < 9; i++) await window.keyboard.press('Meta+=')
+
+          await expect(dialog).toHaveCSS('font-size', '21px')
+          await expect(cancelButton).toBeFocused()
+          await expect(dialog.getByRole('heading')).toBeInViewport({ ratio: 1 })
+          for (const button of await dialog.getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 })
+          expect(await details.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+          if (editingMode === 'standard') await expect(dialog).toHaveScreenshot('import-large.png')
+          for (let i = 0; i < 9; i++) await window.keyboard.press('Meta+-')
+
+          await expect(dialog).toHaveCSS('font-size', '13px')
           expect(await details.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
           await window.keyboard.press('PageDown')
 

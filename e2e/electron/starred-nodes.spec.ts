@@ -88,8 +88,8 @@ test.describe('Star presentation', { tag: '@render' }, () => {
 
       // The magnifier's painted strokes can stay small even when its box grows.
       if (appearance === 'light') {
-        for (let i = 0; i < 17; i++) await window.keyboard.press('Meta+=')
-        await expect(starredRows.locator('.recent-node-text').first()).toHaveCSS('font-size', '32px')
+        for (let i = 0; i < 9; i++) await window.keyboard.press('Meta+=')
+        await expect(starredRows.locator('.recent-node-text').first()).toHaveCSS('font-size', '24px')
         await expect(popup).toHaveScreenshot('star-search-large.png')
       }
     })

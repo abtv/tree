@@ -18,12 +18,15 @@ import { locateNode } from '../domain/document'
 import type { OutlineCommand } from '../shared/ipc'
 import { captureFocusRestoration } from './editor-dom'
 import { blockingSurfaceOpen } from './blocking-surface'
+import { NOTE_SIZE_COMMAND } from './note-size'
+import { isZoomShortcut, type ShortcutProfile } from './shortcut-profile'
 import { StatusNotice } from './StatusBar'
 import { availableOutlineCommands, BranchActions, runStandardAction, type StandardActions } from './standard-actions'
 import './standard-tools.css'
 
 type Props = StandardActions & {
   children: ReactNode
+  shortcuts: ShortcutProfile
   enabled: boolean
   blocked: boolean
   panelOpen: boolean
@@ -110,7 +113,7 @@ function Tools(
     feedback(text: string): void
   },
 ) {
-  const { store, archive, blocked, commands, search, feedback, panelOpen } = props
+  const { store, archive, blocked, commands, search, feedback, panelOpen, shortcuts } = props
   const [panel, setPanel] = useState<Panel>()
   const overlay = useRef<HTMLDivElement>(null)
   const view = archive ?? store
@@ -141,8 +144,11 @@ function Tools(
       close()
       return
     }
-    if (panel.kind === 'menu' && panel.anchor) {
-      const box = panel.anchor.getBoundingClientRect()
+    // A larger row height can move the trigger outside the mounted part of a long list.
+    let box: DOMRect | undefined
+    const position = () => {
+      if (panel.anchor?.isConnected) box = panel.anchor.getBoundingClientRect()
+      if (!box) return
       menu.style.left =
         Math.max(
           8,
@@ -154,19 +160,54 @@ function Tools(
       // Include the borders and a 10px gap. CSS tracks messages appearing or wrapping while open.
       menu.style.top = `clamp(8px, ${box.top - 5}px, 100vh - var(--status-bar-height) - ${menu.scrollHeight + 12}px)`
     }
+    position()
+    const reveal = () => {
+      position()
+      const selected = menu.querySelector<HTMLElement>('[data-highlight], button:focus, input:focus')
+      selected?.scrollIntoView({ block: 'nearest' })
+    }
+    // The size notice can reduce the available space after the shortcut has run.
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(reveal)
+    const status = menu.closest('.tree-app')?.querySelector('.status-bar')
+    if (status) observer?.observe(status)
     const restore = panel.kind === 'help' ? captureFocusRestoration(document.activeElement, 'native') : undefined
     if (restore) menu.focus({ preventScroll: true })
     const dismiss = () => {
       if (!blockingSurfaceOpen(menu)) close()
     }
-    // A row menu has fixed anchor coordinates and never owns focus. Resizing invalidates them.
+    // A window resize still dismisses the menu, even when another dialog is above it.
     const resize = panel.kind === 'menu' ? close : dismiss
     const outside = (event: Event) => {
       if (event.target instanceof Element && !menu.contains(event.target) && !panel.anchor?.contains(event.target))
         dismiss()
     }
+    // Reflow can send pointerleave without a move. Only actual motion changes the hovered action.
+    const highlightUnderPointer = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Element) || target.closest('dialog[open]')) return
+      const next = menu.contains(target) ? target.closest('button:enabled') : null
+      const selected = menu.querySelector('[data-highlight]')
+      if (selected === next) return
+      const kind = selected?.getAttribute('data-highlight') ?? 'pointer'
+      if (next || kind === 'pointer') selected?.removeAttribute('data-highlight')
+      next?.setAttribute('data-highlight', kind)
+    }
+    // Manual scrolling can hide an action without moving the pointer. Check again on Enter
+    // because the scroll event can arrive after the next key.
+    const visibleAction = () => {
+      const item = menu.querySelector<HTMLButtonElement>('button:enabled[data-highlight]')
+      if (!item) return
+      const row = item.getBoundingClientRect()
+      const bounds = menu.getBoundingClientRect()
+      if (row.top >= bounds.top && row.bottom <= bounds.bottom) return item
+      item.removeAttribute('data-highlight')
+    }
+    const scroll = (event: Event) => {
+      if (event.target === menu) visibleAction()
+      else position()
+    }
     const key = (e: KeyboardEvent) => {
-      if (e.isComposing || blockingSurfaceOpen(menu)) return
+      if (e.isComposing || isZoomShortcut(shortcuts, e) || blockingSurfaceOpen(menu)) return
       if (e.key === 'Escape') {
         e.stopImmediatePropagation()
         e.preventDefault()
@@ -174,10 +215,10 @@ function Tools(
       } else if (panel.kind === 'menu' && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
         e.stopImmediatePropagation()
         e.preventDefault()
-        const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:enabled'))
-        const selected = items.find((item) => item.hasAttribute('data-highlight'))
-        if (e.key === 'Enter') selected?.click()
+        if (e.key === 'Enter') visibleAction()?.click()
         else {
+          const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:enabled'))
+          const selected = items.find((item) => item.hasAttribute('data-highlight'))
           // The first arrow starts at the edge even when the pointer is over a row.
           const index = selected && selected.dataset.highlight !== 'pointer' ? items.indexOf(selected) : -1
           selected?.removeAttribute('data-highlight')
@@ -204,19 +245,30 @@ function Tools(
         if (e.key === 'Enter') close()
       } else if (panel.kind === 'menu' && !['Control', 'Meta', 'Alt', 'Shift'].includes(e.key)) close()
     }
+    if (panel.kind === 'menu') document.addEventListener('pointermove', highlightUnderPointer, true)
+    // A covering dialog can restore focus without scrolling a resized control into view.
+    menu.addEventListener('focusin', reveal)
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('keydown', key, true)
-    document.addEventListener('scroll', outside, true)
+    // Wheel and pointer input outside dismiss the panel. A scroll caused by reflow only moves the anchor.
+    document.addEventListener('wheel', outside, true)
+    document.addEventListener('scroll', scroll, true)
+    window.addEventListener(NOTE_SIZE_COMMAND, reveal)
     window.addEventListener('resize', resize)
     return () => {
+      document.removeEventListener('pointermove', highlightUnderPointer, true)
+      menu.removeEventListener('focusin', reveal)
       document.removeEventListener('pointerdown', outside, true)
       document.removeEventListener('keydown', key, true)
-      document.removeEventListener('scroll', outside, true)
+      observer?.disconnect()
+      document.removeEventListener('wheel', outside, true)
+      document.removeEventListener('scroll', scroll, true)
+      window.removeEventListener(NOTE_SIZE_COMMAND, reveal)
       window.removeEventListener('resize', resize)
       // React can remove the sheet before cleanup, returning focus to the document.
       if (document.activeElement === document.body || menu.contains(document.activeElement)) restore?.()
     }
-  }, [panel, blocked, panelOpen, missing, close])
+  }, [panel, blocked, panelOpen, missing, close, shortcuts])
 
   function run(command: OutlineCommand, id = activeId) {
     close()
@@ -235,17 +287,6 @@ function Tools(
       role="menuitem"
       data-action={action}
       disabled={!items.includes(action)}
-      onPointerMove={({ currentTarget }) => {
-        // A menu scrolling under a stationary pointer must keep the arrow selection.
-        const selected = overlay.current?.querySelector('[data-highlight]')
-        if (selected === currentTarget || currentTarget.disabled) return
-        const kind = selected?.getAttribute('data-highlight') ?? 'pointer'
-        selected?.removeAttribute('data-highlight')
-        currentTarget.setAttribute('data-highlight', kind)
-      }}
-      onPointerLeave={({ currentTarget }) => {
-        if (currentTarget.dataset.highlight === 'pointer') currentTarget.removeAttribute('data-highlight')
-      }}
       onClick={() => run(action, panel?.id)}
     >
       <Icon name={action} />

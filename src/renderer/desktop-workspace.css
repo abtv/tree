@@ -21,6 +21,11 @@
   --color-grid-dot: transparent;
   --workspace-row-gap: 5px;
   --note-size: 15px;
+  /* One dialog unit is 1px at the default note size. */
+  --dialog-unit: calc(var(--note-size) / 15);
+  --dialog-text: max(10px, round(nearest, 13 * var(--dialog-unit), 1px));
+  --dialog-secondary: max(10px, round(nearest, 12 * var(--dialog-unit), 1px));
+  --dialog-title: round(nearest, 17 * var(--dialog-unit), 1px);
   --note-line: calc(var(--note-row-height, 25px) - var(--workspace-row-gap));
   --heading-line: calc(var(--note-size) * 2);
   --window-button-inset: 16px;
@@ -785,8 +790,8 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 
 .import-confirmation,
 .quit-without-saving {
-  --confirmation-inset: clamp(16px, 4vw, 24px);
-  max-width: min(560px, 100vw - 32px);
+  --confirmation-inset: clamp(16 * var(--dialog-unit), 4vw, 24 * var(--dialog-unit));
+  max-width: min(560 * var(--dialog-unit), 100vw - 32px);
   max-height: calc(100vh - 32px);
   overflow: auto;
   padding: var(--confirmation-inset);
@@ -795,7 +800,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   background: var(--workspace-panel);
   box-shadow: var(--workspace-panel-shadow);
   color: var(--color-text);
-  font: 13px/1.5 var(--workspace-font);
+  font: var(--dialog-text) / 1.5 var(--workspace-font);
   overflow-wrap: anywhere;
 }
 /* Scrolling the dialog itself adds a Tab stop in Chromium. Keep the title and actions
@@ -808,7 +813,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 }
 .import-confirmation h2 {
   margin: var(--confirmation-inset) var(--confirmation-inset) 0;
-  font-size: 17px;
+  font-size: min(var(--dialog-title), 7.2vw);
 }
 .import-confirmation-body {
   overflow: auto;
@@ -827,22 +832,26 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   background: var(--workspace-panel);
 }
 .quit-without-saving {
-  max-width: min(420px, 100vw - 32px);
+  max-width: min(420 * var(--dialog-unit), 100vw - 32px);
 }
 .quit-without-saving p {
-  margin: 0 0 20px;
+  margin: 0 0 calc(20 * var(--dialog-unit));
 }
 .import-confirmation-actions,
 .quit-without-saving-actions {
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: calc(10 * var(--dialog-unit));
 }
 @media (max-height: 400px) {
+  .quit-without-saving,
   .import-confirmation {
-    --confirmation-inset: 12px;
+    --confirmation-inset: min(12px, 12 * var(--dialog-unit));
     line-height: 1.35;
+  }
+  .quit-without-saving p {
+    margin-bottom: 12px;
   }
   .import-confirmation-body p {
     margin-top: 6px;
@@ -853,13 +862,20 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   }
 }
 :is(.import-confirmation, .quit-without-saving) button {
-  padding: 5px 12px;
+  padding: calc(5 * var(--dialog-unit)) min(12 * var(--dialog-unit), 4vw);
   background: var(--workspace-button);
   color: inherit;
   border: 1px solid var(--workspace-hairline);
   border-radius: var(--workspace-control-radius);
   font: inherit;
   font-weight: 500;
+}
+@media (max-width: 420px) {
+  /* At the largest size, leave room for the full export label and two actions below it. */
+  .import-confirmation button {
+    padding: min(5px, 5 * var(--dialog-unit)) 2vw;
+    line-height: 1.25;
+  }
 }
 :is(.import-confirmation, .quit-without-saving) .destructive-action {
   color: var(--color-save-error);

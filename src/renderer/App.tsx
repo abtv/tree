@@ -725,6 +725,7 @@ export function App({
       onKeyDownCapture={() => blankPress.settle()}
     >
       <StandardTools
+        shortcuts={shortcuts}
         enabled={standardEnabled}
         blocked={updateBlocked || globalSearchOpen}
         panelOpen={commandPanel.open}

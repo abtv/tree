@@ -338,7 +338,7 @@ export function ImagePreview({
     previouslyFocused.current = document.activeElement
     closeButton.current?.focus()
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
-      if (event.defaultPrevented) return
+      if (event.defaultPrevented || document.querySelector('dialog[open]')) return
       if (event.key === 'Escape') {
         event.preventDefault()
         onCloseRef.current()
@@ -370,6 +370,7 @@ export function ImagePreview({
       }
     }
     const onFocusIn = (event: FocusEvent): void => {
+      if (document.querySelector('dialog[open]')) return
       if (!dialog.current?.contains(event.target as Node)) closeButton.current?.focus()
     }
     document.addEventListener('keydown', onKeyDown, true)

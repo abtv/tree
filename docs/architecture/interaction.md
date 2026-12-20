@@ -75,7 +75,7 @@ History itself is never walked. Documents that share a node index hold the same 
 
 No single dispatcher owns the keyboard; under §20 one would add more machinery than the guards below. Modules register `keydown` listeners on `window`, `document` or `globalThis`, either directly or through an array of event names. A key event reaches them in this order: window capture, document capture, the React root's capture handler in `App.tsx` (which consumes no key), the focused element, React bubble handlers, document bubble, then window bubble. Within one target and phase, listeners run in registration order, which changes when an effect registers again, so no rule depends on that order, with one exception: the renderer input lock registers its window-capture listener when the entry point creates the lock (`src/renderer/main.tsx`), before the App renders, so it runs before every App listener. Each owner yields through explicit guards:
 
-* `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` reports an open native `<dialog>` (About, the import and quit-without-saving confirmations) or an `aria-modal` dialog (Global Search, the image preview). Global Search and Ctrl+L do nothing while it is true.
+* `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` reports an open native `<dialog>` (About, the import and quit-without-saving confirmations) or an `aria-modal` dialog (Global Search, the image preview, Move to and Tree shortcuts). Global Search and Ctrl+L do nothing while it is true.
 * The command panel and Archive are not blocking surfaces. Global Search receives the open command panel through its `blocked` prop. The inert `Cmd+W` listener and Ctrl+L also ignore a key whose target is inside `[role="dialog"]`.
 * An owner that acts calls `preventDefault` and stops propagation (`stopImmediatePropagation`, `stopPropagation`, or React `stopPropagation` in the React root handler). Some owners only call `preventDefault`; later listeners that must yield check `event.defaultPrevented` (`AttachmentPreview.tsx`, `use-image-preview-transform.ts`, `use-popup-navigation.ts`).
 
@@ -84,13 +84,13 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 | `renderer-input-lock.ts` | window capture, while quit or an update holds the lock | every key |
 | `use-inert-close-shortcut.ts` | window capture, outside dialogs | `Cmd+W`, which it consumes without an action |
 | `use-node-list-drag.ts` | window capture, during a drag | Escape |
-| `StandardTools.tsx` | document capture, while a standard desktop overlay is open and no other modal covers it | Escape, row menu navigation and Enter, Move to… Tab order, shortcut sheet focus and dismissal. The sheet uses native arrow scrolling and explicit Page Up, Page Down, Home and End jumps. |
-| `GlobalSearchPopup.tsx` | document capture | `Cmd+F`, Vim Normal `/`; while open, its navigation keys and Escape |
+| `StandardTools.tsx` | document capture, while a standard desktop overlay is open and no other modal covers it | Escape, row menu navigation and Enter, Move to… Tab order, shortcut sheet focus and dismissal. The sheet uses native arrow scrolling and explicit page and boundary jumps. These panels yield size shortcuts and follow layout changes. |
+| `GlobalSearchPopup.tsx` | document capture | `Cmd+F`, Vim Normal `/` and the open popup's navigation keys and Escape. Native dialogs take precedence. |
 | `use-command-panel.ts` | document capture | `Cmd+Shift+P`, Vim `:`; while open, its keys and Escape |
 | `use-line-numbers.ts` | document capture | `Ctrl+L` |
-| `note-size.ts` | document capture | desktop note size (PRODUCT.md §20.3), including events inside Search, yielding to every other blocking surface |
+| `note-size.ts` | document capture | desktop text size (PRODUCT.md §20.3) in the workspace and its dialogs, yielding to an uncovered image preview |
 | `QuitWithoutSavingPrompt.tsx` | document capture, while shown | Escape, Tab wrap |
-| `AttachmentPreview.tsx`, `use-image-preview-transform.ts` | document capture and window bubble, while open | Escape, Tab trap, zoom and pan |
+| `AttachmentPreview.tsx`, `use-image-preview-transform.ts` | document capture and window bubble, while open | Escape, Tab trap, zoom and pan unless a native dialog covers the preview |
 | `use-popup-navigation.ts` | document capture, Vim only | `h`/`j`/`k`/`l` and Escape on popup buttons |
 
 `use-node-input-bindings.ts` (two listeners), `active-line-highlight.ts`, `viewport-reveal.ts`, `use-left-command-key.ts` and `use-scroll-restoration.ts` observe keys and never consume them.
