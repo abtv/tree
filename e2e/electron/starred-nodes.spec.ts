@@ -7,6 +7,7 @@ test.describe('Star presentation', { tag: '@render' }, () => {
 
   for (const appearance of ['light', 'dark', 'gray'] as const) {
     // @requirement PRODUCT.md §2.6
+    // @requirement PRODUCT.md §20.3
     // @requirement PRODUCT.md §20.14.2
     test(`keeps stars clear through focus, heading and Search in ${appearance}`, async ({ userDataDir }) => {
       seedDocument(userDataDir, {
@@ -77,13 +78,20 @@ test.describe('Star presentation', { tag: '@render' }, () => {
         }),
       )
       expect(alignment.every(({ difference }) => difference <= 3)).toBe(true)
-      // A Search star has the size of the Tree row's star.
+      // At the default size a Search star matches the Tree row's star.
       expect(alignment.map(({ width, height }) => ({ width, height }))).toEqual([treeStar, treeStar, treeStar])
       expect(
         await starredRows.evaluateAll((entries) => entries.map((entry) => getComputedStyle(entry, '::before').content)),
       ).toEqual(['none', 'none', 'none'])
       await expect(popup.getByLabel('Result position')).toHaveText('1 / 5')
       await expect(popup).toHaveScreenshot(`star-search-${appearance}.png`)
+
+      // The magnifier's painted strokes can stay small even when its box grows.
+      if (appearance === 'light') {
+        for (let i = 0; i < 17; i++) await window.keyboard.press('Meta+=')
+        await expect(starredRows.locator('.recent-node-text').first()).toHaveCSS('font-size', '32px')
+        await expect(popup).toHaveScreenshot('star-search-large.png')
+      }
     })
   }
 })

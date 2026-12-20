@@ -52,11 +52,11 @@ In the desktop workspace, `Cmd++` and `Cmd+=` increase note text by 1 px and `Cm
 
 The shortcuts work while typing in Search or the action palette. Keep focus, the query and its text selection, the selected result or action, and the underlying editor selection and mode. Keep the selected item visible after reflow. Other modal dialogs take precedence, including image preview, where these keys zoom only the image (§17.1).
 
-The current-parent heading scales proportionally. Each note line uses four thirds of the text size rounded up to a whole pixel. The gap between ordinary notes uses one third rounded to the nearest pixel. Line numbers, outline markers, the Vim badge and size feedback scale with the text. Inline images keep their size within the available width. Search and action names use the note size. Their inputs, secondary text, counters and hints scale with it, with limits to keep keyboard hints on one line in narrow windows.
+The current-parent heading scales proportionally. Each note line uses four thirds of the text size rounded up to a whole pixel. The gap between ordinary notes uses one third rounded to the nearest pixel. Line numbers, outline markers, the Vim badge and size feedback scale with the text. Inline images keep their size within the available width. Search and action names use the note size. Their icons, inputs, secondary text, counters and hints scale with it. In narrow windows, magnifiers fit the input text size and keyboard hints stay on one line.
 
 The About Tree dialog (§9.4) scales with it too. At the default 15 px, it keeps its default layout. When it does not fit the window, it scrolls.
 
-Bullets, outer circles, row stars and disclosure chevrons stop growing at the sizes they reach with 22 px text. The circular control keeps a click target at least 17 px across even when the visible circle shrinks.
+Outline markers (bullets, outer circles, stars in rows and headings, and disclosure chevrons) stop growing at the sizes they reach with 22 px text. The circular control keeps a click target at least 17 px across even when the visible circle shrinks.
 
 The left side of the status bar shows `Font size 22 px` with the current size for five seconds after the last press, including at either limit.
 

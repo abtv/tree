@@ -393,8 +393,12 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   font-size: calc(var(--note-size) * 1.6);
   line-height: var(--heading-line);
 }
-.current-parent::before {
-  translate: 0 calc((var(--heading-line) - 30px) / 2);
+.current-parent[data-starred='true']::before {
+  --heading-star: round(nearest, min(var(--note-size), 22px) * 4 / 3, 1px);
+  left: calc(-2px - var(--heading-star));
+  top: calc((var(--heading-line) - var(--heading-star)) / 2);
+  width: var(--heading-star);
+  height: var(--heading-star);
 }
 .node-input,
 .node-text {
@@ -416,7 +420,8 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   --panel-secondary-size: max(10px, round(nearest, var(--note-size) * 0.8, 1px));
   /* Keep all keyboard hints on one line in the minimum-width window. */
   --panel-hint-size: min(var(--panel-secondary-size), 18px, round(down, 4.25vw, 1px));
-  --icon-width: 16px;
+  --icon-unit: calc(var(--note-size) / 15);
+  --icon-width: round(nearest, 16 * var(--icon-unit), 1px);
   --column-gap: 8px;
   --text-inset: calc(var(--row-inset) + var(--icon-width) + var(--column-gap));
   box-sizing: border-box;
@@ -432,6 +437,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 }
 .global-search-popup {
   --panel-width: 690px;
+  --result-icon: round(nearest, 14 * var(--icon-unit), 1px);
   --search-secondary-line: round(up, var(--panel-secondary-size) * 4 / 3, 1px);
   top: max(12px, 8vh);
   max-height: calc(92vh - var(--status-bar-height) - 12px);
@@ -455,13 +461,16 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 .node-search-query-line::before,
 .action-palette .command-input-line::before {
   content: '';
-  width: var(--icon-width);
-  height: 18px;
+  /* Draw the magnifier in a 16 × 18 grid, with one em per grid unit. */
+  font-size: calc(min(var(--icon-width), var(--panel-input-size)) / 16);
+  width: 16em;
+  height: 18em;
+  margin-inline: calc((var(--icon-width) - 16em) / 2);
   flex: none;
   color: var(--workspace-accent);
   background:
-    radial-gradient(circle at 7px 7px, transparent 5px, currentColor 5.7px 6.7px, transparent 7.4px),
-    linear-gradient(45deg, transparent 39%, currentColor 41% 59%, transparent 61%) 11px 11px / 5px 5px no-repeat;
+    radial-gradient(circle at 7em 7em, transparent 5em, currentColor 5.7em 6.7em, transparent 7.4em),
+    linear-gradient(45deg, transparent 39%, currentColor 41% 59%, transparent 61%) 11em 11em / 5em 5em no-repeat;
 }
 .node-search-query-line::before {
   position: absolute;
@@ -516,6 +525,11 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 .recent-node-image-excerpt[data-replaces-title='true'] {
   --search-excerpt-line-height: var(--note-line);
 }
+.recent-node-image-recognition {
+  width: var(--result-icon);
+  height: var(--result-icon);
+  margin-block-start: calc((var(--search-excerpt-line-height) - var(--result-icon)) / 2);
+}
 .recent-node-image-source {
   font-size: var(--panel-secondary-size);
 }
@@ -547,24 +561,23 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   justify-self: center;
   margin-inline: 0;
 }
-/* Draws the tree's star shape at its size (styles.css) in place of the glyph. */
+/* Center each indicator on the first line's capitals, including when a title wraps. */
+.recent-node-title-line > :is(.node-star, .recent-node-root) {
+  width: var(--result-icon);
+  height: var(--result-icon);
+  margin-block-start: calc((var(--note-line) - var(--result-icon)) / 2);
+  transform: translateY(1px);
+}
+.recent-node-root svg {
+  width: 100%;
+  height: 100%;
+}
+/* Match the outline star's shape and default size. */
 .recent-node-title-line > .node-star {
-  margin-block-start: calc((var(--note-line) - 12px) / 2);
-  width: 13px;
-  height: 13px;
+  --result-icon: round(nearest, 13 * var(--icon-unit), 1px);
   font-size: 0;
   background: var(--workspace-star);
   clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 94%, 50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%);
-  transform: translateY(0.5px);
-}
-/* Each indicator centers its drawn shape on the capital letters of the title, not its box on the line. */
-.recent-node-title-line > .recent-node-root {
-  margin-block-start: calc((var(--note-line) - 18px) / 2);
-  transform: translateY(0.5px);
-}
-.recent-node-entry[data-search-destination] .recent-node-leading-icon,
-.recent-node-title-line > .recent-node-root:not(.recent-node-leading-icon) {
-  transform: translateY(1px);
 }
 .recent-node-title-line .recent-node-text {
   grid-area: 1 / 2;
@@ -707,7 +720,15 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   min-width: 0;
   display: grid;
   place-items: center;
-  font-size: 18px;
+  font-size: calc(18 * var(--icon-unit));
+}
+.action-symbol svg {
+  width: var(--icon-width);
+  height: var(--icon-width);
+}
+.action-palette .command-state {
+  font-size: var(--panel-secondary-size);
+  width: max(18px, 1em);
 }
 .action-palette footer {
   display: flex;
