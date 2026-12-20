@@ -72,7 +72,7 @@
   border-radius: 16px;
   font-family: var(--workspace-font);
   font-size: round(nearest, 13 * var(--dialog-unit), 1px);
-  background: var(--workspace-surface);
+  background: var(--workspace-panel);
   box-shadow: 0 12px 42px var(--workspace-panel-shadow);
 }
 
@@ -132,5 +132,5 @@
 /* Focus fills the button like the selected row of Search and Actions, so it needs no ring. */
 :root[data-desktop] #about-close:is(:hover, :focus) {
   outline: none;
-  background: var(--workspace-selection);
+  background: var(--workspace-choice);
 }

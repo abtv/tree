@@ -38,6 +38,27 @@ test(
         active: document.activeElement === element,
       }))
     const before = await selection()
+    const searchColors = async () => {
+      await window.keyboard.press('Meta+f')
+      const search = window.getByRole('dialog', { name: 'Search' })
+      await search.getByRole('searchbox').fill('synthetic')
+      const selected = search.getByRole('option', { selected: true })
+      await expect(selected).toContainText('synthetic')
+      const colors = {
+        panel: await search.evaluate((element) => getComputedStyle(element).backgroundColor),
+        choice: await selected.evaluate((element) => getComputedStyle(element).backgroundColor),
+      }
+      await window.keyboard.press('Escape')
+      await expect(search).toBeHidden()
+      expect(await selection()).toEqual(before)
+      return colors
+    }
+    await window.emulateMedia({ colorScheme: 'dark' })
+    const dark = await searchColors()
+    await window.emulateMedia({ colorScheme: 'light' })
+    const light = await searchColors()
+    expect(dark.panel).not.toBe(light.panel)
+
     const about = window.locator('#app-about-dialog')
     await window.keyboard.press('Meta+Shift+p')
     await window.getByRole('combobox', { name: 'Command' }).fill('about-tree')
@@ -55,21 +76,11 @@ test(
       .poll(() => about.locator('img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0))
       .toBe(true)
     // About is the same panel as Search: its surface, corners and dimmed window.
-    const panelColor = (name: string) =>
-      window.evaluate((variable) => {
-        const probe = document.createElement('div')
-        probe.style.background = `var(${variable})`
-        document.body.append(probe)
-        const color = getComputedStyle(probe).backgroundColor
-        probe.remove()
-        return color
-      }, name)
-    const lightSurface = await panelColor('--workspace-surface')
-    await expect(about).toHaveCSS('background-color', lightSurface)
+    await expect(about).toHaveCSS('background-color', light.panel)
     await expect(about).toHaveCSS('border-radius', '16px')
     const close = about.getByRole('button', { name: 'Close', exact: true })
     await expect(close).toBeFocused()
-    await expect(close).toHaveCSS('background-color', await panelColor('--workspace-selection'))
+    await expect(close).toHaveCSS('background-color', light.choice)
     await expect(close).toHaveCSS('outline-style', 'none')
     expect(await close.evaluate((element) => element.getBoundingClientRect().width)).toBe(
       await about.evaluate((element) => element.clientWidth - 24),
@@ -136,9 +147,8 @@ test(
     await clickApplicationMenuItem(app, 'Tree', 'About Tree')
     await expect(about.getByRole('button', { name: 'Close', exact: true })).toBeFocused()
     await window.emulateMedia({ colorScheme: 'dark' })
-    const darkSurface = await panelColor('--workspace-surface')
-    expect(darkSurface).not.toBe(lightSurface)
-    await expect(about).toHaveCSS('background-color', darkSurface)
+    await expect(about).toHaveCSS('background-color', dark.panel)
+    await expect(close).toHaveCSS('background-color', dark.choice)
     await expect(about).toHaveScreenshot('about-dark.png', { mask: [about.locator('#app-version')] })
     await window.keyboard.press('Escape')
     await expect(about).not.toBeVisible()

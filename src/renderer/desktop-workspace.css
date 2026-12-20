@@ -2,14 +2,12 @@
 :root[data-desktop] {
   --workspace-font: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   font-family: var(--workspace-font);
-  --workspace-surface: color-mix(in srgb, white 68%, var(--color-background));
-  --workspace-selection: color-mix(in srgb, var(--color-text) 10%, var(--workspace-surface));
   --workspace-hairline: color-mix(in srgb, var(--color-text) 13%, transparent);
   --workspace-accent: var(--color-focus-accent);
   --workspace-star: #a97221;
   --workspace-muted: color-mix(in srgb, var(--color-secondary) 60%, var(--color-text));
   --workspace-guide: color-mix(in srgb, var(--color-secondary) 25%, transparent);
-  --workspace-panel: var(--workspace-surface);
+  --workspace-panel: color-mix(in srgb, white 68%, var(--color-background));
   --workspace-choice: color-mix(in srgb, var(--workspace-accent) 12%, var(--workspace-panel));
   --workspace-panel-shadow: #0003;
   --workspace-match: #ffe49b;
@@ -41,7 +39,6 @@
   :root[data-desktop] {
     --workspace-star: var(--color-level-1);
     --workspace-panel: color-mix(in srgb, black 20%, var(--color-background));
-    --workspace-surface: color-mix(in srgb, white 6%, var(--color-background));
     --workspace-match: #84662e;
     --workspace-match-ink: #fff4dc;
   }
@@ -174,6 +171,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   font-family: var(--workspace-font);
 }
 .command-shortcut,
+.outline-popover kbd,
 .command-input-line > span,
 .line-number,
 .line-number-sizer,

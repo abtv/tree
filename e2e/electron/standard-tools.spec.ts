@@ -115,6 +115,7 @@ test.describe('Standard editing', () => {
     await expect(node(w, 2)).toBeFocused()
     await menu('Help', 'Tree Shortcuts')
     await expect(w.locator('.outline-help')).toBeVisible()
+    await expect(w.locator('.outline-help kbd').first()).toHaveCSS('font-family', /JetBrains Mono/)
 
     await w.keyboard.press('Escape')
     await menu('View', 'Command Panel…')

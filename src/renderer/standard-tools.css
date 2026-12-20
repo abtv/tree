@@ -215,7 +215,7 @@
 .outline-popover kbd {
   margin-left: auto;
   color: var(--workspace-muted);
-  font: 12px var(--workspace-font);
+  font-size: 12px;
   font-variant-ligatures: none;
 }
 .outline-popover button:enabled:is(:hover, [data-highlight]) {
