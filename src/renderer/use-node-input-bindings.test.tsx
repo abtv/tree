@@ -4702,8 +4702,18 @@ describe('useNodeInputBindings', () => {
     expect(f.node().text).toBe('aXYef')
     expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
 
-    fireEvent.pointerUp(input, { ...pointer, button: 0, clientX: 1.5 })
+    // The pointer moves on, and the browser moves the caret to it after each move.
+    fireEvent.pointerMove(input, { ...pointer, clientX: 4.5 })
+    input.setSelectionRange(4, 4)
+    fireEvent(document, new Event('selectionchange'))
 
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
+
+    fireEvent.pointerMove(input, { ...pointer, clientX: 4.75 })
+    input.setSelectionRange(5, 5)
+    fireEvent.pointerUp(input, { ...pointer, button: 0, clientX: 4.75 })
+
+    expect(f.result.current.vimMode).toBe('insert')
     expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
   })
 

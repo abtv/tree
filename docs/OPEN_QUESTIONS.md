@@ -103,23 +103,6 @@ Support requires repeated mouse transitions for sibling moves and a shortcut tha
 - 2026-10-04 — Product Owner request: "move nodes from one parent to another, it's not working now with drag and drop". This asked for cross-parent moves by mouse; the initiative was completed and its plan retired in `e7d392f`. Current behavior is specified in PRODUCT §11. This request did not authorize keyboard moves.
 - 2026-09-21 — Repository fact: `docs/PRODUCT.md` defines drag-and-drop as the only sibling-reordering interaction.
 
-## TD-007: Stale kept selection after an edit no key started
-
-Kind: technical
-Status: Idea
-
-### Question
-
-While a key has given up a held press, the held press owner (`src/renderer/held-press.ts`, architecture §8.3.4) records the focused editor's selection once per move and drops that record when the text has changed. It does not record again until a selection change, key or release consumes the record. Agent inference, found by reading during the held press owner initiative and not reproduced: a move, then an edit that no key started (such as a paste whose clipboard read was pending), then a second move before any selection change, key or release, would drop the stale record and keep Chromium's later drag change instead of the keyboard's selection. Is that sequence reachable, and is the result a defect?
-
-### What we are watching
-
-A held drag in which a key acted, a paste completed late and the pointer kept moving, and the selection afterwards did not match what the keyboard left.
-
-### What would settle it
-
-A hook test in `src/renderer/use-node-input-bindings.test.tsx` that plays the sequence. If it keeps Chromium's change against PRODUCT §20.2.6, fix it defect-first. If the sequence cannot occur, close the question.
-
 ## TD-008: Followed Visual mode after a listener rerun during a press
 
 Kind: technical

@@ -13,10 +13,11 @@ interface Range {
 }
 
 /**
- * A small page and browser. It executes the owner's effects as the hook does and encodes the three
+ * A small page and browser. It executes the owner's effects as the hook does and encodes the
  * Electron observations of architecture §8.3.4: the native drag changes the focused editor's
- * selection after the move handler returns, cancelling the move changes nothing, and nothing
- * changes without a move. A press the owner ignores changes nothing natively either.
+ * selection after the move handler returns, cancelling the move changes nothing, nothing changes
+ * without a move, and an edit reports its own selection change before the next move. A press the
+ * owner ignores changes nothing natively either.
  */
 interface Page {
   mode: VimMode
@@ -68,6 +69,17 @@ const pointerId = fc.constantFrom(1, 1, 1, 2, 3)
 const rarely = fc.constantFrom(false, false, false, true)
 const offset = fc.integer({ min: 0, max: 8 })
 const mode = fc.constantFrom<VimMode>('normal', 'visual', 'visual-node', 'insert', 'replace')
+const key: fc.Arbitrary<Step> = fc.record({
+  kind: fc.constant('key' as const),
+  key: fc.constantFrom('Shift', 'Meta', 'x', 'd', 'y', 'Escape'),
+  command: fc.record({
+    mode,
+    anchor: offset,
+    focus: offset,
+    text: fc.option(fc.constantFrom('abc', 'uvwxyz', ''), { nil: null }),
+    moveFocus: fc.option(fc.constantFrom<Focus>('a', 'b', 'field'), { nil: null, freq: 2 }),
+  }),
+})
 const step: fc.Arbitrary<Step> = fc.oneof(
   {
     weight: 3,
@@ -90,22 +102,9 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 7, arbitrary: fc.record({ kind: fc.constant('move' as const), pointerId, x: offset }) },
   { weight: 4, arbitrary: fc.constant({ kind: 'selection-change' as const }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('autoscroll' as const), x: offset }) },
+  { weight: 3, arbitrary: key },
   {
-    weight: 3,
-    arbitrary: fc.record({
-      kind: fc.constant('key' as const),
-      key: fc.constantFrom('Shift', 'Meta', 'x', 'd', 'y', 'Escape'),
-      command: fc.record({
-        mode,
-        anchor: offset,
-        focus: offset,
-        text: fc.option(fc.constantFrom('abc', 'uvwxyz', ''), { nil: null }),
-        moveFocus: fc.option(fc.constantFrom<Focus>('a', 'b', 'field'), { nil: null, freq: 2 }),
-      }),
-    }),
-  },
-  {
-    weight: 1,
+    weight: 2,
     arbitrary: fc.record({
       kind: fc.constant('edit' as const),
       text: fc.constantFrom('aXYb', 'pasted'),
@@ -128,8 +127,9 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 1, arbitrary: fc.constant({ kind: 'reset' as const }) },
 )
 
-// Each drag starts with an ordinary mouse press, so that sequences often reach a press a key gave
-// up and go on moving; the steps after it can still press, release or end it in any way.
+// Each drag starts with an ordinary mouse press, and every other one with a key right after it, so
+// that sequences often reach a press a key gave up and go on moving, through edits that no key
+// started; the steps after it can still press, release or end it in any way.
 const drag: fc.Arbitrary<Step> = fc.record({
   kind: fc.constant('press' as const),
   pointerId: fc.constant(1),
@@ -142,8 +142,11 @@ const drag: fc.Arbitrary<Step> = fc.record({
   x: offset,
 })
 const sequence = fc
-  .array(fc.tuple(drag, fc.array(step, { maxLength: 12 })), { minLength: 1, maxLength: 4 })
-  .map((drags) => drags.flatMap(([press, rest]) => [press, ...rest]))
+  .array(fc.tuple(drag, fc.option(key, { nil: null, freq: 1 }), fc.array(step, { maxLength: 12 })), {
+    minLength: 1,
+    maxLength: 4,
+  })
+  .map((drags) => drags.flatMap(([press, givenUp, rest]) => [press, ...(givenUp === null ? [] : [givenUp]), ...rest]))
 
 function factsOf(page: Page): HeldPressFacts<Editor> {
   return {
@@ -368,14 +371,22 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
             break
           }
           case 'edit': {
-            // An edit that no key started writes its own caret into the changed text.
+            // An edit that no key started, such as a paste whose clipboard read was pending, always
+            // changes the text and writes its own caret, as the mode shows it. The browser reports
+            // that selection change before it dispatches the next move (architecture §8.3.4).
             const editor = page.focused
-            if (isEditor(editor)) {
-              page.text[editor] = current.text
-              page.selection[editor] = { anchor: current.caret, focus: current.caret }
-            }
-            // That caret replaces the selection the keyboard left, until the next key.
-            keyboard = undefined
+            if (!isEditor(editor)) break
+            page.text[editor] += current.text
+            if (page.mode === 'normal' || page.mode === 'replace') {
+              page.selection[editor] = { anchor: current.caret, focus: current.caret + 1 }
+              page.authority = { editor, cursor: current.caret }
+            } else page.selection[editor] = { anchor: current.caret, focus: current.caret }
+            // That caret replaces the selection the keyboard left: until the next key it is the one
+            // that the pointer's later movement and its release must not change.
+            rememberKeyboardSelection()
+            effects = owner.selectionChange(facts)
+            execute(page, effects)
+            if (before.kind === 'keyed') keepsKeyboardSelection()
             break
           }
           case 'release': {
