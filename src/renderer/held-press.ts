@@ -361,9 +361,6 @@ export class HeldPressOwner<E> {
       return { ignored: true, effects: NONE }
     const effects: HeldPressEffect<E>[] = []
     const text = held.kind === 'held' ? held.text : undefined
-    // The press stops owning the selection first. Nothing reads the state again before the press
-    // becomes idle below, so this only keeps the order of the listeners it replaced.
-    if (held.kind === 'held') this.current = { ...held, text: undefined }
     let mode: VimMode | undefined
     if (event.type === 'pointerup' && text !== undefined && facts.hasFocus(text.input)) {
       if (facts.mode() === 'visual-node') {
