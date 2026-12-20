@@ -2,7 +2,7 @@
 
 Status: Deferred
 
-On 2026-12-12 the Product Owner requested a plan for later. Only this document and its index entry are authorized. No task is ready. A generic request to continue leaves this initiative deferred. Acceptance of the first testing review and the second testing stage remains separate.
+On 2026-12-12 the Product Owner requested a plan for later. Only this document and its index entry are authorized. No task is ready. A generic request to continue leaves this initiative deferred. The owner accepted the first testing review and the second testing stage on 2026-12-20; their plans are retired.
 
 **First task after activation** — W1, measure the complete hidden Electron suite with 4, 6, 8 and 10 workers. Before starting, record the owner's authorization for W1 alone or the whole proposed scope, the agreed budget, the actual starting revision and the next task in this plan and the index. Use Codex. Check for intervening changes since the planning reference `66a287b4`.
 

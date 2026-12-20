@@ -4,11 +4,6 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Agent delegation](agent-delegation.md) | Awaiting owner acceptance | Confirm that no review items remain |
-| [Shared skill review](skill-review.md) | Awaiting owner acceptance | Owner deferred client trials. Retire after confirmation that no items remain |
-| [Agent workflow review](agent-workflow.md) | Awaiting owner acceptance | Confirm that no review items remain |
-| [Testing strategy, second stage](testing-strategy.md) | Awaiting owner acceptance | Owner acceptance of the second stage. Keep the first review separate |
-| [Testing review](testing-review.md) | Awaiting owner acceptance | Owner acceptance and confirmation that no review items remain |
 | [Deleted Nodes and workspace audit](workspace-audit.md) | Awaiting owner acceptance | Owner keyboard check, acceptance and confirmation that no tasks remain |
 | [Vim interaction audit](vim-interaction-audit.md) | Awaiting owner acceptance | Owner keyboard check, acceptance and confirmation that no tasks remain |
 | [Faster local checks and Electron CI](test-speed.md) | Deferred | No execution authorized. Start W1 only after explicit owner activation |
