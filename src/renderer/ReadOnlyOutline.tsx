@@ -258,7 +258,7 @@ function ReadyReadOnlyOutline({
           width={node.attachment.width}
           height={node.attachment.height}
           imageCaretActive={node.id === selectedNodeId && imageActive}
-          recognitionComplete
+          recognitionComplete={node.attachment.searchText !== undefined}
           images={images!}
           onOpen={onPreview}
         />

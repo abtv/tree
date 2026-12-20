@@ -90,7 +90,18 @@ describeForEachEditingMode('Archive history and persistence', (mode) => {
       const group = (await empty.boundingBox())!
       expect(group.x + group.width / 2).toBeCloseTo(area.x + area.width / 2, 0)
       expect(group.y + group.height / 2).toBeCloseTo(area.y + area.height / 2, 0)
-      if (mode.mode === 'vim') await expect(empty).toHaveScreenshot(mode.screenshotName('empty-trash.png'))
+      if (mode.mode === 'vim') {
+        await expect(empty).toHaveScreenshot(mode.screenshotName('empty-trash.png'))
+
+        await page.emulateMedia({ colorScheme: 'dark' })
+        await expect(page.locator('html')).toHaveAttribute('data-appearance', 'system')
+        const automatic = await empty.locator('svg').evaluate((icon) => getComputedStyle(icon).opacity)
+        await page.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
+        await expect(page.locator('html')).toHaveAttribute('data-appearance', 'dark')
+        await expect(empty.locator('svg')).toHaveCSS('opacity', automatic)
+        await page.evaluate(() => globalThis.window.treeApi.setAppearance('system'))
+        await page.emulateMedia({ colorScheme: null })
+      }
 
       // `Cmd+W` does nothing; `Cmd+,` at Archive's top list returns to the notes place it was opened from.
       await page.keyboard.press('Meta+w')

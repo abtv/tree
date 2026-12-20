@@ -1,6 +1,6 @@
 # UI audit fixes
 
-Status: In progress. Next: U2 Restore Archive indicators.
+Status: In progress. Next: U3 Prioritize note notices over updates.
 
 The owner approved the fixes in stage 1 of the 2026-12-20 Tree UI audit on 058e69a5. Codex can implement all five working tasks in order. Preserve the compact outline, editing model, existing commands and data. The complete correction list follows. The audit's design proposals remain outside this approval. These include destination paths and a new Enter indicator, changes to dimming, shadows, hints, quit dialog styling, scaling supporting text and the two visual prototypes. No broader design decisions were delegated.
 
@@ -9,8 +9,8 @@ Use [Product](../docs/PRODUCT.md), [Architecture](../docs/ARCHITECTURE.md) and t
 | ID | Outcome and expected files | Depends on | Acceptance evidence | Status |
 | --- | --- | --- | --- | --- |
 | U1 | §2.1 Move to… geometry in StandardTools.tsx, standard-tools.css, tree-model.md and browser and standard-tools tests | None | Same centered picker from row and direct commands, including at 320 × 320. Search, cancellation and a long list remain usable. | Done |
-| U2 | §§15.1, 20.5, 27.6 Archive indicators in ReadOnlyOutline.tsx, styles.css, Archive tests and trash screenshots | U1 | Missing recognition keeps the warning, empty success clears it. Automatic dark matches Dark in an empty Archive. | In progress |
-| U3 | §26 update feedback priority in renderer status components and affected tests including app-updates | U2 | A note notice replaces an update error. The latest progress returns after the notice. Preserve save errors. | Planned |
+| U2 | §§15.1, 20.5, 27.6 Archive indicators in ReadOnlyOutline.tsx, styles.css, Archive tests and trash screenshots | U1 | Missing recognition keeps the warning, empty success clears it. Automatic dark matches Dark in an empty Archive. | Done |
+| U3 | §26 update feedback priority in renderer status components and affected tests including app-updates | U2 | A note notice replaces an update error. The latest progress returns after the notice. Preserve save errors. | In progress |
 | U4 | §§9.4, 20.3 About colors and key labels in about.css, standard-tools.css, about-window and standard-tools tests and screenshots | U3 | About matches Search in each appearance. Key labels use JetBrains Mono. | Planned |
 | U5 | §§1, 2.1, 2.2 Branch actions and Tree shortcuts in StandardTools.tsx, standard-tools.css, tree-model.md and browser and standard-tools tests | U4 | One active command across mouse and arrow input. Reach Done at minimum height by keyboard. Dismissal preserves the editor. | Planned |
 

@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [UI audit fixes](ui-audit-fixes.md) | In progress | U2 Restore Archive indicators |
+| [UI audit fixes](ui-audit-fixes.md) | In progress | U3 Prioritize note notices over updates |
 | [Faster local checks and Electron CI](test-speed.md) | Deferred | No execution authorized. Start W1 only after explicit owner activation |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.

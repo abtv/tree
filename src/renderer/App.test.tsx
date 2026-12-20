@@ -140,6 +140,35 @@ it('continues Visual motions after canceling quit confirmation', async () => {
   expect(getSelectionEndpoints(editor)).toEqual({ anchor: 1, focus: 4 })
 })
 
+// @requirement PRODUCT.md §15.1
+it('shows the Archive image warning only for missing recognition results', async () => {
+  const image = (id: string, searchText?: string) => ({
+    id,
+    text: id,
+    children: [],
+    attachment: { id, mimeType: 'image/png', width: 40, height: 24, searchText },
+  })
+  const store = await createSeededStore(
+    {
+      roots: [{ id: 'root', text: 'Live', children: [] }],
+      trash: [image('pending'), image('blank', '')],
+    },
+    { currentParentId: null, selectedNodeId: 'root' },
+  )
+  renderReact(<App store={store} initialVimEnabled={false} />)
+
+  act(() => store.openArchive(0))
+
+  const [pending, blank] = await screen.findAllByRole('button', { name: 'Open image preview' })
+  const warning = 'Image text recognition is not complete'
+  expect(pending).toHaveAttribute('aria-description', warning)
+  expect(pending).toHaveAttribute('title', warning)
+  expect(pending).toHaveAttribute('data-recognition-incomplete', 'true')
+  expect(blank).not.toHaveAttribute('aria-description')
+  expect(blank).not.toHaveAttribute('title')
+  expect(blank).not.toHaveAttribute('data-recognition-incomplete')
+})
+
 // @requirement PRODUCT.md §17.1
 it('continues Visual motions after closing an image preview', async () => {
   const text = 'alpha\nbeta https://example.com'

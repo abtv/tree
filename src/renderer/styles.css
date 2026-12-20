@@ -233,10 +233,6 @@ textarea {
   max-width: 50vw;
 }
 
-:root[data-appearance='dark'] .empty-archive svg {
-  opacity: 0.76;
-}
-
 .read-only-node:focus {
   outline: none;
 }
@@ -1537,6 +1533,10 @@ body.node-drag-invalid * {
 }
 
 @media (prefers-color-scheme: dark) {
+  .empty-archive svg {
+    opacity: 0.76;
+  }
+
   /* Dark palette adapted from the Zenburn Emacs port, zenburn-emacs
      (https://github.com/bbatsov/zenburn-emacs). Tree text uses document depth so
      focusing a parent preserves each node's color (docs/PRODUCT.md §20.5). */
