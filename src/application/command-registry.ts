@@ -103,7 +103,6 @@ export function standardPanelCommands(source?: StandardCommandSource): Applicati
 export const commandRegistry: readonly ApplicationCommand[] = [
   {
     name: 'show-archive',
-    label: 'Archive',
     aliases: [],
     description: 'Show Archive',
     workspace: true,
