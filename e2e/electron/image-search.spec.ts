@@ -1,6 +1,7 @@
 // @editing-modes: both
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { deleteBranchFromMenu } from './delete-branch'
 import {
   test,
   expect,
@@ -8,7 +9,6 @@ import {
   describeForEachEditingMode,
   launchTree,
   closeApp,
-  clickApplicationMenuItem,
   setMainWindowBounds,
   setMainWindowContentSize,
   titleStripHeight,
@@ -140,7 +140,7 @@ describeForEachEditingMode('automatic image search', ({ mode, screenshotName }) 
         'Zebra',
       ])
       await reopened.window.keyboard.press('Escape')
-      await clickApplicationMenuItem(reopened.app, 'Outline', 'Delete Branch')
+      await deleteBranchFromMenu(reopened.app)
       await expect(reopened.window.locator('.attachment-button')).toHaveCount(0)
       await reopened.window.keyboard.press('Meta+f')
       await reopened.window.getByRole('searchbox', { name: 'Search query' }).fill('secret zebra')

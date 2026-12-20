@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { HISTORY_LIMIT } from '../../src/application/editor-history'
 import { readArchive } from '../../src/infrastructure/archive/zip-test-utils'
+import { deleteBranchFromMenu } from './delete-branch'
 import {
   attachmentFiles,
   attachmentPath,
@@ -100,7 +101,7 @@ describeForEachEditingMode('Archive history and persistence', (mode) => {
       await expect(node(page, 1)).toHaveValue(archived.text)
       const remove = async (shortcut: string) => {
         if (mode.mode === 'vim') await page.keyboard.press(shortcut)
-        else await clickApplicationMenuItem(first.app, 'Outline', 'Delete Branch')
+        else await deleteBranchFromMenu(first.app)
       }
       await remove('Meta+Backspace')
       await expect(node(page, 1)).toHaveValue('Field notes')
