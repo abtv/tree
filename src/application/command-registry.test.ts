@@ -253,6 +253,49 @@ describe('command registry', () => {
     ])
   })
 
+  // @requirement PRODUCT.md §20.2.28
+  it('lists labeled node actions first for an empty query, except Undo, Redo and Tree shortcuts', () => {
+    const commands = [...availableCommands({}), ...standardPanelCommands({ enabled: [], run: vi.fn() })]
+      .sort((a, b) => (a.name < b.name ? -1 : 1))
+      .map((command) => ({ ...command, label: actionLabel(command) }))
+
+    const ordered = matchCommands('', [], commands).map((command) => command.name)
+
+    expect(ordered).toEqual([
+      'add-child',
+      'add-item-below',
+      'copy',
+      'copy-branch',
+      'cut',
+      'cut-branch',
+      'delete-branch',
+      'duplicate-branch',
+      'indent',
+      'move-branch',
+      'outdent',
+      'paste',
+      'paste-branch',
+      'select-all',
+      'toggle-star-node',
+      'toggle-strikethrough',
+      'about-tree',
+      'quit',
+      'redo',
+      'search-all-nodes',
+      'set-appearance-auto',
+      'set-appearance-dark',
+      'set-appearance-gray',
+      'set-appearance-light',
+      'set-appearance-white',
+      'show-archive',
+      'show-shortcuts',
+      'toggle-always-on-top',
+      'toggle-line-numbers',
+      'toggle-vim-editing',
+      'undo',
+    ])
+  })
+
   it('normalizes malformed history and remembers successful non-quit commands once', () => {
     expect(normalizeCommandHistory(null)).toEqual([])
     expect(normalizeCommandHistory(['unknown', 4, 'quit', 'set-appearance-dark', 'set-appearance-dark'])).toEqual([

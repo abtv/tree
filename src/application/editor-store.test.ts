@@ -4564,9 +4564,11 @@ describe('EditorStore', () => {
     services.saveEmojiHistory = writeHistory
     const store = new EditorStore(services, ids('root'), new FakeClock())
     await store.initialize()
-    store.editText('root', 'typed')
     store.emojiHistory.remember('smile')
     await vi.waitFor(() => expect(store.getSnapshot()).toMatchObject({ operationError: 'history blocked' }))
+    // The edit clears the earlier report, so the error below comes from the flush's own write.
+    store.editText('root', 'typed')
+    expect(store.getSnapshot()).not.toHaveProperty('operationError')
     writeHistory.mockClear()
 
     await expect(store.flushPersistence()).resolves.toBeUndefined()
@@ -4575,6 +4577,46 @@ describe('EditorStore', () => {
     expect(services.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'typed' }] } })
     expect(store.emojiHistory.hasPendingChanges()).toBe(true)
     expect(store.getSnapshot()).toMatchObject({ status: 'ready', operationError: 'history blocked' })
+  })
+
+  // @requirement PRODUCT.md §16.1.2
+  it('waits for emoji history chosen after its write while the flush waits for command history', async () => {
+    const services = createServices()
+    const writeHistory = vi.fn<(names: readonly string[]) => Promise<void>>(async () => undefined)
+    services.saveEmojiHistory = writeHistory
+    const store = new EditorStore(services, ids('root'), new FakeClock())
+    await store.initialize()
+    let releaseCommands!: () => void
+    store.queueCommandHistoryWrite(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseCommands = resolve
+        }),
+    )
+    let flushed = false
+    const flush = store.flushPersistence().then(() => {
+      flushed = true
+    })
+    await tick()
+    let releaseHistory!: () => void
+    writeHistory.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseHistory = resolve
+        }),
+    )
+
+    store.emojiHistory.remember('smile')
+    releaseCommands()
+    await tick()
+
+    expect(writeHistory).toHaveBeenCalledExactlyOnceWith(['smile'])
+    expect(flushed).toBe(false)
+
+    releaseHistory()
+    await flush
+
+    expect(store.emojiHistory.hasPendingChanges()).toBe(false)
   })
 
   it('waits for queued persistence when flushing', async () => {
