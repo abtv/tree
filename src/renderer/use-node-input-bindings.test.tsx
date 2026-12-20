@@ -10,6 +10,7 @@ import { createRealStoreHarness, type RealStoreOptions } from './test/real-store
 import { useNodeInputBindings } from './use-node-input-bindings'
 import type { VimMode } from './vim-editing'
 import { getCaret, setCaret } from './editor-dom'
+import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import * as revealModule from './viewport-reveal'
 
 // jsdom lays out no text, so the character hit test is replaced: each character is one pixel wide,
@@ -65,6 +66,7 @@ async function fixture(options: RealStoreOptions & { mode?: VimMode; vimEnabled?
   const harness = await createRealStoreHarness(options)
   const { store } = harness
   const preview = vi.fn()
+  let shortcuts = APPLE_SHORTCUTS
   const hook = renderHook(() => {
     const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
     const [vimMode, setVimMode] = useState<VimMode>(options.mode ?? 'normal')
@@ -82,9 +84,15 @@ async function fixture(options: RealStoreOptions & { mode?: VimMode; vimEnabled?
       setImageCaretNodeId,
       onPreviewAttachment: preview,
       onFoldCommand: (command, id) => store.applyFold(command, id),
+      shortcuts,
     })
     return { ...binding, vimMode, selection, imageCaretNodeId, setVimMode }
   })
+  // A changed shortcut profile reruns the hook's document listener effect.
+  const changeShortcuts = (profile: ShortcutProfile) => {
+    shortcuts = profile
+    hook.rerender()
+  }
   const inputs = new Map<string, HTMLTextAreaElement>()
   const input = (id = harness.snapshot().location.selectedNodeId) => {
     let element = inputs.get(id)
@@ -152,7 +160,7 @@ async function fixture(options: RealStoreOptions & { mode?: VimMode; vimEnabled?
     element.setSelectionRange(text.length, text.length)
     act(() => bindings(id).onTextChange({ currentTarget: element } as never))
   }
-  return { ...harness, ...hook, input, bindings, press, type, sync, preview }
+  return { ...harness, ...hook, input, bindings, press, type, sync, preview, changeShortcuts }
 }
 
 describe('useNodeInputBindings', () => {
@@ -5272,6 +5280,283 @@ describe('useNodeInputBindings', () => {
       expect([second.selectionStart, second.selectionEnd]).toEqual(selection)
     },
   )
+
+  // @requirement PRODUCT.md §20.2.6
+  it('keeps a touch press through the press and release of a primary pen', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+    const touch = { button: 0, pointerType: 'touch', pointerId: 9, isPrimary: true }
+    const pen = { button: 0, pointerType: 'pen', pointerId: 11, isPrimary: true }
+
+    fireEvent.pointerDown(input, touch)
+    input.setSelectionRange(2, 2)
+    // Only a new primary pointer of the held type proves that the touch was lifted.
+    fireEvent.pointerDown(input, pen)
+    fireEvent.pointerUp(input, pen)
+
+    // The touch press still owns the selection, so its caret is not yet a block.
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2])
+
+    fireEvent.pointerUp(input, touch)
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 3])
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('keeps character Visual mode and its range for a press outside every editor', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+    input.setSelectionRange(0, 0)
+    f.press('v')
+    f.press('l')
+    const pointer = { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 4 }
+
+    // Such as a press on a row control that keeps focus in the editor: it replaces no selection.
+    fireEvent.pointerDown(document.body, pointer)
+
+    expect(f.result.current.vimMode).toBe('visual')
+
+    fireEvent.pointerUp(document.body, pointer)
+
+    expect(f.result.current.vimMode).toBe('visual')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 2])
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('leaves the Normal block on the pressed character when a click ends whole-node Visual mode', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+    f.press('V')
+    // A count typed before the click does not apply after it.
+    f.press('2')
+    const pointer = { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 2.75 }
+
+    // A single click on the right half of `c`, where the native press leaves its caret after it.
+    fireEvent.pointerDown(input, pointer)
+    fireEvent.mouseDown(input, { ...pointer, detail: 1 })
+    input.setSelectionRange(3, 3)
+    fireEvent.pointerUp(input, pointer)
+
+    expect(f.result.current.vimMode).toBe('normal')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 3])
+
+    f.press('x')
+
+    expect(f.node().text).toBe('abdef')
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it.each(['pointer cancel', 'window blur'] as const)(
+    'keeps whole-node Visual mode when a %s ends a press on its text without a release',
+    async (ending) => {
+      const f = await fixture({ document: { roots: [node('a', 'abcdef'), node('b', 'uvwxyz')] } })
+      f.input('a').focus()
+      const second = f.input('b')
+      f.press('V', {}, 'a')
+      f.press('j', {}, 'a')
+
+      expect(document.activeElement).toBe(second)
+
+      fireEvent.pointerDown(second, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 1.25 })
+      act(() => {
+        if (ending === 'pointer cancel') fireEvent.pointerCancel(second, { pointerType: 'mouse', pointerId: 1 })
+        else globalThis.dispatchEvent(new Event('blur'))
+      })
+
+      expect(f.result.current.vimMode).toBe('visual-node')
+      expect(f.result.current.selection).toEqual({ anchorId: 'a', focusId: 'b' })
+    },
+  )
+
+  // @requirement PRODUCT.md §20.2.6
+  it.each(['Control', 'Alt', 'Meta'])('keeps following a held press through the %s key alone', async (key) => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+
+    fireEvent.pointerDown(input, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 1.25 })
+    input.setSelectionRange(1, 1)
+    fireEvent.keyDown(input, { key })
+    fireEvent.pointerMove(input, { pointerType: 'mouse', pointerId: 1, clientX: 3.25 })
+    input.setSelectionRange(1, 3, 'forward')
+    fireEvent.pointerUp(input, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 3.25 })
+
+    expect(f.result.current.vimMode).toBe('visual')
+    expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe('bcd')
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('leaves the selection of a held Insert-mode press to the browser after a key', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] }, mode: 'insert' })
+    const input = f.input()
+    input.focus()
+    const pointer = { pointerType: 'mouse', pointerId: 1 }
+
+    fireEvent.pointerDown(input, { ...pointer, button: 0, clientX: 1.25 })
+    input.setSelectionRange(1, 1)
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.pointerMove(input, { ...pointer, clientX: 4.25 })
+    input.setSelectionRange(1, 4, 'forward')
+    fireEvent(document, new Event('selectionchange'))
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4])
+
+    fireEvent.pointerUp(input, { ...pointer, button: 0, clientX: 4.25 })
+
+    expect(f.result.current.vimMode).toBe('insert')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4])
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('keeps the selection a key left through several moves before the next selection change', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+    const pointer = { pointerType: 'mouse', pointerId: 1 }
+    fireEvent.pointerDown(input, { ...pointer, button: 0, clientX: 1.25 })
+    input.setSelectionRange(1, 1)
+    fireEvent.pointerMove(input, { ...pointer, clientX: 3.25 })
+    input.setSelectionRange(1, 3, 'forward')
+    fireEvent.keyDown(input, { key: 'o' })
+    f.press('o')
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4])
+
+    // The browser extends its drag after each move, and two moves can arrive before it reports the
+    // selection change.
+    fireEvent.pointerMove(input, { ...pointer, clientX: 4.25 })
+    input.setSelectionRange(1, 5, 'forward')
+    fireEvent.pointerMove(input, { ...pointer, clientX: 5.25 })
+    input.setSelectionRange(1, 6, 'forward')
+    fireEvent(document, new Event('selectionchange'))
+
+    expect(f.result.current.vimMode).toBe('visual')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4])
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('leaves a field outside the editors alone while the press a key gave up is still held', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+    const field = document.createElement('textarea')
+    field.value = 'query'
+    document.body.append(field)
+    const pointer = { pointerType: 'mouse', pointerId: 1 }
+    fireEvent.pointerDown(input, { ...pointer, button: 0, clientX: 1.25 })
+    input.setSelectionRange(1, 1)
+
+    // A key gives up the press and moves focus to a field that is not a node editor, as Search does.
+    fireEvent.keyDown(input, { key: 'f', metaKey: true })
+    field.focus()
+    field.setSelectionRange(2, 2)
+    fireEvent.pointerMove(input, { ...pointer, clientX: 3.25 })
+    field.setSelectionRange(4, 4)
+    fireEvent(document, new Event('selectionchange'))
+
+    expect([field.selectionStart, field.selectionEnd]).toEqual([4, 4])
+
+    fireEvent.pointerUp(input, { ...pointer, button: 0, clientX: 3.25 })
+
+    expect([field.selectionStart, field.selectionEnd]).toEqual([4, 4])
+
+    // A press in that field leaves its selection to the field too.
+    field.setSelectionRange(1, 2)
+    fireEvent.pointerDown(field, { ...pointer, button: 0 })
+
+    expect([field.selectionStart, field.selectionEnd]).toEqual([1, 2])
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('keeps a one-character Visual range under a Command press for its own action', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+    input.setSelectionRange(2, 2)
+    f.press('v')
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 3])
+
+    fireEvent.pointerDown(input, { button: 0, pointerType: 'mouse', pointerId: 1, metaKey: true, clientX: 4 })
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 3])
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it.each(['context menu', 'new press'] as const)(
+    'stops keeping the selection a key left, without restoring it, when a %s takes the held press',
+    async (ending) => {
+      const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+      const input = f.input()
+      input.focus()
+      const pointer = { pointerType: 'mouse', pointerId: 1 }
+      fireEvent.pointerDown(input, { ...pointer, button: 0, clientX: 1.25 })
+      input.setSelectionRange(1, 1)
+      fireEvent.pointerMove(input, { ...pointer, clientX: 3.25 })
+      input.setSelectionRange(1, 3, 'forward')
+      fireEvent.keyDown(input, { key: 'o' })
+      f.press('o')
+      // The move finds the selection the key left, and the browser then extends its drag.
+      fireEvent.pointerMove(input, { ...pointer, clientX: 4.5 })
+      input.setSelectionRange(2, 5, 'forward')
+
+      // A Shift press, whose release was lost, keeps the native selection it extends.
+      if (ending === 'context menu') fireEvent.contextMenu(input)
+      else fireEvent.pointerDown(input, { ...pointer, button: 0, shiftKey: true, clientX: 4.5 })
+      fireEvent(document, new Event('selectionchange'))
+      fireEvent.pointerUp(input, { ...pointer, button: 0, shiftKey: ending === 'new press', clientX: 4.5 })
+
+      expect([input.selectionStart, input.selectionEnd]).toEqual([2, 5])
+    },
+  )
+
+  // @requirement PRODUCT.md §20.2.6
+  it('forgets a held press when its listeners are installed again', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+    const pointer = { pointerType: 'mouse', pointerId: 1 }
+    fireEvent.pointerDown(input, { ...pointer, button: 0, clientX: 1.25 })
+    input.setSelectionRange(1, 1)
+    fireEvent.pointerMove(input, { ...pointer, clientX: 3.25 })
+    input.setSelectionRange(1, 3, 'forward')
+
+    expect(f.result.current.vimMode).toBe('visual')
+
+    // The new listeners never saw the press, so its later selection and release are not followed.
+    act(() => f.changeShortcuts({ ...APPLE_SHORTCUTS }))
+    input.setSelectionRange(1, 5, 'forward')
+    fireEvent(document, new Event('selectionchange'))
+    fireEvent.pointerUp(input, { ...pointer, button: 0, clientX: 3.25 })
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 5])
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('draws no block on the pressed editor for a paste that completes while the press is held', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+    input.setSelectionRange(0, 1)
+    f.clipboard.current = { kind: 'text', text: 'XY' }
+    const pointer = { pointerType: 'mouse', pointerId: 1, button: 0, clientX: 4.25 }
+
+    act(() => f.bindings().onPaste({ currentTarget: input, preventDefault: () => undefined } as never))
+    // The press arrives while the clipboard read is pending, and the paste then completes.
+    fireEvent.pointerDown(input, pointer)
+    input.setSelectionRange(4, 4)
+    await act(async () => undefined)
+
+    expect(f.node().text).not.toBe('abcdef')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([4, 4])
+
+    fireEvent.pointerUp(input, pointer)
+
+    expect(input.selectionEnd - input.selectionStart).toBe(1)
+  })
 })
 
 describe('Vim editing switch', () => {

@@ -2,9 +2,9 @@
 
 Status: In progress
 
-On 2026-12-20 the Product Owner approved the whole initiative after the plan was presented in conversation. Approval covers tasks T1–T4 below, in Claude Code. The budget is four working tasks, three fix cycles and one separate closure task. None is used. A fix cycle is one repair and the checks it invalidated. Four working tasks require final owner acceptance before closure.
+On 2026-12-20 the Product Owner approved the whole initiative after the plan was presented in conversation. Approval covers tasks T1–T4 below, in Claude Code. The budget is four working tasks, three fix cycles and one separate closure task. T1 used one working task. No fix cycle is used. A fix cycle is one repair and the checks it invalidated. Four working tasks require final owner acceptance before closure.
 
-**Next task** — T1.
+**Next task** — T2.
 
 ## Objective and limits
 
@@ -57,6 +57,34 @@ Queries: four Normal block writes skip the editor a held text press is on (lines
 
 “Ends a followed Visual mode” is `endFollowedVisual` (lines 241–252): it clears `followedMode`, and when that was Visual and the mode is still Visual it clears the range and changes to Normal mode. Its parameter defaults to `heldTextPress.current`, so passing `undefined` reads the ref.
 
+## Test mapping (T1)
+
+Tests are in `src/renderer/use-node-input-bindings.test.tsx`, named by their titles; (new) marks a test T1 added. The fixture gained `changeShortcuts`, which reruns the listener effect.
+
+| Event | Tests |
+| --- | --- |
+| Press | “keeps a mouse press through another pointer and lets a new press replace a lost one”; (new) “keeps a touch press through the press and release of a primary pen”; “ends the Visual mode a held press followed when a new press ends the press”; (new) “stops keeping the selection a key left, without restoring it, when a new press takes the held press”; “leaves Visual mode at the press itself when a … ends a still press that began in Visual mode”; (new) “keeps character Visual mode and its range for a press outside every editor”; “keeps the selection on presses that do not start a plain Normal-mode text press”; “starts a new selection on an ordinary Visual press and returns to Normal when it releases a caret”; “keeps the mode and selection for modified, touch, pen, cancelled and outside presses”; (new) “keeps a one-character Visual range under a Command press for its own action”; (new) “leaves a field outside the editors alone while the press a key gave up is still held” (its last press); “keeps Normal mode when a Shift press leaves only a caret”; “directs the follow of an undirected text area selection by where the held pointer was last seen”. |
+| Multi-click | “keeps the native selection of a … click as character Visual mode”; (new) “leaves the Normal block on the pressed character when a click ends whole-node Visual mode” (a single click keeps the cell). |
+| Move | “directs the follow …” (another pointer's move); “keeps the selection … left while the drag that key gave up is still held”; (new) “keeps the selection a key left through several moves before the next selection change”; (new) “leaves a field outside the editors alone …”; “writes the base of a held drag from the … half of a character once and again when it turns”; “does not replace a whole dragged range after a double-click drag” (Replace word). |
+| Selection change | “keeps the Normal block where Escape left it while a cancelled … is still held”; “keeps the selection … left while the drag that key gave up is still held”; “follows the selection of a held ordinary press with the mode before the release”; “keeps … mode for a mouse selection”. |
+| Key | “keeps the selection … left …” (restore before a key); “writes the exact … range for a key pressed while the drag is held and then stops following the press”; “a modifier key keeps following the press” and “a key before any drag gives up the press”; (new) “keeps following a held press through the … key alone” (Control, Alt, Meta); (new) “leaves the selection of a held Insert-mode press to the browser after a key”; “leaves the Normal block under the pointer when Escape cancels a … held in whole-node Visual mode”; “leaves a caret under the pointer when a key gives up a press held in whole-node Visual mode”. |
+| Release | “keeps a Replace text click pending through another pointer and settles it with its own release”; “ends Replace when a text click on another node is released outside every editor”; “ends a Replace click intent on a … that no input receives …”; “ends whole-node Visual mode when a press on the text of … is released”; (new) “leaves the Normal block on the pressed character when a click ends whole-node Visual mode” (also drops a pending count); (new) “keeps whole-node Visual mode when a … ends a press on its text without a release”; “enters character Visual mode when a Normal press releases a … selection”; “ends the Visual mode a held press followed when a … ends the press”; “defers the Normal block caret redraw from a resize notification until the pointer is released”; “keeps the selection on presses …” (a release while idle); (new) “leaves a field outside the editors alone …” (no redraw outside the editors). |
+| Context menu | “ends the Visual mode a held press followed when a context menu ends the press”; “stops keeping the selection a key left once a context menu takes the held press”; (new) “stops keeping the selection a key left, without restoring it, when a context menu takes the held press”; “draws the block caret again after a context-menu press that never releases”. |
+| Drag began | “ends the Visual mode a held press followed when a node drag ends the press”; “leaves Normal mode when a … ends a held press that began in Visual mode” (node drag). |
+| Effect cleanup | (new) “forgets a held press when its listeners are installed again”. |
+
+Queries: the gates at lines 299, 697 and 763 fail tests when removed; (new) “draws no block on the pressed editor for a paste that completes while the press is held” exercises line 299. No test reaches line 810: it needs a deferred Normal caret (`after-edit`, or no registered input) on the pressed editor without a key. The `ResizeObserver` gate has “defers the Normal block caret redraw …”.
+
+Mutation evidence: Stryker on lines 241–359, 697–698, 763–764, 810 and 865–1261 of the hook, with its own incremental file, at `fe7c8fc7`. Before T1: 750 mutants, 144 survived. After: 118 survived. Each new test was also checked against its own hand-made mutant, including the three `keyboardSelection` and `heldTextPress` resets that Stryker does not mutate. The remaining survivors are:
+
+* equivalent while `pointerPhase === 'held'` holds exactly when `heldPointer` is defined: lines 906–908, 976, 1094, 1165, 1185, 1219 and 1221;
+* equivalent because a later write repeats or masks them: lines 244–248, 884, 891–894, 955, 961 (the optional chain), 1034–1039, 1068–1071, 1115 and 1172;
+* listener exceptions, which jsdom reports without failing the test: lines 920 and 968;
+* Replace calls that stay in the hook: lines 315, 1111 and 1189–1195;
+* frozen caret details outside the table: lines 257–337 and 764;
+* lines 882 and 1185: a kept record written into an editor focus has left, and a release while idle that skips the Replace settlement. Neither has a realistic sequence;
+* settle decisions, which T3 moves: lines 1007, 1021, 1031, 1040, 1053–1055, 1081–1087 and 1133–1143. Before moving them, T3 adds tests for the image caret of a settled press (`target.attachment`), the `hadText` flag of the `gv` memory for empty text, and the selection a released cell press writes.
+
 ## Design
 
 `src/renderer/held-press.ts` imports nothing from React, the DOM, Electron or the store. `E` is an opaque editor reference compared by identity, because an editor element can be replaced under the same node.
@@ -100,9 +128,9 @@ The owner does not close the gap of architecture §8.3.4. In Insert mode no owne
 
 | ID | Work and expected files | Depends on | Acceptance evidence and validation tier | Status |
 | --- | --- | --- | --- | --- |
-| T1 | Map each row of the table above to the existing tests in `src/renderer/use-node-input-bindings.test.tsx`. Add tests for rows without one, passing on the unchanged hook. Record the mapping and the added tests in this plan. No production change. | — | Each row names a test. The new tests pass at this revision. Low: `npm run check`. | Ready |
+| T1 | Map each row of the table above to the existing tests in `src/renderer/use-node-input-bindings.test.tsx`. Add tests for rows without one, passing on the unchanged hook. Record the mapping and the added tests in this plan. No production change. | — | Each row names a test. The new tests pass at this revision. Low: `npm run check`. | Done |
 | T2 | Add `src/renderer/held-press.ts`, `held-press.test.ts` and `held-press.property.test.ts` in that directory. Turn the effect, the four gates, `endFollowedVisual` and `beginFrozenCaret` in `src/renderer/use-node-input-bindings.ts` into an adapter. Add a coverage floor in `config/testing/vitest.config.mts` and adjust the hook's floor to its measured coverage. Update `docs/architecture/vim.md` §8.3.3–8.3.4 and §21.1.1, and `src/renderer/AGENTS.md` when its module list changes. | T1 | Existing tests unchanged and passing. Invariants 1–3 and 5 hold. The hook no longer names `pointerPhase`, `heldPointer`, `keyboardSelection` or `heldTextPress`. Moderate: `npm run check`, the E2E specs below, independent review tracing each row of the table, product verification. | Planned |
-| T3 | Move the settle decisions into `held-press.ts`. The hook's two settle functions become effect execution. Extend the unit and property tests; invariant 4 holds on the owner's own effects. Update the same architecture sections. | T2 | As T2. The two report-back transitions are gone. Moderate, with the same checks. | Planned |
+| T3 | First add the settle tests named at the end of “Test mapping (T1)”. Move the settle decisions into `held-press.ts`. The hook's two settle functions become effect execution. Extend the unit and property tests; invariant 4 holds on the owner's own effects. Update the same architecture sections. | T2 | As T2. The two report-back transitions are gone. Moderate, with the same checks. | Planned |
 | T4 | Run `npm run test:mutation -- --mutate src/renderer/held-press.ts` with its own `--incrementalFile`. Kill survivors with focused tests or explain equivalent ones in source comments. Tests and comments only. | T3 | The surviving mutants are listed with their triage. Low: `npm run check`. | Planned |
 
 E2E specs for T2 and T3, run with `npm run test:e2e --` and the paths: `e2e/electron/vim-navigation-and-visual.spec.ts`, `e2e/electron/vim-text-editing.spec.ts`, `e2e/electron/drag-and-drop.spec.ts`, `e2e/electron/context-menu.spec.ts`, `e2e/electron/blank-press-focus.spec.ts` and `e2e/electron/standard-tools.spec.ts`. `src/renderer/vim-pointer.browser.test.tsx` runs inside `npm run check`.
@@ -112,8 +140,10 @@ Performance: the state is one bounded object and the transitions read what today
 ## Decisions and findings
 
 * Lead, not verified: while keyed, a kept record is not refreshed when the text changes. A move, an edit that no key started and a second move before any selection change, key or release would then drop the stale record and keep Chromium's later change. Reproduce it in the hook before treating it as a defect.
-* The owner instance outlives a rerun of the effect, unlike today's closure variables. The cleanup must reset it.
-* The release point exists only for a `MouseEvent`; a plain `Event` named `pointerup` ends the press without settling.
+* The owner instance outlives a rerun of the effect, unlike today's closure variables. The cleanup must reset it. “forgets a held press when its listeners are installed again” fails when the cleanup keeps the text press.
+* Lead, found by reading, not verified as a user-visible defect: the cleanup drops a press that followed Visual mode without ending that mode, so after a rerun the followed range stays unsettled. Only a shortcut profile change during a press reruns the effect.
+* The release point exists only for a `MouseEvent`. A `pointerup` that is not one ends the press without settling only when the press had no pointer id either, because the release of another pointer is ignored first.
+* jsdom reports an exception thrown in a document listener without failing the test. The owner tests must assert outcomes, and a guard whose removal only throws in a listener survives mutation.
 
 ## Owner involvement
 
