@@ -507,6 +507,14 @@ test('offers the new version without a dialog or download', { tag: '@boundary' }
   await expect(status).toHaveCSS('color', 'rgb(180, 35, 24)')
   await expect(window.locator('.status-bar')).toHaveScreenshot('update-error-light.png')
 
+  await window.keyboard.press('Meta+=')
+
+  await expect(window.locator('.note-size-status')).toBeVisible()
+  await expect(status).toHaveCount(0)
+  await window.clock.fastForward(5100)
+  await expect(window.locator('.note-size-status')).toHaveCount(0)
+  await expect(status).toHaveCount(0)
+
   await probe.evaluate((updates) => {
     updates.checkFails = false
     updates.nextVersion = '1.2.4'

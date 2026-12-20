@@ -21,6 +21,7 @@ import { AttachmentImage } from './AttachmentPreview'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import { NodeList } from './NodeList'
 import { EmptyArchiveIcon } from './ArchiveIcon'
+import { StatusNotice } from './StatusBar'
 import type { ShortcutProfile } from './shortcut-profile'
 import {
   createOutlineInput,
@@ -65,7 +66,7 @@ export function ReadOnlyNotice({ ref }: { ref: RefObject<(() => void) | null> })
     [],
   )
 
-  return visible ? <span role="status">Archived nodes are read-only</span> : null
+  return visible ? <StatusNotice>Archived nodes are read-only</StatusNotice> : null
 }
 
 export interface ReadOnlyOutlineProps {

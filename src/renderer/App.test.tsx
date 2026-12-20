@@ -418,6 +418,43 @@ it('keeps update progress visible in the status bar', async () => {
   expect(await screen.findByText('Downloading update… 42%')).toBeInTheDocument()
 })
 
+// @requirement PRODUCT.md §26
+it('shows the latest update after the last branch or Archive notice clears', async () => {
+  const store = await createSeededStore(
+    {
+      roots: [
+        { id: 'root', text: 'First', children: [] },
+        { id: 'next', text: 'Next', children: [] },
+      ],
+    },
+    { currentParentId: null, selectedNodeId: 'root' },
+  )
+  const feedback = new UpdateFeedback()
+  feedback.update(42)
+  vi.useFakeTimers()
+  renderReact(<App store={store} updateFeedback={feedback} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for First' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete branch' }))
+  await act(async () => vi.advanceTimersByTimeAsync(1000))
+
+  expect(screen.getByText('Branch deleted')).toBeInTheDocument()
+  expect(screen.queryByText(/Downloading update/)).toBeNull()
+
+  act(() => store.openArchive(0))
+  fireEvent.keyDown(document.activeElement!, { key: 'a' })
+  act(() => feedback.update(84))
+  await act(async () => vi.advanceTimersByTimeAsync(4000))
+
+  expect(screen.queryByText('Branch deleted')).toBeNull()
+  expect(screen.getByText('Archived nodes are read-only')).toBeInTheDocument()
+  expect(screen.queryByText(/Downloading update/)).toBeNull()
+
+  await act(async () => vi.advanceTimersByTimeAsync(1000))
+
+  expect(screen.getByText('Downloading update… 84%')).toBeInTheDocument()
+})
+
 function mockAppRowRects(originTop = 0, height = 24): void {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const index = this.dataset.nodeIndex

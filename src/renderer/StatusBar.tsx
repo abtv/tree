@@ -1,17 +1,32 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { installNoteSize } from './note-size'
 import type { ShortcutProfile } from './shortcut-profile'
+import { HasStatusNotice } from './status-notice'
+
+// Each notice owns its own timeout. Keep updates hidden until the last notice leaves this footer.
+const NoticeCount = createContext<React.Dispatch<React.SetStateAction<number>> | null>(null)
+
+export function StatusNotice({ children, className }: { children: ReactNode; className?: string }) {
+  const setCount = useContext(NoticeCount)
+  useLayoutEffect(() => {
+    if (!setCount) return
+    setCount((count) => count + 1)
+    return () => setCount((count) => count - 1)
+  }, [setCount])
+
+  return (
+    <span className={className} role="status">
+      {children}
+    </span>
+  )
+}
 
 export function NoteSizeStatus({ shortcuts }: { shortcuts: ShortcutProfile }) {
   const [size, setSize] = useState<number>()
 
   useEffect(() => installNoteSize(shortcuts, setSize), [shortcuts])
 
-  return size === undefined ? null : (
-    <span className="note-size-status" role="status">
-      Font size {size} px
-    </span>
-  )
+  return size === undefined ? null : <StatusNotice className="note-size-status">Font size {size} px</StatusNotice>
 }
 
 /** Expose the actual footer height to popups while messages wrap on narrow windows. */
@@ -23,6 +38,7 @@ export function StatusBar({
   overlay?: boolean
 }): React.JSX.Element {
   const ref = useRef<HTMLElement>(null)
+  const [notices, setNotices] = useState(0)
   useLayoutEffect(() => {
     const footer = ref.current
     if (!footer || typeof ResizeObserver === 'undefined') return
@@ -38,7 +54,9 @@ export function StatusBar({
   }, [])
   return (
     <footer className={overlay ? 'status-bar status-bar-overlay' : 'status-bar'} ref={ref}>
-      {children}
+      <NoticeCount.Provider value={setNotices}>
+        <HasStatusNotice.Provider value={notices > 0}>{children}</HasStatusNotice.Provider>
+      </NoticeCount.Provider>
     </footer>
   )
 }

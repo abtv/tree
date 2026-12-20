@@ -18,6 +18,7 @@ import { locateNode } from '../domain/document'
 import type { OutlineCommand } from '../shared/ipc'
 import { captureFocusRestoration } from './editor-dom'
 import { blockingSurfaceOpen } from './blocking-surface'
+import { StatusNotice } from './StatusBar'
 import { availableOutlineCommands, BranchActions, runStandardAction, type StandardActions } from './standard-actions'
 import './standard-tools.css'
 
@@ -36,7 +37,7 @@ const BranchMessage = createContext<string | undefined>(undefined)
 
 export function BranchStatus() {
   const message = useContext(BranchMessage)
-  return message ? <span role="status">{message}</span> : null
+  return message ? <StatusNotice>{message}</StatusNotice> : null
 }
 
 const paths = {
