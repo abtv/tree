@@ -1,0 +1,399 @@
+import type { VimMode } from './vim-editing'
+
+/**
+ * The owner of a primary pointer press held on the page (ADR 0014, architecture §8.3.3–8.3.4).
+ *
+ * While the primary button is held on a node editor, the native press owns that editor's selection:
+ * it places the caret at the press and extends it as the pointer drags. The press record says how
+ * the mode follows that selection and how the release settles it (PRODUCT §20.2.6). A key typed
+ * while the press is held gives it up: until its pointer is released, the selection stays the one
+ * the keyboard left.
+ *
+ * The owner reads the page only through {@link HeldPressFacts}, exactly where the listeners read it,
+ * and returns what the page must do as ordered {@link HeldPressEffect} data. `E` is an opaque editor
+ * reference compared by identity, because an editor element can be replaced under the same node.
+ */
+
+/** The pointer that holds the press. A mouse event dispatched as a pointer event has no id or type. */
+export interface HeldPointer {
+  readonly id: number | undefined
+  readonly type: string | undefined
+}
+
+/** A press held on the text of a node editor. */
+export interface TextPress<E> {
+  readonly input: E
+  /** A mouse press without Command, Control or Option, whose selection decides the mode. */
+  readonly ordinary: boolean
+  /** A `Shift` press, which extends the selection. */
+  readonly extending: boolean
+  /** A text area's offset under the press, read before the native press moves the caret. */
+  readonly pressOffset: number | undefined
+  /**
+   * The character under a single, unmodified press in Normal, character Visual or whole-node Visual
+   * mode, which decides the mode and range by Vim's cell rule; a multi-click or `Shift` press leaves
+   * it undefined and keeps the native selection's word, line or extension.
+   */
+  readonly pressCell: number | undefined
+  /** The native drag's anchor boundary: the press's own, then the last one written, which Chromium keeps. */
+  readonly anchorBoundary: number | undefined
+  /** Where the held pointer was last seen. */
+  readonly point: Point
+  /** The mode the press last followed its selection into. */
+  readonly followedMode: 'normal' | 'visual' | undefined
+}
+
+/** The focused editor's selection as a move of a press that a key gave up found it. */
+export interface KeptSelection<E> {
+  readonly input: E
+  readonly text: string
+  readonly anchor: number
+  readonly focus: number
+}
+
+export type HeldPress<E> =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'held'; readonly pointer: HeldPointer; readonly text: TextPress<E> | undefined }
+  | { readonly kind: 'keyed'; readonly pointer: HeldPointer; readonly kept: KeptSelection<E> | undefined }
+
+export interface Point {
+  readonly x: number
+  readonly y: number
+}
+
+/** The page as the owner reads it. Each read happens only where a decision needs it. */
+export interface HeldPressFacts<E> {
+  mode(): VimMode
+  /** The registered node editor that contains a press target, if any. */
+  editorContaining(target: unknown): E | undefined
+  hasFocus(editor: E): boolean
+  /** The registered node editor that has focus, if any. */
+  focusedEditor(): E | undefined
+  /** A text area's offset under the point; undefined for an editor that is not a text area. */
+  textAreaOffsetAt(editor: E, point: Point): number | undefined
+  cellAt(editor: E, point: Point): number
+  hasMultiCharacterSelection(editor: E): boolean
+  isSelectionWithin(editor: E): boolean
+  selectionEndpoints(editor: E): { anchor: number; focus: number }
+  text(editor: E): string
+}
+
+/**
+ * What the page does, in order, after a transition returns. Every effect but the guarded redraws and
+ * the whole-node Visual click caret is decided by the owner from facts read before any write.
+ */
+export type HeldPressEffect<E> =
+  /** Character Visual mode ends for Normal mode, with its range. */
+  | { readonly kind: 'leave-visual' }
+  /** An ordinary press collapses the editor's selection before the native press handles it. */
+  | { readonly kind: 'collapse'; readonly input: E }
+  /** The mode follows the held press's selection. */
+  | { readonly kind: 'follow'; readonly press: TextPress<E> }
+  /** The press settles where its pointer was last seen. */
+  | { readonly kind: 'settle'; readonly press: TextPress<E> }
+  /** A click on node text ends whole-node Visual mode and its pending command for Normal mode. */
+  | { readonly kind: 'end-node-visual' }
+  /**
+   * In whole-node Visual mode a key leaves the caret under the pointer, as the click would have;
+   * `collapse` keeps the mode's collapsed caret, and only Escape leaves the Normal block.
+   */
+  | { readonly kind: 'click-caret'; readonly press: TextPress<E>; readonly collapse: boolean }
+  /** The selection the keyboard left is written back. */
+  | { readonly kind: 'restore'; readonly input: E; readonly anchor: number; readonly focus: number }
+  /** In Normal mode a selection that grew without a move gives way to the caret authority's block. */
+  | { readonly kind: 'redraw-authority-block' }
+  /** The focused editor draws its Normal block again. */
+  | { readonly kind: 'redraw-focused-block' }
+
+export interface PressEvent {
+  readonly button: number
+  readonly pointer: HeldPointer
+  readonly isPrimary: boolean
+  readonly metaKey: boolean
+  readonly ctrlKey: boolean
+  readonly altKey: boolean
+  readonly shiftKey: boolean
+  readonly point: Point
+  readonly target: unknown
+}
+
+export interface ReleaseEvent {
+  readonly type: 'pointerup' | 'pointercancel' | 'blur'
+  readonly pointerId: number | undefined
+  /** Where a mouse release happened; another release, such as a lost window, has no point. */
+  readonly point: Point | undefined
+}
+
+export interface MoveResult<E> {
+  /** The held text press that this move of its own pointer updated. */
+  readonly text: TextPress<E> | undefined
+  readonly effects: readonly HeldPressEffect<E>[]
+}
+
+export interface ReleaseResult<E> {
+  /** Another pointer's release leaves the held press in place. */
+  readonly ignored: boolean
+  readonly effects: readonly HeldPressEffect<E>[]
+}
+
+const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta']
+
+type MutableTextPress<E> = { -readonly [K in keyof TextPress<E>]: TextPress<E>[K] }
+
+const NONE: readonly never[] = []
+
+export class HeldPressOwner<E> {
+  private current: HeldPress<E> = { kind: 'idle' }
+
+  get state(): HeldPress<E> {
+    return this.current
+  }
+
+  /** Any press is held, including one that a key gave up or that a context menu took. */
+  get isHeld(): boolean {
+    return this.current.kind !== 'idle'
+  }
+
+  /** The native press owns this editor's selection, so its Normal block waits for the release. */
+  ownsSelection(editor: E): boolean {
+    return this.current.kind === 'held' && this.current.text?.input === editor
+  }
+
+  /**
+   * A primary press. Another pointer's press leaves the held press alone, unless it is a mouse press
+   * or a new primary pointer of the held type, which proves that the earlier press ended even if its
+   * release was lost. A press that takes over ends that press without settling it.
+   */
+  press(event: PressEvent, facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
+    if (event.button !== 0) return NONE
+    const held = this.current
+    if (
+      held.kind !== 'idle' &&
+      event.pointer.id !== held.pointer.id &&
+      event.pointer.type !== 'mouse' &&
+      !(event.isPrimary && event.pointer.type === held.pointer.type)
+    )
+      return NONE
+    const effects: HeldPressEffect<E>[] = []
+    let mode = this.endFollowedVisual(held.kind === 'held' ? held.text : undefined, facts, effects)
+    mode ??= facts.mode()
+    const input = facts.editorContaining(event.target)
+    const ordinary = event.pointer.type === 'mouse' && !event.metaKey && !event.ctrlKey && !event.altKey
+    const text: TextPress<E> | undefined =
+      input === undefined
+        ? undefined
+        : {
+            input,
+            ordinary,
+            extending: event.shiftKey,
+            pressOffset: facts.textAreaOffsetAt(input, event.point),
+            // A press in whole-node Visual mode is measured too: its release ends that mode and
+            // then settles as a click in Normal mode.
+            pressCell:
+              ordinary && !event.shiftKey && (mode === 'normal' || mode === 'visual' || mode === 'visual-node')
+                ? facts.cellAt(input, event.point)
+                : undefined,
+            anchorBoundary: undefined,
+            point: event.point,
+            followedMode: undefined,
+          }
+    this.current = { kind: 'held', pointer: event.pointer, text }
+    // A cell press replaces a character Visual selection at once, so a press that then ends without
+    // a release or a move, such as a cancelled pointer, never leaves Visual mode without a range.
+    if (text?.pressCell !== undefined && mode === 'visual') {
+      effects.push({ kind: 'leave-visual' })
+      mode = 'normal'
+    }
+    if (input === undefined || event.shiftKey || (mode !== 'normal' && mode !== 'visual')) return effects
+    if (!facts.hasFocus(input)) return effects
+    // An ordinary press starts a new selection, as in Vim, rather than a native drag of a Visual or
+    // Cmd+A range. A modified press keeps such a range for its own action.
+    if ((mode === 'visual' || facts.hasMultiCharacterSelection(input)) && !ordinary) return effects
+    effects.push({ kind: 'collapse', input })
+    return effects
+  }
+
+  /** A double or triple click selects a word or a line natively, so it leaves the cell rule. */
+  multiClick(detail: number): void {
+    const held = this.current
+    if (held.kind === 'held' && held.text !== undefined && detail >= 2) this.mutable(held.text).pressCell = undefined
+  }
+
+  /**
+   * A native menu can swallow the release, so the press stops owning the selection, and a press
+   * that a key gave up stops keeping it, without restoring it.
+   */
+  contextMenu(facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
+    const held = this.current
+    if (held.kind === 'idle') return NONE
+    const effects: HeldPressEffect<E>[] = []
+    if (held.kind === 'held') this.endFollowedVisual(held.text, facts, effects)
+    this.current = { kind: 'held', pointer: held.pointer, text: undefined }
+    return effects
+  }
+
+  /** A press held long enough to move its node is a drag, which ends a Visual mode it followed. */
+  dragBegan(facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
+    const held = this.current
+    if (held.kind !== 'held') return NONE
+    const effects: HeldPressEffect<E>[] = []
+    this.endFollowedVisual(held.text, facts, effects)
+    return effects
+  }
+
+  /**
+   * A move of the held pointer. After a key gave up the press, it records the focused editor's
+   * selection, because Chromium changes the selection only after it dispatches the move. A cell
+   * press follows the pointer itself: the character under it can change while the native selection
+   * stays the same, and a write here precedes the native extension that keeps it.
+   */
+  move(pointerId: number | undefined, point: Point, facts: HeldPressFacts<E>): MoveResult<E> {
+    const held = this.current
+    if (held.kind === 'idle' || pointerId !== held.pointer.id) return { text: undefined, effects: NONE }
+    if (held.kind === 'keyed') {
+      if (held.kept !== undefined) return { text: undefined, effects: NONE }
+      const input = facts.focusedEditor()
+      if (input !== undefined && facts.isSelectionWithin(input))
+        this.current = { ...held, kept: { input, text: facts.text(input), ...facts.selectionEndpoints(input) } }
+      return { text: undefined, effects: NONE }
+    }
+    const text = held.text
+    if (text === undefined) return { text: undefined, effects: NONE }
+    this.mutable(text).point = point
+    return {
+      text,
+      effects:
+        text.pressCell !== undefined && this.holdsFocusedEditor(text, facts) ? [{ kind: 'follow', press: text }] : NONE,
+    }
+  }
+
+  /**
+   * The native press extends the selection after its move event, so the selection change is when
+   * a held native press has a new selection to follow. After a key gave up the press, the browser
+   * goes on extending its drag, and the selection stays the keyboard's.
+   */
+  selectionChange(facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
+    const held = this.current
+    if (held.kind === 'keyed') return [...this.restore(facts), { kind: 'redraw-authority-block' }]
+    if (held.kind === 'held' && held.text !== undefined && this.holdsFocusedEditor(held.text, facts))
+      return [{ kind: 'follow', press: held.text }]
+    return NONE
+  }
+
+  /**
+   * A key acts on the selection the keyboard left. In Normal, character Visual and whole-node Visual
+   * mode a key that is not a modifier alone gives up an ordinary press held on the focused editor:
+   * it settles the press as its release would, and neither a later move nor the release settles it
+   * again (PRODUCT §20.2.6).
+   */
+  keyDown(key: string, facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
+    const effects: HeldPressEffect<E>[] = [...this.restore(facts)]
+    const held = this.current
+    if (held.kind !== 'held' || held.text === undefined || !this.holdsFocusedEditor(held.text, facts)) return effects
+    if (MODIFIER_KEYS.includes(key)) return effects
+    const mode = facts.mode()
+    if (mode !== 'normal' && mode !== 'visual' && mode !== 'visual-node') return effects
+    this.current = { kind: 'keyed', pointer: held.pointer, kept: undefined }
+    // Whole-node Visual mode follows no text selection, so the key leaves the press as the click
+    // its release would have been.
+    if (mode === 'visual-node') effects.push({ kind: 'click-caret', press: held.text, collapse: key !== 'Escape' })
+    else effects.push({ kind: 'settle', press: held.text })
+    return effects
+  }
+
+  /**
+   * The press ends: its pointer's release or cancel, or a lost window. Another pointer's release
+   * leaves it in place. A release on the focused pressed editor ends whole-node Visual mode, as a
+   * click ends Visual mode in Vim; a mouse release of an ordinary press settles it, and any other end
+   * ends a Visual mode it followed.
+   */
+  release(event: ReleaseEvent, facts: HeldPressFacts<E>): ReleaseResult<E> {
+    const held = this.current
+    if (event.type !== 'blur' && held.kind !== 'idle' && event.pointerId !== held.pointer.id)
+      return { ignored: true, effects: NONE }
+    const effects: HeldPressEffect<E>[] = []
+    const text = held.kind === 'held' ? held.text : undefined
+    if (held.kind === 'held') this.current = { ...held, text: undefined }
+    let mode: VimMode | undefined
+    if (event.type === 'pointerup' && text !== undefined && facts.hasFocus(text.input)) {
+      if (facts.mode() === 'visual-node') {
+        effects.push({ kind: 'end-node-visual' })
+        mode = 'normal'
+      }
+    }
+    if (
+      event.point !== undefined &&
+      event.type === 'pointerup' &&
+      text !== undefined &&
+      this.holdsFocusedEditor(text, facts)
+    ) {
+      this.mutable(text).point = event.point
+      effects.push({ kind: 'settle', press: text })
+    } else this.endFollowedVisual(text, facts, effects, mode)
+    if (held.kind === 'idle') return { ignored: false, effects }
+    this.current = { kind: 'idle' }
+    if (held.kind === 'keyed') effects.push(...this.restoreKept(held.kept, facts), { kind: 'redraw-authority-block' })
+    effects.push({ kind: 'redraw-focused-block' })
+    return { ignored: false, effects }
+  }
+
+  /** The listeners that saw the press are gone. */
+  reset(): void {
+    this.current = { kind: 'idle' }
+  }
+
+  /** The follow reports the mode it followed the selection into. */
+  followed(press: TextPress<E>, mode: 'normal' | 'visual'): void {
+    this.mutable(press).followedMode = mode
+  }
+
+  /** The follow reports the anchor boundary the native drag now keeps. */
+  anchored(press: TextPress<E>, boundary: number): void {
+    this.mutable(press).anchorBoundary = boundary
+  }
+
+  private holdsFocusedEditor(text: TextPress<E>, facts: HeldPressFacts<E>): boolean {
+    return text.ordinary && facts.hasFocus(text.input)
+  }
+
+  /**
+   * Character Visual mode needs a selection, so a press that ends without settling ends a Visual
+   * mode it followed. A command that changed the mode during the press keeps its own result.
+   * Returns the mode the effects leave when this read it, so the caller need not read it again.
+   */
+  private endFollowedVisual(
+    text: TextPress<E> | undefined,
+    facts: HeldPressFacts<E>,
+    effects: HeldPressEffect<E>[],
+    knownMode?: VimMode,
+  ): VimMode | undefined {
+    const followed = text?.followedMode
+    if (text === undefined || followed === undefined) return undefined
+    this.mutable(text).followedMode = undefined
+    if (followed !== 'visual') return undefined
+    const mode = knownMode ?? facts.mode()
+    if (mode !== 'visual') return mode
+    effects.push({ kind: 'leave-visual' })
+    return 'normal'
+  }
+
+  private restore(facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
+    const held = this.current
+    if (held.kind !== 'keyed') return NONE
+    this.current = { ...held, kept: undefined }
+    return this.restoreKept(held.kept, facts)
+  }
+
+  private restoreKept(kept: KeptSelection<E> | undefined, facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
+    // An edit that no key started, such as a paste whose clipboard read was pending, wrote its own
+    // caret into the changed text, which then stays.
+    if (kept === undefined || !facts.hasFocus(kept.input) || facts.text(kept.input) !== kept.text) return NONE
+    const live = facts.selectionEndpoints(kept.input)
+    if (facts.isSelectionWithin(kept.input) && live.anchor === kept.anchor && live.focus === kept.focus) return NONE
+    return [{ kind: 'restore', input: kept.input, anchor: kept.anchor, focus: kept.focus }]
+  }
+
+  private mutable(text: TextPress<E>): MutableTextPress<E> {
+    return text as MutableTextPress<E>
+  }
+}

@@ -2,9 +2,9 @@
 
 Status: In progress
 
-On 2026-12-20 the Product Owner approved the whole initiative after the plan was presented in conversation. Approval covers tasks T1–T4 below, in Claude Code. The budget is four working tasks, three fix cycles and one separate closure task. T1 used one working task. No fix cycle is used. A fix cycle is one repair and the checks it invalidated. Four working tasks require final owner acceptance before closure.
+On 2026-12-20 the Product Owner approved the whole initiative after the plan was presented in conversation. Approval covers tasks T1–T4 below, in Claude Code. The budget is four working tasks, three fix cycles and one separate closure task. T1 and T2 used two working tasks. No fix cycle is used. A fix cycle is one repair and the checks it invalidated. Four working tasks require final owner acceptance before closure.
 
-**Next task** — T2.
+**Next task** — T3.
 
 ## Objective and limits
 
@@ -129,7 +129,7 @@ The owner does not close the gap of architecture §8.3.4. In Insert mode no owne
 | ID | Work and expected files | Depends on | Acceptance evidence and validation tier | Status |
 | --- | --- | --- | --- | --- |
 | T1 | Map each row of the table above to the existing tests in `src/renderer/use-node-input-bindings.test.tsx`. Add tests for rows without one, passing on the unchanged hook. Record the mapping and the added tests in this plan. No production change. | — | Each row names a test. The new tests pass at this revision. Low: `npm run check`. | Done |
-| T2 | Add `src/renderer/held-press.ts`, `held-press.test.ts` and `held-press.property.test.ts` in that directory. Turn the effect, the four gates, `endFollowedVisual` and `beginFrozenCaret` in `src/renderer/use-node-input-bindings.ts` into an adapter. Add a coverage floor in `config/testing/vitest.config.mts` and adjust the hook's floor to its measured coverage. Update `docs/architecture/vim.md` §8.3.3–8.3.4 and §21.1.1, and `src/renderer/AGENTS.md` when its module list changes. | T1 | Existing tests unchanged and passing. Invariants 1–3 and 5 hold. The hook no longer names `pointerPhase`, `heldPointer`, `keyboardSelection` or `heldTextPress`. Moderate: `npm run check`, the E2E specs below, independent review tracing each row of the table, product verification. | Planned |
+| T2 | Add `src/renderer/held-press.ts`, `held-press.test.ts` and `held-press.property.test.ts` in that directory. Turn the effect, the four gates, `endFollowedVisual` and `beginFrozenCaret` in `src/renderer/use-node-input-bindings.ts` into an adapter. Add a coverage floor in `config/testing/vitest.config.mts` and adjust the hook's floor to its measured coverage. Update `docs/architecture/vim.md` §8.3.3–8.3.4 and §21.1.1, and `src/renderer/AGENTS.md` when its module list changes. | T1 | Existing tests unchanged and passing. Invariants 1–3 and 5 hold. The hook no longer names `pointerPhase`, `heldPointer`, `keyboardSelection` or `heldTextPress`. Moderate: `npm run check`, the E2E specs below, independent review tracing each row of the table, product verification. | Done |
 | T3 | First add the settle tests named at the end of “Test mapping (T1)”. Move the settle decisions into `held-press.ts`. The hook's two settle functions become effect execution. Extend the unit and property tests; invariant 4 holds on the owner's own effects. Update the same architecture sections. | T2 | As T2. The two report-back transitions are gone. Moderate, with the same checks. | Planned |
 | T4 | Run `npm run test:mutation -- --mutate src/renderer/held-press.ts` with its own `--incrementalFile`. Kill survivors with focused tests or explain equivalent ones in source comments. Tests and comments only. | T3 | The surviving mutants are listed with their triage. Low: `npm run check`. | Planned |
 
@@ -144,6 +144,8 @@ Performance: the state is one bounded object and the transitions read what today
 * Lead, found by reading, not verified as a user-visible defect: the cleanup drops a press that followed Visual mode without ending that mode, so after a rerun the followed range stays unsettled. Only a shortcut profile change during a press reruns the effect.
 * The release point exists only for a `MouseEvent`. A `pointerup` that is not one ends the press without settling only when the press had no pointer id either, because the release of another pointer is ignored first.
 * jsdom reports an exception thrown in a document listener without failing the test. The owner tests must assert outcomes, and a guard whose removal only throws in a listener survives mutation.
+* T2: the property test's model gives the mouse the fixed pointer id 1, as Chromium does; two mice held at once produced false counterexamples. It models selection autoscroll as a selection change without a move. The autoscroll gap is its one named exemption to invariant 3, in every mode: with no record waiting, the change stays until the next key. In Normal mode the authority's block is still redrawn over a range, but a collapsed or one-character change stays. The test fails without the exemption.
+* T2: the property test caught each of three hand-made owner faults: a keyed move recording the selection on every move, a context menu that does not end a followed Visual mode, and a takeover that does not end it. `held-press.ts` measured 100% coverage; its floor is 99. The hook's floor was raised to just below its new measurement.
 
 ## Owner involvement
 

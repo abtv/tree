@@ -1,0 +1,548 @@
+import { describe, expect, it } from 'vitest'
+import { HeldPressOwner, type HeldPressFacts, type PressEvent, type TextPress } from './held-press'
+import type { VimMode } from './vim-editing'
+
+type Editor = 'a' | 'b'
+
+interface Page {
+  mode: VimMode
+  focused: Editor | undefined
+  multi: boolean
+  within: boolean
+  text: string
+  selection: { anchor: number; focus: number }
+  reads: string[]
+}
+
+function page(overrides: Partial<Page> = {}): Page & { facts: HeldPressFacts<Editor> } {
+  const state: Page = {
+    mode: 'normal',
+    focused: 'a',
+    multi: false,
+    within: true,
+    text: 'abcdef',
+    selection: { anchor: 1, focus: 1 },
+    reads: [],
+    ...overrides,
+  }
+  const read = <T>(name: string, value: T): T => {
+    state.reads.push(name)
+    return value
+  }
+  const facts: HeldPressFacts<Editor> = {
+    mode: () => read('mode', state.mode),
+    editorContaining: (target) => read('hit', target === 'a' || target === 'b' ? target : undefined),
+    hasFocus: (editor) => read('focus', state.focused === editor),
+    focusedEditor: () => read('focused', state.focused),
+    textAreaOffsetAt: () => read('offset', 4),
+    cellAt: (_editor, point) => read('cell', Math.floor(point.x)),
+    hasMultiCharacterSelection: () => read('multi', state.multi),
+    isSelectionWithin: () => read('within', state.within),
+    selectionEndpoints: () => read('endpoints', { ...state.selection }),
+    text: () => read('text', state.text),
+  }
+  return Object.assign(state, { facts })
+}
+
+const mouse = (overrides: Partial<PressEvent> = {}): PressEvent => ({
+  button: 0,
+  pointer: { id: 1, type: 'mouse' },
+  isPrimary: true,
+  metaKey: false,
+  ctrlKey: false,
+  altKey: false,
+  shiftKey: false,
+  point: { x: 2.5, y: 0 },
+  target: 'a',
+  ...overrides,
+})
+
+function textOf(owner: HeldPressOwner<Editor>): TextPress<Editor> {
+  const state = owner.state
+  if (state.kind !== 'held' || state.text === undefined) throw new Error('no text press is held')
+  return state.text
+}
+
+/** A held drag that followed its selection into character Visual mode. */
+function followedDrag(p: ReturnType<typeof page>): HeldPressOwner<Editor> {
+  const owner = new HeldPressOwner<Editor>()
+  owner.press(mouse(), p.facts)
+  owner.followed(textOf(owner), 'visual')
+  p.mode = 'visual'
+  return owner
+}
+
+/** A press that a key gave up, with the selection the keyboard left kept by a move. */
+function keyedWithKept(p: ReturnType<typeof page>): HeldPressOwner<Editor> {
+  const owner = new HeldPressOwner<Editor>()
+  owner.press(mouse(), p.facts)
+  owner.keyDown('y', p.facts)
+  owner.move(1, { x: 4, y: 0 }, p.facts)
+  p.selection = { anchor: 1, focus: 5 }
+  return owner
+}
+
+describe('HeldPressOwner press', () => {
+  it('records an ordinary cell press on a focused editor and collapses its selection', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+
+    const effects = owner.press(mouse(), p.facts)
+
+    expect(effects).toEqual([{ kind: 'collapse', input: 'a' }])
+    expect(owner.state).toEqual({
+      kind: 'held',
+      pointer: { id: 1, type: 'mouse' },
+      text: {
+        input: 'a',
+        ordinary: true,
+        extending: false,
+        pressOffset: 4,
+        pressCell: 2,
+        anchorBoundary: undefined,
+        point: { x: 2.5, y: 0 },
+        followedMode: undefined,
+      },
+    })
+    expect(owner.ownsSelection('a')).toBe(true)
+    expect(owner.ownsSelection('b')).toBe(false)
+    expect(owner.isHeld).toBe(true)
+  })
+
+  it.each([
+    ['a Shift press', { shiftKey: true }, 'normal'],
+    ['a Command press', { metaKey: true }, 'normal'],
+    ['a touch press', { pointer: { id: 1, type: 'touch' } }, 'normal'],
+    ['an Insert-mode press', {}, 'insert'],
+  ] as const)('measures no cell for %s', (_case, overrides, mode) => {
+    const p = page({ mode })
+    const owner = new HeldPressOwner<Editor>()
+
+    owner.press(mouse(overrides), p.facts)
+
+    expect(textOf(owner).pressCell).toBeUndefined()
+    expect(p.reads).not.toContain('cell')
+  })
+
+  it('measures the cell of a press in whole-node Visual mode', () => {
+    const p = page({ mode: 'visual-node' })
+    const owner = new HeldPressOwner<Editor>()
+
+    expect(owner.press(mouse(), p.facts)).toEqual([])
+    expect(textOf(owner).pressCell).toBe(2)
+  })
+
+  it('reads only the mode and the hit test for a press outside every editor', () => {
+    const p = page({ mode: 'visual' })
+    const owner = new HeldPressOwner<Editor>()
+
+    const effects = owner.press(mouse({ target: 'outside' }), p.facts)
+
+    expect(effects).toEqual([])
+    expect(owner.state).toEqual({ kind: 'held', pointer: { id: 1, type: 'mouse' }, text: undefined })
+    expect(p.reads).toEqual(['mode', 'hit'])
+  })
+
+  it('leaves character Visual mode at a cell press and starts a new selection', () => {
+    const p = page({ mode: 'visual', multi: true })
+    const owner = new HeldPressOwner<Editor>()
+
+    expect(owner.press(mouse(), p.facts)).toEqual([{ kind: 'leave-visual' }, { kind: 'collapse', input: 'a' }])
+  })
+
+  it.each([
+    ['a Visual range', { mode: 'visual', multi: false }],
+    ['a multi-character selection', { mode: 'normal', multi: true }],
+  ] as const)('keeps %s for a modified press', (_case, overrides) => {
+    const p = page(overrides)
+    const owner = new HeldPressOwner<Editor>()
+
+    expect(owner.press(mouse({ metaKey: true }), p.facts)).toEqual([])
+  })
+
+  it.each([
+    ['a secondary button', { button: 2 }],
+    ['a press on an editor without focus', { target: 'b' }],
+    ['a Shift press', { shiftKey: true }],
+  ] as const)('does not collapse the selection for %s', (_case, overrides) => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+
+    expect(owner.press(mouse(overrides), p.facts)).toEqual([])
+  })
+
+  it('ignores a secondary button entirely', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+
+    owner.press(mouse({ button: 2 }), p.facts)
+
+    expect(owner.state).toEqual({ kind: 'idle' })
+  })
+
+  it.each([
+    ['another touch', { id: 7, type: 'touch' }, false, false],
+    ['a primary pen', { id: 11, type: 'pen' }, true, false],
+    ['a primary touch', { id: 10, type: 'touch' }, true, true],
+    ['a mouse', { id: 1, type: 'mouse' }, false, true],
+    ['the same touch again', { id: 9, type: 'touch' }, false, true],
+  ] as const)('lets %s take over a held touch press: %s', (_case, pointer, isPrimary, takes) => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse({ pointer: { id: 9, type: 'touch' } }), p.facts)
+
+    owner.press(mouse({ pointer, isPrimary, target: 'b' }), p.facts)
+
+    expect(owner.state.kind === 'held' && owner.state.pointer).toEqual(takes ? pointer : { id: 9, type: 'touch' })
+  })
+
+  it('ends a Visual mode the press it takes over followed, and drops a kept selection', () => {
+    const p = page()
+    const followed = followedDrag(p)
+
+    expect(followed.press(mouse(), p.facts)).toEqual([{ kind: 'leave-visual' }, { kind: 'collapse', input: 'a' }])
+
+    const keyed = keyedWithKept(p)
+    keyed.press(mouse({ shiftKey: true }), p.facts)
+
+    expect(keyed.release({ type: 'pointerup', pointerId: 1, point: undefined }, p.facts).effects).toEqual([
+      { kind: 'redraw-focused-block' },
+    ])
+  })
+})
+
+describe('HeldPressOwner multi-click and move', () => {
+  it('clears the cell for a double or triple click only', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+
+    owner.multiClick(1)
+
+    expect(textOf(owner).pressCell).toBe(2)
+
+    owner.multiClick(2)
+
+    expect(textOf(owner).pressCell).toBeUndefined()
+  })
+
+  it('updates the point and follows a cell press on the focused editor', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+
+    const moved = owner.move(1, { x: 4, y: 1 }, p.facts)
+
+    expect(moved.text?.point).toEqual({ x: 4, y: 1 })
+    expect(moved.effects).toEqual([{ kind: 'follow', press: moved.text }])
+  })
+
+  it('updates the point of a native press without following it', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse({ shiftKey: true }), p.facts)
+
+    const moved = owner.move(1, { x: 4, y: 1 }, p.facts)
+
+    expect(moved.text?.point).toEqual({ x: 4, y: 1 })
+    expect(moved.effects).toEqual([])
+  })
+
+  it('ignores a move while idle, from another pointer or of a press without text', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+
+    expect(owner.move(1, { x: 4, y: 0 }, p.facts)).toEqual({ text: undefined, effects: [] })
+
+    owner.press(mouse({ target: 'outside' }), p.facts)
+
+    expect(owner.move(2, { x: 4, y: 0 }, p.facts)).toEqual({ text: undefined, effects: [] })
+    expect(owner.move(1, { x: 4, y: 0 }, p.facts)).toEqual({ text: undefined, effects: [] })
+  })
+
+  it('keeps the selection a key left once, from the first move after the key', () => {
+    const p = page({ selection: { anchor: 1, focus: 2 } })
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+    owner.keyDown('y', p.facts)
+
+    owner.move(1, { x: 4, y: 0 }, p.facts)
+    p.selection = { anchor: 1, focus: 5 }
+    owner.move(1, { x: 5, y: 0 }, p.facts)
+
+    expect(owner.state).toEqual({
+      kind: 'keyed',
+      pointer: { id: 1, type: 'mouse' },
+      kept: { input: 'a', text: 'abcdef', anchor: 1, focus: 2 },
+    })
+  })
+
+  it.each([
+    ['no editor has focus', { focused: undefined }],
+    ['the selection has left the editor', { within: false }],
+  ] as const)('keeps nothing when %s', (_case, overrides) => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+    owner.keyDown('y', p.facts)
+    Object.assign(p, overrides)
+
+    owner.move(1, { x: 4, y: 0 }, p.facts)
+
+    expect(owner.state.kind === 'keyed' && owner.state.kept).toBeUndefined()
+  })
+})
+
+describe('HeldPressOwner selection change and key', () => {
+  it('follows an ordinary press on the focused editor', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse({ shiftKey: true }), p.facts)
+
+    expect(owner.selectionChange(p.facts)).toEqual([{ kind: 'follow', press: textOf(owner) }])
+
+    p.focused = 'b'
+
+    expect(owner.selectionChange(p.facts)).toEqual([])
+  })
+
+  it('follows neither a modified press nor anything while idle', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+
+    expect(owner.selectionChange(p.facts)).toEqual([])
+
+    owner.press(mouse({ altKey: true }), p.facts)
+
+    expect(owner.selectionChange(p.facts)).toEqual([])
+  })
+
+  it('writes back the selection a key left at a selection change, once', () => {
+    const p = page({ selection: { anchor: 1, focus: 2 } })
+    const owner = keyedWithKept(p)
+
+    expect(owner.selectionChange(p.facts)).toEqual([
+      { kind: 'restore', input: 'a', anchor: 1, focus: 2 },
+      { kind: 'redraw-authority-block' },
+    ])
+    expect(owner.selectionChange(p.facts)).toEqual([{ kind: 'redraw-authority-block' }])
+  })
+
+  it.each([
+    ['the text changed', { text: 'abXYef' }],
+    ['the editor lost focus', { focused: 'b' }],
+    ['the selection is unchanged', { selection: { anchor: 1, focus: 1 } }],
+  ] as const)('writes nothing back when %s', (_case, overrides) => {
+    const p = page()
+    const owner = keyedWithKept(p)
+    Object.assign(p, overrides)
+
+    expect(owner.selectionChange(p.facts)).toEqual([{ kind: 'redraw-authority-block' }])
+  })
+
+  it('writes back an unchanged selection that has left the editor', () => {
+    const p = page()
+    const owner = keyedWithKept(p)
+    Object.assign(p, { selection: { anchor: 1, focus: 1 }, within: false })
+
+    expect(owner.selectionChange(p.facts)).toEqual([
+      { kind: 'restore', input: 'a', anchor: 1, focus: 1 },
+      { kind: 'redraw-authority-block' },
+    ])
+  })
+
+  it.each(['normal', 'visual'] as const)('gives up the press for a key in %s mode and settles it', (mode) => {
+    const p = page({ mode })
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse({ shiftKey: true }), p.facts)
+    const text = textOf(owner)
+
+    expect(owner.keyDown('d', p.facts)).toEqual([{ kind: 'settle', press: text }])
+    expect(owner.state).toEqual({ kind: 'keyed', pointer: { id: 1, type: 'mouse' }, kept: undefined })
+    expect(owner.ownsSelection('a')).toBe(false)
+    expect(owner.isHeld).toBe(true)
+  })
+
+  it.each([
+    ['Escape', false],
+    ['2', true],
+  ] as const)('leaves the click caret for %s in whole-node Visual mode', (key, collapse) => {
+    const p = page({ mode: 'visual-node' })
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+    const text = textOf(owner)
+
+    expect(owner.keyDown(key, p.facts)).toEqual([{ kind: 'click-caret', press: text, collapse }])
+  })
+
+  it.each([
+    ['a modifier key', 'Shift', {}],
+    ['a key in Insert mode', 'x', { mode: 'insert' }],
+    ['a key while another editor has focus', 'x', { focused: 'b' }],
+  ] as const)('keeps the press for %s', (_case, key, overrides) => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+    Object.assign(p, overrides)
+
+    expect(owner.keyDown(key, p.facts)).toEqual([])
+    expect(owner.state.kind).toBe('held')
+  })
+
+  it.each(['Control', 'Alt', 'Meta'])('keeps the press for %s alone', (key) => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+
+    expect(owner.keyDown(key, p.facts)).toEqual([])
+  })
+
+  it('writes back the selection a key left before the next key acts', () => {
+    const p = page({ selection: { anchor: 1, focus: 2 } })
+    const owner = keyedWithKept(p)
+
+    expect(owner.keyDown('Shift', p.facts)).toEqual([{ kind: 'restore', input: 'a', anchor: 1, focus: 2 }])
+  })
+})
+
+describe('HeldPressOwner ends', () => {
+  it('settles a mouse release of an ordinary press at its point and redraws the block', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+    const text = textOf(owner)
+
+    const released = owner.release({ type: 'pointerup', pointerId: 1, point: { x: 5, y: 0 } }, p.facts)
+
+    expect(released).toEqual({
+      ignored: false,
+      effects: [{ kind: 'settle', press: text }, { kind: 'redraw-focused-block' }],
+    })
+    expect(text.point).toEqual({ x: 5, y: 0 })
+    expect(owner.state).toEqual({ kind: 'idle' })
+  })
+
+  it('ends whole-node Visual mode for a release on the focused pressed editor, of any press', () => {
+    const p = page({ mode: 'visual-node' })
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse({ metaKey: true }), p.facts)
+
+    expect(owner.release({ type: 'pointerup', pointerId: 1, point: { x: 2, y: 0 } }, p.facts).effects).toEqual([
+      { kind: 'end-node-visual' },
+      { kind: 'redraw-focused-block' },
+    ])
+  })
+
+  it.each(['pointercancel', 'blur'] as const)('keeps whole-node Visual mode for a %s', (type) => {
+    const p = page({ mode: 'visual-node' })
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+
+    expect(owner.release({ type, pointerId: 1, point: undefined }, p.facts).effects).toEqual([
+      { kind: 'redraw-focused-block' },
+    ])
+  })
+
+  it('ends a followed Visual mode for a release without a point', () => {
+    const p = page()
+    const owner = followedDrag(p)
+
+    expect(owner.release({ type: 'pointerup', pointerId: 1, point: undefined }, p.facts).effects).toEqual([
+      { kind: 'leave-visual' },
+      { kind: 'redraw-focused-block' },
+    ])
+  })
+
+  it('keeps the mode a command changed during the press', () => {
+    const p = page()
+    const owner = followedDrag(p)
+    p.mode = 'insert'
+
+    expect(owner.release({ type: 'pointercancel', pointerId: 1, point: undefined }, p.facts).effects).toEqual([
+      { kind: 'redraw-focused-block' },
+    ])
+  })
+
+  it('ignores the release of another pointer, but never a lost window', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+
+    expect(owner.release({ type: 'pointerup', pointerId: 2, point: { x: 1, y: 0 } }, p.facts)).toEqual({
+      ignored: true,
+      effects: [],
+    })
+    expect(owner.state.kind).toBe('held')
+    expect(owner.release({ type: 'blur', pointerId: undefined, point: undefined }, p.facts).ignored).toBe(false)
+    expect(owner.state).toEqual({ kind: 'idle' })
+  })
+
+  it('does nothing for a release while idle, which still settles a Replace click', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+
+    expect(owner.release({ type: 'pointerup', pointerId: 3, point: { x: 1, y: 0 } }, p.facts)).toEqual({
+      ignored: false,
+      effects: [],
+    })
+  })
+
+  it('writes back the kept selection and redraws both blocks at the release of a keyed press', () => {
+    const p = page({ selection: { anchor: 1, focus: 2 } })
+    const owner = keyedWithKept(p)
+
+    expect(owner.release({ type: 'pointerup', pointerId: 1, point: { x: 5, y: 0 } }, p.facts).effects).toEqual([
+      { kind: 'restore', input: 'a', anchor: 1, focus: 2 },
+      { kind: 'redraw-authority-block' },
+      { kind: 'redraw-focused-block' },
+    ])
+  })
+
+  it('lets a context menu take the press, end its followed Visual mode and drop a kept selection', () => {
+    const p = page()
+    const followed = followedDrag(p)
+
+    expect(followed.contextMenu(p.facts)).toEqual([{ kind: 'leave-visual' }])
+    expect(followed.state).toEqual({ kind: 'held', pointer: { id: 1, type: 'mouse' }, text: undefined })
+
+    const keyed = keyedWithKept(p)
+    keyed.contextMenu(p.facts)
+
+    expect(keyed.state).toEqual({ kind: 'held', pointer: { id: 1, type: 'mouse' }, text: undefined })
+    expect(keyed.release({ type: 'pointerup', pointerId: 1, point: undefined }, p.facts).effects).toEqual([
+      { kind: 'redraw-focused-block' },
+    ])
+    expect(new HeldPressOwner<Editor>().contextMenu(p.facts)).toEqual([])
+  })
+
+  it('ends the followed Visual mode once when the press becomes a node drag, and keeps the press', () => {
+    const p = page()
+    const owner = followedDrag(p)
+
+    expect(owner.dragBegan(p.facts)).toEqual([{ kind: 'leave-visual' }])
+    expect(owner.dragBegan(p.facts)).toEqual([])
+    expect(owner.state.kind).toBe('held')
+    expect(new HeldPressOwner<Editor>().dragBegan(p.facts)).toEqual([])
+  })
+
+  it('forgets the press at a reset', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+
+    owner.reset()
+
+    expect(owner.state).toEqual({ kind: 'idle' })
+    expect(owner.isHeld).toBe(false)
+  })
+
+  it('records the anchor boundary a follow reports', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+
+    owner.anchored(textOf(owner), 3)
+
+    expect(textOf(owner).anchorBoundary).toBe(3)
+  })
+})

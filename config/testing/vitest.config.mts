@@ -82,13 +82,19 @@ export default defineConfig({
           functions: 99,
           lines: 99,
         },
+        'src/renderer/held-press.ts': {
+          statements: 99,
+          branches: 99,
+          functions: 99,
+          lines: 99,
+        },
         // The input bindings hook and the modules extracted from it: module floors sit just below
         // measurement; the hook's floor was rebased below its measurement as covered code moved out.
         'src/renderer/use-node-input-bindings.ts': {
-          statements: 97.6,
-          branches: 91.2,
-          functions: 94,
-          lines: 98.1,
+          statements: 98.5,
+          branches: 93.2,
+          functions: 96.6,
+          lines: 99.1,
         },
         'src/renderer/node-input-pointer-handlers.ts': {
           statements: 99.9,
