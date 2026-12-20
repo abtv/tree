@@ -235,12 +235,18 @@ function Tools(
         controls[(index + (e.shiftKey ? -1 : 1) + controls.length) % controls.length]?.focus()
       } else if (panel.kind === 'help') {
         e.stopImmediatePropagation()
-        // Use native arrow scrolling. Page and boundary jumps must stop an ongoing smooth scroll.
-        if (['ArrowDown', 'ArrowUp', ' '].includes(e.key)) return
+        // Keep native Space activation on Done. Native smooth scrolling can outlast a later Home or End.
+        if (e.key === ' ' && e.target instanceof HTMLButtonElement) return
         e.preventDefault()
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          const row = menu.querySelector('div')
+          if (row) menu.scrollTop += e.key === 'ArrowDown' ? row.offsetHeight : -row.offsetHeight
+        }
         if (e.key === 'Home' || e.key === 'End') menu.scrollTop = e.key === 'Home' ? 0 : menu.scrollHeight
-        if (e.key === 'PageDown' || e.key === 'PageUp')
-          menu.scrollTop += e.key === 'PageDown' ? menu.clientHeight : -menu.clientHeight
+        if (e.key === 'PageDown' || e.key === 'PageUp' || e.key === ' ') {
+          const down = e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)
+          menu.scrollTop += down ? menu.clientHeight : -menu.clientHeight
+        }
         if (e.key === 'Tab') menu.querySelector('button')?.focus()
         if (e.key === 'Enter') close()
       } else if (panel.kind === 'menu' && !['Control', 'Meta', 'Alt', 'Shift'].includes(e.key)) close()

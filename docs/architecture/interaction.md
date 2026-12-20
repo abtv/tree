@@ -84,7 +84,7 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 | `renderer-input-lock.ts` | window capture, while quit or an update holds the lock | every key |
 | `use-inert-close-shortcut.ts` | window capture, outside dialogs | `Cmd+W`, which it consumes without an action |
 | `use-node-list-drag.ts` | window capture, during a drag | Escape |
-| `StandardTools.tsx` | document capture, while a standard desktop overlay is open and no other modal covers it | Escape, row menu navigation and Enter, Move to… Tab order, shortcut sheet focus and dismissal. The sheet uses native arrow scrolling and explicit page and boundary jumps. These panels yield size shortcuts and follow layout changes. |
+| `StandardTools.tsx` | document capture, while a standard desktop overlay is open and no other modal covers it | Escape, row menu navigation and Enter, Move to… Tab order, shortcut sheet focus and dismissal. The sheet scrolls synchronously by row or page so later Home and End jumps stay in place. Space activates a focused Done button. These panels yield size shortcuts and follow layout changes. |
 | `GlobalSearchPopup.tsx` | document capture | `Cmd+F`, Vim Normal `/` and the open popup's navigation keys and Escape. Native dialogs take precedence. |
 | `use-command-panel.ts` | document capture | `Cmd+Shift+P`, Vim `:`; while open, its keys and Escape |
 | `use-line-numbers.ts` | document capture | `Ctrl+L` |

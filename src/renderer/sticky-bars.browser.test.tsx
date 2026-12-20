@@ -180,9 +180,18 @@ it('scrolls Tree shortcuts by keyboard and returns to the selected text', async 
   expect(help.scrollTop).toBe(help.scrollHeight - help.clientHeight)
   await userEvent.keyboard('{Home}')
   expect(help.scrollTop).toBe(0)
+  // A pending native arrow scroll can move the list again after Home.
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  expect(help.scrollTop).toBe(0)
   await userEvent.keyboard('{PageDown}')
   expect(help.scrollTop).toBe(help.scrollHeight - help.clientHeight)
   await userEvent.keyboard('{PageUp}')
+  expect(help.scrollTop).toBe(0)
+  await userEvent.keyboard('{ArrowDown}{ArrowUp}')
+  expect(help.scrollTop).toBe(0)
+  await userEvent.keyboard(' ')
+  expect(help.scrollTop).toBe(help.scrollHeight - help.clientHeight)
+  await userEvent.keyboard('{Shift>} {/Shift}')
   expect(help.scrollTop).toBe(0)
   await userEvent.keyboard('{Tab}')
   await expect.element(done).toHaveFocus()
@@ -191,6 +200,14 @@ it('scrolls Tree shortcuts by keyboard and returns to the selected text', async 
   expect(help.isConnected).toBe(false)
   expect(document.activeElement).toBe(editor)
   expect(getSelectionRange(editor)).toEqual(before)
+
+  await userEvent.click(button(container, 'Tree shortcuts'))
+  await userEvent.keyboard('{Tab}')
+  await expect.element(done).toHaveFocus()
+  await userEvent.keyboard(' ')
+
+  await expect.element(done).not.toBeInTheDocument()
+  expect(document.activeElement).toBe(editor)
 })
 
 // @requirement PRODUCT.md §2.1

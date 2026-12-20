@@ -135,7 +135,16 @@ This explicit Control shortcut follows the keyboard-first model (§1.3).
 
 ### 2.2 Location Path
 
-In standard desktop editing, a compact toolbar on the right shows icons for Undo, Redo, Search, Command panel and Tree shortcuts. On narrow windows the history buttons yield space first. Archive and Top level stay accessible through the existing navigation. Each tool has an accessible name and shows its name and available shortcut on hover or keyboard focus. Enabled controls use the hand pointer. Opening Tree shortcuts shows common editing and navigation keys. The list takes focus. Arrow and page keys scroll it. Home and End jump to its limits. Tab focuses Done. Done, Enter or Escape closes the list and restores the previous focus and selection.
+In standard desktop editing, a compact toolbar on the right shows icons for Undo, Redo, Search, Command panel and Tree shortcuts. On narrow windows the history buttons yield space first. Archive and Top level stay accessible through the existing navigation. Each tool has an accessible name and shows its name and available shortcut on hover or keyboard focus. Enabled controls use the hand pointer.
+
+Opening Tree shortcuts shows common editing and navigation keys. The list takes focus.
+
+* Up and Down scroll by one row.
+* Page Up and Page Down scroll by one page.
+* Space scrolls down a page and Shift+Space scrolls up a page while the list has focus.
+* Home and End jump to its limits.
+* Tab focuses Done, where Space activates the button.
+* Done, Enter or Escape closes the list and restores the previous focus and selection.
 
 A thin location bar at the top of the application displays the current location.
 
