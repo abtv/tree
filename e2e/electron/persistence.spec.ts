@@ -100,7 +100,7 @@ function seedImageGeneration(userDataDir: string): void {
   writeFileSync(attachmentPath(userDataDir, 'kept'), onePixelPng)
 }
 
-// The maximum-depth rules live in `editor-store.test.ts`, `use-node-input-bindings.test.tsx`,
+// The maximum-depth rules live in `editor-store.test.ts`, `use-node-input-bindings.vim-structure.test.tsx`,
 // `document-serialization.test.ts` and `file-services.test.ts` (an over-depth file stays unchanged).
 // `drag-and-drop-hierarchy.spec.ts` keeps the real over-depth operation error.
 test.describe('persistence', { tag: '@boundary' }, () => {

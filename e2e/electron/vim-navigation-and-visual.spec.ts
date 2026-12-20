@@ -273,7 +273,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
   })
 
   // @requirement PRODUCT.md §20.2.19
-  // use-node-input-bindings.test.tsx owns Cmd+A, Cmd+X and Cmd+V. Keep one real clipboard read.
+  // use-node-input-bindings.editing-sessions.test.tsx owns Cmd+A, Cmd+X and Cmd+V. Keep one real clipboard read.
   test(
     'keeps the prior dot change after Meta+v interrupts structural Insert',
     { tag: ['@boundary', '@native-clipboard'] },

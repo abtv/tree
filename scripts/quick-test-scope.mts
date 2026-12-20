@@ -95,7 +95,7 @@ export const samples: { sources: string[]; tests: string[] }[] = [
   {
     sources: renderer('vim-keyboard-handler', 'vim-keyboard-state', 'vim-command-state'),
     tests: [
-      ...renderer('editor-input-handlers.test.ts', 'use-node-input-bindings.test.tsx'),
+      ...renderer('editor-input-handlers.test.ts', 'use-node-input-bindings.vim-structure.test.tsx'),
       ...browser('vim-normal-keys', 'vim-interruptions'),
     ],
   },

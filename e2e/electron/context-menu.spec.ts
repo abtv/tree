@@ -104,7 +104,8 @@ test(
 
 // Secondary presses that must not change the document selection are owned by focused tests that assert the prevented
 // default and the cleared selection: NodeList.test.tsx (rows and the enter control), node-input-pointer-handlers.test.ts
-// and use-node-input-bindings.test.tsx (editors). The former Electron right-click cases did not detect those fixes
+// and, for editors, use-node-input-bindings.editing-sessions.test.tsx and
+// use-node-input-bindings.pointer-selection.test.tsx. The former Electron right-click cases did not detect those fixes
 // reverted, in hidden or visible windows.
 
 // The menu label does not pass through an editing-mode divergence, so these tests run once. Each requests the native

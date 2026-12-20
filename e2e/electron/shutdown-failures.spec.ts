@@ -372,7 +372,7 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
   })
 
   // The pending-edit finisher's ordering, failed-flush retry and in-flight capture are covered by
-  // `editor-store.test.ts`, `use-node-input-bindings.test.tsx` and `App.test.tsx`. The menu quit, the
+  // `editor-store.test.ts`, `use-node-input-bindings.editing-sessions.test.tsx` and `App.test.tsx`. The menu quit, the
   // window-close failure and retry, and the in-flight quit save keep their real paths above and below
   // with ordinary pending text; native Cmd+Q in the editor keeps the pending Replace session.
   // @requirement PRODUCT.md §20.2.5
