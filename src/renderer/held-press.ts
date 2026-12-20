@@ -219,6 +219,7 @@ export class HeldPressOwner<E> {
     )
       return NONE
     const effects: HeldPressEffect<E>[] = []
+    // Only a held press has a text press; the kind test narrows the type and decides nothing else.
     let mode = this.endFollowedVisual(held.kind === 'held' ? held.text : undefined, facts, effects)
     mode ??= facts.mode()
     const input = facts.editorContaining(event.target)
@@ -248,6 +249,8 @@ export class HeldPressOwner<E> {
       effects.push({ kind: 'leave-visual' })
       mode = 'normal'
     }
+    // A press still in Visual mode here is modified, since an ordinary one left it above, so the
+    // Visual test below returns for it too.
     if (input === undefined || event.shiftKey || (mode !== 'normal' && mode !== 'visual')) return effects
     if (!facts.hasFocus(input)) return effects
     // An ordinary press starts a new selection, as in Vim, rather than a native drag of a Visual or
@@ -259,6 +262,8 @@ export class HeldPressOwner<E> {
 
   /** A double or triple click selects a word or a line natively, so it leaves the cell rule. */
   multiClick(detail: number): void {
+    // Here and in the context menu, drag, key and release, the `held` test narrows the type: a press
+    // a key gave up has no text press, so it would change nothing either way.
     const held = this.current
     if (held.kind === 'held' && held.text !== undefined && detail >= 2) this.mutable(held.text).pressCell = undefined
   }
@@ -356,6 +361,8 @@ export class HeldPressOwner<E> {
       return { ignored: true, effects: NONE }
     const effects: HeldPressEffect<E>[] = []
     const text = held.kind === 'held' ? held.text : undefined
+    // The press stops owning the selection first. Nothing reads the state again before the press
+    // becomes idle below, so this only keeps the order of the listeners it replaced.
     if (held.kind === 'held') this.current = { ...held, text: undefined }
     let mode: VimMode | undefined
     if (event.type === 'pointerup' && text !== undefined && facts.hasFocus(text.input)) {
@@ -413,6 +420,7 @@ export class HeldPressOwner<E> {
     if (released && !facts.isSelectionWithin(text.input))
       effects.push({ kind: 'select', input: text.input, ...endpoints })
     const next = pointerSelectionTransition(node.text, endpoints)
+    // A settled press has already left the state, so only a follow needs to record its mode.
     if (!released) this.mutable(text).followedMode = next.mode
     if (next.mode === 'normal') {
       if (mode === 'visual') effects.push({ kind: 'leave-visual' })
@@ -492,8 +500,11 @@ export class HeldPressOwner<E> {
     knownMode?: VimMode,
   ): VimMode | undefined {
     const followed = text?.followedMode
+    // Without a text press there is no followed mode, so either test alone would return here.
     if (text === undefined || followed === undefined) return undefined
     this.mutable(text).followedMode = undefined
+    // A press that followed Normal mode never finds the mode Visual: only a key could change it,
+    // and a key gives the press up.
     if (followed !== 'visual') return undefined
     const mode = knownMode ?? facts.mode()
     if (mode !== 'visual') return mode
@@ -503,6 +514,7 @@ export class HeldPressOwner<E> {
 
   private restore(facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
     const held = this.current
+    // Only a press a key gave up keeps a selection; for another one the restore below finds none.
     if (held.kind !== 'keyed') return NONE
     this.current = { ...held, kept: undefined }
     return this.restoreKept(held.kept, facts)

@@ -276,6 +276,18 @@ describe('HeldPressOwner multi-click and move', () => {
     expect(p.reads).not.toContain('native-anchor')
   })
 
+  it('writes no collapsed anchor for a cell press past the end of the text', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse({ point: { x: 6.5, y: 0 } }), p.facts)
+    p.selection = { anchor: 4, focus: 5 }
+
+    const moved = owner.move(1, { x: 6.25, y: 0 }, p.facts)
+
+    expect(moved.effects).toEqual([])
+    expect(textOf(owner)).toMatchObject({ followedMode: 'normal', anchorBoundary: 4 })
+  })
+
   it('follows a cell press back onto its character in Normal mode without writing its anchor again', () => {
     const p = page({ selection: { anchor: 4, focus: 2 } })
     const owner = new HeldPressOwner<Editor>()
@@ -290,7 +302,7 @@ describe('HeldPressOwner multi-click and move', () => {
   })
 
   it('updates the point of a native press without following it', () => {
-    const p = page()
+    const p = page({ selection: { anchor: 1, focus: 4 } })
     const owner = new HeldPressOwner<Editor>()
     owner.press(mouse({ shiftKey: true }), p.facts)
 
@@ -421,6 +433,17 @@ describe('HeldPressOwner selection change and key', () => {
     Object.assign(p, overrides)
 
     expect(owner.selectionChange(p.facts)).toEqual([{ kind: 'redraw-authority-block' }])
+  })
+
+  it('writes back a selection whose anchor alone has moved', () => {
+    const p = page({ selection: { anchor: 1, focus: 2 } })
+    const owner = keyedWithKept(p)
+    p.selection = { anchor: 0, focus: 2 }
+
+    expect(owner.selectionChange(p.facts)).toEqual([
+      { kind: 'restore', input: 'a', anchor: 1, focus: 2 },
+      { kind: 'redraw-authority-block' },
+    ])
   })
 
   it('writes back an unchanged selection that has left the editor', () => {
