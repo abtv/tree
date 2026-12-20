@@ -92,9 +92,9 @@ export default defineConfig({
         // measurement; the hook's floor was rebased below its measurement as covered code moved out.
         'src/renderer/use-node-input-bindings.ts': {
           statements: 98.5,
-          branches: 93.2,
-          functions: 96.6,
-          lines: 99.1,
+          branches: 92.5,
+          functions: 96.5,
+          lines: 99,
         },
         'src/renderer/node-input-pointer-handlers.ts': {
           statements: 99.9,

@@ -10,7 +10,6 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { EditorStore, FocusIntent, NodeVisualCommand } from '../application/editor-store'
 import { requireNode, type LinkRange, type TreeNode } from '../domain/document'
-import { moveCharacterOffset } from '../domain/text-characters'
 import type { NodeVisualSelection, PendingCaret, PendingVisualSelection } from './node-input-types'
 import {
   collapseSelectionToAnchor,
@@ -34,12 +33,7 @@ import { createEditorKeyDownHandler } from './editor-input-handlers'
 import type { VimTextCommandState } from './vim-session-finish'
 import { freezeCaret, releaseCaret, type CaretFreeze, type NodeDragCaretFreeze } from './drag-caret-freeze'
 import { normalCaretTarget } from './link-caret'
-import {
-  characterCaretTransition,
-  pointerCaretTransition,
-  pointerCellTransition,
-  pointerSelectionTransition,
-} from './vim-caret-transition'
+import { characterCaretTransition, pointerCaretTransition } from './vim-caret-transition'
 import { revealInViewport } from './scroll-viewport'
 import { createViewportReveal } from './viewport-reveal'
 import { moveViewportSelection } from './vim-viewport-motion'
@@ -72,8 +66,8 @@ import {
   HeldPressOwner,
   type HeldPressEffect,
   type HeldPressFacts,
+  type PressedNode,
   type ReleaseEvent,
-  type TextPress,
 } from './held-press'
 
 interface UseNodeInputBindingsOptions {
@@ -204,8 +198,27 @@ export function useNodeInputBindings({
       isSelectionWithin,
       selectionEndpoints: getSelectionEndpoints,
       text: nodeText,
+      node: (editor) => {
+        const nodeId = [...inputs.current.entries()].find(([, candidate]) => candidate === editor)?.[0]
+        const state = store.getSnapshot()
+        if (nodeId === undefined || state.status !== 'ready') return undefined
+        const target = requireNode(state.document, nodeId).node
+        return { id: nodeId, text: target.text, image: target.attachment !== undefined }
+      },
+      pointerEndpoints: (editor, press) =>
+        getPointerSelectionEndpoints(editor, {
+          ...press.point,
+          extending: press.extending,
+          pressOffset: press.pressOffset,
+        }),
+      nativeAnchor: (editor, pressOffset) =>
+        editor instanceof HTMLTextAreaElement
+          ? (pressOffset ?? editor.selectionStart)
+          : getSelectionEndpoints(editor).anchor,
+      dragExtended: (editor) =>
+        editor instanceof HTMLTextAreaElement ? editor.selectionStart !== editor.selectionEnd : !isCollapsedSelection(),
     }),
-    [],
+    [store],
   )
 
   function schedulePendingCaret(request: Omit<PendingCaret, 'normal' | 'revision' | 'focusToken'>): void {
@@ -906,123 +919,6 @@ export function useNodeInputBindings({
     // A Control-click opens a native menu that can swallow the release, so the press stops owning
     // the selection here; otherwise later keyboard motions would draw no block caret.
     const onContextMenu = (): void => run(owner.contextMenu(heldPressFacts))
-    const heldEndpoints = (pressed: TextPress<HTMLElement>): { anchor: number; focus: number } =>
-      getPointerSelectionEndpoints(pressed.input, {
-        ...pressed.point,
-        extending: pressed.extending,
-        pressOffset: pressed.pressOffset,
-      })
-    /**
-     * A single press decides by the characters under the press and the pointer, as Vim does, not by
-     * the boundary nearest the pointer (PRODUCT §20.2.6). Chromium keeps an anchor written into the
-     * drag it is extending as its base, so the pressed character stays selected in either direction;
-     * it recomputes the moving end on every move, so only the release writes that end, which can lag
-     * one character behind the pointer until then. The command-state range is always exact.
-     */
-    // The boundary the native press anchored its drag at: a text area reports no direction, so the
-    // offset under the press, read before the press, names it.
-    const pressBoundary = (pressed: TextPress<HTMLElement>): number =>
-      pressed.input instanceof HTMLTextAreaElement
-        ? (pressed.pressOffset ?? pressed.input.selectionStart)
-        : getSelectionEndpoints(pressed.input).anchor
-    const settleCellPress = (
-      pressed: TextPress<HTMLElement>,
-      nodeId: string,
-      target: TreeNode,
-      released: boolean,
-    ): void => {
-      const input = pressed.input
-      const mode = caretProjection.current.mode
-      const next = pointerCellTransition(
-        target.text,
-        pressed.pressCell!,
-        textCellAtPoint(input, pressed.point.x, pressed.point.y),
-      )
-      if (released) {
-        if (next.mode === 'visual') setSelectionRange(input, next.anchorBoundary, next.focusBoundary)
-      } else {
-        owner.followed(pressed, next.mode)
-        const nativeBase = pressed.anchorBoundary ?? pressBoundary(pressed)
-        owner.anchored(pressed, nativeBase)
-        // The anchor is written only where the native press chose another boundary, always with a
-        // selected character after it, because Chromium turns a drag whose selection was rewritten as
-        // a caret into a caret move, and only once the native drag has extended a selection. Before
-        // that, Chromium has not yet chosen between extending and dragging a selection: a written
-        // selection under the press would make it drag that text and cancel the pointer.
-        const focus =
-          next.mode === 'visual' ? next.focusBoundary : moveCharacterOffset(target.text, next.anchorBoundary, 1)
-        const extending =
-          input instanceof HTMLTextAreaElement ? input.selectionStart !== input.selectionEnd : !isCollapsedSelection()
-        if (nativeBase !== next.anchorBoundary && focus !== next.anchorBoundary && extending) {
-          setSelectionRange(input, next.anchorBoundary, focus)
-          owner.anchored(pressed, next.anchorBoundary)
-        }
-      }
-      const caretAt = (cursor: number): VimCaretState =>
-        pointerCaretTransition(
-          caretProjection.current.authority.caret,
-          cursor,
-          target.text.length,
-          target.attachment !== undefined,
-        )
-      if (next.mode === 'normal') {
-        if (mode === 'visual') changeVimMode('normal')
-        // The block is drawn on the pressed character, not at the boundary the native press chose.
-        if (released) applyCaretState(nodeId, caretAt(next.cursor))
-        return
-      }
-      applyCaretState(nodeId, caretAt(next.focus), false, 'preserve-selection')
-      if (released) setVisualRange(vimCommandState.current, nodeId, next.anchor, next.focus, target.text.length > 0)
-      else followVisualRange(vimCommandState.current, nodeId, next.anchor, next.focus)
-      changeVimMode('visual')
-    }
-    /**
-     * An ordinary text press leaves character Visual mode for a selection and Normal mode for a caret.
-     * The mode follows the selection while the press is held, as Vim's does during a drag, and the
-     * release settles it.
-     */
-    const settlePointerSelection = (pressed: TextPress<HTMLElement>, released: boolean): void => {
-      const input = pressed.input
-      const mode = caretProjection.current.mode
-      if (mode !== 'normal' && mode !== 'visual') return
-      const nodeId = [...inputs.current.entries()].find(([, candidate]) => candidate === input)?.[0]
-      const state = store.getSnapshot()
-      if (nodeId === undefined || state.status !== 'ready') return
-
-      const target = requireNode(state.document, nodeId).node
-      if (pressed.pressCell !== undefined) {
-        settleCellPress(pressed, nodeId, target, released)
-        return
-      }
-      const endpoints = heldEndpoints(pressed)
-      // A drag that left a rich field that is not editable also selected other nodes. The release keeps the range
-      // within this node, so the mode, the highlight and the commands all use the same text; a
-      // rewrite before it would reset the native drag.
-      if (released && !isSelectionWithin(input)) setSelectionRange(input, endpoints.anchor, endpoints.focus)
-      const next = pointerSelectionTransition(target.text, endpoints)
-      if (!released) owner.followed(pressed, next.mode)
-      if (next.mode === 'normal') {
-        if (mode !== 'visual') return
-        clearVisualRange(vimCommandState.current)
-        changeVimMode('normal')
-        return
-      }
-      applyCaretState(
-        nodeId,
-        pointerCaretTransition(
-          caretProjection.current.authority.caret,
-          next.focus,
-          target.text.length,
-          target.attachment !== undefined,
-        ),
-        false,
-        'preserve-selection',
-      )
-      // The release remembers the selection for `gv`; a press that never settles leaves that memory alone.
-      if (released) setVisualRange(vimCommandState.current, nodeId, next.anchor, next.focus, target.text.length > 0)
-      else followVisualRange(vimCommandState.current, nodeId, next.anchor, next.focus)
-      changeVimMode('visual')
-    }
     const onMove = (event: PointerEvent): void => {
       const moved = owner.move(event.pointerId, { x: event.clientX, y: event.clientY }, heldPressFacts)
       const gesture = vimSession.current.replaceGesture
@@ -1034,21 +930,16 @@ export function useNodeInputBindings({
     // move, is when a held native press has a new selection to follow. A cell press follows it too:
     // the first extension is when its anchor can be written safely.
     const onSelectionChange = (): void => run(owner.selectionChange(heldPressFacts))
-    // The Normal block a click on a character of the pressed editor leaves.
-    const placeClickCaret = (pressed: TextPress<HTMLElement>, cell: number): void => {
-      const nodeId = [...inputs.current.entries()].find(([, candidate]) => candidate === pressed.input)?.[0]
-      const state = store.getSnapshot()
-      if (nodeId === undefined || state.status !== 'ready') return
-      const target = requireNode(state.document, nodeId).node
-      applyCaretState(
-        nodeId,
-        pointerCaretTransition(
-          caretProjection.current.authority.caret,
-          cell,
-          target.text.length,
-          target.attachment !== undefined,
-        ),
+    // A character the pointer chose becomes the caret, an explicit new caret intent.
+    const placePointerCaret = (node: PressedNode, cursor: number, keepSelection: boolean): void => {
+      const caret = pointerCaretTransition(
+        caretProjection.current.authority.caret,
+        cursor,
+        node.text.length,
+        node.image,
       )
+      if (keepSelection) applyCaretState(node.id, caret, false, 'preserve-selection')
+      else applyCaretState(node.id, caret)
     }
     // In Normal, character Visual and whole-node Visual mode a key typed while an ordinary press is
     // held on the focused editor gives up the press, whatever it was selecting, by cell or natively.
@@ -1098,11 +989,20 @@ export function useNodeInputBindings({
           case 'collapse':
             setCaret(effect.input, getCaret(effect.input))
             break
-          case 'follow':
-            settlePointerSelection(effect.press, false)
+          case 'select':
+            setSelectionRange(effect.input, effect.anchor, effect.focus)
             break
-          case 'settle':
-            settlePointerSelection(effect.press, true)
+          case 'place-caret':
+            placePointerCaret(effect.node, effect.cursor, effect.keepSelection)
+            break
+          case 'visual-range': {
+            const { node, anchor, focus } = effect
+            if (effect.remember) setVisualRange(vimCommandState.current, node.id, anchor, focus, node.text.length > 0)
+            else followVisualRange(vimCommandState.current, node.id, anchor, focus)
+            break
+          }
+          case 'change-mode':
+            changeVimMode(effect.mode)
             break
           case 'end-node-visual':
             // A press that became a node drag blurred its editor first, so a reorder keeps the mode
@@ -1116,7 +1016,8 @@ export function useNodeInputBindings({
             // draws the Normal block there, which the mode change that follows keeps; any other key
             // keeps the mode, which shows a caret.
             const { input, point } = effect.press
-            placeClickCaret(effect.press, textCellAtPoint(input, point.x, point.y))
+            const node = heldPressFacts.node(input)
+            if (node !== undefined) placePointerCaret(node, textCellAtPoint(input, point.x, point.y), false)
             if (effect.collapse) setCaret(input, getCaret(input))
             break
           }

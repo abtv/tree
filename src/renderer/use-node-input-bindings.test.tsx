@@ -5557,6 +5557,59 @@ describe('useNodeInputBindings', () => {
 
     expect(input.selectionEnd - input.selectionStart).toBe(1)
   })
+
+  // @requirement PRODUCT.md §20.2.6
+  it.each([
+    ['an image node', image('ab'), 'node', [2, 2]],
+    ['a text node', node('node', 'ab'), undefined, [1, 2]],
+  ] as const)('settles a click past the text of %s on its last cell', async (_case, pressed, imageCaret, native) => {
+    const f = await fixture({ document: { roots: [pressed] } })
+    const input = f.input()
+    input.focus()
+    const pointer = { pointerType: 'mouse', pointerId: 1, button: 0, clientX: 2.5 }
+
+    fireEvent.pointerDown(input, pointer)
+    input.setSelectionRange(2, 2)
+    fireEvent.pointerUp(input, pointer)
+    f.sync()
+
+    expect(f.result.current.vimMode).toBe('normal')
+    expect(f.result.current.imageCaretNodeId).toBe(imageCaret)
+    expect([input.selectionStart, input.selectionEnd]).toEqual(native)
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it.each([
+    ['its release', 'pointerUp', [2, 4]],
+    ['a cancel', 'pointerCancel', [0, 2]],
+  ] as const)('remembers the range of a double-click drag for gv only at %s', async (_end, end, restored) => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
+    const input = f.input()
+    input.focus()
+    input.setSelectionRange(0, 1)
+    f.press('v')
+    f.press('l')
+    f.press('Escape')
+    const pointer = { pointerType: 'mouse', pointerId: 1, button: 0, clientX: 2 }
+
+    // The held drag follows the native word selection in Visual mode before it ends.
+    fireEvent.pointerDown(input, pointer)
+    fireEvent.mouseDown(input, { button: 0, detail: 2, clientX: 2 })
+    act(() => {
+      input.setSelectionRange(2, 4)
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+
+    expect(f.result.current.vimMode).toBe('visual')
+
+    fireEvent[end](input, pointer)
+    f.press('Escape')
+    f.press('g')
+    f.press('v')
+
+    expect(f.result.current.vimMode).toBe('visual')
+    expect([input.selectionStart, input.selectionEnd]).toEqual(restored)
+  })
 })
 
 describe('Vim editing switch', () => {

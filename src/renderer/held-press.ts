@@ -1,3 +1,5 @@
+import { moveCharacterOffset } from '../domain/text-characters'
+import { pointerCellTransition, pointerSelectionTransition } from './vim-caret-transition'
 import type { VimMode } from './vim-editing'
 
 /**
@@ -76,21 +78,63 @@ export interface HeldPressFacts<E> {
   isSelectionWithin(editor: E): boolean
   selectionEndpoints(editor: E): { anchor: number; focus: number }
   text(editor: E): string
+  /** The node an editor shows, while the editor is registered and the document is ready. */
+  node(editor: E): PressedNode | undefined
+  /** The selection a held drag has made, directed by where its pointer was last seen. */
+  pointerEndpoints(editor: E, press: TextPress<E>): { anchor: number; focus: number }
+  /**
+   * The boundary the native press anchored its drag at: a text area reports no direction, so the
+   * offset under the press, read before the press, names it.
+   */
+  nativeAnchor(editor: E, pressOffset: number | undefined): number
+  /** The native drag has extended a selection from its anchor. */
+  dragExtended(editor: E): boolean
+}
+
+/** The document node an editor shows. */
+export interface PressedNode {
+  readonly id: string
+  readonly text: string
+  /** The node has an image attachment. */
+  readonly image: boolean
 }
 
 /**
  * What the page does, in order, after a transition returns. Every effect but the guarded redraws and
- * the whole-node Visual click caret is decided by the owner from facts read before any write.
+ * the whole-node Visual click caret is decided by the owner from facts read before any write. The
+ * hook turns the character of `place-caret` into a caret state against the caret authority when it
+ * runs the effect.
  */
 export type HeldPressEffect<E> =
   /** Character Visual mode ends for Normal mode, with its range. */
   | { readonly kind: 'leave-visual' }
   /** An ordinary press collapses the editor's selection before the native press handles it. */
   | { readonly kind: 'collapse'; readonly input: E }
-  /** The mode follows the held press's selection. */
-  | { readonly kind: 'follow'; readonly press: TextPress<E> }
-  /** The press settles where its pointer was last seen. */
-  | { readonly kind: 'settle'; readonly press: TextPress<E> }
+  /** The editor's native selection becomes this exact range. */
+  | { readonly kind: 'select'; readonly input: E; readonly anchor: number; readonly focus: number }
+  /**
+   * The caret moves to a character the pointer chose, an explicit new caret intent. `keepSelection`
+   * leaves the native selection as it is; otherwise the Normal block is drawn there.
+   */
+  | {
+      readonly kind: 'place-caret'
+      readonly node: PressedNode
+      readonly cursor: number
+      readonly keepSelection: boolean
+    }
+  /**
+   * The character Visual range follows the press; a settled press also remembers it for `gv`, and
+   * a press that never settles leaves that memory alone.
+   */
+  | {
+      readonly kind: 'visual-range'
+      readonly node: PressedNode
+      readonly anchor: number
+      readonly focus: number
+      readonly remember: boolean
+    }
+  /** The Vim mode changes. */
+  | { readonly kind: 'change-mode'; readonly mode: 'normal' | 'visual' }
   /** A click on node text ends whole-node Visual mode and its pending command for Normal mode. */
   | { readonly kind: 'end-node-visual' }
   /**
@@ -260,11 +304,9 @@ export class HeldPressOwner<E> {
     const text = held.text
     if (text === undefined) return { text: undefined, effects: NONE }
     this.mutable(text).point = point
-    return {
-      text,
-      effects:
-        text.pressCell !== undefined && this.holdsFocusedEditor(text, facts) ? [{ kind: 'follow', press: text }] : NONE,
-    }
+    const effects: HeldPressEffect<E>[] = []
+    if (text.pressCell !== undefined && this.holdsFocusedEditor(text, facts)) this.settle(text, false, facts, effects)
+    return { text, effects }
   }
 
   /**
@@ -275,9 +317,10 @@ export class HeldPressOwner<E> {
   selectionChange(facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
     const held = this.current
     if (held.kind === 'keyed') return [...this.restore(facts), { kind: 'redraw-authority-block' }]
-    if (held.kind === 'held' && held.text !== undefined && this.holdsFocusedEditor(held.text, facts))
-      return [{ kind: 'follow', press: held.text }]
-    return NONE
+    if (held.kind !== 'held' || held.text === undefined || !this.holdsFocusedEditor(held.text, facts)) return NONE
+    const effects: HeldPressEffect<E>[] = []
+    this.settle(held.text, false, facts, effects)
+    return effects
   }
 
   /**
@@ -297,7 +340,7 @@ export class HeldPressOwner<E> {
     // Whole-node Visual mode follows no text selection, so the key leaves the press as the click
     // its release would have been.
     if (mode === 'visual-node') effects.push({ kind: 'click-caret', press: held.text, collapse: key !== 'Escape' })
-    else effects.push({ kind: 'settle', press: held.text })
+    else this.settle(held.text, true, facts, effects, mode)
     return effects
   }
 
@@ -328,7 +371,7 @@ export class HeldPressOwner<E> {
       this.holdsFocusedEditor(text, facts)
     ) {
       this.mutable(text).point = event.point
-      effects.push({ kind: 'settle', press: text })
+      this.settle(text, true, facts, effects, mode)
     } else this.endFollowedVisual(text, facts, effects, mode)
     if (held.kind === 'idle') return { ignored: false, effects }
     this.current = { kind: 'idle' }
@@ -342,14 +385,95 @@ export class HeldPressOwner<E> {
     this.current = { kind: 'idle' }
   }
 
-  /** The follow reports the mode it followed the selection into. */
-  followed(press: TextPress<E>, mode: 'normal' | 'visual'): void {
-    this.mutable(press).followedMode = mode
+  /**
+   * An ordinary text press leaves character Visual mode for a selection and Normal mode for a caret.
+   * The mode follows the selection while the press is held, as Vim's does during a drag, and the
+   * release, or a key, settles it. Every fact is read before the effects write anything. `knownMode`
+   * is the mode the effects before these leave, when the caller already knows it.
+   */
+  private settle(
+    text: TextPress<E>,
+    released: boolean,
+    facts: HeldPressFacts<E>,
+    effects: HeldPressEffect<E>[],
+    knownMode?: VimMode,
+  ): void {
+    const mode = knownMode ?? facts.mode()
+    if (mode !== 'normal' && mode !== 'visual') return
+    const node = facts.node(text.input)
+    if (node === undefined) return
+    if (text.pressCell !== undefined) {
+      this.settleCell(text, text.pressCell, node, mode, released, facts, effects)
+      return
+    }
+    const endpoints = facts.pointerEndpoints(text.input, text)
+    // A drag that left a rich field that is not editable also selected other nodes. The release keeps
+    // the range within this node, so the mode, the highlight and the commands all use the same text;
+    // a rewrite before it would reset the native drag.
+    if (released && !facts.isSelectionWithin(text.input))
+      effects.push({ kind: 'select', input: text.input, ...endpoints })
+    const next = pointerSelectionTransition(node.text, endpoints)
+    if (!released) this.mutable(text).followedMode = next.mode
+    if (next.mode === 'normal') {
+      if (mode === 'visual') effects.push({ kind: 'leave-visual' })
+      return
+    }
+    effects.push(
+      { kind: 'place-caret', node, cursor: next.focus, keepSelection: true },
+      { kind: 'visual-range', node, anchor: next.anchor, focus: next.focus, remember: released },
+      { kind: 'change-mode', mode: 'visual' },
+    )
   }
 
-  /** The follow reports the anchor boundary the native drag now keeps. */
-  anchored(press: TextPress<E>, boundary: number): void {
-    this.mutable(press).anchorBoundary = boundary
+  /**
+   * A single press decides by the characters under the press and the pointer, as Vim does, not by
+   * the boundary nearest the pointer (PRODUCT §20.2.6). Chromium keeps an anchor written into the
+   * drag it is extending as its base, so the pressed character stays selected in either direction;
+   * it recomputes the moving end on every move, so only the release writes that end, which can lag
+   * one character behind the pointer until then. The command-state range is always exact.
+   */
+  private settleCell(
+    text: TextPress<E>,
+    pressCell: number,
+    node: PressedNode,
+    mode: 'normal' | 'visual',
+    released: boolean,
+    facts: HeldPressFacts<E>,
+    effects: HeldPressEffect<E>[],
+  ): void {
+    const input = text.input
+    const next = pointerCellTransition(node.text, pressCell, facts.cellAt(input, text.point))
+    if (released) {
+      if (next.mode === 'visual')
+        effects.push({ kind: 'select', input, anchor: next.anchorBoundary, focus: next.focusBoundary })
+    } else {
+      const press = this.mutable(text)
+      press.followedMode = next.mode
+      const nativeBase = text.anchorBoundary ?? facts.nativeAnchor(input, text.pressOffset)
+      press.anchorBoundary = nativeBase
+      // The anchor is written only where the native press chose another boundary, always with a
+      // selected character after it, because Chromium turns a drag whose selection was rewritten as
+      // a caret into a caret move, and only once the native drag has extended a selection. Before
+      // that, Chromium has not yet chosen between extending and dragging a selection: a written
+      // selection under the press would make it drag that text and cancel the pointer.
+      const focus = next.mode === 'visual' ? next.focusBoundary : moveCharacterOffset(node.text, next.anchorBoundary, 1)
+      const extending = facts.dragExtended(input)
+      if (nativeBase !== next.anchorBoundary && focus !== next.anchorBoundary && extending) {
+        effects.push({ kind: 'select', input, anchor: next.anchorBoundary, focus })
+        press.anchorBoundary = next.anchorBoundary
+      }
+    }
+    if (next.mode === 'normal') {
+      if (mode === 'visual') effects.push({ kind: 'change-mode', mode: 'normal' })
+      // The block is drawn on the pressed character, not at the boundary the native press chose.
+      if (released) effects.push({ kind: 'place-caret', node, cursor: next.cursor, keepSelection: false })
+      return
+    }
+    effects.push(
+      { kind: 'place-caret', node, cursor: next.focus, keepSelection: true },
+      { kind: 'visual-range', node, anchor: next.anchor, focus: next.focus, remember: released },
+      { kind: 'change-mode', mode: 'visual' },
+    )
   }
 
   private holdsFocusedEditor(text: TextPress<E>, facts: HeldPressFacts<E>): boolean {

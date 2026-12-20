@@ -10,6 +10,9 @@ interface Page {
   multi: boolean
   within: boolean
   text: string
+  image: boolean
+  /** The pressed editor is registered and the document is ready. */
+  registered: boolean
   selection: { anchor: number; focus: number }
   reads: string[]
 }
@@ -21,6 +24,8 @@ function page(overrides: Partial<Page> = {}): Page & { facts: HeldPressFacts<Edi
     multi: false,
     within: true,
     text: 'abcdef',
+    image: false,
+    registered: true,
     selection: { anchor: 1, focus: 1 },
     reads: [],
     ...overrides,
@@ -40,9 +45,18 @@ function page(overrides: Partial<Page> = {}): Page & { facts: HeldPressFacts<Edi
     isSelectionWithin: () => read('within', state.within),
     selectionEndpoints: () => read('endpoints', { ...state.selection }),
     text: () => read('text', state.text),
+    node: (editor) =>
+      read('node', state.registered ? { id: `node-${editor}`, text: state.text, image: state.image } : undefined),
+    // The fake's drag has no direction of its own: the selection is the one the press made.
+    pointerEndpoints: () => read('pointer-endpoints', { ...state.selection }),
+    nativeAnchor: (_editor, pressOffset) => read('native-anchor', pressOffset ?? state.selection.anchor),
+    dragExtended: () => read('extended', state.selection.anchor !== state.selection.focus),
   }
   return Object.assign(state, { facts })
 }
+
+/** The node the fake page shows in editor `a`. */
+const NODE = { id: 'node-a', text: 'abcdef', image: false }
 
 const mouse = (overrides: Partial<PressEvent> = {}): PressEvent => ({
   button: 0,
@@ -67,8 +81,9 @@ function textOf(owner: HeldPressOwner<Editor>): TextPress<Editor> {
 function followedDrag(p: ReturnType<typeof page>): HeldPressOwner<Editor> {
   const owner = new HeldPressOwner<Editor>()
   owner.press(mouse(), p.facts)
-  owner.followed(textOf(owner), 'visual')
+  owner.move(1, { x: 4.5, y: 0 }, p.facts)
   p.mode = 'visual'
+  p.reads.length = 0
   return owner
 }
 
@@ -234,7 +249,44 @@ describe('HeldPressOwner multi-click and move', () => {
     const moved = owner.move(1, { x: 4, y: 1 }, p.facts)
 
     expect(moved.text?.point).toEqual({ x: 4, y: 1 })
-    expect(moved.effects).toEqual([{ kind: 'follow', press: moved.text }])
+    expect(moved.effects).toEqual([
+      { kind: 'place-caret', node: NODE, cursor: 4, keepSelection: true },
+      { kind: 'visual-range', node: NODE, anchor: 2, focus: 4, remember: false },
+      { kind: 'change-mode', mode: 'visual' },
+    ])
+    // Before the native drag extends, nothing is written, and the press's own boundary stays.
+    expect(moved.text).toMatchObject({ followedMode: 'visual', anchorBoundary: 4 })
+  })
+
+  it('writes the anchor of a cell drag once the drag extends, only where the press chose another boundary', () => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+    p.selection = { anchor: 4, focus: 5 }
+
+    const first = owner.move(1, { x: 4.5, y: 0 }, p.facts)
+
+    expect(first.effects[0]).toEqual({ kind: 'select', input: 'a', anchor: 2, focus: 5 })
+    expect(textOf(owner).anchorBoundary).toBe(2)
+
+    p.reads.length = 0
+    const second = owner.move(1, { x: 5.5, y: 0 }, p.facts)
+
+    expect(second.effects.map((effect) => effect.kind)).toEqual(['place-caret', 'visual-range', 'change-mode'])
+    expect(p.reads).not.toContain('native-anchor')
+  })
+
+  it('follows a cell press back onto its character in Normal mode without writing its anchor again', () => {
+    const p = page({ selection: { anchor: 4, focus: 2 } })
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+    owner.move(1, { x: 4.5, y: 0 }, p.facts)
+    p.mode = 'visual'
+
+    const moved = owner.move(1, { x: 2.25, y: 0 }, p.facts)
+
+    expect(moved.effects).toEqual([{ kind: 'change-mode', mode: 'normal' }])
+    expect(textOf(owner)).toMatchObject({ followedMode: 'normal', anchorBoundary: 2 })
   })
 
   it('updates the point of a native press without following it', () => {
@@ -298,12 +350,43 @@ describe('HeldPressOwner selection change and key', () => {
     const p = page()
     const owner = new HeldPressOwner<Editor>()
     owner.press(mouse({ shiftKey: true }), p.facts)
+    p.selection = { anchor: 1, focus: 4 }
 
-    expect(owner.selectionChange(p.facts)).toEqual([{ kind: 'follow', press: textOf(owner) }])
+    expect(owner.selectionChange(p.facts)).toEqual([
+      { kind: 'place-caret', node: NODE, cursor: 3, keepSelection: true },
+      { kind: 'visual-range', node: NODE, anchor: 1, focus: 3, remember: false },
+      { kind: 'change-mode', mode: 'visual' },
+    ])
+    expect(textOf(owner).followedMode).toBe('visual')
 
     p.focused = 'b'
 
     expect(owner.selectionChange(p.facts)).toEqual([])
+  })
+
+  it.each([
+    ['Visual', 'visual', [{ kind: 'leave-visual' }]],
+    ['Normal', 'normal', []],
+  ] as const)('follows a collapsed native selection from %s mode into Normal mode', (_mode, mode, effects) => {
+    const p = page({ mode })
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse({ shiftKey: true }), p.facts)
+
+    expect(owner.selectionChange(p.facts)).toEqual(effects)
+    expect(textOf(owner).followedMode).toBe('normal')
+  })
+
+  it.each([
+    ['in Insert mode', { mode: 'insert' }],
+    ['for an editor without a ready node', { registered: false }],
+  ] as const)('follows nothing %s', (_case, overrides) => {
+    const p = page({ selection: { anchor: 1, focus: 4 } })
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse({ shiftKey: true }), p.facts)
+    Object.assign(p, overrides)
+
+    expect(owner.selectionChange(p.facts)).toEqual([])
+    expect(textOf(owner).followedMode).toBeUndefined()
   })
 
   it('follows neither a modified press nor anything while idle', () => {
@@ -355,9 +438,15 @@ describe('HeldPressOwner selection change and key', () => {
     const p = page({ mode })
     const owner = new HeldPressOwner<Editor>()
     owner.press(mouse({ shiftKey: true }), p.facts)
-    const text = textOf(owner)
+    p.selection = { anchor: 1, focus: 4 }
+    p.reads.length = 0
 
-    expect(owner.keyDown('d', p.facts)).toEqual([{ kind: 'settle', press: text }])
+    expect(owner.keyDown('d', p.facts)).toEqual([
+      { kind: 'place-caret', node: NODE, cursor: 3, keepSelection: true },
+      { kind: 'visual-range', node: NODE, anchor: 1, focus: 3, remember: true },
+      { kind: 'change-mode', mode: 'visual' },
+    ])
+    expect(p.reads.filter((read) => read === 'mode')).toHaveLength(1)
     expect(owner.state).toEqual({ kind: 'keyed', pointer: { id: 1, type: 'mouse' }, kept: undefined })
     expect(owner.ownsSelection('a')).toBe(false)
     expect(owner.isHeld).toBe(true)
@@ -416,10 +505,61 @@ describe('HeldPressOwner ends', () => {
 
     expect(released).toEqual({
       ignored: false,
-      effects: [{ kind: 'settle', press: text }, { kind: 'redraw-focused-block' }],
+      effects: [
+        { kind: 'select', input: 'a', anchor: 2, focus: 6 },
+        { kind: 'place-caret', node: NODE, cursor: 5, keepSelection: true },
+        { kind: 'visual-range', node: NODE, anchor: 2, focus: 5, remember: true },
+        { kind: 'change-mode', mode: 'visual' },
+        { kind: 'redraw-focused-block' },
+      ],
     })
     expect(text.point).toEqual({ x: 5, y: 0 })
     expect(owner.state).toEqual({ kind: 'idle' })
+  })
+
+  it.each([
+    ['a text node', false],
+    ['an image node', true],
+  ] as const)('draws the block where a click on %s settles, leaving a followed Visual mode', (_case, image) => {
+    const p = page({ image })
+    const owner = followedDrag(p)
+
+    const released = owner.release({ type: 'pointerup', pointerId: 1, point: { x: 2.5, y: 0 } }, p.facts)
+
+    expect(released.effects).toEqual([
+      { kind: 'change-mode', mode: 'normal' },
+      { kind: 'place-caret', node: { ...NODE, image }, cursor: 2, keepSelection: false },
+      { kind: 'redraw-focused-block' },
+    ])
+  })
+
+  it('settles a click that ends whole-node Visual mode in Normal mode, without reading the mode again', () => {
+    const p = page({ mode: 'visual-node' })
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse(), p.facts)
+    p.reads.length = 0
+
+    const released = owner.release({ type: 'pointerup', pointerId: 1, point: { x: 2.5, y: 0 } }, p.facts)
+
+    expect(released.effects).toEqual([
+      { kind: 'end-node-visual' },
+      { kind: 'place-caret', node: NODE, cursor: 2, keepSelection: false },
+      { kind: 'redraw-focused-block' },
+    ])
+    expect(p.reads.filter((read) => read === 'mode')).toHaveLength(1)
+  })
+
+  it('keeps a released native selection within its editor before it settles', () => {
+    const p = page({ selection: { anchor: 1, focus: 4 }, within: false })
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse({ shiftKey: true }), p.facts)
+
+    const released = owner.release({ type: 'pointerup', pointerId: 1, point: { x: 4, y: 0 } }, p.facts)
+
+    expect(released.effects.slice(0, 2)).toEqual([
+      { kind: 'select', input: 'a', anchor: 1, focus: 4 },
+      { kind: 'place-caret', node: NODE, cursor: 3, keepSelection: true },
+    ])
   })
 
   it('ends whole-node Visual mode for a release on the focused pressed editor, of any press', () => {
@@ -534,15 +674,5 @@ describe('HeldPressOwner ends', () => {
 
     expect(owner.state).toEqual({ kind: 'idle' })
     expect(owner.isHeld).toBe(false)
-  })
-
-  it('records the anchor boundary a follow reports', () => {
-    const p = page()
-    const owner = new HeldPressOwner<Editor>()
-    owner.press(mouse(), p.facts)
-
-    owner.anchored(textOf(owner), 3)
-
-    expect(textOf(owner).anchorBoundary).toBe(3)
   })
 })

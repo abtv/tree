@@ -158,11 +158,15 @@ function factsOf(page: Page): HeldPressFacts<Editor> {
     isSelectionWithin: () => true,
     selectionEndpoints: (editor) => ({ ...page.selection[editor] }),
     text: (editor) => page.text[editor],
+    node: (editor) => ({ id: editor, text: page.text[editor], image: false }),
+    pointerEndpoints: (editor) => ({ ...page.selection[editor] }),
+    nativeAnchor: (editor) => page.selection[editor].anchor,
+    dragExtended: (editor) => page.selection[editor].anchor !== page.selection[editor].focus,
   }
 }
 
 /** The hook's side of each effect, reduced to what the invariants observe. */
-function execute(owner: HeldPressOwner<Editor>, page: Page, effects: readonly HeldPressEffect<Editor>[]): void {
+function execute(page: Page, effects: readonly HeldPressEffect<Editor>[]): void {
   const block = (editor: Editor, cursor: number): void => {
     page.selection[editor] = { anchor: cursor, focus: cursor + 1 }
     page.authority = { editor, cursor }
@@ -178,15 +182,17 @@ function execute(owner: HeldPressOwner<Editor>, page: Page, effects: readonly He
         page.selection[effect.input] = { anchor: focus, focus }
         break
       }
-      case 'follow':
-      case 'settle': {
-        if (page.mode !== 'normal' && page.mode !== 'visual') break
-        const followed = isMulti(page.selection[effect.press.input]) ? 'visual' : 'normal'
-        if (effect.kind === 'follow') owner.followed(effect.press, followed)
-        else if (followed === 'normal') block(effect.press.input, effect.press.pressCell ?? 0)
-        page.mode = followed
+      case 'select':
+        page.selection[effect.input] = { anchor: effect.anchor, focus: effect.focus }
         break
-      }
+      case 'place-caret':
+        if (!effect.keepSelection) block(effect.node.id as Editor, effect.cursor)
+        break
+      case 'visual-range':
+        break
+      case 'change-mode':
+        page.mode = effect.mode
+        break
       case 'click-caret': {
         const cursor = effect.press.point.x
         if (effect.collapse) page.selection[effect.press.input] = { anchor: cursor, focus: cursor }
@@ -258,6 +264,8 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
             ? { editor, range: { ...page.selection[editor] }, text: page.text[editor] }
             : undefined
       }
+      // Invariant 4: the `gv` memory writes of the press held now.
+      let remembered = 0
 
       for (const current of steps) {
         const before = owner.state
@@ -293,7 +301,7 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
               },
               facts,
             )
-            execute(owner, page, effects)
+            execute(page, effects)
             const takesOver = current.button === 0 && !foreign
             if (followedVisual && takesOver) expect(page.mode).toBe('normal')
             // A secondary button leaves the press alone.
@@ -301,6 +309,7 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
             if (takesOver) {
               // A press that takes over proves that the earlier one ended. The native press focuses
               // the pressed editor and places its caret.
+              remembered = 0
               if (heldId !== undefined) page.down.delete(heldId)
               page.down.add(id)
               if (current.target !== 'outside') {
@@ -317,7 +326,7 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
             foreign = before.kind !== 'idle' && current.pointerId !== heldId
             const moved = owner.move(current.pointerId, { x: current.x, y: 0 }, facts)
             effects = moved.effects
-            execute(owner, page, effects)
+            execute(page, effects)
             // The browser extends its drag only after it dispatched the move.
             const focused = page.focused
             if (page.down.has(current.pointerId) && isEditor(focused))
@@ -326,7 +335,7 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
           }
           case 'selection-change':
             effects = owner.selectionChange(facts)
-            execute(owner, page, effects)
+            execute(page, effects)
             if (before.kind === 'keyed') keepsKeyboardSelection()
             break
           case 'autoscroll': {
@@ -336,7 +345,7 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
             const gap = before.kind === 'keyed' && before.kept === undefined
             page.selection[focused] = { anchor: page.selection[focused].anchor, focus: current.x }
             effects = owner.selectionChange(facts)
-            execute(owner, page, effects)
+            execute(page, effects)
             if (!gap) {
               if (before.kind === 'keyed') keepsKeyboardSelection()
               break
@@ -351,7 +360,7 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
           }
           case 'key': {
             effects = owner.keyDown(current.key, facts)
-            execute(owner, page, effects)
+            execute(page, effects)
             if (before.kind === 'keyed') keepsKeyboardSelection()
             if (!MODIFIERS.includes(current.key)) runCommand(page, current.command)
             if (owner.state.kind === 'keyed' && (before.kind !== 'keyed' || !MODIFIERS.includes(current.key)))
@@ -381,11 +390,12 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
             )
             effects = released.effects
             expect(released.ignored).toBe(foreign)
-            execute(owner, page, effects)
+            execute(page, effects)
             page.down.delete(current.pointerId)
             if (!foreign) {
               expect(owner.state).toEqual({ kind: 'idle' })
-              if (followedVisual && !effects.some((effect) => effect.kind === 'settle'))
+              // A settle into Visual mode writes the `gv` memory; one into Normal mode leaves it.
+              if (followedVisual && !effects.some((effect) => effect.kind === 'visual-range'))
                 expect(page.mode).toBe('normal')
               if (before.kind === 'keyed') keepsKeyboardSelection()
             }
@@ -393,7 +403,7 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
           }
           case 'blur':
             effects = owner.release({ type: 'blur', pointerId: undefined, point: undefined }, facts).effects
-            execute(owner, page, effects)
+            execute(page, effects)
             page.down.clear()
             expect(owner.state).toEqual({ kind: 'idle' })
             if (followedVisual) expect(page.mode).toBe('normal')
@@ -401,7 +411,7 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
             break
           case 'context-menu':
             effects = owner.contextMenu(facts)
-            execute(owner, page, effects)
+            execute(page, effects)
             expect(owner.state.kind === 'held' ? owner.state.text : undefined).toBeUndefined()
             expect(owner.state.kind).not.toBe('keyed')
             if (followedVisual) expect(page.mode).toBe('normal')
@@ -410,7 +420,7 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
             // A key cancels the pending hold, so a press it gave up never becomes a node drag.
             if (before.kind === 'keyed') break
             effects = owner.dragBegan(facts)
-            execute(owner, page, effects)
+            execute(page, effects)
             if (followedVisual) expect(page.mode).toBe('normal')
             // The drag clears the selection and blurs the pressed editor (PRODUCT §11, §20.2.8).
             if (page.mode === 'visual') page.mode = 'normal'
@@ -427,9 +437,19 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
           expect(effects).toEqual([])
           expect(JSON.stringify(owner.state)).toBe(snapshot)
         }
-        // Invariant 3: after the key that gave the press up, nothing follows or settles it.
-        if (before.kind === 'keyed')
-          expect(effects.filter((effect) => effect.kind === 'follow' || effect.kind === 'settle')).toEqual([])
+        // Invariant 3: after the key that gave the press up and until a new press, nothing follows
+        // or settles it: the press only writes back the keyboard's selection and redraws blocks.
+        if (before.kind === 'keyed' && current.kind !== 'press')
+          for (const effect of effects)
+            expect(['restore', 'redraw-authority-block', 'redraw-focused-block']).toContain(effect.kind)
+        // Invariant 4: only a settle writes the `gv` memory, at most once per press, from a key or
+        // the press's own `pointerup`.
+        const memoryWrites = effects.filter((effect) => effect.kind === 'visual-range' && effect.remember).length
+        if (memoryWrites > 0) {
+          expect(current.kind === 'key' || (current.kind === 'release' && current.type === 'pointerup')).toBe(true)
+          remembered += memoryWrites
+          expect(remembered).toBe(1)
+        }
         if (owner.state.kind !== 'keyed') keyboard = undefined
         // Invariant 2: the press owns exactly the selection of the editor it holds text on.
         const state = owner.state
