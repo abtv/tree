@@ -267,6 +267,10 @@ test.describe('windowed line numbers', () => {
       })
       const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await node(window, 8501).focus()
+
+      // The focused row can mount alone before the initial scroll replaces the first rows.
+      await expect(window.locator('[data-node-id="n0"]')).toHaveCount(0)
+      await expect(node(window, 8501)).toBeInViewport()
       const treeGeometry = await outlineGeometry(window)
 
       await window.keyboard.press('Control+l')
