@@ -137,6 +137,15 @@ it('allocates every discovered Electron case with only the declared platform ove
   const hiddenKeys = keys(hidden)
   expect(keys(system.filter((spec) => hiddenKeys.has(spec.key)))).toEqual(keys(full.filter(usesBoth)))
 
+  const importDialog = full.filter((spec) => basename(spec.file) === 'notes-import-dialog.spec.ts')
+  const importPresentation = importDialog.filter((spec) => spec.tags.includes('@render'))
+  expect(importPresentation).toHaveLength(1)
+  expect(importDialog.filter((spec) => spec.tags.includes('@boundary'))).toHaveLength(2)
+  for (const spec of importDialog) {
+    expect(linuxKeys.has(spec.key), spec.key).toBe(spec.tags.includes('@boundary'))
+    expect(macosKeys.has(spec.key), spec.key).toBe(spec.tags.includes('@render'))
+  }
+
   const searchPresentation = full.filter(
     (spec) => basename(spec.file) === 'global-search.spec.ts' && spec.title.startsWith('presents separated results'),
   )

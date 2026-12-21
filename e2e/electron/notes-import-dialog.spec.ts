@@ -16,8 +16,84 @@ import {
   test,
 } from './fixtures'
 
-describeForEachEditingMode('desktop import confirmation input', () => {
+async function launchImportDialogTest(userDataDir: string) {
+  seedDocument(userDataDir, {
+    document: { roots: [{ id: 'old', text: 'Current synthetic note', children: [] }] },
+    location: { currentParentId: null, selectedNodeId: 'old' },
+  })
+  const archiveName = 'Trip plans with notes and photos from the coast.zip'
+  const path = join(userDataDir, archiveName)
+  const destination = join(userDataDir, 'Export.zip')
+
+  writeFileSync(
+    path,
+    buildZip([
+      {
+        name: 'document.json',
+        data: new TextEncoder().encode(
+          JSON.stringify({
+            version: 1,
+            document: {
+              roots: [
+                {
+                  id: 'new',
+                  text: 'Incoming note',
+                  attachment: { id: 'missing', mimeType: 'image/png' },
+                  children: [],
+                },
+              ],
+            },
+            location: { currentParentId: null, selectedNodeId: 'new' },
+          }),
+        ),
+      },
+    ]),
+  )
+  const { app, window } = await launchTree(userDataDir, { appearance: 'light' })
+
+  await expect(node(window, 1)).toHaveValue('Current synthetic note')
+
+  await node(window, 1).focus()
+
+  await app.evaluate(
+    ({ dialog }, chosen) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [chosen.path],
+      })) as typeof dialog.showOpenDialog
+      dialog.showSaveDialog = (async () => ({
+        canceled: false,
+        filePath: chosen.destination,
+      })) as typeof dialog.showSaveDialog
+    },
+    { path, destination },
+  )
+
+  return { app, window, destination, archiveName }
+}
+
+describeForEachEditingMode('desktop import confirmation input', ({ mode }) => {
   configureHiddenParallelTests()
+
+  if (mode === 'standard') {
+    // @requirement PRODUCT.md §20.5
+    test('shows the enlarged import dialog at minimum window size', { tag: '@render' }, async ({ userDataDir }) => {
+      const { app, window } = await launchImportDialogTest(userDataDir)
+      await setMainWindowBounds(app, { width: 320, height: 320 })
+
+      await clickApplicationMenuItem(app, 'File', 'Import Notes…')
+      const dialog = window.getByRole('dialog')
+      await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+      for (let i = 0; i < 9; i++) await window.keyboard.press('Meta+=')
+
+      await expect(dialog).toHaveCSS('font-size', '21px')
+      await expect(dialog).toHaveScreenshot('import-large.png')
+
+      await window.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await closeApp(app)
+    })
+  }
 
   // @requirement PRODUCT.md §25.3
   // @requirement PRODUCT.md §20.2.29
@@ -25,59 +101,10 @@ describeForEachEditingMode('desktop import confirmation input', () => {
   // @requirement PRODUCT.md §20.5
   test(
     'preserves editor focus on Cancel and Escape, and exports before replacement with the dialog open',
-    { tag: '@boundary' },
+    { tag: ['@boundary', '@linux'] },
     async ({ userDataDir, editingMode }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'old', text: 'Current synthetic note', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'old' },
-      })
-      const archiveName = 'Trip plans with notes and photos from the coast.zip'
-      const path = join(userDataDir, archiveName)
-      const destination = join(userDataDir, 'Export.zip')
+      const { app, window, destination, archiveName } = await launchImportDialogTest(userDataDir)
 
-      writeFileSync(
-        path,
-        buildZip([
-          {
-            name: 'document.json',
-            data: new TextEncoder().encode(
-              JSON.stringify({
-                version: 1,
-                document: {
-                  roots: [
-                    {
-                      id: 'new',
-                      text: 'Incoming note',
-                      attachment: { id: 'missing', mimeType: 'image/png' },
-                      children: [],
-                    },
-                  ],
-                },
-                location: { currentParentId: null, selectedNodeId: 'new' },
-              }),
-            ),
-          },
-        ]),
-      )
-      const { app, window } = await launchTree(userDataDir, { appearance: 'light' })
-
-      await expect(node(window, 1)).toHaveValue('Current synthetic note')
-
-      await node(window, 1).focus()
-
-      await app.evaluate(
-        ({ dialog }, chosen) => {
-          dialog.showOpenDialog = (async () => ({
-            canceled: false,
-            filePaths: [chosen.path],
-          })) as typeof dialog.showOpenDialog
-          dialog.showSaveDialog = (async () => ({
-            canceled: false,
-            filePath: chosen.destination,
-          })) as typeof dialog.showSaveDialog
-        },
-        { path, destination },
-      )
       for (const cancel of ['button', 'escape'] as const) {
         if (cancel === 'escape') await setMainWindowBounds(app, { width: 320, height: 320 })
         await clickApplicationMenuItem(app, 'File', 'Import Notes…')
@@ -102,7 +129,6 @@ describeForEachEditingMode('desktop import confirmation input', () => {
           await expect(dialog.getByRole('heading')).toBeInViewport({ ratio: 1 })
           for (const button of await dialog.getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 })
           expect(await details.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-          if (editingMode === 'standard') await expect(dialog).toHaveScreenshot('import-large.png')
           for (let i = 0; i < 9; i++) await window.keyboard.press('Meta+-')
 
           await expect(dialog).toHaveCSS('font-size', '13px')
