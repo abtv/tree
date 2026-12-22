@@ -97,6 +97,37 @@ it('allows shared parsers in both processes and keeps archive restrictions', asy
   expect(result!.messages).toContainEqual(expect.objectContaining({ ruleId: 'no-restricted-imports', severity: 2 }))
 })
 
+// ADR 0022 restricts fflate in every production module; the renderer has its own platform restrictions as well.
+it.each(['src/renderer/example.ts', 'src/renderer/nested/example.tsx', 'src/infrastructure/renderer/example.ts'])(
+  'keeps both the archive and the platform restrictions in %s',
+  async (filePath) => {
+    for (const statement of [
+      "export { unzip } from 'fflate'",
+      "export { unzipSync } from 'fflate'",
+      "export { deflateSync } from 'fflate/browser'",
+      "export { readFileSync } from 'node:fs'",
+      "export { app } from 'electron'",
+    ]) {
+      const [result] = await eslint.lintText(statement, { filePath })
+
+      expect(result!.messages).toEqual([expect.objectContaining({ ruleId: 'no-restricted-imports', severity: 2 })])
+    }
+
+    const [allowed] = await eslint.lintText("export { deflateSync } from 'fflate'", { filePath })
+
+    expect(allowed!.messages).toEqual([])
+  },
+)
+
+it('lets renderer tests use fflate as an oracle but keeps their platform restrictions', async () => {
+  const filePath = 'src/renderer/example.test.ts'
+  const [oracle] = await eslint.lintText("export { unzipSync } from 'fflate'", { filePath })
+  const [platform] = await eslint.lintText("export * from 'node:fs'", { filePath })
+
+  expect(oracle!.messages).toEqual([])
+  expect(platform!.messages).toEqual([expect.objectContaining({ ruleId: 'no-restricted-imports', severity: 2 })])
+})
+
 it('preserves type-only application contracts in shared IPC declarations', async () => {
   const [result] = await eslint.lintText(
     "export type { NotesSummary } from '../application/notes-archive/export-notes'",

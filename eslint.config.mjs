@@ -21,6 +21,51 @@ const platformImportRestrictions = {
   ],
 }
 
+// ADR 0022: async fflate APIs start blob-URL workers that the renderer CSP blocks, and fflate's
+// archive readers trust local headers or scan for signatures. Tests may use them as oracles.
+const archiveImportRestrictions = {
+  paths: [
+    {
+      name: 'fflate',
+      importNames: [
+        'AsyncCompress',
+        'AsyncDecompress',
+        'AsyncDeflate',
+        'AsyncGunzip',
+        'AsyncGzip',
+        'AsyncInflate',
+        'AsyncUnzipInflate',
+        'AsyncUnzlib',
+        'AsyncZipDeflate',
+        'AsyncZlib',
+        'Unzip',
+        'UnzipInflate',
+        'UnzipPassThrough',
+        'compress',
+        'decompress',
+        'deflate',
+        'gunzip',
+        'gzip',
+        'inflate',
+        'unzip',
+        'unzipSync',
+        'unzlib',
+        'zip',
+        'zlib',
+      ],
+      message: 'Use only synchronous fflate streams and the own archive reader (ADR 0022).',
+    },
+  ],
+  patterns: [
+    {
+      group: ['fflate/*'],
+      message: 'Import fflate only through its package entry so the restricted names apply (ADR 0022).',
+    },
+  ],
+}
+
+const testSources = ['src/**/*.test.{ts,tsx}', 'src/**/*-test-utils.ts']
+
 export default tseslint.config(
   {
     ignores: [
@@ -108,54 +153,10 @@ export default tseslint.config(
     },
   },
   {
-    // ADR 0022: async fflate APIs start blob-URL workers that the renderer CSP blocks, and fflate's
-    // archive readers trust local headers or scan for signatures. Tests may use them as oracles.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/**/*.test.ts', 'src/**/*-test-utils.ts'],
+    ignores: testSources,
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: 'fflate',
-              importNames: [
-                'AsyncCompress',
-                'AsyncDecompress',
-                'AsyncDeflate',
-                'AsyncGunzip',
-                'AsyncGzip',
-                'AsyncInflate',
-                'AsyncUnzipInflate',
-                'AsyncUnzlib',
-                'AsyncZipDeflate',
-                'AsyncZlib',
-                'Unzip',
-                'UnzipInflate',
-                'UnzipPassThrough',
-                'compress',
-                'decompress',
-                'deflate',
-                'gunzip',
-                'gzip',
-                'inflate',
-                'unzip',
-                'unzipSync',
-                'unzlib',
-                'zip',
-                'zlib',
-              ],
-              message: 'Use only synchronous fflate streams and the own archive reader (ADR 0022).',
-            },
-          ],
-          patterns: [
-            {
-              group: ['fflate/*'],
-              message: 'Import fflate only through its package entry so the restricted names apply (ADR 0022).',
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', archiveImportRestrictions],
     },
   },
   {
@@ -171,6 +172,20 @@ export default tseslint.config(
       ...reactHooks.configs.flat.recommended.rules,
       ...reactRefresh.configs.vite.rules,
       'no-restricted-imports': ['error', platformImportRestrictions],
+    },
+  },
+  {
+    // A later rule entry replaces an earlier one, so production renderer code names both restrictions.
+    files: ['src/renderer/**/*.{ts,tsx}', 'src/infrastructure/renderer/**/*.ts'],
+    ignores: testSources,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [...platformImportRestrictions.paths, ...archiveImportRestrictions.paths],
+          patterns: archiveImportRestrictions.patterns,
+        },
+      ],
     },
   },
   {
