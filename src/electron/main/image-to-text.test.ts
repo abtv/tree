@@ -1,6 +1,9 @@
 import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { execFile } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { MAX_ATTACHMENT_DIMENSION, MAX_ATTACHMENT_PIXELS } from '../../domain/attachment-dimensions'
+import { MAX_ATTACHMENT_BYTES } from '../../shared/attachment-limits'
 import { createImageToText } from './image-to-text'
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }))
@@ -39,6 +42,23 @@ it('sends bytes through stdin with bounded execution, preserving blank separator
     },
     expect.any(Function),
   )
+})
+
+// The Swift helper cannot import the attachment limits, so its own copy must match them.
+// @requirement PRODUCT.md §15.1
+// @requirement PRODUCT.md §17
+it('accepts in the native helper every image size that Tree accepts as an attachment', () => {
+  const source = readFileSync('src/electron/native/image-to-text.swift', 'utf8')
+  const limit = (pattern: RegExp): number =>
+    source
+      .match(pattern)![1]!
+      .split('*')
+      .reduce((product, factor) => product * Number(factor.replaceAll('_', '')), 1)
+
+  expect(limit(/width \* height <= ([\d_ *]+)/)).toBe(MAX_ATTACHMENT_PIXELS)
+  expect(limit(/[^*] width <= ([\d_ *]+)/)).toBe(MAX_ATTACHMENT_DIMENSION)
+  expect(limit(/, height <= ([\d_ *]+)/)).toBe(MAX_ATTACHMENT_DIMENSION)
+  expect(limit(/!input\.isEmpty, input\.count <= ([\d_ *]+)/)).toBe(MAX_ATTACHMENT_BYTES)
 })
 
 it.each([

@@ -3,6 +3,7 @@ import ImageIO
 import Vision
 
 // One image per process. Input and output use pipes; no paths or network resources are accepted.
+// The size limits repeat the attachment limits of PRODUCT.md §17; image-to-text.test.ts compares them.
 do {
     var input = Data()
     while input.count <= 25 * 1024 * 1024 {
@@ -16,7 +17,7 @@ do {
           let width = properties[kCGImagePropertyPixelWidth] as? Int,
           let height = properties[kCGImagePropertyPixelHeight] as? Int,
           width > 0, height > 0, width <= 32767, height <= 32767,
-          width * height <= 64_000_000 else {
+          width * height <= 64 * 1024 * 1024 else {
         throw NSError(domain: "ImageToText", code: 1,
                       userInfo: [NSLocalizedDescriptionKey: "The image is invalid or too large."])
     }
