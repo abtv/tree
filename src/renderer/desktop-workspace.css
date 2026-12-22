@@ -393,9 +393,6 @@ body:not(.node-drag-active) .location-root:enabled:hover {
     margin-inline: -2px -12px;
     padding-inline: 2px 12px;
   }
-  .tree-app:not(:has(.outline-tools)) .node-list-windowed .node-row-pinned {
-    right: 12px;
-  }
 }
 
 /* Continue the ancestors' bullet columns through wrapped rows. Drop feedback owns ::before. */

@@ -614,12 +614,6 @@ body:not(.node-drag-active) .location-link:hover {
   color: transparent;
 }
 
-/* A pinned row is absolutely positioned, so `right: 0` would reach the padding edge of the windowed
-   list; keep its right edge where the in-flow rows end, so a horizontal rule (which extends
-   -28px past the row) stops at the same x in both cases. */
-.node-list-windowed .node-row-pinned {
-  right: 28px;
-}
 /* A selected row without an editor has no native caret. Draw a block in Vim Normal
    and a thin line in Insert, Replace and standard editing. */
 .vim-state-normal .row-caret {
@@ -651,6 +645,7 @@ body:not(.node-drag-active) .location-link:hover {
   min-height: 1px;
 }
 
+/* A pinned row spans the same column as the rows in flow, so its text wraps the same way. */
 .node-row-pinned {
   position: absolute;
   right: 0;

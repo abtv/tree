@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { setCaret } from './editor-dom'
 import { renderApp } from './test/browser-harness'
+import './test/desktop-layout'
 
 // The windowed node list with real row layout, focus, caret and trusted keys in standard editing, which Vim Insert
 // shares. These cases moved from e2e/electron/windowed-list.spec.ts, which keeps the drag, window resize and
@@ -102,6 +103,27 @@ it('preserves text, focus and caret while splitting and merging across 100 rows'
 
   await expect.poll(() => row(1)?.value).toBe('Child 0!')
   expect(container.querySelector<HTMLTextAreaElement>('[aria-label="Current parent"] .node-input')?.value).toBe('Root')
+})
+
+// @requirement PRODUCT.md §20.1
+it.each([1000, 340])('keeps the wrapping of the focused row scrolled out of range (%i px window)', async (width) => {
+  await page.viewport(width, 700)
+  const text = (index: number) => (index === 0 ? wrappedRowText.repeat(20) : `Child ${index}`)
+  const { mounted, row, viewport, rowHeight } = await renderChildren(600, text, true)
+  const editor = await mounted(1)
+  editor.focus()
+  const editorWidth = editor.getBoundingClientRect().width
+  const height = rowHeight(1)
+  const contentHeight = viewport().scrollHeight
+
+  viewport().scrollTop = 5000
+
+  await expect.poll(() => row(1)?.closest('.node-row-pinned') ?? null).not.toBeNull()
+  // Height observers report after the frame that pins the row.
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  expect(row(1)?.getBoundingClientRect().width).toBe(editorWidth)
+  expect(rowHeight(1)).toBe(height)
+  expect(viewport().scrollHeight).toBe(contentHeight)
 })
 
 it('keyboard navigation reaches and types into an off-screen row', async () => {
