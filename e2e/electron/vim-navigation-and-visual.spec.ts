@@ -234,10 +234,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         await editor.focus()
 
         await window.keyboard.press('V')
-        const wholeNodeBackground = await window
-          .locator('.node-row-visual-selected')
-          .evaluate((element) => element.ownerDocument.defaultView?.getComputedStyle(element).backgroundColor)
-        const wholeNodeColors = await window.locator('.node-row-visual-selected').evaluate((element) => {
+        const wholeNodeColors = await window.locator('.node-selection').evaluate((element) => {
           const style = element.ownerDocument.defaultView?.getComputedStyle(element)
           return { background: style?.backgroundColor, color: style?.color }
         })
@@ -259,7 +256,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
           return { background: style?.backgroundColor, color: style?.color }
         })
 
-        expect(characterSelectionBackground).toBe(wholeNodeBackground)
+        expect(characterSelectionBackground).toBe(wholeNodeColors.background)
         expect(visualLabelColors).toEqual(wholeNodeColors)
         await expect(editor).toHaveScreenshot('vim-visual-selection-yellow-light.png')
         await expect(visualLabel).toHaveScreenshot('vim-visual-label-yellow-light.png')

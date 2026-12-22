@@ -277,7 +277,7 @@ Normal mode also supports:
 #### 20.2.23 Whole-Node Visual Mode and Shifts
 
 * Whole-node Visual mode (`V`) selects a contiguous range of siblings at the currently displayed level — not the location's visible rows (§2.4) — including every selected node's descendants.
-* Highlight every visible descendant of the selected siblings, including the final selected branch. Selection does not expand collapsed branches.
+* Highlight every visible descendant of the selected siblings, including the final selected branch. The highlight spans the same width as the current-line tint (§2.1) at every depth. Selection does not expand collapsed branches.
 * `j`, `k`, `gg`, and `G` extend the range, and `j` and `k` accept a count that moves the active end that many siblings, clamped at the first and last sibling, without changing the selection's direction; `J` and `K` move ten times that count as specified in §20.2.9; `o` exchanges its ends.
 * A motion clamped at the active end keeps the range, caret position, and any active image caret with its saved text return position.
 * The current-parent heading is excluded.

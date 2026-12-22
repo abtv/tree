@@ -356,6 +356,80 @@ it('keeps the controls of adjacent rows separate at minimum size', async () => {
   }
 })
 
+// @requirement PRODUCT.md §2.1
+// @requirement PRODUCT.md §20.3
+it.each([640, 340])('joins guides and chevrons at every text size (%i px window)', async (width) => {
+  await page.viewport(width, 480)
+  const leaf = (id: string) => ({ id, text: id, children: [] })
+  const branch = (id: string) => ({ id, text: id, children: [leaf(`${id}-leaf`)] })
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: {
+      roots: [
+        { id: 'year', text: 'Year', children: [{ id: 'trip', text: 'Trip', children: [branch('a'), branch('b')] }] },
+      ],
+    },
+    expandedIds: ['year', 'trip'],
+  })
+  await editorAt(container, 4)
+  const rowOf = (id: string) => container.querySelector<HTMLElement>(`[data-node-id="${id}"]`)!
+  const row = rowOf('a')
+  // Leave only the guides in the columns of the two collapsed rows.
+  for (const id of ['a', 'b']) rowOf(id).querySelector<HTMLElement>('.node-disclosure-triangle')!.style.opacity = '0'
+
+  for (let size = 10; size <= 24; size++) {
+    applyNoteSize(size)
+    const box = row.getBoundingClientRect()
+    const indent = parseFloat(getComputedStyle(row).getPropertyValue('--row-indent'))
+    const image = new Image()
+    image.src = `data:image/png;base64,${await page.screenshot({ save: false })}`
+    await image.decode()
+    const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    canvas.drawImage(image, 0, 0)
+    // The red channel of each pixel across one row, starting 3px above it like the guides.
+    const column = (x: number, top = box.top) =>
+      Array.from({ length: box.height }, (_, y) => canvas.getImageData(x, top - 3 + y, 1, 1).data[0]!)
+    const [parent, grandparent] = [1, 2].map((level) => column(box.left - level * indent + 10))
+    const blank = column(box.left - indent + 8)[0]!
+    const painted = (shades: number[]) => shades.filter((shade) => shade !== blank).length / shades.length
+
+    for (const guide of [parent!, grandparent!]) {
+      expect(painted(guide), `visible share at ${size} px`).toBeGreaterThanOrEqual(0.4)
+      // The cut leaves no partly erased pixels. Chromium dithers gradients by one color step.
+      const line = guide.filter((shade) => shade !== blank)
+      expect(Math.max(...line) - Math.min(...line), `guide shades at ${size} px`).toBeLessThanOrEqual(1)
+    }
+    expect(parent![Math.floor(box.height / 2)], `space behind the chevron at ${size} px`).toBe(blank)
+    expect(painted(grandparent!), `grandparent guide at ${size} px`).toBe(1)
+
+    const last = column(box.left - indent + 10, rowOf('b').getBoundingClientRect().top)
+    expect(last[0], `guide above the last chevron at ${size} px`).not.toBe(blank)
+    expect(new Set(last.slice(Math.floor(box.height / 2))), `guide below the last chevron at ${size} px`).toEqual(
+      new Set([blank]),
+    )
+
+    // An open chevron is symmetric, so its painted center is its position.
+    const open = rowOf('trip')
+    const guideX = open.getBoundingClientRect().left - indent + 10.5
+    const ring = open.querySelector('.node-enter-control')!.getBoundingClientRect()
+    const middle = Math.floor(ring.top + ring.height / 2)
+    let ink = 0
+    let moment = 0
+    for (let x = Math.floor(guideX - 14); x < Math.floor(ring.left); x++) {
+      for (let y = middle - 2; y < middle + 5; y++) {
+        const weight = Math.max(0, blank - canvas.getImageData(x, y, 1, 1).data[0]! - 40)
+        ink += weight
+        moment += weight * (x + 0.5)
+      }
+    }
+    expect(ink, `open chevron at ${size} px`).toBeGreaterThan(0)
+    const offset = moment / ink - guideX
+    // A narrow window moves a larger chevron left, clear of the ring.
+    if (width === 640 || size <= 14) expect(Math.abs(offset), `chevron offset at ${size} px`).toBeLessThan(0.4)
+    else expect(offset, `chevron offset at ${size} px`).toBeLessThan(-0.6)
+  }
+})
+
 // @requirement PRODUCT.md §20.2.28
 // @requirement PRODUCT.md §20.3
 it('keeps the last action above the footer when the size message opens the status bar', async () => {

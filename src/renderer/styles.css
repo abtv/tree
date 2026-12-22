@@ -660,7 +660,19 @@ body:not(.node-drag-active) .location-link:hover {
 .node-row-visual-selected,
 .node-row-visual-selected .node-input {
   color: var(--highlight-foreground);
+}
+/* Span the window like the active line, at every depth. The row's pseudo-elements belong to the drop markers. */
+.node-selection {
+  position: absolute;
+  z-index: -1;
+  font-size: var(--line-number-size);
+  inset: 0 -28px 0
+    calc(
+      0px - var(--row-leading-space, 20px) - var(--number-column) - var(--row-base-indent, 0px) - var(--row-depth, 0) *
+        var(--row-indent)
+    );
   background: var(--highlight-background);
+  pointer-events: none;
 }
 
 .node-enter-control {
@@ -808,11 +820,11 @@ body:not(.node-drag-active) .location-link:hover {
 body:not(.node-drag-active)
   .tree-app:not(.vim-state-visual-node)
   :is(
-    .node-list:focus-within .node-row[data-active-line]:has(> .node-focus-marker),
+    .node-list:focus-within .node-row[data-active-line]:not(.node-row-visual-selected):has(> .node-focus-marker),
     .editor-shell > .current-parent[data-active-line]:has(> .current-parent-input:focus),
     html:not(:focus-within)
       :is(
-        .node-list .node-row[data-active-line]:has(> .node-focus-marker),
+        .node-list .node-row[data-active-line]:not(.node-row-visual-selected):has(> .node-focus-marker),
         .editor-shell > .current-parent[data-active-line]
       )
   ) {

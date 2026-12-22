@@ -73,6 +73,11 @@ const renderReadOnlyText = (node: TreeNode): ReactNode => <span className="node-
 const ignoreDrag = (): void => {}
 const readOnlyDrag: NodeDragCaretFreeze = { begin: ignoreDrag, end: ignoreDrag }
 
+/** Whether the parent's guide has no row to continue to below this one. */
+function endsGuide(rows: readonly VisibleRow[], index: number): boolean {
+  return (rows[index + 1]?.depth ?? 0) < rows[index]!.depth
+}
+
 export function NodeList(props: EditableNodeListProps | ReadOnlyNodeListProps): React.JSX.Element {
   if (!props.readOnly) return <WindowedNodeList {...props} />
   if (props.windowIn !== undefined) {
@@ -108,6 +113,7 @@ export function NodeList(props: EditableNodeListProps | ReadOnlyNodeListProps): 
           node={node}
           index={index}
           depth={depth}
+          guideEnd={endsGuide(visibleRows, index)}
           colorDepth={depth + colorDepthOffset}
           lineNumber={lineNumbers ? index + 1 : undefined}
           focused={node.id === focusedNodeId}
@@ -407,6 +413,7 @@ function WindowedNodeList({
     <NodeRow
       readOnly={readOnly}
       depth={depth}
+      guideEnd={endsGuide(visibleRows, index)}
       colorDepth={depth + colorDepthOffset}
       dragging={freeze?.nodeId === node.id}
       dropAfter={dropMarker?.index === index && !dropMarker.before}

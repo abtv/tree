@@ -32,6 +32,8 @@ interface NodeRowProps {
   index: number
   depth?: number
   colorDepth?: number
+  /** Whether no later visible row belongs to this row's parent. */
+  guideEnd?: boolean
   renderInput: (node: TreeNode, label: string, imageCaretActive?: boolean) => ReactNode
   imageCaretActive?: boolean
   onActivate?: (node: TreeNode) => void
@@ -59,6 +61,7 @@ export const NodeRow = memo(function NodeRow({
   index,
   depth = 0,
   colorDepth = depth,
+  guideEnd = false,
   renderInput,
   imageCaretActive = false,
   onActivate,
@@ -108,6 +111,7 @@ export const NodeRow = memo(function NodeRow({
       className={className}
       data-depth={depth}
       data-color-depth={colorDepth}
+      data-guide-end={guideEnd || undefined}
       data-has-attachment={node.attachment !== undefined}
       data-node-id={node.id}
       data-node-index={index}
@@ -126,6 +130,7 @@ export const NodeRow = memo(function NodeRow({
       ref={rowRef === undefined ? undefined : attach}
       style={style}
     >
+      {visualSelected ? <span aria-hidden="true" className="node-selection" /> : null}
       {horizontalRule ? (
         <span aria-hidden="true" className="node-rule">
           <span className="node-rule-text">{node.text}</span>
@@ -137,6 +142,7 @@ export const NodeRow = memo(function NodeRow({
           {lineNumber}
         </span>
       )}
+      {hasChildren && expanded ? <span aria-hidden="true" className="node-guide" /> : null}
       {focused ? <span aria-hidden="true" className="node-focus-marker" /> : null}
       {actions && (
         <>

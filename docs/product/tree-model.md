@@ -76,7 +76,7 @@ Other rows retain their normal background and text contrast; hover does not tint
 
 The selected node keeps its bullet in the ordinary text color without an extra selection dot. When the editable Tree current-parent heading has the caret, its active line uses the same full-width tint as a node row. Moving focus to a child moves the tint to that child.
 
-The current parent is presented above its children as a larger, bold, editable heading without a bullet. On desktop, rows with children use a heavier weight than leaves. Thin vertical guides follow the ancestor bullet columns through expanded rows, leaving the disclosure chevrons and drop markers clear.
+The current parent is presented above its children as a larger, bold, editable heading without a bullet. On desktop, rows with children use a heavier weight than leaves. Thin vertical guides run from below each expanded node's ring down its bullet column, leaving chevrons and drop markers clear. A nested chevron sits on its parent's guide, or left of it in a narrow window. The guide ends at a collapsed last child.
 
 The first child is separated from the current-parent heading by the same compact vertical spacing used between node rows. A drag-and-drop target must not introduce an additional blank gap there.
 
@@ -262,6 +262,7 @@ A node row whose whole text is exactly `---` and that has no attached image is d
 
 * While the node is not the current node, only the line is shown; the `---` text is hidden.
 * While the node is the current node, its `---` text is shown and the line continues 3px to the right of that text.
+* On the current row and inside a whole-node Visual selection, the line is darker in light appearances and lighter in the dark one, so it stays visible on the row's background.
 
 Only the presentation changes. The text stays `---`: it is edited, searched, copied, and saved as ordinary text, and the caret moves through it as through any other text. Any other text, including `----` or `---` with spaces, is shown as ordinary text. The editable current-parent heading shows `---` as ordinary text.
 

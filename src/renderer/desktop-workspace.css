@@ -192,6 +192,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 .line-number,
 .line-number-sizer,
 .line-numbered .branch-grip,
+.node-selection,
 .node-row[data-active-line]::after {
   font-family: 'JetBrains Mono', monospace;
 }
@@ -296,6 +297,16 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   /* Keep the disclosure button clear of the ring as both symbols grow. */
   --row-gutter: max(16px, var(--ring-size) - 1px);
   --row-leading-space: calc(var(--row-gutter) + var(--editor-inset, 4px));
+  /* Move the chevron from the center of its button onto the parent's guide, unless a narrow indent would push it
+     into the ring. */
+  --chevron-shift: round(
+    nearest,
+    min(
+      2px + var(--row-gutter) - var(--row-indent),
+      var(--row-gutter) - var(--ring-size) / 2 - 0.7 * var(--arrow-size) - 0.65px
+    ),
+    1px
+  );
 }
 .node-row {
   /* The editor and attachments already provide the last 6px. */
@@ -343,6 +354,19 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 .node-disclosure-triangle::before {
   width: var(--arrow-size);
   height: var(--arrow-size);
+  /* Grid placement would round the half-pixel center. */
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: calc(8.5px - 50% + var(--chevron-shift)) calc(8.5px - 50%);
+}
+/* A top-level row has no guide, so its chevron keeps its distance from the line number. */
+.line-numbered .node-row[data-depth='0'] > .node-disclosure-triangle::before {
+  translate: calc(8.5px - 50% + max(0px, var(--chevron-shift))) calc(8.5px - 50%);
+}
+/* Center the painted point, which fills only one half of its rotated box. */
+.node-disclosure-triangle[aria-expanded='false']::before {
+  transform: translateX(calc(-0.35 * var(--arrow-size))) rotate(-45deg);
 }
 /* Keep the standard editor's side gutters for its drag handle and branch menu. */
 @media (max-width: 400px) {
@@ -384,12 +408,30 @@ body:not(.node-drag-active) .location-root:enabled:hover {
     var(--row-indent) 100%;
   pointer-events: none;
 }
+/* Start a branch's guide just below its ring, so wrapped text leaves no gap before the first child. */
+.node-guide {
+  position: absolute;
+  top: round(up, (var(--note-line) + var(--ring-size)) / 2 + 2px, 1px);
+  bottom: 3px;
+  left: 10px;
+  width: 1px;
+  background: var(--workspace-guide);
+  pointer-events: none;
+}
+/* Cut only the guides behind the chevron. The extra half pixel keeps the side edges off the 1px lines. */
 .node-row:has(> .node-disclosure-triangle):not(.node-row-drop-before)::before {
-  mask: radial-gradient(
-    circle max(9px, var(--arrow-size) + 4px) at calc(100% - var(--row-gutter) + 8.5px) calc(var(--note-line) / 2 + 3px),
-    transparent 95%,
-    currentColor
-  );
+  --cut-x: calc(var(--arrow-size) + 1.5px);
+  --cut-y: calc(var(--arrow-size) + 1px);
+  mask:
+    linear-gradient(currentColor, currentColor) exclude,
+    linear-gradient(currentColor, currentColor) right
+      calc(var(--row-gutter) - 8.5px - var(--chevron-shift) - var(--cut-x)) top
+      calc(round(down, var(--note-line) / 2, 1px) + 3px - var(--cut-y)) / calc(2 * var(--cut-x))
+      var(--cut-height, calc(2 * var(--cut-y))) no-repeat;
+}
+/* End the parent's guide at the chevron of its last visible row. */
+.node-row[data-guide-end]::before {
+  --cut-height: 100%;
 }
 .node-enter-control[data-starred='true'],
 .current-parent[data-starred='true'] {
@@ -404,6 +446,10 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   line-height: var(--note-line);
   --rule-ink: linear-gradient(var(--color-location-border), var(--color-location-border));
   --rule-line: var(--rule-ink) 0 calc(var(--note-line) / 2) / 100% 1px no-repeat;
+}
+/* The border color fades into the active and selected row backgrounds. */
+:is(.node-row-rule-active, .node-row-visual-selected) > .node-rule {
+  --color-location-border: color-mix(in srgb, var(--color-text) 25%, transparent);
 }
 .current-parent-input {
   font-size: calc(var(--note-size) * 1.6);
@@ -529,6 +575,14 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 .node-search-input::-webkit-search-cancel-button {
   opacity: 1;
   pointer-events: auto;
+  /* The native cross is always blue. */
+  appearance: none;
+  width: 0.7em;
+  height: 0.7em;
+  --cross:
+    transparent calc(50% - 1px), var(--workspace-muted) calc(50% - 0.75px) calc(50% + 0.75px),
+    transparent calc(50% + 1px);
+  background: linear-gradient(45deg, var(--cross)), linear-gradient(-45deg, var(--cross));
 }
 .node-search-section-title,
 .recent-node-path {
