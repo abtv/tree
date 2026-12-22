@@ -251,7 +251,12 @@ textarea {
   right: 16px;
   left: 0;
   z-index: 1;
-  height: min(20px, round(down, calc((100vh - var(--location-bar-height) - var(--status-bar-height)) / 4), 1px));
+  /* Shorter than one row at every text size, and no taller than the context of a short window. */
+  height: min(
+    20px,
+    var(--note-row-height, 25px) - 1px,
+    round(down, calc((100vh - var(--location-bar-height) - var(--status-bar-height)) / 4), 1px)
+  );
   pointer-events: none;
   content: '';
   opacity: 0;

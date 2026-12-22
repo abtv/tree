@@ -1,5 +1,6 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { applyNoteSize } from './note-size'
 import { renderApp } from './test/browser-harness'
 // The desktop stylesheet lays out the bars as the app draws them.
 import './test/desktop-layout'
@@ -42,6 +43,12 @@ beforeEach(async () => {
   await page.viewport(1000, 700)
 })
 
+afterEach(() => {
+  for (const name of ['--note-size', '--note-row-height', '--workspace-row-gap']) {
+    document.documentElement.style.removeProperty(name)
+  }
+})
+
 // @requirement PRODUCT.md §20.6
 it('fades content toward an edge only while more content lies beyond it', async () => {
   await renderRoots(200)
@@ -71,6 +78,22 @@ it('shows no fade when the content fits the window', async () => {
   expect(container.querySelectorAll('.node-row')).toHaveLength(3)
   expect(viewport().scrollHeight).toBe(viewport().clientHeight)
   await expect.poll(fadeOpacities).toEqual({ top: 0, bottom: 0 })
+})
+
+// Rows of the smallest text sizes are no taller than the ordinary fade.
+// @requirement PRODUCT.md §20.6
+it.each([10, 11, 12, 13, 15, 24])('keeps both fades shorter than one row at text size %i', async (size) => {
+  applyNoteSize(size)
+  const { container } = await renderRoots(200)
+  const app = document.querySelector('.tree-app')!
+  const rowHeight = container.querySelector('.node-row')!.getBoundingClientRect().height
+
+  for (const pseudo of ['::before', '::after']) {
+    const height = parseFloat(getComputedStyle(app, pseudo).height)
+
+    expect(height).toBeGreaterThan(0)
+    expect(height).toBeLessThan(rowHeight)
+  }
 })
 
 // @requirement PRODUCT.md §20.6
