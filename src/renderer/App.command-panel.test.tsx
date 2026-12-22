@@ -89,6 +89,39 @@ it('shares a pending pin toggle between the command panel and the window control
   expect(screen.getByRole('button', { name: 'Pin window on top' })).toHaveAttribute('aria-pressed', 'false')
 })
 
+// @requirement PRODUCT.md §2.2
+// @requirement PRODUCT.md §20.2.28
+it('offers no way to unpin a compact window and brings the pin back after it', async () => {
+  let setCompact: (compact: boolean) => void = () => undefined
+  window.treeApi.getCompactWindow = async () => true
+  window.treeApi.onCompactWindowChanged = (listener) => {
+    setCompact = listener
+    return () => undefined
+  }
+  const f = await createAppHarness({ vimEnabled: true })
+  const write = vi.spyOn(window.treeApi, 'setAlwaysOnTop')
+  const editor = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(editor, 0)
+
+  expect(screen.queryByRole('button', { name: /pin window/i })).toBeNull()
+
+  await f.press(editor, ':')
+  const command = screen.getByRole('combobox', { name: 'Command' })
+  fireEvent.change(command, { target: { value: 'toggle-always-on-top' } })
+
+  expect(screen.getByRole('option', { name: /Always on Top/ })).toHaveAttribute('aria-disabled', 'true')
+
+  await f.press(command, 'Enter')
+  expect(write).not.toHaveBeenCalled()
+
+  act(() => setCompact(false))
+
+  expect(screen.getByRole('button', { name: 'Pin window on top' })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: /Always on Top/ })).not.toHaveAttribute('aria-disabled')
+  await f.press(command, 'Enter')
+  expect(write).toHaveBeenCalledExactlyOnceWith(true)
+})
+
 // @requirement PRODUCT.md §20.2.28
 it('keeps the newest pin choice after an earlier write fails', async () => {
   await createAppHarness({ vimEnabled: true })

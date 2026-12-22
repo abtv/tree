@@ -10,6 +10,8 @@ declare global {
 
   var __treeIpc: TreeIpcTestControl
   var __treePresentation: (window: Electron.BrowserWindow) => { initiallyHidden: boolean; shows: number }
+  /** The callback that Tree registered for Cmd+0, present only with the shortcut stub. */
+  var __treeShortcut: (() => void) | undefined
   var __treeLocalClipboard: Omit<Electron.Clipboard, 'selection'> | undefined
   var __treeArchiveWorkers: {
     /** Worker message types that are queued instead of delivered. */

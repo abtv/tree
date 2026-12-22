@@ -54,6 +54,7 @@ async function setup(
       getVimState: () => ({ mode, commandState }),
       isEditorComposing: () => false,
       alwaysOnTop: false,
+      alwaysOnTopLocked: false,
       toggleAlwaysOnTop: async () => undefined,
       applyVimEnabled: async () => undefined,
       lineNumbers: false,

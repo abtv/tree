@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { TreeNode } from '../domain/document'
+import { createWindowDrag } from './window-drag'
 
 export function LocationBar({
   path,
@@ -15,8 +17,10 @@ export function LocationBar({
   rootLabel?: string
   section?: { title: string; onSelect(): void } | undefined
 }): React.JSX.Element {
+  const [windowDrag] = useState(createWindowDrag)
+
   return (
-    <header className="location-bar" aria-label="Current location">
+    <header className="location-bar" aria-label="Current location" {...windowDrag}>
       <button
         aria-label={rootLabel}
         title={rootLabel}

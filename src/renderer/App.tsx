@@ -105,9 +105,11 @@ export function App({
       startupPreferences ?? {
         vim: new BooleanPreference(initialVimEnabled),
         alwaysOnTop: new BooleanPreference(false),
+        compactWindow: new BooleanPreference(false),
       },
   )
   const alwaysOnTop = useSyncExternalStore(preferences.alwaysOnTop.subscribe, preferences.alwaysOnTop.getSnapshot)
+  const compactWindow = useSyncExternalStore(preferences.compactWindow.subscribe, preferences.compactWindow.getSnapshot)
   const vimEnabled = useSyncExternalStore(preferences.vim.subscribe, preferences.vim.getSnapshot)
   const appliedVim = useRef(vimEnabled)
   usePopupNavigation(vimEnabled)
@@ -124,9 +126,15 @@ export function App({
       window.treeApi.onAlwaysOnTopChanged,
       (error) => store.reportError(error),
     )
+    const compact = preferences.compactWindow.observe(
+      window.treeApi.getCompactWindow,
+      window.treeApi.onCompactWindowChanged,
+      (error) => store.reportError(error),
+    )
     const stopVim = window.treeApi.onVimEnabledChanged(preferences.vim.set)
     return () => {
       pin.dispose()
+      compact.dispose()
       stopVim()
     }
   }, [preferences, startupPreferences, store])
@@ -264,6 +272,7 @@ export function App({
     getVimState: () => (trashOpen ? outlineControls.current?.vim : vimTextCommandState),
     isEditorComposing,
     alwaysOnTop,
+    alwaysOnTopLocked: compactWindow,
     toggleAlwaysOnTop: requestAlwaysOnTopToggle,
     applyVimEnabled,
     lineNumbers,
@@ -744,9 +753,12 @@ export function App({
       >
         {content}
       </StandardTools>
-      <div className="window-pin">
-        <AlwaysOnTopToggle alwaysOnTop={alwaysOnTop} onToggle={toggleAlwaysOnTop} />
-      </div>
+      {/* A compact window always floats, so it has no pin to change. */}
+      {compactWindow ? null : (
+        <div className="window-pin">
+          <AlwaysOnTopToggle alwaysOnTop={alwaysOnTop} onToggle={toggleAlwaysOnTop} />
+        </div>
+      )}
     </main>
   )
 }

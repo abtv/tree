@@ -113,6 +113,13 @@ export const treeApi: TreeApi = {
     return () => ipcRenderer.removeListener(ipcEvents.appearanceChanged, handler)
   },
   firstContentReady: () => invoke(ipcChannels.firstContentReady),
+  dragWindow: (phase) => invoke(ipcChannels.dragWindow, phase),
+  getCompactWindow: () => invoke(ipcChannels.getCompactWindow),
+  onCompactWindowChanged: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, value: boolean): void => listener(value)
+    ipcRenderer.on(ipcEvents.compactWindowChanged, handler)
+    return () => ipcRenderer.removeListener(ipcEvents.compactWindowChanged, handler)
+  },
   setRendererModalOpen: (open) => invoke(ipcChannels.setRendererModalOpen, open),
   onAboutRequested: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, ...args: unknown[]): void => {

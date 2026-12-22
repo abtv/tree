@@ -21,6 +21,8 @@ export const ipcChannels = {
   getUpdateCommands: 'tree:get-update-commands',
   runUpdateCommand: 'tree:run-update-command',
   firstContentReady: 'tree:first-content-ready',
+  dragWindow: 'tree:drag-window',
+  getCompactWindow: 'tree:get-compact-window',
   setRendererModalOpen: 'tree:set-renderer-modal-open',
   setAppUpdateBlocked: 'tree:set-app-update-blocked',
   checkAppUpdate: 'tree:check-app-update',
@@ -72,6 +74,7 @@ export const ipcEvents = {
   appUpdateRequested: 'tree:app-update-requested',
   appUpdateFinished: 'tree:app-update-finished',
   alwaysOnTopChanged: 'tree:always-on-top-changed',
+  compactWindowChanged: 'tree:compact-window-changed',
   vimEnabledChanged: 'tree:vim-enabled-changed',
   appearanceChanged: 'tree:appearance-changed',
   notesProgress: 'tree:notes-progress',
@@ -220,6 +223,11 @@ export interface TreeApi {
   runUpdateCommand: (command: UpdateCommand, version?: string) => Promise<void>
   onUpdateCommandsChanged: (listener: (state: UpdateCommandsState) => void) => () => void
   firstContentReady: () => Promise<void>
+  /** `start` anchors the window to the cursor; each `move` then follows the cursor from there. */
+  dragWindow: (phase: 'start' | 'move') => Promise<void>
+  /** Whether Cmd+0 holds the window in its compact placement, which always floats on top. */
+  getCompactWindow: () => Promise<boolean>
+  onCompactWindowChanged: (listener: (compact: boolean) => void) => () => void
   setRendererModalOpen: (open: boolean) => Promise<void>
   onAboutRequested: (listener: () => void) => () => void
   setAppUpdateBlocked: (blocked: boolean) => Promise<void>

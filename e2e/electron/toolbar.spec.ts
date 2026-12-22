@@ -5,7 +5,7 @@ import { expect, launchTree, seedDocument, setMainWindowBounds, test } from './f
 // Chromium clicks via Playwright bypass the window's native drag region. Use Electron's
 // own region comparisons to check whether a control's rectangle intercepts actual clicks.
 test(
-  'starts the path after the window controls and keeps the home button and pin outside the window drag region',
+  'starts the path at the window edge and keeps the home button and pin outside the window drag region',
   { tag: ['@input', '@render'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -67,21 +67,16 @@ test(
       return [added, removed].map((line) => line.includes('identical to previous region'))
     }
 
-    const controls = (await app.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition(),
-    ))!
-    const controlSize = 14
-    expect(controls).toEqual({ x: 16, y: 12 })
     const home = (await window.locator('.location-root').boundingBox())!
     const icon = (await window.locator('.location-root svg').boundingBox())!
     const pin = (await window.locator('.always-on-top-toggle').boundingBox())!
 
-    // The path starts after the window controls, which current macOS draws 60 points wide, with half a control inset
-    // more of space than the controls keep from the window edge; the home icon and the pin sit level with them.
+    // The native window buttons are hidden, so the path starts at the window's edge. The home icon and the pin are
+    // centered in the 38px strip.
     expect((await window.locator('.location-bar').boundingBox())!.x).toBe(0)
-    expect(home.x).toBe(controls.x + 60 + controls.x / 2)
-    expect(Math.abs(icon.y + icon.height / 2 - (controls.y + controlSize / 2))).toBeLessThanOrEqual(1)
-    expect(pin.y + pin.height / 2).toBe(controls.y + controlSize / 2)
+    expect(home.x).toBe(8)
+    expect(Math.abs(icon.y + icon.height / 2 - 19)).toBeLessThanOrEqual(1)
+    expect(pin.y + pin.height / 2).toBe(19)
     expect(await excludes(pin.x, pin.y, pin.width, pin.height), 'whole pin target').toEqual([true, true])
     expect(await excludes(home.x, home.y, home.width, home.height), 'whole home target').toEqual([true, true])
     expect(await excludes(home.x - 6, 14, 1, 18), 'gap before home drags the window').toEqual([false, false])

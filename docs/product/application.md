@@ -10,12 +10,23 @@ Behavior:
 
 * if the application is minimized, restore the main window;
 * if the application is inactive, bring it to the front and activate it;
-* if the application is already active, do nothing.
+* if the application is already active, move the main window to its next placement.
 
-When About is open, activation preserves the dialog and its focus within the main
+When About is open, `Cmd+0` preserves the dialog and its focus within the main
 window. Restoring a minimized main window must not dismiss About.
 
-`Cmd+0` changes only application/window focus. It preserves the selected node, the text field that contains the caret, and the caret position.
+Placements use the primary display without its menu bar and Dock. Repeated presses alternate between them:
+
+1. **Center:** the window keeps its size and moves to the center of the display.
+2. **Compact corner:** the window becomes 320 by 480 points in the bottom left corner. It cannot be resized and always floats above other windows (§9.3).
+
+A window that is at neither placement moves to the center first. The move has no animation. A window in full screen stays as it is.
+
+A compact window that the user drags away stays compact until the next `Cmd+0`, which moves it to the center. Leaving the compact placement restores the previous window size, resizing and the saved Float on Top choice. The compact size and position are never saved (§16.1.4). Tree always starts with an ordinary window.
+
+Only `Cmd+0` in the active application moves the window. The Dock, the application switcher and a second launch only activate it.
+
+`Cmd+0` changes only application focus and the window's placement. It preserves the selected node, the text field that contains the caret, and the caret position.
 
 `Cmd+0` must not change:
 
@@ -52,12 +63,14 @@ The menu bar follows macOS conventions (§1.3). Standard desktop editing adds co
 * **Edit** in standard editing starts with Undo, Redo, Cut, Copy, Paste and Select All for the editor, followed by Search… and Vim Editing. With Vim enabled it holds **Search…** (`Cmd+F`, §20.14) and a **Vim Editing** check item, checked while Vim editing is enabled (§20.2).
 * **Outline** in standard editing holds Add Item Below, Add Child, Indent, Outdent, Move to…, Toggle Star, Strikethrough, Cut Branch, Copy Branch, Paste Branch, Duplicate Branch, Delete Branch and Show Archive. These act on the selected node under the same rules as the row menu (§2.1).
 * **View** starts with Command Panel… and a separator in standard editing. It holds an **Appearance** submenu with five mutually exclusive items: **Automatic**, **Light**, **Dark**, **Gray**, and **White**. The item for the current appearance choice is checked (§20.5).
-* **Window** holds a **Float on Top** check item, checked while the window floats above other windows.
+* **Window** holds a **Float on Top** check item, checked while the window floats above other windows. It has no Minimize or Zoom item, although the window buttons are hidden (§20.5). This is a deliberate difference from macOS (§1.3).
 * **Help** in standard editing holds Tree Shortcuts (§2.2) and Command Panel… (§20.2.28).
 
 Unavailable actions are disabled. Cut and Copy require selected text. Paste and Select All apply to the focused editor, including while the command panel borrows its focus. Undo and Redo use document history (§10), including from Archive. Archive permits copying and selecting text, cutting and copying a displayed branch, and returning to notes via the usual navigation (§27.6). Paste Branch requires a branch in the shared register and a notes destination.
 
 The Appearance and Vim Editing items have no status-bar toggles. Choosing Vim Editing enters Normal mode or returns to standard editing with the caret kept (§20.2.3); the choice is saved and restored at the next start. Float on Top agrees with the pin toggle: either control pins or unpins the window, keeps editor focus, and saves the choice. The menu check marks and corresponding window, appearance and editing states always agree, including at startup. A newer selection made during startup takes precedence over an earlier preference read, including for the first editor keystroke.
+
+A compact window (§9) always floats. Float on Top stays checked but disabled, the pin toggle is hidden, the `toggle-always-on-top` command is disabled, and the saved choice does not change.
 
 The native Export Notes… and Import Notes… items have text labels and show macOS symbols for export and import. Other native items have their standard text/check-mark presentation.
 

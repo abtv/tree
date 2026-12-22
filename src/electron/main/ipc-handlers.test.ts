@@ -83,6 +83,8 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
   const appUpdates = { check: vi.fn(async () => undefined), confirm: vi.fn(), isApplying: vi.fn(() => false) }
   const dependencies: IpcHandlerDependencies = {
     firstContentReady: vi.fn(),
+    dragWindow: vi.fn(),
+    isCompactWindow: vi.fn(() => false),
     getUpdateCommands,
     runUpdateCommand,
     setRendererModalOpen,
@@ -167,6 +169,40 @@ describe('main IPC handlers', () => {
 
     expect(notify({ senderFrame, sender })).toBeUndefined()
     expect(ready).toHaveBeenCalledExactlyOnceWith(sender)
+  })
+
+  // @requirement PRODUCT.md §20.5
+  it('moves the window only for a known drag phase from the trusted renderer', () => {
+    const dragWindow = vi.fn()
+    const { handlers } = createHarness((deps) => {
+      deps.dragWindow = dragWindow
+    })
+    const drag = handlers.get('tree:drag-window')!
+    const event = { senderFrame: { url: rendererUrl } }
+
+    expect(() => drag({ senderFrame: { url: 'about:blank' } }, 'start')).toThrow('Untrusted')
+    expect(() => drag(event, 'start', 10)).toThrow('no arguments')
+    expect(() => drag(event, 'end')).toThrow('Invalid window drag phase.')
+    expect(() => drag(event)).toThrow('Invalid window drag phase.')
+    expect(dragWindow).not.toHaveBeenCalled()
+
+    expect(drag(event, 'start')).toBeUndefined()
+    drag(event, 'move')
+
+    expect(dragWindow.mock.calls).toEqual([['start'], ['move']])
+  })
+
+  // @requirement PRODUCT.md §9
+  it('reports the compact placement to the trusted renderer', () => {
+    const { handlers } = createHarness((deps) => {
+      deps.isCompactWindow = () => true
+    })
+    const read = handlers.get('tree:get-compact-window')!
+    const event = { senderFrame: { url: rendererUrl } }
+
+    expect(() => read({ senderFrame: { url: 'about:blank' } })).toThrow('Untrusted')
+    expect(() => read(event, true)).toThrow('no arguments')
+    expect(read(event)).toBe(true)
   })
 
   it('rejects an overlong update acknowledgment before forwarding it', () => {

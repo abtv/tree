@@ -1,7 +1,7 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { editorAt, renderApp } from './test/browser-harness'
-import { hold } from './test/drag-pointer'
+import { caretOffset, editorAt, renderApp } from './test/browser-harness'
+import { center, hold } from './test/drag-pointer'
 import './test/desktop-layout'
 
 const heading = 'An editable heading with enough words to wrap onto several lines in a narrow window'
@@ -91,6 +91,128 @@ it('finishes a buffered replacement before the house button leaves the current p
   await userEvent.keyboard('{Escape}u')
 
   expect(node('n0').text).toBe('Note 0')
+})
+
+// @requirement PRODUCT.md §20.5
+it.each([
+  ['Group', false],
+  ['Top level', false],
+  ['Group', true],
+  ['Top level', true],
+])('drags the window by %s without navigating or leaving the editor (vim=%s)', async (name, vimEnabled) => {
+  const { editor } = await mount(vimEnabled)
+  const drag = vi.spyOn(window.treeApi, 'dragWindow')
+  editor.focus()
+  await userEvent.keyboard(vimEnabled ? '0lll' : '{Home}{ArrowRight}{ArrowRight}{ArrowRight}')
+  expect(caretOffset(editor)).toBe(3)
+  const control = page.getByRole('button', { name, exact: true })
+  const from = center(control.element(), 8)
+
+  await userEvent.pointer({ coords: from, keys: '[MouseLeft>]' })
+  await userEvent.pointer({ coords: { x: from.x + 3, y: from.y } })
+  expect(drag).not.toHaveBeenCalled()
+
+  await userEvent.pointer({ coords: { x: from.x + 6, y: from.y } })
+  await userEvent.pointer({ coords: { x: from.x + 40, y: from.y + 30 } })
+  await userEvent.pointer('[/MouseLeft]')
+
+  await expect.poll(() => drag.mock.lastCall).toEqual(['move'])
+  expect(drag.mock.calls[0]).toEqual(['start'])
+  expect(drag.mock.calls.filter(([phase]) => phase === 'start')).toHaveLength(1)
+  await expect.element(page.getByRole('textbox', { name: 'Current parent' })).toHaveValue(heading)
+  expect(document.activeElement).toBe(editor)
+  expect(caretOffset(editor)).toBe(3)
+
+  // The finished drag must not swallow the next click.
+  await control.click()
+
+  await expect.poll(() => document.querySelector('.location-bar')!.textContent).not.toContain(heading)
+})
+
+// @requirement PRODUCT.md §20.5
+// @requirement PRODUCT.md §20.2.5
+it('continues one pending replacement after a window drag by the path', async () => {
+  const { editor, node } = await mount(true)
+  const drag = vi.spyOn(window.treeApi, 'dragWindow')
+  await userEvent.keyboard('Rx')
+  const from = center(page.getByRole('button', { name: 'Group', exact: true }).element(), 8)
+
+  await userEvent.pointer({ coords: from, keys: '[MouseLeft>]' })
+  await userEvent.pointer({ coords: { x: from.x + 20, y: from.y } })
+  await userEvent.pointer('[/MouseLeft]')
+  await expect.poll(() => drag.mock.lastCall).toEqual(['move'])
+  await userEvent.keyboard('y')
+
+  expect(document.activeElement).toBe(editor)
+  expect(editor).toHaveValue('xyte 0')
+
+  await userEvent.keyboard('{Escape}u')
+
+  expect(node('n0').text).toBe('Note 0')
+})
+
+// @requirement PRODUCT.md §20.5
+it('navigates from the keyboard after the system cancels a window drag', async () => {
+  const { container } = await mount()
+  const drag = vi.spyOn(window.treeApi, 'dragWindow')
+  const control = page.getByRole('button', { name: 'Group', exact: true }).element() as HTMLElement
+  const from = center(control, 8)
+  await userEvent.pointer({ coords: from, keys: '[MouseLeft>]' })
+  await userEvent.pointer({ coords: { x: from.x + 20, y: from.y } })
+  await expect.poll(() => drag.mock.calls.length).toBeGreaterThan(0)
+
+  container.querySelector('.location-bar')!.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }))
+  control.focus()
+  await userEvent.keyboard('{Enter}')
+
+  await expect.element(page.getByRole('textbox', { name: 'Current parent' })).toHaveValue('Group')
+
+  await userEvent.pointer('[/MouseLeft]')
+})
+
+// @requirement PRODUCT.md §20.5
+it('treats a press that barely moves as a click on the path', async () => {
+  const { container } = await mount()
+  const drag = vi.spyOn(window.treeApi, 'dragWindow')
+  const from = center(page.getByRole('button', { name: 'Group', exact: true }).element(), 8)
+
+  await userEvent.pointer({ coords: from, keys: '[MouseLeft>]' })
+  await userEvent.pointer({ coords: { x: from.x + 3, y: from.y } })
+  await userEvent.pointer('[/MouseLeft]')
+
+  await expect.element(page.getByRole('textbox', { name: 'Current parent' })).toHaveValue('Group')
+  expect(drag).not.toHaveBeenCalled()
+  expect(container.querySelector('.location-bar')).not.toBeNull()
+})
+
+// @requirement PRODUCT.md §2.2
+// @requirement PRODUCT.md §20.5
+it.each([true, false])('gives the pin space to the toolbar of a compact window (vim=%s)', async (vimEnabled) => {
+  let setCompact: (compact: boolean) => void = () => undefined
+  window.treeApi.onCompactWindowChanged = (listener) => {
+    setCompact = listener
+    return () => undefined
+  }
+  const { container } = await mount(vimEnabled)
+  await page.viewport(320, 480)
+  const box = (selector: string) => container.querySelector(selector)!.getBoundingClientRect()
+  const inset = () => Number.parseFloat(getComputedStyle(container.querySelector('.location-bar')!).paddingRight)
+  await expect.poll(inset).toBe(vimEnabled ? 60 : 120)
+
+  setCompact(true)
+
+  await expect.poll(() => container.querySelector('.window-pin')).toBeNull()
+  expect(inset()).toBe(vimEnabled ? 16 : 88)
+  expect(box('.location-root').left).toBe(8)
+  if (!vimEnabled) {
+    expect(innerWidth - box('.outline-tools').right).toBe(8)
+    expect(box('.outline-tools').left).toBeGreaterThanOrEqual(innerWidth - inset())
+  }
+
+  setCompact(false)
+
+  await expect.poll(inset).toBe(vimEnabled ? 60 : 120)
+  expect(container.querySelector('.window-pin')).not.toBeNull()
 })
 
 // @requirement PRODUCT.md §11

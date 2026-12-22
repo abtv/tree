@@ -1,4 +1,5 @@
 import type { App, BrowserWindow, NativeTheme, Session, WebContents, WebPreferences } from 'electron'
+import { MIN_WINDOW_WIDTH } from '../../infrastructure/main/window-state'
 import { appearanceBackgroundColor, type AppearancePreference } from '../../shared/appearance'
 
 // Match the document surface in styles.css before the renderer exists and after it is torn down.
@@ -147,6 +148,48 @@ function isAllowedRendererRequest(value: string, renderer: ResolvedRendererUrl):
   } catch {
     return false
   }
+}
+
+type Rectangle = Pick<Electron.Rectangle, 'x' | 'y' | 'width' | 'height'>
+export type WindowSize = Pick<Rectangle, 'width' | 'height'>
+
+interface WindowPlacement {
+  /** A compact placement brings its own size, locks resizing and floats on top. Others use the user's choices. */
+  compactSize?: WindowSize
+  position: (size: WindowSize, area: Rectangle) => { x: number; y: number }
+}
+
+// Repeated Cmd+0 presses visit these in order. Add a placement here to extend the cycle.
+const windowPlacements: readonly WindowPlacement[] = [
+  // Center of the screen.
+  {
+    position: (size, area) => ({
+      x: area.x + Math.max(0, Math.round((area.width - size.width) / 2)),
+      y: area.y + Math.max(0, Math.round((area.height - size.height) / 2)),
+    }),
+  },
+  // Compact window in the bottom left corner of the screen.
+  {
+    compactSize: { width: MIN_WINDOW_WIDTH, height: 480 },
+    position: (size, area) => ({ x: area.x, y: area.y + Math.max(0, area.height - size.height) }),
+  },
+]
+
+/** Finds the placement after the window's current one. A window placed by hand starts at the first. */
+export function nextWindowPlacement(
+  window: Rectangle,
+  userSize: WindowSize,
+  area: Rectangle,
+): { bounds: Rectangle; compact: boolean } {
+  const placements = windowPlacements.map(({ compactSize, position }) => {
+    const { width, height } = compactSize ?? userSize
+    return { bounds: { ...position({ width, height }, area), width, height }, compact: compactSize !== undefined }
+  })
+
+  const current = placements.findIndex(({ bounds }) =>
+    (['x', 'y', 'width', 'height'] as const).every((key) => Math.abs(bounds[key] - window[key]) <= 1),
+  )
+  return placements[(current + 1) % placements.length]!
 }
 
 export function surfaceWindow(window: WindowSurface | null): void {

@@ -52,8 +52,7 @@ export interface ApplicationBootstrapDependencies {
   closeSavedMainWindow: () => void
   getWindowCount: () => number
   registerReadyServices: (quitHandshake: QuitHandshake, onQuitConfirmed: () => void) => void
-  registerShortcut: (surfaceWindow: () => void) => boolean
-  surfaceWindow: () => void
+  registerShortcut: () => boolean
   setApplicationMenu: (requestQuit: () => void) => void
   unregisterShortcut: () => void
   onStartupError: (error: unknown) => void
@@ -78,7 +77,6 @@ export function bootstrapApplication({
   getWindowCount,
   registerReadyServices,
   registerShortcut,
-  surfaceWindow,
   setApplicationMenu,
   unregisterShortcut,
   onStartupError,
@@ -178,7 +176,7 @@ export function bootstrapApplication({
       registerReadyServices(quitHandshake, () => {
         phase = 'quitting'
       })
-      if (!registerShortcut(surfaceWindow)) {
+      if (!registerShortcut()) {
         onStartupError(new Error('The accelerator is unavailable.'))
       }
       setApplicationMenu(() => app.quit())

@@ -52,11 +52,20 @@ if (!rootElement) {
 }
 
 const store = new EditorStore(createElectronEditorServices(), () => crypto.randomUUID())
-const preferences = { vim: new BooleanPreference(false), alwaysOnTop: new BooleanPreference(false) }
+const preferences = {
+  vim: new BooleanPreference(false),
+  alwaysOnTop: new BooleanPreference(false),
+  compactWindow: new BooleanPreference(false),
+}
 const vim = preferences.vim.observe(window.treeApi.getVimEnabled, window.treeApi.onVimEnabledChanged)
 const pin = preferences.alwaysOnTop.observe(
   window.treeApi.getAlwaysOnTop,
   window.treeApi.onAlwaysOnTopChanged,
+  (error) => store.reportError(error),
+)
+const compactWindow = preferences.compactWindow.observe(
+  window.treeApi.getCompactWindow,
+  window.treeApi.onCompactWindowChanged,
   (error) => store.reportError(error),
 )
 window.addEventListener(
@@ -64,6 +73,7 @@ window.addEventListener(
   () => {
     vim.dispose()
     pin.dispose()
+    compactWindow.dispose()
   },
   { once: true },
 )

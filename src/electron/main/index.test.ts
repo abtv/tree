@@ -90,7 +90,8 @@ vi.mock('./renderer-protocol', () => ({
   handleRendererProtocol: mocks.protocol,
   packagedRendererUrl: 'app://tree/index.html',
 }))
-vi.mock('./window', () => ({
+vi.mock('./window', async (importOriginal) => ({
+  nextWindowPlacement: (await importOriginal<typeof import('./window')>()).nextWindowPlacement,
   configureSingleInstance: mocks.singleInstance,
   configureRendererSessionSecurity: mocks.sessionSecurity,
   configureWebContentsSecurity: mocks.security,
@@ -126,9 +127,23 @@ vi.mock('electron', async () => {
     })
     isAlwaysOnTop = vi.fn(() => false)
     setAlwaysOnTop = vi.fn()
+    isFocused = vi.fn(() => false)
+    isFullScreen = vi.fn(() => false)
+    setResizable = vi.fn()
+    setWindowButtonVisibility = vi.fn()
     show = vi.fn()
     setBackgroundColor = vi.fn()
-    getBounds = vi.fn(() => ({ x: 10, y: 20, width: 800, height: 600 }))
+    bounds = { x: 10, y: 20, width: 800, height: 600 }
+    getBounds = vi.fn(() => this.bounds)
+    setBounds = vi.fn((bounds: { x: number; y: number; width: number; height: number }) => {
+      this.bounds = bounds
+      this.emit('move')
+      this.emit('resize')
+    })
+    setPosition = vi.fn((x: number, y: number) => {
+      this.bounds = { ...this.bounds, x, y }
+      this.emit('move')
+    })
     loadURL = mocks.loadURL
     constructor(readonly options: unknown) {
       super()
@@ -165,6 +180,10 @@ vi.mock('electron', async () => {
       shouldUseDarkColors: false,
     },
     protocol: {},
+    screen: {
+      getCursorScreenPoint: vi.fn(() => ({ x: 0, y: 0 })),
+      getPrimaryDisplay: vi.fn(() => ({ workArea: { x: 0, y: 25, width: 1400, height: 875 } })),
+    },
     session: { defaultSession: {} },
     shell: { openExternal: vi.fn(async () => undefined), showItemInFolder: vi.fn() },
   }
@@ -1343,7 +1362,6 @@ describe('desktop entry wiring', () => {
       minHeight: 320,
       title: 'Tree',
       titleBarStyle: 'hidden',
-      trafficLightPosition: { x: 16, y: 12 },
       disableAutoHideCursor: true,
       backgroundColor: '#fff',
       webPreferences: { preload: expect.stringMatching(/preload\/index\.js$/), sandbox: true },
@@ -1547,11 +1565,13 @@ describe('desktop entry wiring', () => {
   })
 
   it('keeps the window hidden through native readiness and activation until the editor can be shown', async () => {
-    const { window, lifecycle, ipc } = await setup()
+    const { window, lifecycle, ipc, electron } = await setup()
     const [, secondInstance] = mocks.singleInstance.mock.lastCall as unknown as [unknown, () => void]
+    lifecycle.registerShortcut()
+    const pressShortcut = vi.mocked(electron.globalShortcut.register).mock.lastCall![1]
 
     window.emit('ready-to-show')
-    lifecycle.surfaceWindow()
+    pressShortcut()
     secondInstance()
 
     expect(window).toHaveProperty('options.show', false)
@@ -1761,15 +1781,176 @@ describe('desktop entry wiring', () => {
     })
     expect(window.loadURL).toHaveBeenCalledExactlyOnceWith('app://tree/index.html')
     expect(mocks.appearance).toHaveBeenCalledWith(window, electron.nativeTheme, expect.any(Function))
-    const surface = vi.fn()
 
-    expect(lifecycle.registerShortcut(surface)).toBe(true)
+    expect(lifecycle.registerShortcut()).toBe(true)
     lifecycle.unregisterShortcut()
-    lifecycle.surfaceWindow()
 
-    expect(electron.globalShortcut.register).toHaveBeenCalledWith('CommandOrControl+0', surface)
+    expect(electron.globalShortcut.register).toHaveBeenCalledWith('CommandOrControl+0', expect.any(Function))
     expect(electron.globalShortcut.unregister).toHaveBeenCalledWith('CommandOrControl+0')
-    expect(mocks.surface).toHaveBeenCalledWith(window)
+  })
+
+  describe('window placement', () => {
+    const corner = { x: 0, y: 420, width: 320, height: 480 }
+    const center = { x: 300, y: 163, width: 800, height: 600 }
+
+    async function placementSetup() {
+      const f = await setup()
+      f.window.emit('ready-to-show')
+      f.ipc.firstContentReady(f.window.webContents)
+      let floating = false
+      vi.mocked(f.window.isAlwaysOnTop).mockImplementation(() => floating)
+      vi.mocked(f.window.setAlwaysOnTop).mockImplementation((value) => {
+        floating = value
+      })
+      vi.mocked(f.window.isFocused).mockReturnValue(true)
+      f.lifecycle.registerShortcut()
+      const press = vi.mocked(f.electron.globalShortcut.register).mock.lastCall![1]
+      vi.mocked(f.window.webContents.send).mockClear()
+      mocks.boundsSaver.save.mockClear()
+      mocks.booleanStore.save.mockClear()
+      return { ...f, press }
+    }
+
+    // @requirement PRODUCT.md §9
+    it('only surfaces an unfocused window and never moves it for a second launch', async () => {
+      const f = await placementSetup()
+      const [, secondInstance] = mocks.singleInstance.mock.lastCall as unknown as [unknown, () => void]
+
+      secondInstance()
+      vi.mocked(f.window.isFocused).mockReturnValue(false)
+      f.press()
+
+      expect(mocks.surface.mock.calls).toEqual([[f.window], [f.window]])
+      expect(f.window.setBounds).not.toHaveBeenCalled()
+    })
+
+    // @requirement PRODUCT.md §9
+    it('leaves a full-screen, destroyed or missing window in place', async () => {
+      const f = await placementSetup()
+      vi.mocked(f.window.isFullScreen).mockReturnValue(true)
+      f.press()
+
+      vi.mocked(f.window.isFullScreen).mockReturnValue(false)
+      vi.mocked(f.window.isDestroyed).mockReturnValue(true)
+      f.press()
+      f.lifecycle.setMainWindow(null)
+      f.press()
+
+      expect(f.window.setBounds).not.toHaveBeenCalled()
+      expect(f.window.setResizable).not.toHaveBeenCalled()
+    })
+
+    // @requirement PRODUCT.md §9
+    // @requirement PRODUCT.md §9.3
+    it('floats the compact window without saving its size or its float', async () => {
+      const f = await placementSetup()
+
+      f.press()
+
+      expect(f.window.getBounds()).toEqual(center)
+      expect(f.window.setResizable).toHaveBeenLastCalledWith(true)
+      expect(f.ipc.isCompactWindow()).toBe(false)
+      expect(f.window.isAlwaysOnTop()).toBe(false)
+      expect(mocks.boundsSaver.save).toHaveBeenLastCalledWith(center)
+
+      mocks.boundsSaver.save.mockClear()
+      f.press()
+
+      expect(f.window.getBounds()).toEqual(corner)
+      expect(f.window.setResizable).toHaveBeenLastCalledWith(false)
+      expect(f.ipc.isCompactWindow()).toBe(true)
+      expect(f.window.isAlwaysOnTop()).toBe(true)
+      expect(f.state()).toMatchObject({ alwaysOnTop: true, alwaysOnTopLocked: true })
+      expect(f.window.webContents.send).toHaveBeenCalledWith(ipcEvents.compactWindowChanged, true)
+      expect(f.window.webContents.send).toHaveBeenCalledWith(ipcEvents.alwaysOnTopChanged, true)
+
+      f.window.emit('close')
+
+      expect(mocks.boundsSaver.save).not.toHaveBeenCalled()
+      expect(mocks.boundsSaver.flush).toHaveBeenCalledOnce()
+
+      f.press()
+
+      expect(f.window.getBounds()).toEqual(center)
+      expect(f.window.setResizable).toHaveBeenLastCalledWith(true)
+      expect(f.window.isAlwaysOnTop()).toBe(false)
+      expect(f.state()).toMatchObject({ alwaysOnTop: false, alwaysOnTopLocked: false })
+      expect(f.window.webContents.send).toHaveBeenCalledWith(ipcEvents.compactWindowChanged, false)
+      expect(f.window.webContents.send).toHaveBeenCalledWith(ipcEvents.alwaysOnTopChanged, false)
+      expect(mocks.booleanStore.save).not.toHaveBeenCalled()
+    })
+
+    // @requirement PRODUCT.md §9.3
+    it('refuses to unpin a compact window and keeps a saved pin after leaving it', async () => {
+      const f = await placementSetup()
+      f.ipc.setAlwaysOnTop(true)
+      mocks.booleanStore.load.mockReturnValue(true)
+      mocks.booleanStore.save.mockClear()
+      f.press()
+      f.press()
+      vi.mocked(f.window.webContents.send).mockClear()
+
+      f.ipc.setAlwaysOnTop(false)
+      f.actions().setAlwaysOnTop(false)
+
+      expect(f.window.isAlwaysOnTop()).toBe(true)
+      expect(f.state().alwaysOnTopLocked).toBe(true)
+      expect(f.window.webContents.send).toHaveBeenCalledWith(ipcEvents.alwaysOnTopChanged, true)
+      expect(f.window.webContents.send).not.toHaveBeenCalledWith(ipcEvents.alwaysOnTopChanged, false)
+      expect(mocks.booleanStore.save).not.toHaveBeenCalled()
+
+      f.press()
+
+      expect(f.window.isAlwaysOnTop()).toBe(true)
+      expect(f.state()).toMatchObject({ alwaysOnTop: true, alwaysOnTopLocked: false })
+    })
+
+    // @requirement PRODUCT.md §9
+    it('starts a replacement window outside the compact placement', async () => {
+      const f = await placementSetup()
+      f.press()
+      f.press()
+      expect(f.ipc.isCompactWindow()).toBe(true)
+
+      f.window.emit('closed')
+      f.lifecycle.createMainWindow(vi.fn())
+
+      expect(f.ipc.isCompactWindow()).toBe(false)
+    })
+
+    // @requirement PRODUCT.md §20.5
+    it('moves the window with the cursor from where the drag started', async () => {
+      const f = await placementSetup()
+      const cursor = vi.mocked(f.electron.screen.getCursorScreenPoint)
+
+      f.ipc.dragWindow('move')
+      expect(f.window.setPosition).not.toHaveBeenCalled()
+
+      cursor.mockReturnValue({ x: 500, y: 400 })
+      f.ipc.dragWindow('start')
+      cursor.mockReturnValue({ x: 560, y: 370 })
+      f.ipc.dragWindow('move')
+
+      expect(f.window.getBounds()).toEqual({ x: 70, y: -10, width: 800, height: 600 })
+
+      vi.mocked(f.window.isFullScreen).mockReturnValue(true)
+      cursor.mockReturnValue({ x: 600, y: 370 })
+      f.ipc.dragWindow('move')
+
+      expect(f.window.setPosition).toHaveBeenCalledOnce()
+    })
+  })
+
+  // @requirement PRODUCT.md §20.5
+  it.each([
+    ['darwin', [[false]]],
+    ['linux', []],
+  ])('hides the native window buttons where macOS draws them (%s)', async (platform, calls) => {
+    vi.stubGlobal('process', { ...process, platform })
+
+    const { window } = await setup()
+
+    expect(vi.mocked(window.setWindowButtonVisibility).mock.calls).toEqual(calls)
   })
 
   it('dispatches Search, notes and About to the ready renderer', async () => {

@@ -97,7 +97,6 @@
     padding-right: 150px;
   }
 }
-/* Reserve enough space for a truncated ancestor beside the home button. */
 @media (max-width: 360px) {
   .outline-tools {
     right: 48px;
@@ -109,13 +108,13 @@
   .tree-app:has(.outline-tools) .location-bar {
     padding-right: 120px;
   }
-  .tree-app:has(.outline-tools) .location-root {
-    width: 28px;
-    margin-inline-end: 4px;
-  }
-  .tree-app:has(.outline-tools) .location-separator {
-    flex-basis: 8px;
-  }
+}
+/* A compact window has no pin, so the tools move to the window's edge. */
+.tree-app:not(:has(.window-pin)) .outline-tools {
+  right: 8px;
+}
+.tree-app:has(.outline-tools):not(:has(.window-pin)) .location-bar {
+  padding-right: 88px;
 }
 .branch-grip,
 .branch-more {

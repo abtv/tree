@@ -64,4 +64,6 @@ export class BooleanPreference {
 export interface EditingPreferences {
   vim: BooleanPreference
   alwaysOnTop: BooleanPreference
+  /** Follows the window's compact placement. Only the main process changes it. */
+  compactWindow: BooleanPreference
 }

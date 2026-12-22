@@ -77,7 +77,7 @@ Tree also preserves a newer-format interrupted save whose modification time is e
 
 #### 16.1.4 Persisted State
 
-The minimum desktop window is 320 by 320 points. The main window's size and position must persist between application restarts. On the next launch, the application restores the last saved size and position. If no valid window geometry has been saved, the application uses its default window size and position.
+The minimum desktop window is 320 by 320 points. The main window's size and position must persist between application restarts. On the next launch, the application restores the last saved size and position. The compact size and position (§9) are not saved, so quitting from there restores the previous ones. If no valid window geometry has been saved, the application uses its default window size and position.
 
 The following state must be persisted:
 

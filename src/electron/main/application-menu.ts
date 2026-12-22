@@ -16,6 +16,8 @@ export interface ApplicationMenuState {
   modalOpen: boolean
   vimEnabled: boolean
   alwaysOnTop: boolean
+  /** A compact window always floats, so its item stays checked and unavailable. */
+  alwaysOnTopLocked: boolean
   appearance: AppearancePreference
   notes: NotesMenuState
   outline: readonly OutlineCommand[]
@@ -214,7 +216,7 @@ export function applicationMenuTemplate(
       submenu: [
         {
           label: 'Float on Top',
-          enabled: !state.modalOpen,
+          enabled: !state.modalOpen && !state.alwaysOnTopLocked,
           type: 'checkbox',
           checked: state.alwaysOnTop,
           click: (item) => actions.setAlwaysOnTop(item.checked),

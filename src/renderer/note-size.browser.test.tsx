@@ -504,16 +504,45 @@ it('scales the action palette icons and fits the magnifier to a narrow input', a
     applyNoteSize(size)
 
     const lens = getComputedStyle(field, '::before')
-    const inputSize = Number.parseFloat(getComputedStyle(field).fontSize)
+    const input = Number.parseFloat(getComputedStyle(field).fontSize)
     const archive = palette.querySelector('#command-show-archive svg')!.getBoundingClientRect()
     const star = getComputedStyle(toggle.querySelector('.action-symbol')!)
 
     expect(archive.width).toBe(Math.round((16 * size) / 15))
     expect(archive.height).toBe(archive.width)
-    expect(Number.parseFloat(lens.width)).toBeCloseTo(Math.min(archive.width, inputSize), 1)
+    expect(input).toBe(size)
+    expect(Number.parseFloat(lens.width)).toBeCloseTo(Math.min(archive.width, 25.6), 1)
     expect(Number.parseFloat(star.fontSize)).toBeCloseTo((18 * size) / 15)
     expect(Number.parseFloat(getComputedStyle(check).fontSize)).toBe(Math.max(10, Math.round(size * 0.8)))
   }
+})
+
+// @requirement PRODUCT.md §20.2.28
+// @requirement PRODUCT.md §20.14
+it('gives Search and the action palette the same field, sized like the rows below it', async () => {
+  await page.viewport(590, 500)
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: { roots: [{ id: 'note', text: 'Weekend', children: [] }] },
+  })
+  await editorAt(container, 1)
+  const measure = (panel: string, field: string) => {
+    const surface = container.querySelector(panel)!.getBoundingClientRect()
+    const element = container.querySelector(field)!
+    const box = element.getBoundingClientRect()
+    return { font: getComputedStyle(element).fontSize, height: box.height, top: box.top - surface.top }
+  }
+
+  await userEvent.keyboard('{Meta>}f{/Meta}')
+  await expect.element(page.getByRole('searchbox')).toHaveFocus()
+  const search = measure('.global-search-popup', '.node-search-input')
+  await userEvent.keyboard('{Escape}')
+  await actions()
+  await expect.element(page.getByRole('combobox')).toHaveFocus()
+
+  // The panel border adds 1px to its 16px top inset.
+  expect(search).toEqual({ font: '15px', height: 32, top: 17 })
+  expect(measure('.action-palette', '.command-input-line')).toEqual(search)
 })
 
 // @requirement PRODUCT.md §20.14

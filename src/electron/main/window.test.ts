@@ -8,6 +8,7 @@ import {
   followWindowAppearance,
   isAllowedExternalUrl,
   isAllowedRendererUrl,
+  nextWindowPlacement,
   reportMainProcessError,
   resolveRendererUrl,
   surfaceWindow,
@@ -175,6 +176,37 @@ describe('reportMainProcessError', () => {
     reportMainProcessError('Could not start', 'bad failure', report)
 
     expect(report).toHaveBeenCalledWith('[Tree] Could not start: Unknown error.')
+  })
+})
+
+// @requirement PRODUCT.md §9
+describe('nextWindowPlacement', () => {
+  const area = { x: 100, y: 25, width: 1400, height: 875 }
+  const size = { width: 800, height: 600 }
+  const center = { bounds: { x: 400, y: 163, width: 800, height: 600 }, compact: false }
+  const corner = { bounds: { x: 100, y: 420, width: 320, height: 480 }, compact: true }
+
+  it('moves a window placed by hand to the center and then alternates with the compact corner', () => {
+    expect(nextWindowPlacement({ x: 7, y: 9, ...size }, size, area)).toEqual(center)
+    expect(nextWindowPlacement(center.bounds, size, area)).toEqual(corner)
+    expect(nextWindowPlacement(corner.bounds, size, area)).toEqual(center)
+  })
+
+  it('recognizes a placement that macOS rounded by one pixel, but not one the user moved', () => {
+    const rounded = { x: 401, y: 162, width: 800, height: 599 }
+
+    expect(nextWindowPlacement(rounded, size, area)).toEqual(corner)
+    expect(nextWindowPlacement({ ...center.bounds, x: 402 }, size, area)).toEqual(center)
+  })
+
+  it('returns a compact window that was dragged away to the center at the user size', () => {
+    expect(nextWindowPlacement({ ...corner.bounds, x: 600 }, size, area)).toEqual(center)
+  })
+
+  it('keeps the top left corner of an oversized window inside the work area', () => {
+    const large = { width: 1600, height: 1000 }
+
+    expect(nextWindowPlacement({ x: 0, y: 0, ...large }, large, area).bounds).toEqual({ x: 100, y: 25, ...large })
   })
 })
 

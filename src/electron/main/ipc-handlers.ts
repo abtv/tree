@@ -44,6 +44,8 @@ export interface IpcHandlerDependencies {
   imageToText?: { recognize(read: () => Promise<Uint8Array | null>): Promise<string[]>; cancel(): void }
   getUpdateCommands?: () => UpdateCommandsState
   runUpdateCommand?: (command: UpdateCommand) => void
+  dragWindow: (phase: 'start' | 'move') => void
+  isCompactWindow: () => boolean
   setRendererModalOpen?: (open: boolean) => void
   setAppUpdateBlocked?: (blocked: boolean) => void
   appUpdates?: {
@@ -83,6 +85,8 @@ export function registerIpcHandlers({
   imageToText,
   getUpdateCommands,
   runUpdateCommand,
+  dragWindow,
+  isCompactWindow,
   setRendererModalOpen,
   setAppUpdateBlocked,
   appUpdates,
@@ -139,6 +143,19 @@ export function registerIpcHandlers({
     requireNoArguments(args)
     if (!event.sender || event.senderFrame !== event.sender.mainFrame) throw new Error('Expected the main frame.')
     firstContentReady(event.sender)
+  })
+
+  ipcMain.handle(ipcChannels.dragWindow, (event, phase, ...args) => {
+    requireTrustedRenderer(event)
+    requireNoArguments(args)
+    if (phase !== 'start' && phase !== 'move') throw new Error('Invalid window drag phase.')
+    dragWindow(phase)
+  })
+
+  ipcMain.handle(ipcChannels.getCompactWindow, (event, ...args) => {
+    requireTrustedRenderer(event)
+    requireNoArguments(args)
+    return isCompactWindow()
   })
 
   ipcMain.handle(ipcChannels.setRendererModalOpen, (event, open, ...args) => {

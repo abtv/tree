@@ -28,14 +28,8 @@
   --dialog-title: round(nearest, 17 * var(--dialog-unit), 1px);
   --note-line: calc(var(--note-row-height, 25px) - var(--workspace-row-gap));
   --heading-line: calc(var(--note-size) * 2);
-  --window-button-inset: 16px;
-  --window-button-size: 14px;
-  /* Close, minimize and zoom as current macOS draws them (`docs/PRODUCT.md` §20.5). */
-  --window-buttons-width: 60px;
   --breadcrumb-divider-width: 18px;
-  --workspace-heading-start: calc(
-    var(--window-button-inset) + var(--window-button-size) + var(--breadcrumb-divider-width)
-  );
+  --workspace-heading-start: 48px;
   /* Heading starts one tree level (20px) past the number rail, which starts at 4px. */
   --number-column-min: calc(var(--workspace-heading-start) - 20px - 4px);
 }
@@ -55,12 +49,13 @@
   }
 }
 
-/* The native title bar is hidden, and the location bar fills the window's top strip beside the window controls, as a
-   macOS toolbar does (`docs/PRODUCT.md` §20.5). Its empty space drags the window; the path keeps its clicks. */
+/* The native title bar and its buttons are hidden, and the location bar fills the window's top strip
+   (`docs/PRODUCT.md` §20.5). Its empty space drags the window natively. The path keeps its clicks, and
+   `window-drag.ts` moves the window from there. */
 .tree-app {
   --location-bar-height: 38px;
   --toolbar-button-size: 32px;
-  --toolbar-button-start: calc(var(--window-button-inset) * 1.5 + var(--window-buttons-width));
+  --toolbar-button-start: 8px;
   timeline-scope: --content-scroll, --note-heading;
 }
 .location-bar {
@@ -190,9 +185,9 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 .node-row[data-active-line]::after {
   font-family: 'JetBrains Mono', monospace;
 }
-/* Leave the window controls clear. */
 .location-bar {
-  padding-inline: var(--toolbar-button-start) var(--workspace-heading-start);
+  /* A compact window has no pin, so the path can use the space up to the window's edge. */
+  padding-inline: var(--toolbar-button-start) 16px;
   font-size: 13px;
   /* Leave room for accents and descenders inside labels that truncate horizontally. */
   line-height: 1.4;
@@ -426,9 +421,12 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   /* Ease the insets from 320px to 480px. */
   --panel-margin: clamp(8px, 5vw - 8px, 16px);
   --panel-inset: clamp(8px, 2.5vw, 12px);
+  /* The field needs more room above it to look level with the side insets under the rounded corners. */
+  --panel-inset-top: calc(var(--panel-inset) + 4px);
   --row-inset: var(--panel-inset);
-  --panel-input-size: min(var(--note-size) + 2px, 8vw);
-  --panel-field-height: calc(21px + round(up, var(--panel-input-size) * 4 / 3, 1px));
+  /* The query uses the size of the results below it, and the field is slightly taller than their rows. */
+  --panel-input-size: min(var(--note-size), 8vw);
+  --panel-field-height: calc(12px + round(up, var(--panel-input-size) * 4 / 3, 1px));
   --panel-field-gap: 8px;
   --panel-secondary-size: max(10px, round(nearest, var(--note-size) * 0.8, 1px));
   /* Keep all keyboard hints on one line in the minimum-width window. */
@@ -439,7 +437,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   --text-inset: calc(var(--row-inset) + var(--icon-width) + var(--column-gap));
   box-sizing: border-box;
   width: min(var(--panel-width), calc(100vw - 2 * var(--panel-margin)));
-  padding: var(--panel-inset) var(--panel-inset) 0;
+  padding: var(--panel-inset-top) var(--panel-inset) 0;
   color: var(--color-text);
   background: var(--workspace-panel);
   border: 1px solid var(--workspace-hairline);
@@ -494,9 +492,10 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 .action-palette .command-input-line::before {
   content: '';
   /* Draw the magnifier in a 16 × 18 grid, with one em per grid unit. */
-  font-size: calc(min(var(--icon-width), var(--panel-input-size)) / 16);
+  font-size: calc(min(var(--icon-width), 8vw) / 16);
   width: 16em;
   height: 18em;
+  translate: 0 1px;
   margin-inline: calc((var(--icon-width) - 16em) / 2);
   flex: none;
   color: var(--workspace-accent);
@@ -508,7 +507,6 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   position: absolute;
   z-index: 1;
   left: var(--row-inset);
-  translate: 0 1px;
   pointer-events: none;
 }
 .node-search-position {
@@ -697,7 +695,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   --action-footer-height: calc(16px + round(up, var(--panel-hint-size) * 4 / 3, 1px));
   --action-list-height: min(380px, 55vh);
   --action-open-height: calc(
-    var(--panel-inset) + var(--action-header-height) + var(--action-list-height) + var(--action-footer-height) + 2px
+    var(--panel-inset-top) + var(--action-header-height) + var(--action-list-height) + var(--action-footer-height) + 2px
   );
   position: absolute;
   left: 50%;

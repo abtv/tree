@@ -43,7 +43,6 @@ function createHarness(locked = true) {
     getWindowCount: vi.fn(() => 1),
     registerReadyServices,
     registerShortcut: vi.fn(() => true),
-    surfaceWindow: vi.fn(),
     setApplicationMenu: vi.fn(),
     unregisterShortcut: vi.fn(),
     onStartupError: vi.fn(),
@@ -424,7 +423,7 @@ describe('bootstrapApplication', () => {
     await Promise.resolve()
 
     expect(dependencies.registerReadyServices).toHaveBeenCalledOnce()
-    expect(dependencies.registerShortcut).toHaveBeenCalledWith(dependencies.surfaceWindow)
+    expect(dependencies.registerShortcut).toHaveBeenCalledOnce()
     expect(dependencies.setApplicationMenu).toHaveBeenCalledOnce()
     expect(dependencies.createMainWindow).toHaveBeenCalledOnce()
   })
@@ -586,7 +585,6 @@ describe('bootstrapApplication', () => {
       getWindowCount: () => 0,
       registerReadyServices: vi.fn(),
       registerShortcut: vi.fn(() => true),
-      surfaceWindow: vi.fn(),
       setApplicationMenu: vi.fn(),
       unregisterShortcut: vi.fn(),
       onStartupError,

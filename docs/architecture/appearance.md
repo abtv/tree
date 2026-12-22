@@ -30,4 +30,4 @@ The document background is the exception to renderer color ownership: `appearanc
 
 #### 8.11.5 Startup Reads of Vim and Float on Top
 
-The desktop renderer subscribes to Vim and Float on Top changes before reading their initial values. Each preference retains its latest value and revision across the first React render. A newer native or local choice invalidates the outstanding read. The Vim read uses the startup wait (§16.3). The pin read is independent of that wait. Each preference uses one subscription and its IPC read, with no writes or document traversal of its own.
+The desktop renderer subscribes to Vim, Float on Top and compact-window (§16.3) changes before reading their initial values. Each preference retains its latest value and revision across the first React render. A newer native or local choice invalidates the outstanding read. The Vim read uses the startup wait (§16.3). The pin and compact-window reads are independent of that wait. Each preference uses one subscription and its IPC read, with no writes or document traversal of its own.

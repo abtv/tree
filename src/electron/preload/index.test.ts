@@ -8,6 +8,9 @@ const desktopMembers = {
   runUpdateCommand: true,
   onUpdateCommandsChanged: true,
   firstContentReady: true,
+  dragWindow: true,
+  getCompactWindow: true,
+  onCompactWindowChanged: true,
   setRendererModalOpen: true,
   onAboutRequested: true,
   setAppUpdateBlocked: true,
@@ -438,6 +441,9 @@ describe('preload bridge', () => {
     await treeApi.cleanupAttachments(['attachment-1'])
     await treeApi.getAlwaysOnTop()
     await treeApi.setAlwaysOnTop(true)
+    await treeApi.getCompactWindow()
+    await treeApi.dragWindow('start')
+    await treeApi.dragWindow('move')
     await treeApi.getVimEnabled()
     await treeApi.setVimEnabled(true)
     await treeApi.getLineNumbers()
@@ -472,6 +478,9 @@ describe('preload bridge', () => {
       [ipcChannels.cleanupAttachments, ['attachment-1']],
       [ipcChannels.getAlwaysOnTop],
       [ipcChannels.setAlwaysOnTop, true],
+      ['tree:get-compact-window'],
+      ['tree:drag-window', 'start'],
+      ['tree:drag-window', 'move'],
       [ipcChannels.getVimEnabled],
       [ipcChannels.setVimEnabled, true],
       [ipcChannels.getLineNumbers],
@@ -548,8 +557,31 @@ describe('preload bridge', () => {
     expect(mocks.removeListener).toHaveBeenCalledWith(ipcEvents.vimEnabledChanged, vimEnabledHandler)
   })
 
+  // @requirement PRODUCT.md §9
+  it('delivers compact placement changes and removes the listener', async () => {
+    const { treeApi } = (await import('./index')) as { treeApi: TreeApi }
+    const compact = vi.fn()
+
+    const remove = treeApi.onCompactWindowChanged(compact)
+    const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value: boolean) => void
+    handler({}, true)
+    remove()
+
+    expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:compact-window-changed')
+    expect(compact).toHaveBeenCalledExactlyOnceWith(true)
+    expect(mocks.removeListener).toHaveBeenCalledWith('tree:compact-window-changed', handler)
+  })
+
   it('preserves rejected IPC promises', async () => {
     const { treeApi } = (await import('./index')) as { treeApi: TreeApi }
+    mocks.invoke.mockRejectedValueOnce(new Error('drag failed'))
+
+    await expect(treeApi.dragWindow('move')).rejects.toThrow('drag failed')
+
+    mocks.invoke.mockRejectedValueOnce(new Error('placement failed'))
+
+    await expect(treeApi.getCompactWindow()).rejects.toThrow('placement failed')
+
     mocks.invoke.mockRejectedValueOnce(new Error('save failed'))
 
     await expect(treeApi.load()).rejects.toThrow('save failed')

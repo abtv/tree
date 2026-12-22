@@ -36,6 +36,8 @@ export function useCommandPanel(options: {
   getVimState(): Pick<VimTextCommandState, 'mode' | 'commandState'> | undefined
   isEditorComposing(target: EventTarget | null): boolean
   alwaysOnTop: boolean
+  /** A compact window always floats, so its command is shown but unavailable. */
+  alwaysOnTopLocked: boolean
   toggleAlwaysOnTop(): Promise<void>
   applyVimEnabled(value: boolean): Promise<void>
   lineNumbers: boolean
@@ -48,7 +50,7 @@ export function useCommandPanel(options: {
 }) {
   const { store, vimEnabled, getVimState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
-  const { lineNumbers, applyLineNumbers } = options
+  const { lineNumbers, applyLineNumbers, alwaysOnTopLocked } = options
   const beforeOpen = options.beforeOpen
   const { isEditorComposing } = options
   const openSearch = options.openSearch
@@ -81,14 +83,16 @@ export function useCommandPanel(options: {
         ...availableCommands({ imageToText: imageToTextAvailable }).map((command) =>
           command.name === 'toggle-star-node'
             ? { ...command, enabled: canStar }
-            : command.workspace === true
-              ? { ...command, enabled: workspaceReady }
-              : command,
+            : command.name === 'toggle-always-on-top'
+              ? { ...command, enabled: !alwaysOnTopLocked }
+              : command.workspace === true
+                ? { ...command, enabled: workspaceReady }
+                : command,
         ),
         ...standardPanelCommands(options.standard),
         ...menuEntries,
       ].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
-    [imageToTextAvailable, menuEntries, options.standard, canStar, workspaceReady],
+    [imageToTextAvailable, menuEntries, options.standard, canStar, workspaceReady, alwaysOnTopLocked],
   )
   const paletteCommands = useMemo(
     () => commands.map((command) => ({ ...command, label: actionLabel(command) })),

@@ -6,6 +6,7 @@
 // parallel runs: every launch except the dedicated shortcut spec receives a `globalShortcut` whose
 // registration succeeds locally without touching the operating system. `e2e/electron/fixtures.ts` asserts the
 // requested mode after launch, so a stub that stops applying fails loudly on the first launch.
+// A test runs the registered callback through `globalThis.__treeShortcut`.
 //
 // Like the hidden-window override, `globalShortcut` cannot be replaced by assignment, so the
 // `Module._load` patch hands the application bundle a Proxy whose `globalShortcut` property is the
@@ -15,7 +16,10 @@ const Module = require('node:module')
 let enabled = false
 
 const shortcutStub = {
-  register: () => true,
+  register: (_accelerator, callback) => {
+    globalThis.__treeShortcut = callback
+    return true
+  },
   unregister: () => undefined,
   isRegistered: () => false,
 }

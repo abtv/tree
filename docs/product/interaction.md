@@ -52,7 +52,7 @@ project's MIT license.
 
 The shortcuts work inside each panel, including its fields. Keep it open with focus, query, text selection, highlighted action or result and underlying editor selection and mode intact. Keep the selected item visible after reflow. Image preview zooms only the image (§17.1). A dialog over it changes text size instead.
 
-The current-parent heading scales proportionally. Each note line uses four thirds of the text size rounded up to a whole pixel. The gap between ordinary notes uses one third rounded to the nearest pixel. Line numbers, outline markers, the Vim badge and size feedback scale with the text. Inline images keep their size within the available width. Search and action names use the note size. Their icons, inputs, secondary text, counters and hints scale with it. In narrow windows, magnifiers fit the input text size and keyboard hints stay on one line.
+The current-parent heading scales proportionally. Each note line uses four thirds of the text size rounded up to a whole pixel. The gap between ordinary notes uses one third rounded to the nearest pixel. Line numbers, outline markers, the Vim badge and size feedback scale with the text. Inline images keep their size within the available width. Search and action names and inputs use the note size. Their icons, secondary text, counters and hints scale with it. Narrow windows limit the size of inputs and magnifiers and keep keyboard hints on one line.
 
 About Tree (§9.4), branch actions, Move to, Tree shortcuts, import and quit scale text, icons, buttons and spacing. Keep their default layout at 15 px. Allow wrapping and scrolling in small windows (§25.3).
 
@@ -80,7 +80,7 @@ Every appearance preserves the same semantic presentation rules across applicati
 
 Search, the action palette, About Tree, branch popovers and import and quit confirmations share a thin border, rounded corners and a soft shadow. In Dark they are slightly lighter than the document. All except branch popovers dim the window lightly.
 
-Search and the action palette match field height, tint, inset focus ring and gap before the list. Confirmation buttons wrap as needed and show a ring on focus. `Replace Notes` and `Quit without saving` use the error color.
+Search and the action palette match field height, text size, magnifier, tint, inset focus ring and gaps around the field. The field text has the size of the rows below it, and the field is slightly taller than a row. Confirmation buttons wrap as needed and show a ring on focus. `Replace Notes` and `Quit without saving` use the error color.
 
 Text selections use the current appearance's highlight colors, including a word selected in Replace. Selected hyperlinks use the same foreground and background as the surrounding text selection in every appearance and editing mode. Any link highlight retained when focus moves to another control keeps that appearance's selection colors.
 
@@ -92,15 +92,16 @@ Tree first shows a new desktop window with the restored editor or, if loading or
 
 Desktop note text uses the system font from first paint. Vim's block covers the character under the caret, including narrow and wide glyphs and soft-wrapped text.
 
-The window's top strip holds the window controls (close, minimize, zoom) and the location bar (§2.2), as a macOS toolbar shares the title bar; the window shows no title.
+The location bar (§2.2) fills the window's top strip. The window has no title or close, minimize and zoom buttons. This deliberate difference from macOS (§1.3) leaves the strip to the path.
 
-* The strip has the same color as the document background in every appearance. The system title bar is not shown, so the strip never differs in tone from the content below it.
-* The path starts after the window controls, with the house button first.
-* The strip outside the controls and location path drags the window. Each button takes clicks over its whole area. The window controls keep their standard behavior.
+* The strip has the same color as the document background in every appearance, with no system title bar.
+* The path starts at the left edge of the window, with the house button first.
+* The strip outside the toolbar buttons and location path drags the window. Each button takes clicks over its whole area.
+* Dragging the house button or a name in the path does too. A press that moves less than 4px is a click. A drag opens nothing and keeps the editor's focus, caret and mode.
 
 The desktop strip is 38px tall. A thin line separates it from the content, matching the top of the status bar. Notes leave 8px above the heading and keep top-level rows aligned with children under a one-line heading. Short dividers flank Undo and Redo as a group. Windows up to 510px wide omit these two buttons.
 
-The window controls and toolbar icons are centered vertically in the strip, level with the location path. The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the centering differs slightly.
+The toolbar icons are centered vertically in the strip, level with the location path. A compact window (§9) has no pin or divider, so the other icons sit at its right edge.
 
 The dark appearance uses a palette adapted from the Emacs port of the Zenburn color scheme, `zenburn-emacs` (<https://github.com/bbatsov/zenburn-emacs>), not from the original Vim theme: a warm gray document surface, soft off-white text, and muted accent colors.
 

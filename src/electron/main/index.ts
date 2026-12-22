@@ -11,6 +11,7 @@ import {
   nativeImage,
   nativeTheme,
   protocol,
+  screen,
   session,
   shell,
 } from 'electron'
@@ -54,10 +55,12 @@ import {
   configureWebContentsSecurity,
   createWindowWebPreferences,
   followWindowAppearance,
+  nextWindowPlacement,
   reportMainProcessError,
   resolveRendererUrl,
   surfaceWindow,
   windowBackgroundColor,
+  type WindowSize,
 } from './window'
 
 app.setName('Tree')
@@ -72,6 +75,8 @@ interface WindowPresentation {
 let mainWindow: BrowserWindow | null = null
 let pendingPresentation: WindowPresentation | undefined
 let closeSavedMainWindow: (() => void) | undefined
+// The user's window size, present only while Cmd+0 holds the window in its compact placement.
+let sizeBeforeCompact: WindowSize | undefined
 // Assigned synchronously by bootstrapApplication below, before any window or service exists.
 let quitControl!: QuitControl
 let alwaysOnTopStore: BooleanPreferenceStore | null = null
@@ -107,6 +112,10 @@ const nativeClipboard: NativeClipboard = {
 
 function isAlwaysOnTop(): boolean {
   return mainWindow?.isAlwaysOnTop() ?? alwaysOnTopStore?.load() ?? false
+}
+
+function isCompactWindow(): boolean {
+  return sizeBeforeCompact !== undefined
 }
 
 function isVimEnabled(): boolean {
@@ -150,6 +159,7 @@ function rebuildApplicationMenu(): void {
         {
           vimEnabled: isVimEnabled(),
           alwaysOnTop: isAlwaysOnTop(),
+          alwaysOnTopLocked: isCompactWindow(),
           appearance: currentAppearance(),
           notes: rendererState.notesMenu,
           outline: rendererState.outlineMenu,
@@ -213,7 +223,7 @@ function rebuildApplicationMenu(): void {
             rendererState.send(ipcEvents.vimEnabledChanged, value)
           },
           setAlwaysOnTop: (value) => {
-            if (rendererState.modalOpen) {
+            if (rendererState.modalOpen || isCompactWindow()) {
               rebuildApplicationMenu()
               return
             }
@@ -241,6 +251,52 @@ function activateMainWindow(): void {
   if (!pendingPresentation) surfaceWindow(mainWindow)
 }
 
+// The cursor and window positions when the current location bar drag began.
+let windowDrag: { cursor: Electron.Point; window: Electron.Point } | undefined
+
+function dragWindow(phase: 'start' | 'move'): void {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isFullScreen()) return
+  const cursor = screen.getCursorScreenPoint()
+  if (phase === 'start') {
+    const { x, y } = mainWindow.getBounds()
+    windowDrag = { cursor, window: { x, y } }
+    return
+  }
+  if (!windowDrag) return
+  mainWindow.setPosition(
+    windowDrag.window.x + cursor.x - windowDrag.cursor.x,
+    windowDrag.window.y + cursor.y - windowDrag.cursor.y,
+  )
+}
+
+/** Cmd+0 brings Tree forward from another application and moves an already focused window to its next placement. */
+function handleWindowShortcut(): void {
+  if (pendingPresentation || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isFocused()) {
+    activateMainWindow()
+    return
+  }
+  if (mainWindow.isFullScreen()) return
+
+  const current = mainWindow.getBounds()
+  const userSize = sizeBeforeCompact ?? { width: current.width, height: current.height }
+  const next = nextWindowPlacement(current, userSize, screen.getPrimaryDisplay().workArea)
+
+  // Set this before moving: the resulting events must not save the compact size as the user's choice.
+  sizeBeforeCompact = next.compact ? userSize : undefined
+  mainWindow.setResizable(!next.compact)
+  mainWindow.setBounds(next.bounds)
+  rendererState.send(ipcEvents.compactWindowChanged, next.compact)
+
+  // The automatic float is not saved, so leaving the compact placement restores the user's choice.
+  const alwaysOnTop = next.compact || (alwaysOnTopStore?.load() ?? false)
+  if (alwaysOnTop !== mainWindow.isAlwaysOnTop()) {
+    mainWindow.setAlwaysOnTop(alwaysOnTop)
+    rendererState.send(ipcEvents.alwaysOnTopChanged, alwaysOnTop)
+  }
+  // Even an already pinned window needs its menu item locked or unlocked.
+  rebuildApplicationMenu()
+}
+
 function createMainWindow(quitWithoutSave: () => void): void {
   if (quitControl.isQuitting()) return
   const resolvedRenderer = renderer
@@ -261,8 +317,6 @@ function createMainWindow(quitWithoutSave: () => void): void {
     minHeight: MIN_WINDOW_HEIGHT,
     title: 'Tree',
     titleBarStyle: 'hidden',
-    // Center the 14-point controls in the 38-point location bar.
-    trafficLightPosition: { x: 16, y: 12 },
     disableAutoHideCursor: true,
     backgroundColor: windowBackgroundColor(nativeTheme.shouldUseDarkColors, currentAppearance()),
     webPreferences: createWindowWebPreferences(preload),
@@ -270,6 +324,8 @@ function createMainWindow(quitWithoutSave: () => void): void {
   window.setAlwaysOnTop(windowAlwaysOnTopStore.load())
   followWindowAppearance(window, nativeTheme, currentAppearance)
   mainWindow = window
+  // The location bar takes the whole top strip, so the close, minimize and zoom buttons stay hidden.
+  if (process.platform === 'darwin') window.setWindowButtonVisibility(false)
   const presentation: WindowPresentation = { nativeReady: false, content: 'loading' }
   pendingPresentation = presentation
   window.once('ready-to-show', () => {
@@ -307,6 +363,7 @@ function createMainWindow(quitWithoutSave: () => void): void {
   })
   window.webContents.on('did-stop-loading', refreshUpdateMenu)
   const saveWindowBounds = (): void => {
+    if (isCompactWindow()) return
     const { x, y, width, height } = window.getBounds()
     const bounds: WindowBounds = { x, y, width, height }
     windowBounds.save(bounds)
@@ -332,6 +389,8 @@ function createMainWindow(quitWithoutSave: () => void): void {
       mainWindow = null
       pendingPresentation = undefined
       closeSavedMainWindow = undefined
+      sizeBeforeCompact = undefined
+      windowDrag = undefined
       if (appUpdates?.isReady()) rebuildApplicationMenu()
     }
   })
@@ -502,6 +561,7 @@ bootstrapApplication({
         const item = Menu.getApplicationMenu()?.getMenuItemById(command)
         if (item?.enabled) item.click(item, mainWindow ?? undefined, { triggeredByAccelerator: false })
       },
+      dragWindow,
       setRendererModalOpen: (open) => {
         rendererState.setModalOpen(open)
         rebuildApplicationMenu()
@@ -530,7 +590,13 @@ bootstrapApplication({
         return showEditorContextMenu(Menu, window, request)
       },
       getAlwaysOnTop: isAlwaysOnTop,
+      isCompactWindow,
       setAlwaysOnTop: (value) => {
+        if (isCompactWindow()) {
+          // The renderer flips its toggle before asking. Put it back: a compact window always floats.
+          rendererState.send(ipcEvents.alwaysOnTopChanged, true)
+          return
+        }
         mainWindow?.setAlwaysOnTop(value)
         alwaysOnTopStore?.save(value)
         rebuildApplicationMenu()
@@ -559,8 +625,7 @@ bootstrapApplication({
       },
     })
   },
-  registerShortcut: (surface) => globalShortcut.register('CommandOrControl+0', surface),
-  surfaceWindow: activateMainWindow,
+  registerShortcut: () => globalShortcut.register('CommandOrControl+0', handleWindowShortcut),
   setApplicationMenu: (requestQuit) => {
     requestQuitFromMenu = requestQuit
     rebuildApplicationMenu()

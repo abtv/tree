@@ -39,6 +39,7 @@ function state(
   overrides: Partial<{
     vimEnabled: boolean
     alwaysOnTop: boolean
+    alwaysOnTopLocked: boolean
     appearance: AppearancePreference
     modalOpen: boolean
   }> = {},
@@ -48,6 +49,7 @@ function state(
     vimEnabled: false,
     outline: outlineCommands,
     alwaysOnTop: false,
+    alwaysOnTopLocked: false,
     appearance: 'system' as AppearancePreference,
     notes: { canExport: false, canImport: false, canInstallUpdate: false },
     ...overrides,
@@ -485,6 +487,15 @@ describe('application menu template', () => {
     expect(actions.setAlwaysOnTop).toHaveBeenCalledExactlyOnceWith(false)
     expect(actions.requestQuit).not.toHaveBeenCalled()
     expect(actions.setAppearance).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §9.3
+  it('keeps Float on Top checked but unavailable while the window is compact', () => {
+    const locked = applicationMenuTemplate(state({ alwaysOnTop: true, alwaysOnTopLocked: true }), createActions())
+    const unlocked = applicationMenuTemplate(state({ alwaysOnTop: true }), createActions())
+
+    expect(menuItem(locked, 'Window', 'Float on Top')).toMatchObject({ checked: true, enabled: false })
+    expect(menuItem(unlocked, 'Window', 'Float on Top')).toMatchObject({ checked: true, enabled: true })
   })
 
   // @requirement PRODUCT.md §9.1
