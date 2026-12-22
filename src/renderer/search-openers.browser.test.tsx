@@ -56,11 +56,12 @@ it.each(OPENERS)('keeps the Normal image caret through a Search cancelled after 
 it('moves from the image caret to the first match when Search opens a result in the same node', async () => {
   const image = await syntheticImage()
   vi.stubGlobal('treeApi', { ...window.treeApi, readAttachment: async () => image })
+  // With its size stored, the loaded image changes nothing in the document. Otherwise the delayed size
+  // refreshes the open Search, and Enter does nothing until the new results arrive.
+  const attachment = { id: 'image', mimeType: 'image/png' as const, width: 200, height: 150 }
   const { container } = await renderApp({
     vimEnabled: true,
-    document: {
-      roots: [{ id: 'one', text: 'red apple', children: [], attachment: { id: 'image', mimeType: 'image/png' } }],
-    },
+    document: { roots: [{ id: 'one', text: 'red apple', children: [], attachment }] },
     location: { currentParentId: null, selectedNodeId: 'one' },
   })
   await expect.poll(() => container.querySelector<HTMLImageElement>('[data-node-id="one"] img')?.naturalWidth).toBe(200)
