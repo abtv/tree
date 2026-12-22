@@ -180,8 +180,11 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
     await inspectGeometry(window)
     await capture('running', ['light', 'dark'])
 
-    // The worker already took its snapshot. Later editing remains usable and is saved separately.
-    await node(window, 1).fill('Editing continues during export')
+    // The worker already took its snapshot. Later editing remains usable and is saved separately. A secondary press on
+    // Cancel leaves the caret in the note.
+    await node(window, 1).fill('Editing continues during ')
+    await panel.getByRole('button', { name: 'Cancel' }).click({ button: 'right' })
+    await window.keyboard.type('export')
     await fireIdleSave(window)
 
     // A save briefly renames the primary away; retry the read as well as its assertion.

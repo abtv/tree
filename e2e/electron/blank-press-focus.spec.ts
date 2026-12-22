@@ -119,9 +119,12 @@ for (const kind of ['plain', 'rich'] as const) {
   )
 }
 
-// Only macOS selects the word under a secondary press. The browser tier runs on Linux in CI, so it cannot catch this.
+// Only macOS selects the word under a secondary press, so the next two tests stay off Linux. The browser tier runs there
+// in CI and cannot replace them.
+// @requirement PRODUCT.md §2.2
+// @requirement PRODUCT.md §20
 // @requirement PRODUCT.md §20.5
-test('keeps the caret through a secondary press on the location path', { tag: '@input' }, async ({ userDataDir }) => {
+test('keeps the caret through a secondary press on a button', { tag: '@input' }, async ({ userDataDir }) => {
   seedDocument(userDataDir, {
     document: {
       roots: [
@@ -147,10 +150,14 @@ test('keeps the caret through a secondary press on the location path', { tag: '@
   const editor = node(window, 2)
   const name = window.getByRole('button', { name: 'Garden', exact: true })
   const home = window.locator('.location-root')
+  const pin = window.getByRole('button', { name: 'Pin window on top' })
+  const rowMenu = window.locator('[data-node-id="seeds"] .branch-more')
   const presses = [
     () => name.click({ button: 'right' }),
     () => name.click({ modifiers: ['Control'] }),
     () => home.click({ button: 'right' }),
+    () => pin.click({ button: 'right' }),
+    () => rowMenu.click({ button: 'right' }),
   ]
 
   for (const press of presses) {
@@ -163,9 +170,43 @@ test('keeps the caret through a secondary press on the location path', { tag: '@
     await press()
     await window.keyboard.press('Backspace')
 
-    // A caret lost to the path would join the row with the one above it.
+    // A caret lost to the button would join the row with the one above it.
     await expect.poll(() => nodeTexts(window)).toEqual(['Dig the soil', 'Order seeds'])
     await expect(editor).toBeFocused()
+  }
+})
+
+// @requirement PRODUCT.md §20
+test('keeps the field caret through a secondary press on a panel row', { tag: '@input' }, async ({ userDataDir }) => {
+  seedDocument(userDataDir, {
+    document: { roots: [{ id: 'seeds', text: 'Order seeds', children: [] }] },
+    location: { currentParentId: null, selectedNodeId: 'seeds' },
+  })
+  const { window } = await launchTree(userDataDir, { vimPreference: false })
+  const panels = [
+    {
+      shortcut: 'Meta+f',
+      field: window.getByRole('searchbox', { name: 'Search query' }),
+      row: window.getByRole('option', { name: 'Order seeds' }),
+    },
+    {
+      shortcut: 'Meta+Shift+p',
+      field: window.getByRole('combobox', { name: 'Command' }),
+      row: window.getByRole('option', { name: 'Search' }).first(),
+    },
+  ]
+
+  for (const { shortcut, field, row } of panels) {
+    await window.keyboard.press(shortcut)
+    await field.fill('se')
+    await field.press('ArrowLeft')
+    await row.click({ button: 'right' })
+    await window.keyboard.type('Z')
+
+    await expect(field).toHaveValue('sZe')
+
+    await window.keyboard.press('Escape')
+    await expect(field).toBeHidden()
   }
 })
 

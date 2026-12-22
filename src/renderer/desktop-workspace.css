@@ -60,8 +60,15 @@
 }
 .location-bar {
   -webkit-app-region: drag;
-  /* A press on the path leaves focus in the editor. On macOS a secondary press would still take its caret by selecting
-     the nearest word of the path. */
+}
+/* Buttons and panel rows leave focus in the note or the panel's field when pressed. On macOS a secondary press would
+   still take the caret by selecting the nearest word, so this text is not selectable. */
+.location-bar,
+.window-pin,
+.branch-more,
+.data-activity button,
+.global-search-popup,
+.action-palette {
   user-select: none;
 }
 .scroll-viewport:not([inert]) .current-parent-input {
