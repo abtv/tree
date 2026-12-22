@@ -64,13 +64,17 @@ test.describe('Normal command panel', () => {
       const editor = node(window, 1)
       await editor.focus()
 
-      await setCursor(editor, 2)
+      // Move with keys: a caret placed by script stays collapsed until the next resize redraws the Normal block.
+      await window.keyboard.press('0')
+      await window.keyboard.press('l')
+      await window.keyboard.press('l')
       const selection = () =>
         editor.evaluate((element) => {
           const input = element as HTMLTextAreaElement
           return [input.selectionStart, input.selectionEnd]
         })
-      const before = await selection()
+      const before = [2, 3]
+      await expect.poll(selection).toEqual(before)
 
       await window.keyboard.press('3')
       await window.keyboard.press('d')
