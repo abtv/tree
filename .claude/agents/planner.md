@@ -2,7 +2,7 @@
 name: planner
 description: Inspects the repository in a fresh context and proposes a focused implementation plan when independent planning is needed, per AGENTS.md §8.
 tools: Read, Grep, Glob, WebFetch, WebSearch
-model: claude-opus-5-5
+model: opus
 effort: high
 ---
 

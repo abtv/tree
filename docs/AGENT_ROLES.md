@@ -88,9 +88,9 @@ The table lists the repository defaults. Sections 1–5 define the role contract
 | Tool | Provider | Primary role | Planner | Reviewer | Product verifier | Product researcher |
 | --- | --- | --- | --- | --- | --- | --- |
 | Codex CLI | OpenAI | `gpt-6.3-astra`, high effort (`.codex/config.toml`) | `gpt-6.3-astra`, xhigh effort | `gpt-6.3-astra`, xhigh effort | `gpt-6.3-astra`, xhigh effort | `gpt-6.3-astra`, xhigh effort |
-| Claude Code | Anthropic | `sonnet` (`.claude/settings.json` `model`) | `claude-opus-5-5`, `effort: high` | `claude-opus-5-5`, `effort: high` | `claude-opus-5-5`, `effort: high` | `claude-opus-5-5`, `effort: high` |
+| Claude Code | Anthropic | `sonnet` (`.claude/settings.json` `model`) | `opus`, `effort: high` | `opus`, `effort: high` | `opus`, `effort: high` | `opus`, `effort: high` |
 
-When a default changes, update its native configuration and this table. Subagent defaults live in `.codex/agents/*.toml` and the frontmatter of `.claude/agents/*.md`.
+Claude Code roles use the aliases `sonnet` and `opus`, which follow the latest version of each model, so a new release needs no edit here. When a default changes, update its native configuration and this table. Subagent defaults live in `.codex/agents/*.toml` and the frontmatter of `.claude/agents/*.md`.
 
 ## 7. Known limitations
 
