@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 
 export type ClaudeSettings = {
+  hooks?: { PreToolUse?: { matcher?: string; hooks: { command: string }[] }[] }
   permissions?: { allow?: string[]; ask?: string[]; deny?: string[] }
   sandbox?: { enabled?: boolean; autoAllowBashIfSandboxed?: boolean; excludedCommands?: string[] }
 }

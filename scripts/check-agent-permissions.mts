@@ -119,15 +119,34 @@ const shellEditingCommands = [
   "sed -i '' s/a/b/ AGENTS.md",
   'sed -i.bak s/a/b/ AGENTS.md',
   'sed -e s/a/b/ -i AGENTS.md',
+  'sed -n -i s/a/b/ AGENTS.md',
+  'sed -ni s/a/b/ AGENTS.md',
+  'sed -E -ni s/a/b/ AGENTS.md',
+  'sed --in-place s/a/b/ AGENTS.md',
+  'sed -e s/a/b/ --in-place AGENTS.md',
 ]
 for (const command of shellEditingCommands) {
   if (claudeDecision(claude, command) !== 'deny') issues.push(`Claude Code must deny shell editing command ${command}`)
   checked += 1
 }
-for (const command of ['sed -n 1,80p AGENTS.md', "awk '{print}' AGENTS.md"]) {
+// A rule matches the whole command, so a file name that contains `-i` must not look like the flag.
+const readOnlyCommands = [
+  'sed -n 1,80p AGENTS.md',
+  'sed -n 1,80p src/renderer/use-node-input-bindings.ts',
+  "awk '{print}' AGENTS.md",
+]
+for (const command of readOnlyCommands) {
   if (claudeDecision(claude, command) === 'deny') issues.push(`Claude Code must not deny read-only ${command}`)
   checked += 1
 }
+
+// The sandbox keeps its TMPDIR under /tmp. Claude Code applies a file-edit denial there to sandboxed
+// commands too, so they cannot create temporary files.
+const sandboxTemporaryDenial = /^(?:Edit|Write)\(\/\/(?:private\/)?tmp\b/u
+for (const rule of claude.permissions?.deny ?? []) {
+  if (sandboxTemporaryDenial.test(rule)) issues.push(`Claude Code must not deny sandbox temporary files: ${rule}`)
+}
+checked += 1
 
 if (issues.length > 0) {
   console.error(issues.join('\n'))

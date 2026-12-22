@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process'
+
 import { describe, expect, it } from 'vitest'
 
-import { claudeDecision, type ClaudeSettings } from './claude-permissions.mts'
+import { claudeDecision, type ClaudeSettings, readClaudeSettings } from './claude-permissions.mts'
 
 const settings: ClaudeSettings = {
   permissions: {
@@ -32,4 +34,37 @@ describe('Claude Code permission decision', () => {
 
     expect(claudeDecision(strict, 'npm run lint')).toBe('ask')
   })
+})
+
+const bashHooks = (readClaudeSettings().hooks?.PreToolUse ?? [])
+  .filter(({ matcher }) => matcher === 'Bash')
+  .flatMap((entry) => entry.hooks.map(({ command }) => command))
+
+// Runs the committed hooks as Claude Code does: one shell per hook with the tool call on stdin.
+function deniedByHook(command: string) {
+  const input = JSON.stringify({ tool_input: { command } })
+
+  return bashHooks.some((hook) => {
+    const result = spawnSync('sh', ['-c', hook], { encoding: 'utf8', input })
+    if (result.status !== 0) throw new Error(result.stderr)
+
+    return result.stdout.includes('"permissionDecision":"deny"')
+  })
+}
+
+// The hooks are jq programs, so a machine without jq cannot run them.
+describe.skipIf(spawnSync('jq', ['--version']).status !== 0)('Claude Code Bash hooks', () => {
+  it.each(['npm test && npm run lint', 'npm test || true', 'grep "a" b.txt && ls', 'echo "$(npm test && ls)"'])(
+    'deny the command chain %s',
+    (command) => {
+      expect(deniedByHook(command)).toBe(true)
+    },
+  )
+
+  it.each(['grep -n "| T1\\|| T2" plan.md', "awk '$1>300 && $1<440' sizes.txt", "sed -e 's|/[^/]*$||' paths.txt"])(
+    'accept the quoted operator in %s',
+    (command) => {
+      expect(deniedByHook(command)).toBe(false)
+    },
+  )
 })

@@ -27,7 +27,7 @@
           },
           {
             "type": "command",
-            "command": "jq -c 'if ((.tool_input.command // \"\") | test(\"[&][&]|[|][|]\")) then {hookSpecificOutput: {hookEventName: \"PreToolUse\", permissionDecision: \"deny\", permissionDecisionReason: \"Do not chain commands with && or || (AGENTS.md section 4). Run each command in its own Bash call.\"}} else empty end'",
+            "command": "jq -c '(.tool_input.command // \"\") as $c | (if ($c | test(\"[$][(\\\\x27]|`|\\n\")) then $c else ($c | gsub(\"(?<e>\\\\\\\\.)|\\\\x27[^\\\\x27]*\\\\x27|\\\"(\\\\\\\\.|[^\\\"\\\\\\\\])*\\\"\"; .e // \"Q\")) end) as $s | if ($s | test(\"[&][&]|[|][|]\")) then {hookSpecificOutput: {hookEventName: \"PreToolUse\", permissionDecision: \"deny\", permissionDecisionReason: \"Do not chain commands with && or || (AGENTS.md section 4). Run each command in its own Bash call.\"}} else empty end'",
             "statusMessage": "Checking for command chains"
           },
           {
@@ -150,9 +150,11 @@
       "Bash(fish)",
       "Bash(fish *)",
       "Bash(sed -i*)",
-      "Bash(sed *-i*)",
+      "Bash(sed * -i*)",
       "Bash(sed -ni*)",
-      "Bash(sed *-ni*)",
+      "Bash(sed * -ni*)",
+      "Bash(sed --in-place*)",
+      "Bash(sed * --in-place*)",
       "Bash(/usr/bin/python*)",
       "Bash(npx tsx*)",
       "Bash(npx ts-node*)",
@@ -178,8 +180,7 @@
       "Bash(kill -TERM -*)",
       "Bash(kill -TERM * -*)",
       "Bash(kill -TERM 0*)",
-      "Bash(kill -TERM * 0*)",
-      "Edit(//tmp/**)"
+      "Bash(kill -TERM * 0*)"
     ]
   }
 }
