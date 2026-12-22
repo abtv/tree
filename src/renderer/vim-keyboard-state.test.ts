@@ -303,6 +303,16 @@ describe('whole-node Visual and structural owners', () => {
     expect(f.deps.setNodeVisualSelection).not.toHaveBeenCalled()
   })
 
+  it('leaves the caret alone when a one-node range has no other end', async () => {
+    const f = await fixture({ anchorId: 'node', focusId: 'node' })
+    const before = f.store.getSnapshot()
+
+    f.vim.nodeVisual.swap()
+
+    expect(f.deps.setNodeVisualSelection).not.toHaveBeenCalled()
+    expect(f.store.getSnapshot()).toBe(before)
+  })
+
   it('swaps the render-time selection only when present', async () => {
     const f = await fixture({ anchorId: 'node', focusId: 'child' })
 

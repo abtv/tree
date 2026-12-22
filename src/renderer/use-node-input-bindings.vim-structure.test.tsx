@@ -221,6 +221,27 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().focus.nodeId).toBe('b')
   })
 
+  // @requirement PRODUCT.md §20.2.23
+  it('moves the focus to the new active end with whole-node Visual o, so the next command acts there', async () => {
+    const f = await fixture({
+      document: { roots: [node('a', 'a'), node('b', 'b'), node('c', 'c')] },
+      location: { currentParentId: null, selectedNodeId: 'a' },
+    })
+    f.press('V')
+    f.press('j')
+
+    f.press('o')
+
+    expect(f.result.current.selection).toEqual({ anchorId: 'b', focusId: 'a' })
+    expect(f.snapshot().location.selectedNodeId).toBe('a')
+
+    f.press('Escape')
+    f.press('d')
+    f.press('d')
+
+    expect(f.snapshot().document.roots.map((item) => item.id)).toEqual(['b', 'c'])
+  })
+
   it('shifts a whole-node Visual range with > and < while keeping mode, endpoints, direction, and register', async () => {
     const f = await fixture({
       document: { roots: [node('a', 'a'), node('b', 'b', [node('b1', 'b1')]), node('c', 'c'), node('d', 'd')] },

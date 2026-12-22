@@ -145,12 +145,13 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       },
       move: moveNodeVisual,
       swap: () => {
-        if (nodeVisualSelection !== undefined) {
-          setNodeVisualSelection({
-            anchorId: nodeVisualSelection.focusId,
-            focusId: nodeVisualSelection.anchorId,
-          })
-        }
+        if (nodeVisualSelection === undefined) return
+        const { anchorId, focusId } = nodeVisualSelection
+        // A one-node range has nothing to exchange, and focusing its node again would move the caret.
+        if (anchorId === focusId) return
+        setNodeVisualSelection({ anchorId: focusId, focusId: anchorId })
+        store.selectNode(anchorId, 0)
+        syncImageCaretToFocus()
       },
       exit: () => setNodeVisualSelection(undefined),
       command: commandNodeVisual,
