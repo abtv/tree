@@ -42,6 +42,7 @@ it('toggles, undoes, redoes and restores stars through the persistence service',
   expect(store.starTarget?.starred).toBeUndefined()
   expect(store.starTarget?.text).toBe('Finished replacement')
   store.redo()
+  expect(store.toggleStarNode('deleted')).toBe(false)
   await store.flushPersistence()
   const restored = new EditorStore(services, () => 'unused')
   await restored.initialize()

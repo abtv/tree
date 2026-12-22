@@ -7251,6 +7251,61 @@ describe('EditorStore', () => {
       },
     )
 
+    // @requirement PRODUCT.md §10
+    it('separates typing before and after a paste that is still waiting for the clipboard', async () => {
+      const pending = gate()
+      const store = new EditorStore(textState('abc'), ids('unused'), new FakeClock())
+      await store.initialize()
+      store.editText('root', 'abcd')
+
+      const pasting = store.paste('root', 4, async () => {
+        await pending.promise
+        return { kind: 'text', text: 'P' }
+      })
+      store.editText('root', 'abcde')
+      pending.open()
+      await pasting
+
+      expect(rootText(store)).toBe('abcde')
+      store.undo()
+      expect(rootText(store)).toBe('abcd')
+      store.undo()
+      expect(rootText(store)).toBe('abc')
+    })
+
+    it('finishes a paste waiting on another node with the same text', async () => {
+      const gates = [gate(), gate()] as const
+      const services = loadedState(
+        {
+          roots: [
+            { id: 'root', text: 'same', children: [] },
+            { id: 'other', text: 'same', children: [] },
+          ],
+        },
+        rootAt,
+      )
+      const store = new EditorStore(services, ids('unused'), new FakeClock())
+      await store.initialize()
+      const first = store.paste('root', 0, async () => {
+        await gates[0].promise
+        return { kind: 'text', text: 'X' }
+      })
+      store.selectNode('other', 4)
+      const second = store.paste('other', 4, async () => {
+        await gates[1].promise
+        return { kind: 'text', text: 'Y' }
+      })
+
+      store.selectNode('root', 0)
+      gates[0].open()
+      await first
+      store.selectNode('other', 4)
+      gates[1].open()
+      await second
+
+      expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'Xsame' }, { text: 'sameY' }] } })
+    })
+
     it('keeps newer typing without a conflict when a delayed clipboard read returns nothing', async () => {
       const pending = gate()
       const store = new EditorStore(textState('abc'), ids('unused'), new FakeClock())
@@ -7450,6 +7505,38 @@ describe('EditorStore', () => {
       store.undo()
 
       expect(rootText(store)).toBe('abcdef')
+    })
+
+    it('finishes a waiting paste beside a replacement that a multiline paste canceled', async () => {
+      const gates = [gate(), gate()] as const
+      const store = new EditorStore(textState('abcdef'), ids('next'), new FakeClock())
+      await store.initialize()
+
+      const split = store.paste('root', 0, async () => ({ kind: 'text', text: '12\nZ' }))
+      const waiting = store.paste('root', 0, async () => {
+        await gates[0].promise
+        return { kind: 'text', text: 'X' }
+      })
+      const canceled = store.paste(
+        'root',
+        2,
+        async () => {
+          await gates[1].promise
+          return { kind: 'text', text: 'Y' }
+        },
+        4,
+      )
+      await split
+      store.selectNode('root', 0)
+      gates[0].open()
+      await waiting
+      gates[1].open()
+      await canceled
+
+      expect(store.getSnapshot()).toMatchObject({
+        document: { roots: [{ text: 'X12' }, { text: 'Zabcdef' }] },
+        operationError: 'The paste could not finish because editing continued.',
+      })
     })
 
     it.each(['first', 'second'] as const)(

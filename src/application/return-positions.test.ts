@@ -26,6 +26,18 @@ it('forgets an entered node when the list moves off its path without a structura
   expect(positions.take('a', null)).toBeUndefined()
 })
 
+// @requirement PRODUCT.md §7.1
+it('forgets a node off the path that was recorded after a check with nothing to forget', () => {
+  const document = { roots: [{ id: 'a', text: 'Parent', children: [{ id: 'b', text: 'Child', children: [] }] }] }
+  const positions = new ReturnPositions()
+  positions.retainPath(document, null, 1)
+  positions.remember('a', null, 300)
+
+  positions.retainPath(document, null, 1)
+
+  expect(positions.take('a', null)).toBeUndefined()
+})
+
 it('does not resolve the ancestry again for a text-only publication', () => {
   const original = { roots: [{ id: 'a', text: 'Parent', children: [{ id: 'b', text: 'Child', children: [] }] }] }
   const edited = tree.editNodeContent(original, 'b', 'Edited', [])

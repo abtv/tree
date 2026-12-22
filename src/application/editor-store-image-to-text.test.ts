@@ -56,6 +56,26 @@ it('stores the recognized paragraphs of an image as lines of its search text', a
 })
 
 // @requirement PRODUCT.md §15.1
+it('reports recognition as available only with a system service for it', async () => {
+  const supported = await setup(async () => [])
+  const unsupported = await setup(undefined)
+
+  expect(supported.imageToTextAvailable).toBe(true)
+  expect(unsupported.imageToTextAvailable).toBe(false)
+})
+
+// @requirement PRODUCT.md §15.1
+it('stores no more recognized text than a saved document may hold', async () => {
+  const limit = 1_048_576
+  const store = await setup(vi.fn(async () => ['a'.repeat(limit), 'beyond the limit']))
+
+  store.reindexAllImages()
+  await vi.advanceTimersByTimeAsync(0)
+
+  expect(searchText(store, 0)).toHaveLength(limit)
+})
+
+// @requirement PRODUCT.md §15.1
 it('retires pending recognition before a shutdown flush and allows a later reindex', async () => {
   let finish!: (text: string[]) => void
   const recognize = vi

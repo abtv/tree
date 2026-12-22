@@ -169,6 +169,24 @@ describe('Archive cuts', () => {
     expect(cleanups).toEqual([['image']])
   })
 
+  // @requirement PRODUCT.md §17
+  it('keeps the images a register can still paste until the register is released', async () => {
+    const image: TreeNode = { ...node('picture'), attachment: { id: 'image', mimeType: 'image/png' } }
+    const { store, cleanups } = await open()
+    await store.flushPersistence()
+    const release = store.registerAttachmentSources(() => [undefined, { nodes: [image], sourceIds: ['picture'] }])
+
+    store.deleteSelected()
+    await store.flushPersistence()
+    const held = cleanups.at(-1)
+    release()
+    store.deleteSelected()
+    await store.flushPersistence()
+
+    expect(held).toEqual(['image'])
+    expect(cleanups.at(-1)).toEqual([])
+  })
+
   it('refuses to cut a deleted root while Archive is not shown', async () => {
     const { store } = await open()
     store.deleteSelected()
@@ -227,6 +245,17 @@ describe('Archive cuts', () => {
 
     expect(ready(store).document.roots.map(({ id }) => id)).toEqual(['first', 'next'])
     expect(ready(store).document.trash).toEqual([emptyParent])
+  })
+
+  it('neither saves nor cleans up attachments from a read-only store', async () => {
+    const { store, saves, cleanups } = await open({ readOnly: true })
+
+    store.selectNode('other', 0)
+    store.toggleExpansion('a')
+    await store.flushPersistence()
+
+    expect(saves).toEqual([])
+    expect(cleanups).toEqual([])
   })
 
   it('deletes nothing and opens no Archive view in a read-only store', async () => {
@@ -371,6 +400,22 @@ describe('Archive in the main view', () => {
     store.openSearchResult('x', 0)
 
     expect([activated.mock.calls.length, views.mock.calls.length]).toEqual([4, 4])
+  })
+
+  it('tells a listener nothing more about the view after it unsubscribes', async () => {
+    const { store } = await open()
+    const activated = vi.fn()
+    const views = vi.fn()
+    const stopActivated = store.onViewActivation(activated)
+    const stopViews = store.subscribeWorkspaceView(views)
+    store.openArchive(0)
+
+    stopActivated()
+    stopViews()
+    store.closeArchive()
+
+    expect(activated).toHaveBeenCalledOnce()
+    expect(views).toHaveBeenCalledOnce()
   })
 
   it('publishes the notes place before the view change when Archive closes', async () => {
@@ -600,11 +645,17 @@ describe('Search results in the main view', () => {
 
     store.openSearchResult('other', 3, 8)
 
-    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 8, revealOnlyIfNeeded: true })
+    expect(ready(store).focus).toMatchObject({
+      nodeId: 'other',
+      cursor: 8,
+      revealOnlyIfNeeded: true,
+      revealLine: true,
+    })
 
     store.openSearchResult('other', 5)
 
-    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 5 })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 5, revealOnlyIfNeeded: true })
+    expect(ready(store).focus.revealLine).toBeUndefined()
   })
 
   it('snaps a match that starts inside a visible character to the start of that character', async () => {

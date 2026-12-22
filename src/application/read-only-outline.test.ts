@@ -40,6 +40,21 @@ it('leaves the Archive selection and focus unchanged on a repeated publication o
   expect(store.getSnapshot()).toBe(before)
 })
 
+// @requirement PRODUCT.md §27.6
+it('shows the current branches when Archive reopens in the same update that changed them', () => {
+  const store = createOutlineStore()
+  const older = { id: 'older', text: 'Older', children: [] }
+  const added = { id: 'added', text: 'Added', children: [] }
+  const roots = [added, older, branch]
+  store.showDeletedNodes([branch], true)
+  store.showDeletedNodes([older, branch], false)
+
+  store.showDeletedNodes(roots, true)
+
+  const state = store.getSnapshot()
+  expect(state.status === 'ready' ? state.document.roots : state.status).toBe(roots)
+})
+
 // @requirement PRODUCT.md §22.1
 it.each([false, true])('defers indexing while inside a starred Archive branch (history: %s)', (history) => {
   const store = createOutlineStore()
@@ -148,6 +163,7 @@ it('returns to a surviving heading or the empty outline if the selected branch d
   store.showDeletedNodes(undefined, true)
 
   expect(store.getSnapshot()).toMatchObject({
+    document: { roots: [{ id: 'empty-trash', text: '', children: [] }] },
     location: { currentParentId: null, selectedNodeId: 'empty-trash' },
     focus: { nodeId: 'empty-trash', cursor: 0 },
   })
