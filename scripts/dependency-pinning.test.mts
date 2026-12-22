@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
 
@@ -43,3 +44,23 @@ it.runIf(manifest.overrides?.['tar@^7']?.startsWith('8.'))(
     expect(nativePackages).toEqual([])
   },
 )
+
+it('keeps the CommonJS plist XML API used by the macOS packaging tools', () => {
+  const require = createRequire(import.meta.url)
+  const builder = createRequire(require.resolve('app-builder-lib'))
+  const xml = readFileSync(new URL('../config/build/entitlements.mac.plist', import.meta.url), 'utf8')
+
+  for (const consumer of ['app-builder-lib', '@electron/osx-sign', '@electron/universal']) {
+    const { parse, build } = createRequire(builder.resolve(consumer))('plist') as {
+      parse: (xml: string) => Record<string, unknown>
+      build: (data: Record<string, unknown>) => string
+    }
+
+    const entitlements = parse(xml)
+    const rebuilt = build(entitlements)
+
+    expect(entitlements['com.apple.security.cs.allow-jit']).toBe(true)
+    expect(rebuilt).toContain('<plist')
+    expect(parse(rebuilt)).toEqual(entitlements)
+  }
+})
