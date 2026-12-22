@@ -99,6 +99,30 @@ describe('whole-node Visual restoration and movement', () => {
     })
     expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
     expect(deps.syncImageCaretToFocus).not.toHaveBeenCalled()
+    expect(deps.commandState).toMatchObject({ visualNodeId: 'c', visualAnchor: 4, visualFocus: 1 })
+  })
+
+  it('restores a character selection on the current-parent heading', async () => {
+    const real = await createRealStoreHarness({
+      document: { roots: [node('parent', [node('child')])] },
+      location: { currentParentId: 'parent', selectedNodeId: 'child' },
+      clock: { setTimeout: () => 0, clearTimeout: () => undefined },
+    })
+    const deps = { ...(await setup()), ...real }
+    deps.commandState.lastVisual = { kind: 'text', nodeId: 'parent', anchor: 0, focus: 2, hadText: true }
+
+    restoreVisual(deps)
+
+    expect(deps.snapshot().location.selectedNodeId).toBe('parent')
+    expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
+  })
+
+  it('goes to the first sibling from a distant one', async () => {
+    const deps = await setup()
+
+    moveNodeVisual({ ...deps, nodeVisualSelection: { anchorId: 'c', focusId: 'c' } }, 'first')
+
+    expect(deps.setNodeVisualSelection).toHaveBeenCalledWith({ anchorId: 'c', focusId: 'a' })
   })
 
   it('ignores saved memory whose node no longer exists', async () => {
@@ -188,6 +212,7 @@ describe('whole-node Visual restoration and movement', () => {
   it('ignores both commands while the store is loading', async () => {
     const deps = await setup()
     const store = createEditorStoreDouble({ snapshot: { status: 'loading' } })
+    deps.commandState.lastVisual = { kind: 'text', nodeId: 'c', anchor: 0, focus: 0, hadText: true }
 
     restoreVisual({ ...deps, store })
     moveNodeVisual({ ...deps, store, nodeVisualSelection: { anchorId: 'a', focusId: 'b' } }, 'down')
@@ -249,9 +274,13 @@ describe('whole-node Visual mutations', () => {
     deps.syncImageCaretToFocus.mockClear()
     deps.setNodeVisualSelection.mockClear()
     const register = deps.session.register
+    const copy = vi.spyOn(deps.store, 'copyVimForest')
+    deps.commandState.pending = { count: '2', motionCount: '', prefix: 'g' }
 
     commandNodeVisual(deps, command)
 
+    expect(copy).not.toHaveBeenCalled()
+    expect(deps.commandState.pending).toBeUndefined()
     expect(deps.commandState.lastChange).toEqual({ kind: 'structural-visual', command, span: 2 })
     expect(deps.changeVimMode).toHaveBeenCalledWith('normal')
     expect(deps.syncImageCaretToFocus).toHaveBeenCalledOnce()
@@ -377,6 +406,31 @@ describe('whole-node Visual mutations', () => {
     expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
   })
 
+  // @requirement PRODUCT.md §20.2.24
+  it('outdents past the current parent unless the caller confines the shift', async () => {
+    const inside = async () => ({
+      ...(await setup()),
+      ...(await createRealStoreHarness({
+        document: { roots: [node('parent', [node('one'), node('two')])] },
+        location: { currentParentId: 'parent', selectedNodeId: 'one' },
+        clock: { setTimeout: () => 0, clearTimeout: () => undefined },
+      })),
+      nodeVisualSelection: { anchorId: 'one', focusId: 'one' },
+    })
+    const range = await inside()
+    const single = await inside()
+
+    shiftNodeVisual(range, 'out', 1, true)
+    shiftCurrentNode(single, 'one', 'out', 1, { start: 0, end: 0 }, 0, true)
+    for (const deps of [range, single])
+      expect(deps.snapshot().document.roots.map((root) => root.id)).toEqual(['parent'])
+
+    shiftNodeVisual(range, 'out', 1)
+    shiftCurrentNode(single, 'one', 'out', 1, { start: 0, end: 0 })
+    for (const deps of [range, single])
+      expect(deps.snapshot().document.roots.map((root) => root.id)).toEqual(['parent', 'one'])
+  })
+
   it('preserves repeat and selection after a rejected shift', async () => {
     const deps = await setup()
 
@@ -389,9 +443,11 @@ describe('whole-node Visual mutations', () => {
   it('joins a reversed span and ends Visual', async () => {
     const deps = await setup()
     deps.nodeVisualSelection = { anchorId: 'c', focusId: 'b' }
+    deps.commandState.pending = { count: '', motionCount: '', prefix: 'g' }
 
     joinNodeVisual(deps)
 
+    expect(deps.commandState.pending).toBeUndefined()
     expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['a', 'bcharlie'])
     expect(deps.commandState.lastChange).toEqual({ kind: 'structural-join', span: 2 })
     expect(deps.changeVimMode).toHaveBeenCalledWith('normal')

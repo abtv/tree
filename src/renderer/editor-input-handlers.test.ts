@@ -215,7 +215,7 @@ describe('Vim text commands rejected by the persistence lock', () => {
   }
 
   // @requirement PRODUCT.md §20.2.19
-  it.each(['x', 'cw', 'rz', 'gUw', '2.'])('leaves Normal text edit %s unapplied', async (keys) => {
+  it.each(['x', 'cw', 'rz', 'gUw', '2.', 'o', 'O'])('leaves Normal edit %s unapplied', async (keys) => {
     const f = await lockedTextFixture()
     const prior = editState(f)
     f.caretRequests.length = 0
@@ -468,6 +468,337 @@ it.each(['', 'abc'])('clamps Visual vertical selection within single-line text %
   } finally {
     geometry.mockRestore()
   }
+})
+
+// @requirement PRODUCT.md §20.2.20
+it('moves the character Visual end by ten display lines with J and K and reveals it', async () => {
+  const f = await textFixture({ id: 'node', text: 'x'.repeat(30), children: [] })
+  vi.spyOn(f.input, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 10, 600))
+  const geometry = vi.spyOn(editorDom, 'visualTextGeometry').mockReturnValue({
+    position: (offset) => ({ top: offset * 20, left: 0 }),
+    dispose: vi.fn(),
+  })
+  try {
+    f.input.setSelectionRange(0, 0)
+    f.press('v', '2', 'J')
+    expect(f.commandState.visualFocus).toBe(20)
+    expect(f.vim.revealVerticalCaret).toHaveBeenLastCalledWith({ nodeId: 'node', cursor: 20 })
+
+    f.press('K')
+    expect(f.commandState.visualFocus).toBe(10)
+  } finally {
+    geometry.mockRestore()
+  }
+})
+
+// @requirement PRODUCT.md §20.2.9
+it('keeps the desired column across a short line with gk', async () => {
+  const f = await textFixture({ id: 'node', text: 'abcdefghijklmnopqr', children: [] })
+  vi.spyOn(f.input, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 60))
+  const geometry = vi.spyOn(editorDom, 'visualTextGeometry').mockReturnValue({
+    position: (offset) => {
+      const start = offset < 8 ? 0 : offset < 10 ? 8 : 10
+      return { top: start * 10, left: (offset - start) * 10 }
+    },
+    dispose: vi.fn(),
+  })
+  try {
+    f.input.setSelectionRange(15, 15)
+    f.press('g', 'k', 'g', 'k')
+
+    expect(f.input.selectionStart).toBe(5)
+  } finally {
+    geometry.mockRestore()
+  }
+})
+
+// @requirement PRODUCT.md §20.2.9
+it.each([
+  ['g', true],
+  ['2', true],
+  ['20', true],
+  ['J', true],
+  ['K', true],
+  ['gJ', false],
+  ['0', false],
+  ['l', false],
+  ['d', false],
+  ['gg', false],
+  ['ge', false],
+])('keeps the desired column through %s only while a vertical motion can follow: %s', async (keys, kept) => {
+  const f = await textFixture({ id: 'node', text: 'one two', children: [] })
+  f.input.setSelectionRange(0, 0)
+  const goal = { nodeId: 'node', cursor: 0, left: 30, viewportWidth: 0, focusToken: 0, text: 'one two' }
+  f.commandState.verticalGoal = goal
+
+  f.press(...keys)
+
+  expect(f.commandState.verticalGoal).toBe(kept ? goal : undefined)
+})
+
+// @requirement PRODUCT.md §20.2.11
+it.each([
+  ['D', 'normal', 2],
+  ['C', 'insert', 3],
+] as const)('removes the rest of the line with %s and continues in %s mode', async (key, mode, caret) => {
+  const f = await textFixture({ id: 'node', text: 'one two', children: [] })
+  f.input.setSelectionRange(3, 3)
+
+  f.press(key)
+
+  expect(f.node().text).toBe('one')
+  expect(f.vim.register.current).toEqual({ kind: 'text', value: ' two' })
+  expect(f.vim.mode).toBe(mode)
+  expect(f.caretRequests).toEqual([caret])
+})
+
+// @requirement PRODUCT.md §20.2.11
+it.each([
+  ['f-d;', 'ac-d'],
+  ['f-;d,', 'a-c-d'],
+  ['f-d2;', 'ad'],
+  ['d;', 'a-b-c-d'],
+])('applies an operator over a repeated character find with %s', async (keys, expected) => {
+  const f = await textFixture({ id: 'node', text: 'a-b-c-d', children: [] })
+  f.input.setSelectionRange(0, 0)
+
+  f.press(...keys)
+
+  expect(f.node().text).toBe(expected)
+  expect(f.commandState.pending).toBeUndefined()
+})
+
+it('spends a count on a repeated character find', async () => {
+  const f = await textFixture({ id: 'node', text: 'a-b-c-d', children: [] })
+  f.input.setSelectionRange(0, 0)
+
+  f.press(...'f-2;')
+
+  expect(f.input.selectionStart).toBe(5)
+  expect(f.commandState.pending).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §20.2.17
+it('selects around a word in character Visual mode and ignores an object without a match', async () => {
+  const f = await textFixture({ id: 'node', text: 'one two six', children: [] })
+  f.input.setSelectionRange(5, 5)
+
+  f.press(...'vib')
+  expect([f.vim.mode, f.input.selectionStart, f.input.selectionEnd]).toEqual(['visual', 5, 6])
+
+  f.press(...'aw')
+  expect([f.vim.mode, f.input.selectionStart, f.input.selectionEnd]).toEqual(['visual', 4, 8])
+})
+
+// @requirement PRODUCT.md §20.2.16
+it.each(['dgp', 'dgP', 'dgJ', 'dgg', 'dgj', 'dgk', 'dgu', 'gq', 'guj', 'gUk', 'vgp', 'vgJ', 'vgg'])(
+  'leaves the notes and the selected node alone for %s',
+  async (keys) => {
+    const nodes = ['a', 'b', 'c'].map((id): TreeNode => ({ id, text: id + id, children: [] }))
+    const f = await textFixture(nodes[1]!, 'normal', {
+      document: { roots: nodes },
+      location: { currentParentId: null, selectedNodeId: 'b' },
+    })
+    f.input.setSelectionRange(0, 0)
+    f.vim.register.current = { kind: 'text', value: 'X' }
+    const { document, location } = f.snapshot()
+
+    f.press(...keys)
+
+    expect(f.snapshot().document).toBe(document)
+    expect(f.snapshot().location).toEqual(location)
+    expect(f.vim.moveBoundary).not.toHaveBeenCalled()
+    expect(f.vim.verticalOperator).not.toHaveBeenCalled()
+    expect(f.commandState.pending).toBeUndefined()
+    expect(f.vim.mode).toBe(keys.startsWith('v') ? 'visual' : 'normal')
+  },
+)
+
+// @requirement PRODUCT.md §20.2.12
+it('leaves the current-parent heading alone for dd', async () => {
+  const parent: TreeNode = { id: 'parent', text: 'parent', children: [{ id: 'child', text: 'child', children: [] }] }
+  const f = await textFixture(parent, 'normal', { location: { currentParentId: 'parent', selectedNodeId: 'parent' } })
+  const { document } = f.snapshot()
+  const register = f.vim.register.current
+
+  f.press('d', 'd')
+
+  expect(f.snapshot().document).toBe(document)
+  expect(f.vim.register.current).toBe(register)
+  expect(f.commandState.lastChange).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §20.2.10
+it.each([
+  ['o', 'after'],
+  ['O', 'before'],
+] as const)('records which side %s opened', async (key, position) => {
+  const f = await textFixture({ id: 'node', text: 'one', children: [] })
+
+  f.press(key)
+
+  expect(f.vim.beginStructuralOpen).toHaveBeenCalledExactlyOnceWith(position)
+})
+
+// @requirement PRODUCT.md §20.2.11
+it('applies no text operator from the image caret and keeps a motion inside the row in that row', async () => {
+  const f = await textFixture({
+    id: 'node',
+    text: 'one two',
+    children: [],
+    attachment: { id: 'image', mimeType: 'image/png' },
+  })
+  const select = vi.spyOn(f.store, 'selectNode')
+  f.input.setSelectionRange(7, 7)
+
+  f.press(...'dbcb')
+  expect(f.node().text).toBe('one two')
+  expect(f.vim.mode).toBe('normal')
+
+  f.press('h')
+  expect(f.input.selectionStart).toBe(6)
+  expect(select).not.toHaveBeenCalled()
+})
+
+// @requirement PRODUCT.md §20.2.19
+it.each(['d', 'x'])('repeats a character Visual %s over as many characters', async (key) => {
+  const f = await textFixture({ id: 'node', text: 'abcdef', children: [] })
+  f.input.setSelectionRange(0, 0)
+
+  f.press('v', 'l', key)
+  expect(f.node().text).toBe('cdef')
+  f.press('.')
+
+  expect(f.node().text).toBe('ef')
+})
+
+// @requirement PRODUCT.md §20.2.19
+it('keeps the repeatable change through a character Visual yank and reports a failed copy', async () => {
+  const f = await textFixture({ id: 'node', text: 'abcdef', children: [] })
+  const error = new Error('clipboard unavailable')
+  vi.spyOn(f.store, 'copyVimContent').mockRejectedValueOnce(error)
+  const report = vi.spyOn(f.store, 'reportError')
+  f.input.setSelectionRange(0, 0)
+  f.press('x')
+  const previous = f.commandState.lastChange
+
+  f.press('v', 'l', 'y')
+
+  expect(f.vim.register.current).toEqual({ kind: 'text', value: 'bc' })
+  expect(f.commandState.lastChange).toBe(previous)
+  await vi.waitFor(() => expect(report).toHaveBeenCalledExactlyOnceWith(error))
+})
+
+// @requirement PRODUCT.md §20.2.20
+it.each([
+  ['d', 'normal'],
+  ['x', 'normal'],
+  ['y', 'normal'],
+  ['c', 'insert'],
+  ['s', 'insert'],
+] as const)('keeps the register when character Visual %s covers no text', async (key, mode) => {
+  const f = await textFixture({ id: 'node', text: '', children: [] })
+  f.vim.register.current = { kind: 'text', value: 'keep' }
+
+  f.press('v', key)
+
+  expect(f.vim.register.current).toEqual({ kind: 'text', value: 'keep' })
+  expect(f.vim.mode).toBe(mode)
+  expect(f.commandState.lastChange).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §20.2.25
+it.each(['v', 'vl', 'vo'])('remembers that %s selected an empty text', async (keys) => {
+  const f = await textFixture({ id: 'node', text: '', children: [] })
+
+  f.press(...keys)
+
+  expect(f.commandState.lastVisual).toEqual({ kind: 'text', nodeId: 'node', anchor: 0, focus: 0, hadText: false })
+})
+
+// @requirement PRODUCT.md §20.2.20
+it('starts Insert where character Visual c removed the text and records the replaced length', async () => {
+  const f = await textFixture({ id: 'node', text: 'abcd', children: [] })
+  f.input.setSelectionRange(1, 1)
+
+  f.press('v', 'l', 'c')
+
+  expect(f.vim.beginInsert).toHaveBeenCalledExactlyOnceWith('node', 'ad', 1, { kind: 'change', motion: 'x', count: 2 })
+  expect(f.caretRequests).toEqual([1])
+})
+
+// @requirement PRODUCT.md §20.2.20
+it('leaves the caret on the last character of a character Visual put', async () => {
+  const f = await textFixture({ id: 'node', text: 'abcd', children: [] })
+  f.vim.register.current = { kind: 'text', value: 'XYZ' }
+  f.input.setSelectionRange(1, 1)
+
+  f.press('v', 'l', 'p')
+
+  expect(f.node().text).toBe('aXYZd')
+  expect(f.caretRequests).toEqual([3])
+})
+
+// @requirement PRODUCT.md §20.2.19
+it('records toggled case for repeat', async () => {
+  const f = await textFixture({ id: 'node', text: 'abcd', children: [] })
+  f.input.setSelectionRange(0, 0)
+
+  f.press('v', 'l', '~')
+  expect(f.node().text).toBe('ABcd')
+  expect(f.commandState.lastChange).toEqual({ kind: 'case', mode: 'toggle', motion: 'x', count: 2 })
+
+  f.press('~')
+  expect(f.commandState.lastChange).toEqual({ kind: 'case', mode: 'toggle', count: 1 })
+})
+
+// @requirement PRODUCT.md §20.2.19
+it('replays a counted change in Normal mode with its typed text', async () => {
+  const f = await textFixture({ id: 'node', text: 'one two six', children: [] })
+  f.commandState.lastChange = { kind: 'change', motion: 'w', count: 1, insertedText: 'X' }
+  f.input.setSelectionRange(0, 0)
+
+  f.press('2', '.')
+
+  expect(f.node().text).toBe('X six')
+  expect(f.vim.mode).toBe('normal')
+  expect(f.vim.beginInsert).not.toHaveBeenCalled()
+  expect(f.commandState.lastChange).toMatchObject({ kind: 'change', count: 2 })
+})
+
+// @requirement PRODUCT.md §20.2.19
+it('starts only the first repetition of a structural change from the image caret', async () => {
+  const f = await textFixture({
+    id: 'node',
+    text: 'one',
+    children: [],
+    attachment: { id: 'image', mimeType: 'image/png' },
+  })
+  const change = { kind: 'structural-delete', span: 1 } as const
+  f.commandState.lastChange = change
+  f.vim.setImageCaret('node', true)
+  f.input.setSelectionRange(3, 3)
+
+  f.press('2', '.')
+
+  expect(vi.mocked(f.vim.repeatStructural).mock.calls).toEqual([
+    [change, 3, true],
+    [change, 3, undefined],
+  ])
+})
+
+// @requirement PRODUCT.md §20.2.27
+it('keeps unsupported and dead keys from the browser without opening the link under the caret', async () => {
+  const url = 'https://example.com'
+  const f = await textFixture({ id: 'node', text: url, children: [], links: [{ start: 0, end: url.length, url }] })
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  f.input.setSelectionRange(0, 0)
+
+  const events = f.press('q', 'Dead')
+
+  for (const event of events) expect(event.preventDefault).toHaveBeenCalled()
+  expect(open).not.toHaveBeenCalled()
+  open.mockRestore()
 })
 
 // @requirement PRODUCT.md §20.2.10
@@ -5203,6 +5534,244 @@ describe('editor keyboard handler', () => {
     handler(store, { id: 'node', text: 'text', children: [] }, true).handle(keyEvent(input, 'Enter'))
 
     expect(store.createSiblingOrFirstChild).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.4
+  it.each<[string, Parameters<typeof keyEvent>[2], VimKeyboardState['mode'] | undefined]>([
+    ['x', {}, 'replace'],
+    ['r', { ctrlKey: true }, 'normal'],
+    ['Escape', {}, 'insert'],
+    ['q', {}, 'normal'],
+    ['.', { metaKey: true }, undefined],
+    [',', { metaKey: true }, undefined],
+    ['e', { metaKey: true }, undefined],
+    ['z', { metaKey: true }, undefined],
+    ['Backspace', { metaKey: true }, undefined],
+    ['Backspace', {}, undefined],
+    ['Enter', {}, undefined],
+    ['ArrowUp', {}, undefined],
+    ['ArrowDown', {}, undefined],
+  ])('keeps %s %j from the browser (Vim mode %s)', (key, options, mode) => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    const node: TreeNode = { id: 'node', text: '', children: [] }
+    const { handle } = mode === undefined ? handler(store, node) : vimHandler(store, node, mode)
+    const event = keyEvent(input, key, options)
+
+    handle(event)
+
+    expect(event.preventDefault).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['b', {}, false],
+    ['v', {}, false],
+    ['x', { metaKey: true }, false],
+    ['a', { metaKey: true }, true],
+    ['c', { metaKey: true }, true],
+    ['v', { metaKey: true }, true],
+  ])('keeps the mark of a whole selection only for copy, paste and select all: %s %j', (key, options, kept) => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    input.value = 'text'
+    input.classList.add('select-all')
+    const { handle, setSelectAllNodeId } = handler(store, { id: 'node', text: 'text', children: [] })
+
+    handle(keyEvent(input, key, options))
+
+    expect(input.classList.contains('select-all')).toBe(kept)
+    expect(setSelectAllNodeId.mock.calls).toEqual(kept ? [] : [[undefined]])
+  })
+
+  it('leaves shortcuts without an editor command to their owner', () => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    const node: TreeNode = { id: 'node', text: '', children: [] }
+    const standard = createEditorKeyDownHandler({
+      store,
+      standardActions: true,
+      node,
+      isComposing: () => false,
+      setSelectAllNodeId: vi.fn(),
+      onPreviewAttachment: vi.fn(),
+      shiftFocusedNode: vi.fn(),
+    })
+    const print = keyEvent(input, 'p', { metaKey: true })
+    const erase = keyEvent(input, 'Backspace', { metaKey: true })
+    const eraseWord = keyEvent(input, 'Backspace', { metaKey: true, altKey: true })
+
+    for (const event of [print, erase, eraseWord]) standard(event)
+
+    expect([print, erase, eraseWord].map((event) => vi.mocked(event.preventDefault).mock.calls.length)).toEqual([
+      0, 0, 1,
+    ])
+    expect(store.deleteSelected).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.2.22
+  it.each([
+    ['copy', 'c'],
+    ['cut', 'x'],
+    ['paste', 'v'],
+  ] as const)('reports a failed %s from the context menu and the keyboard', async (command, key) => {
+    const store = createStore()
+    const error = new Error('clipboard unavailable')
+    vi.mocked(store[command]).mockRejectedValue(error)
+    const input = document.createElement('textarea')
+    input.value = 'text'
+    input.setSelectionRange(0, 2)
+    const node: TreeNode = { id: 'node', text: 'text', children: [] }
+
+    executeEditorContextMenuCommand(command, store, node, input)
+    handler(store, node).handle(keyEvent(input, key, { metaKey: true }))
+
+    await vi.waitFor(() => expect(vi.mocked(store.reportError).mock.calls).toEqual([[error], [error]]))
+  })
+
+  it('reports a failed copy of the image under the Normal caret', async () => {
+    const f = await textFixture({
+      id: 'node',
+      text: 'one',
+      children: [],
+      attachment: { id: 'image', mimeType: 'image/png' },
+    })
+    const error = new Error('clipboard unavailable')
+    vi.spyOn(f.store, 'copyVimContent').mockRejectedValueOnce(error)
+    const report = vi.spyOn(f.store, 'reportError')
+    f.vim.setImageCaret('node', true)
+    f.input.setSelectionRange(3, 3)
+
+    f.dispatch('c', { metaKey: true })
+
+    await vi.waitFor(() => expect(report).toHaveBeenCalledExactlyOnceWith(error))
+  })
+
+  it.each(['copy', 'cut'] as const)('does nothing for the context-menu %s without a selection', (command) => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    input.value = 'text'
+    input.setSelectionRange(2, 2)
+
+    executeEditorContextMenuCommand(command, store, { id: 'node', text: 'text', children: [] }, input)
+
+    expect(store.copy).not.toHaveBeenCalled()
+    expect(store.cut).not.toHaveBeenCalled()
+    expect(store.paste).not.toHaveBeenCalled()
+  })
+
+  it('replaces the selection with the context-menu Paste only in standard editing', () => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    input.value = 'text'
+    input.setSelectionRange(1, 3)
+    const node: TreeNode = { id: 'node', text: 'text', children: [] }
+
+    executeEditorContextMenuCommand('paste', store, node, input)
+    executeEditorContextMenuCommand('paste', store, node, input, vimHandler(store, node, 'insert').vim)
+    input.setSelectionRange(2, 2)
+    executeEditorContextMenuCommand('paste', store, node, input)
+
+    expect(vi.mocked(store.paste).mock.calls).toEqual([
+      ['node', 1, undefined, 3],
+      ['node', 1],
+      ['node', 2],
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.2.24
+  it.each(['normal', 'visual', 'visual-node'] as const)(
+    'drops an unfinished command for both Tab directions at the zoom boundary in %s mode',
+    (mode) => {
+      const store = createStore()
+      vi.mocked(store.canShiftNodeVisualOutWithinCurrentParent).mockReturnValue(false)
+      const input = document.createElement('textarea')
+      const { handle, vim } = vimHandler(store, { id: 'node', text: 'node', children: [] }, mode)
+      const shift = mode === 'visual-node' ? vim.nodeVisual.shift : vim.shiftCurrentNode
+
+      vim.commandState.pending = { count: '2', motionCount: '' }
+      handle(keyEvent(input, 'Tab', { shiftKey: true }))
+      expect(vim.commandState.pending).toBeUndefined()
+      expect(shift).not.toHaveBeenCalled()
+
+      vim.commandState.pending = { count: '2', motionCount: '' }
+      handle(keyEvent(input, 'Tab'))
+      expect(vim.commandState.pending).toBeUndefined()
+      expect(shift).toHaveBeenCalledOnce()
+      expect(vim.beginReplace).not.toHaveBeenCalled()
+    },
+  )
+
+  // @requirement PRODUCT.md §20.2.5
+  it.each(['insert', 'replace'] as const)('ends the text session when Escape leaves %s mode', (mode) => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    const { handle, vim } = vimHandler(store, { id: 'node', text: '', children: [] }, mode)
+
+    handle(keyEvent(input, 'Escape'))
+
+    expect(vim.mode).toBe('normal')
+    expect(store.endTextSession).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §20.2.10
+  it('inserts the counted copies after the typed text and rests on their last character', async () => {
+    const f = await textFixture({ id: 'node', text: 'abcd', children: [] }, 'insert')
+    vi.mocked(f.vim.finishInsert).mockReturnValueOnce({ nodeId: 'node', position: 2, text: 'XX' })
+    const show = vi.spyOn(editorDom, 'setEditableText')
+    f.input.setSelectionRange(2, 2)
+
+    f.press('Escape')
+
+    expect(f.node().text).toBe('abXXcd')
+    expect(show).toHaveBeenCalledExactlyOnceWith(f.input, 'abXXcd')
+    expect(f.input.selectionStart).toBe(3)
+    show.mockRestore()
+  })
+
+  // @requirement PRODUCT.md §20.2.4
+  it.each([
+    ['', true, { cursor: 0, imageActive: true }],
+    ['', false, { cursor: 0, imageActive: false }],
+    ['ab', true, { cursor: 1, imageActive: false }],
+  ])('places the caret of %j after Escape (image %s)', async (text, image, expected) => {
+    const f = await textFixture(
+      { id: 'node', text, children: [], ...(image && { attachment: { id: 'image', mimeType: 'image/png' } }) },
+      'insert',
+    )
+    f.input.setSelectionRange(text.length, text.length)
+
+    f.press('Escape')
+
+    expect(f.caret()).toMatchObject(expected)
+  })
+
+  // @requirement PRODUCT.md §20.2.19
+  it.each([true, false])('interrupts Insert recording only when Backspace removes the empty node: %s', (removed) => {
+    const store = createStore()
+    vi.mocked(store.deleteEmptySelected).mockReturnValue(removed)
+    const input = document.createElement('textarea')
+    const { handle, vim } = vimHandler(store, { id: 'node', text: '', children: [] }, 'insert')
+
+    handle(keyEvent(input, 'Backspace'))
+
+    expect(vim.finishInsert).toHaveBeenCalledTimes(removed ? 1 : 0)
+  })
+
+  it.each([
+    ['a', { ctrlKey: true }, 1],
+    ['E', { ctrlKey: true, shiftKey: true }, 1],
+    ['a', {}, 0],
+    ['a', { ctrlKey: true, altKey: true }, 0],
+    ['k', { ctrlKey: true }, 0],
+  ])('ends the text session for a native caret key only: %s %j', (key, options, ends) => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    input.value = 'text'
+    const { handle } = handler(store, { id: 'node', text: 'text', children: [] })
+
+    handle(keyEvent(input, key, options))
+
+    expect(store.endTextSession).toHaveBeenCalledTimes(ends)
   })
 
   it('dispatches structural and navigation commands with the current caret position', () => {

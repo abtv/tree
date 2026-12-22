@@ -99,6 +99,7 @@ function updateHarness() {
     flushPersistence: vi.fn<() => Promise<void>>().mockResolvedValue(),
   }
   const confirm = vi.fn<(id: string, saved: boolean) => Promise<void>>().mockResolvedValue()
+  const check = vi.fn<() => Promise<void>>().mockResolvedValue()
   const removeRequest = vi.fn()
   const removeFinished = vi.fn()
   const api = {
@@ -111,12 +112,29 @@ function updateHarness() {
       return removeFinished
     },
     confirmAppUpdate: confirm,
+    checkAppUpdate: check,
   } as unknown as TreeApi
   const installationFailed = vi.fn()
   const cleanup = startAppUpdates(store, api, installationFailed)
   onTestFinished(cleanup)
-  return { store, confirm, request, finished, installationFailed, cleanup, removeRequest, removeFinished }
+  return { store, confirm, check, request, finished, installationFailed, cleanup, removeRequest, removeFinished }
 }
+
+it('checks for an update when the connection returns, until disposal', async () => {
+  document.body.innerHTML = '<div id="root"></div>'
+  const h = updateHarness()
+  const error = new Error('check failed')
+  h.check.mockRejectedValueOnce(error)
+
+  window.dispatchEvent(new Event('online'))
+  await vi.waitFor(() => expect(h.store.reportError).toHaveBeenCalledExactlyOnceWith(error))
+  h.finished(null)
+  h.cleanup()
+  window.dispatchEvent(new Event('online'))
+
+  expect(h.check).toHaveBeenCalledOnce()
+  expect(h.installationFailed).not.toHaveBeenCalled()
+})
 
 it.each(['resolve', 'reject'] as const)('ignores an earlier negative acknowledgment that later %ss', async (ending) => {
   document.body.innerHTML = '<div id="root"><input id="first"><input id="retry"></div>'

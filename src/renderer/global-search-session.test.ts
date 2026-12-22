@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NodeResult as SearchResult } from '../application/node-result'
-import { GlobalSearchSession } from './global-search-session'
+import { GlobalSearchSession, startsSearchGroup } from './global-search-session'
 
 const initial: readonly SearchResult[] = [
   { id: 'first', text: 'First', path: null },
@@ -236,6 +236,57 @@ describe('global Search session', () => {
 
     expect(session.isComposing()).toBe(false)
     expect(requests.map(({ query }) => query)).toEqual(['作業'])
+  })
+
+  it('drops the pending search when Search opens again', () => {
+    const { session, requests } = fixture()
+    session.edit('first')
+
+    session.open()
+    requests[0]!.publish([])
+
+    expect(requests[0]!.cancel).toHaveBeenCalledOnce()
+    expect(session.getSnapshot()).toMatchObject({ query: '', items: initial, pending: false })
+  })
+
+  it('ends composition with the session and ignores later input', () => {
+    const { session, source } = fixture()
+    session.beginComposition()
+
+    session.close()
+    session.endComposition('late')
+    session.beginComposition()
+    session.open()
+
+    expect(session.isComposing()).toBe(false)
+    expect(source.search).not.toHaveBeenCalled()
+    session.beginComposition()
+    session.close()
+    expect(session.isComposing()).toBe(false)
+    expect(session.getSnapshot().items).toBeUndefined()
+  })
+
+  it('refreshes the initial results of an empty query', () => {
+    const { session, source } = fixture()
+    const current = [initial[1]!]
+    source.initial.mockReturnValue(current)
+
+    session.refresh()
+
+    expect(session.getSnapshot().items).toBe(current)
+    expect(source.search).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.14.2
+  it('starts a result group when the path or the parent changes', () => {
+    const items = [
+      { id: 'a', text: 'A', path: 'Work', parentId: 'one' },
+      { id: 'b', text: 'B', path: 'Work', parentId: 'one' },
+      { id: 'c', text: 'C', path: 'Work', parentId: 'two' },
+      { id: 'd', text: 'D', path: 'Home', parentId: 'two' },
+    ]
+
+    expect(items.map((_, index) => startsSearchGroup(items, index))).toEqual([true, false, true, true])
   })
 
   it('publishes one current snapshot and releases subscriptions', () => {

@@ -21,6 +21,7 @@ it('marks and copies complete emoji in read-only rows and clamps restored offset
 
   expect(clampCaret(caret, text, 'normal')).toEqual({ key: 'k', anchor: 1, focus: 1 })
   expect(caretMarks(caret, text, 'normal')).toEqual([{ start: 1, end: 6, className: 'row-caret' }])
+  expect(clampCaret({ key: 'k', anchor: 3, focus: 4 }, text, 'visual')).toEqual({ key: 'k', anchor: 1, focus: 1 })
   expect(copyRange(caret, text, 'normal')).toEqual({ start: 1, end: 6 })
   expect(selectionRange({ key: 'k', anchor: 0, focus: 1 }, text, 'visual')).toEqual({ start: 0, end: 6 })
 })
@@ -132,5 +133,13 @@ describe('Read-only row caret', () => {
     expect(first.some((piece) => piece.className !== undefined)).toBe(false)
     expect(second[0]).toEqual({ text: '', className: 'row-caret' })
     expect(second.map((piece) => piece.text).join('')).toBe('efgh')
+  })
+
+  // @requirement PRODUCT.md §27.6
+  it('keeps one piece for an empty region and draws only the caret that belongs to it', () => {
+    const caret = { start: 0, end: 0, className: 'row-caret' } as const
+
+    expect(markedPieces('', 0, 0, [caret], true)).toEqual([{ text: '', className: 'row-caret' }])
+    expect(markedPieces('abc', 2, 2, [caret], false)).toEqual([{ text: '' }])
   })
 })

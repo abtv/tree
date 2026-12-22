@@ -3,12 +3,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { clearVisualRange, createVimCommandState, setVisualRange } from './vim-command-state'
-import { beginInsertSession, beginReplaceSession, createVimEditSessionState } from './vim-edit-session'
+import {
+  beginInsertSession,
+  beginReplaceClick,
+  beginReplaceSession,
+  createVimEditSessionState,
+  takeReplaceClick,
+} from './vim-edit-session'
 import {
   finishInsertSession,
   finishPendingEditSessions,
   finishReplaceSession,
   prepareVimCommand,
+  resumeVimReplace,
   startVimReplace,
   switchVimEditing,
   type VimTextCommandState,
@@ -239,6 +246,74 @@ describe('Replace completion', () => {
     expect(f.session.replace?.typed).toBe('X')
     expect(f.node().text).toBe('hello')
     expect(f.applyCaretState).not.toHaveBeenCalled()
+  })
+
+  it('drops a paste still waiting for the clipboard when Replace starts in its node', async () => {
+    const f = await fixture()
+    let deliver!: () => void
+    const clipboard = new Promise<void>((resolve) => {
+      deliver = resolve
+    })
+    const pasting = f.store.paste('node', 5, async () => {
+      await clipboard
+      return { kind: 'text', text: 'pasted' }
+    })
+
+    startVimReplace(f.store, f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
+    deliver()
+    await pasting
+
+    expect(f.node().text).toBe('hello')
+    expect(f.session.replace).toMatchObject({ baseline: 'hello', position: 0 })
+  })
+
+  it('leaves the next session to a press that has not been released', async () => {
+    const f = await fixture()
+    beginReplaceClick(f.session)
+
+    resumeVimReplace(f.store, f.session, 'node', input('hello'))
+
+    expect(f.session.replace).toBeUndefined()
+
+    takeReplaceClick(f.session)
+    resumeVimReplace(f.store, f.session, 'node', input('hello'))
+
+    expect(f.session.replace).toMatchObject({ nodeId: 'node', baseline: 'hello', typed: '' })
+  })
+
+  // The later commit must report itself: the quit flush saves again only after a committed edit.
+  it.each(['a save lock', 'a refused edit'])(
+    'commits a Replace later as Escape ended it, without moving the caret, after %s',
+    async (obstacle) => {
+      const f = await fixture()
+      beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0, count: 2 })
+      f.session.replace!.typed = 'X'
+      const locked = vi.spyOn(f.store, 'isPersistenceLocked').mockReturnValue(obstacle === 'a save lock')
+      if (obstacle === 'a refused edit') vi.spyOn(f.store, 'replaceTextRange').mockReturnValueOnce(false)
+
+      expect(finishReplaceSession(f.deps, undefined, 'escape')).toBe(false)
+      expect(f.node().text).toBe('hello')
+
+      locked.mockReturnValue(false)
+
+      expect(finishReplaceSession(f.deps)).toBe(true)
+      expect(f.node().text).toBe('XXllo')
+      expect(f.applyCaretState).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    { attached: false, caret: { cursor: 4, imageActive: false } },
+    { attached: true, caret: { cursor: 5, imageActive: true, imageTextReturnCursor: 4 } },
+  ])('ends a Replace typed to the end on the last character or the image: $attached', async ({ attached, caret }) => {
+    const f = await fixture(attached)
+    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 3 })
+    f.session.replace!.typed = 'XY'
+
+    expect(finishReplaceSession(f.deps)).toBe(true)
+
+    expect(f.node().text).toBe('helXY')
+    expect(f.applyCaretState).toHaveBeenCalledExactlyOnceWith('node', caret, false, 'after-edit')
   })
 
   // @requirement PRODUCT.md §20.2.4
@@ -661,4 +736,51 @@ describe('Vim editing switch', () => {
       }
     },
   )
+
+  it.each([
+    { image: false, caret: { cursor: 4, imageActive: false } },
+    { image: true, caret: { cursor: 5, imageActive: true, imageTextReturnCursor: 4 } },
+  ])(
+    'enables Vim with the caret after the text on the last character or the image: $image',
+    async ({ image, caret }) => {
+      const f = await switching(image)
+      f.element.focus()
+      f.element.setSelectionRange(5, 5)
+
+      switchVimEditing(f.switchDeps, true)
+
+      expect(f.applyCaretState).toHaveBeenCalledExactlyOnceWith('node', caret, false, 'immediate')
+    },
+  )
+
+  it('disables Vim at the live caret when the last recorded caret belongs to another row', async () => {
+    const f = await switching()
+    f.element.focus()
+    f.element.setSelectionRange(2, 2)
+    f.authority.nodeId = 'other'
+    f.authority.caret = { cursor: 7, imageActive: true }
+
+    switchVimEditing(f.switchDeps, false)
+
+    expect(f.applyCaretState).toHaveBeenCalledExactlyOnceWith(
+      'node',
+      { cursor: 2, imageActive: false },
+      false,
+      'preserve-selection',
+    )
+  })
+
+  it('disables Vim at the stored caret when no editor has focus', async () => {
+    const f = await switching()
+    f.store.selectNode('node', 3)
+
+    switchVimEditing(f.switchDeps, false)
+
+    expect(f.applyCaretState).toHaveBeenCalledExactlyOnceWith(
+      'node',
+      { cursor: 3, imageActive: false },
+      false,
+      'preserve-selection',
+    )
+  })
 })

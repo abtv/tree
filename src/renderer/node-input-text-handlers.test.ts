@@ -78,6 +78,17 @@ describe('rich composition caret', () => {
   })
 })
 
+it.each(['owned', 'native'] as const)('leaves the selection to a rich %s composition', async (source) => {
+  const f = await fixture()
+  const input = richInput('hello!')
+  if (source === 'owned') f.deps.composition.start(input, 'hello')
+
+  f.handlers().onContentInput({ currentTarget: input, nativeEvent: { isComposing: source === 'native' } } as never)
+
+  expect(f.node().text).toBe('hello!')
+  expect(f.deps.schedulePendingCaret).not.toHaveBeenCalled()
+})
+
 describe('textarea text edits', () => {
   it('keeps incomplete URLs as plain text without scheduling a caret', async () => {
     const f = await fixture('http:')
@@ -154,6 +165,18 @@ describe.each(['onContentInput', 'onContentChange'] as const)('%s link reconcili
     }
   })
 
+  it('restores a repaired link that touches other text from its draft', async () => {
+    const original = `a${url}`
+    const links = [{ start: 1, end: original.length, url }]
+    const f = await fixture(original, links)
+
+    f.handlers()[handler]({ currentTarget: richInput(original.replace(':', '')) } as never)
+    expect(f.node().links ?? []).toEqual([])
+    f.handlers()[handler]({ currentTarget: richInput(original) } as never)
+
+    expect(f.node()).toMatchObject({ text: original, links })
+  })
+
   it.each(['other-node', 'stale-text'] as const)('ignores a draft for %s', async (reason) => {
     const f = await fixture('plain')
     f.deps.pendingLinkDraft.current = {
@@ -211,6 +234,8 @@ describe('composition transitions', () => {
 
       expect(f.deps.session.replace).toEqual({ nodeId: 'node', baseline: 'composed', position: 4, typed: '' })
       expect(f.deps.composition.owns(input)).toBe(false)
+      // A textarea keeps its own caret; only the rich editor projects one after composition.
+      expect(f.deps.schedulePendingCaret).toHaveBeenCalledTimes(kind === 'rich' ? 1 : 0)
     },
   )
 

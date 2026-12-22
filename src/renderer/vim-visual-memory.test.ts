@@ -88,6 +88,7 @@ describe('resolveVisualMemory', () => {
     const memory = nodes('a', 'a', ['a'])
 
     expect(resolveVisualMemory(memory, tree, at('a', 'a'), expanded)).toBeUndefined()
+    expect(resolveVisualMemory(nodes('a', 'b', ['a', 'b']), tree, at('a', 'a'), expanded)).toBeUndefined()
   })
 
   it('is invalid when a collapsed fold hides the range and valid once it is expanded', () => {

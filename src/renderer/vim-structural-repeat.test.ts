@@ -105,12 +105,14 @@ describe('structural repeat replay', () => {
     const changes = [
       { kind: 'structural-forest-put', source, position: 'after' },
       { kind: 'structural-visual', source, command: 'P', span: 1 },
+      { kind: 'structural-visual', source, command: 'p', span: 1 },
     ] as const
 
     for (const change of changes) {
       expect(canRepeatStructuralChange({ ...change, repeat: 100 }, 100)).toBe(true)
       expect(canRepeatStructuralChange({ ...change, repeat: 101 }, 100)).toBe(false)
     }
+    expect(canRepeatStructuralChange({ kind: 'structural-visual', command: 'p', span: 1 }, 1)).toBe(false)
   })
 
   it.each(['loading', 'locked'] as const)('rejects a %s store', (status) => {
@@ -213,6 +215,8 @@ describe('structural repeat replay', () => {
     const register = deps.session.register
 
     expect(repeatStructural(deps, { kind: 'structural-delete', span: 4 }, 0)).toBe(false)
+    deps.store.selectNode('b', 0)
+    expect(repeatStructural(deps, { kind: 'structural-delete', span: 3 }, 0)).toBe(false)
     expect(deps.snapshot().document).toBe(before.document)
     expect(deps.session.register).toBe(register)
   })
@@ -237,7 +241,7 @@ describe('structural repeat replay', () => {
     const deps = await setup([
       { ...node('a', 'alpha'), attachment: image },
       { ...node('b', ''), attachment: image },
-      node('c'),
+      { ...node('c'), attachment: image },
       node('d'),
       node('e'),
     ])
@@ -290,6 +294,7 @@ describe('structural repeat replay', () => {
     expect(roots.map((root) => root.text)).toEqual(['a', 'incoming', 'b', 'c'])
     expect(roots[1]?.id).not.toBe('source')
     expect(roots[1]?.children[0]?.id).not.toBe('nested')
+    expect(deps.snapshot().location.selectedNodeId).toBe(roots[1]?.id)
   })
 
   it('replays a counted put past the captured destination', async () => {

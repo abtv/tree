@@ -22,6 +22,29 @@ describe('Search thumbnail window', () => {
     expect(window).toEqual({ start, end, pinnedIndex: undefined })
   })
 
+  // The visible rows are 10 to 15. A selection outside the overscan stays mounted on its own.
+  it.each([
+    [5, { start: 8, end: 18, pinnedIndex: 5 }],
+    [10, { start: 6, end: 18, pinnedIndex: undefined }],
+    [13, { start: 8, end: 20, pinnedIndex: undefined }],
+    [16, { start: 8, end: 18, pinnedIndex: undefined }],
+    [18, { start: 8, end: 18, pinnedIndex: 18 }],
+  ])('mounts the selection at row %i around the visible rows', (selected, expected) => {
+    expect(computeSearchResultWindow(rows, offsetAt, 750, 450, selected)).toEqual(expected)
+  })
+
+  // The visible rows are 10 to 46, so 37 of the 40 rows are taken before any overscan.
+  it.each([
+    [20, { start: 8, end: 48, pinnedIndex: undefined }],
+    [8, { start: 8, end: 48, pinnedIndex: undefined }],
+    [9, { start: 8, end: 48, pinnedIndex: undefined }],
+    [47, { start: 8, end: 48, pinnedIndex: undefined }],
+    [48, { start: 9, end: 49, pinnedIndex: undefined }],
+    [55, { start: 9, end: 48, pinnedIndex: 55 }],
+  ])('fills the row limit exactly with the selection at row %i', (selected, expected) => {
+    expect(computeSearchResultWindow(rows, offsetAt, 750, 75 * 37, selected)).toEqual(expected)
+  })
+
   it('does not add initial reads or expand a window of text-only results', () => {
     const textRows = rows.map(({ id, text, path }) => ({ id, text, path }))
 

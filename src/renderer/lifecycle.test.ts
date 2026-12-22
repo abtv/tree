@@ -63,6 +63,7 @@ describe('renderer lifecycle', () => {
 
     expect(store.reportError).toHaveBeenCalledWith(new Error('save failed'))
     expect(store.requestQuitWithoutSavingPrompt).toHaveBeenCalledOnce()
+    expect(vi.mocked(store.flushPersistence).mock.lastCall![0]!.sealEditsUntil!.aborted).toBe(true)
     expect(treeApi.quit).not.toHaveBeenCalled()
     expect(treeApi.cancelQuit).toHaveBeenCalledExactlyOnceWith('request-1')
   })
@@ -75,6 +76,48 @@ describe('renderer lifecycle', () => {
     fireQuitFailed('current', 'quit failed')
 
     expect(store.reportError).toHaveBeenCalledWith(new Error('quit failed'))
+  })
+
+  // @requirement PRODUCT.md §16.1.2
+  it('ends an unfinished quit when another begins and when the renderer goes away', async () => {
+    const h = createHarness()
+    let finishFirst!: () => void
+    vi.mocked(h.store.flushPersistence)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishFirst = resolve
+        }),
+      )
+      .mockReturnValueOnce(new Promise(() => undefined))
+    const dispose = startRendererLifecycle(h.store, h.treeApi)
+
+    h.fireQuit('first')
+    h.fireQuit('second')
+    finishFirst()
+    await new Promise<void>((done) => setTimeout(done, 0))
+
+    const signals = vi.mocked(h.store.flushPersistence).mock.calls.map(([options]) => options!.sealEditsUntil!)
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, false])
+    expect(h.treeApi.quit).not.toHaveBeenCalled()
+
+    dispose()
+
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, true])
+    expect(h.treeApi.onQuitRequested.mock.results[0]!.value).toHaveBeenCalledOnce()
+    expect(h.treeApi.onQuitFailed.mock.results[0]!.value).toHaveBeenCalledOnce()
+  })
+
+  it('reports a quit cancellation that the main process refused', async () => {
+    const h = createHarness()
+    vi.mocked(h.store.flushPersistence).mockRejectedValueOnce(new Error('save failed'))
+    h.treeApi.cancelQuit.mockRejectedValueOnce(new Error('closed'))
+    startRendererLifecycle(h.store, h.treeApi)
+
+    h.fireQuit('request')
+
+    await vi.waitFor(() =>
+      expect(vi.mocked(h.store.reportError).mock.calls).toEqual([[new Error('save failed')], [new Error('closed')]]),
+    )
   })
 
   it.each(['resolve', 'reject'] as const)(

@@ -133,6 +133,25 @@ it('restores the latest update after notes activity without replaying errors in 
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
+// @requirement PRODUCT.md §26
+it('clears the message without an update and publishes only real changes', () => {
+  vi.useFakeTimers()
+  const feedback = new UpdateFeedback()
+  const listener = vi.fn()
+  const unsubscribe = feedback.subscribe(listener)
+
+  feedback.update('installing')
+  expect(feedback.getSnapshot()).toEqual({ text: 'Preparing to restart…', error: false })
+  feedback.update(null)
+  expect(feedback.getSnapshot()).toBeNull()
+
+  feedback.setNotesActivity(false)
+  expect(listener).toHaveBeenCalledTimes(2)
+  unsubscribe()
+  feedback.update('ready')
+  expect(listener).toHaveBeenCalledTimes(2)
+})
+
 it('keeps an installation error through rollback and expires it while the package stays ready', () => {
   vi.useFakeTimers()
   const feedback = new UpdateFeedback()

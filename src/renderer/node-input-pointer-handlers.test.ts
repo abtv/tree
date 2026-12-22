@@ -389,6 +389,18 @@ describe('mouse down', () => {
     expect(f.session.replaceGesture.kind !== 'idle').toBe(marked)
   })
 
+  it('ends Replace on a blur after a context press follows a press whose release never arrived', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    const f = await fixture({ mode: 'replace' })
+    const input = textarea('hello')
+    f.handlers().onMouseDown(mouse(input))
+
+    f.handlers().onMouseDown(mouse(input, { button: 2 }))
+    f.handlers().onBlur()
+
+    expect(f.deps.changeVimMode).toHaveBeenCalledExactlyOnceWith('normal')
+  })
+
   it('interrupts a structural session even when there is no blur', async () => {
     const f = await fixture()
 

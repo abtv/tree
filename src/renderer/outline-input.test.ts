@@ -1,5 +1,12 @@
-import { expect, it } from 'vitest'
-import { createOutlineInput, interruptOutline, outlineMarks, outlineRow, selectOutlineText } from './outline-input'
+import { expect, it, vi } from 'vitest'
+import {
+  createOutlineInput,
+  interruptOutline,
+  outlineKey,
+  outlineMarks,
+  outlineRow,
+  selectOutlineText,
+} from './outline-input'
 
 const focus = { nodeId: 'row', token: 3, cursor: 1 }
 const range = { key: 'row', anchor: 3, focus: 1 }
@@ -46,6 +53,66 @@ it('keeps an image return through whole-node selection only while focus stays on
   expect(selected.mode).toBe('visual-node')
   expect(outlineRow(exited, image, 'abcd', true, false, true).caret).toEqual(caret)
   expect(outlineRow(input, { ...focus, token: 4 }, 'abcd', true, false, true).mode).toBe('normal')
+})
+
+// @requirement PRODUCT.md §20.2.23
+it('selects the image of a branch only where the row has no other stop, and never outside Vim', () => {
+  const caret = { key: 'row', anchor: 1, focus: 1, nodeAnchorId: 'first' }
+  const input = selectOutlineText(createOutlineInput(), focus.token, caret, 'visual-node')
+  const empty = { ...focus, cursor: 0 }
+
+  const text = outlineRow(input, focus, 'abcd', true, false, true)
+  expect(text).toEqual({ mode: 'visual-node', caret })
+  expect(outlineMarks(text.mode, text.caret, 'abcd')).toEqual([])
+
+  expect(outlineRow(input, empty, '', true, false, true).caret.image).toEqual({ returnCursor: undefined })
+  expect(outlineRow(input, empty, '', true, false).caret.image).toBeUndefined()
+  expect(outlineRow(createOutlineInput(), empty, '', true, false).caret.image).toBeUndefined()
+  expect(outlineRow(input, focus, 'abcd', false, false).mode).toBe('standard')
+  expect(outlineRow(input, empty, '', true, true).mode).toBe('empty')
+})
+
+// @requirement PRODUCT.md §27.6
+it('ends a Visual range on the last character and draws no collapsed standard caret', () => {
+  const end = { ...focus, cursor: 4 }
+  const visual = selectOutlineText(createOutlineInput(), end.token, { ...range, anchor: 4, focus: 4 }, 'visual')
+
+  expect(outlineRow(visual, end, 'abcd', true, false).caret).toEqual({ key: 'row', anchor: 3, focus: 3 })
+
+  const standard = outlineRow(createOutlineInput(), focus, 'abcd', false, false)
+  expect(outlineMarks(standard.mode, standard.caret, 'abcd')).toEqual([])
+})
+
+// @requirement PRODUCT.md §27.6
+it('takes the mode of one key press through its placement and ends a selection only in Vim', () => {
+  const place = vi.fn()
+  const endSelection = vi.fn()
+  const caret = { key: 'row', anchor: 0, focus: 0 }
+
+  const vim = outlineKey(createOutlineInput(), 'visual-node', place, endSelection)
+  expect(vim.vim.mode).toBe('visual-node')
+  expect(vim.standard).toBe(false)
+  vim.vim.setMode('visual')
+  expect(vim.vim.mode).toBe('visual')
+  expect(endSelection).not.toHaveBeenCalled()
+  vim.place(caret)
+  vim.vim.setMode('normal')
+  expect(endSelection).toHaveBeenCalledOnce()
+  vim.place(caret)
+  expect(place.mock.calls).toEqual([
+    [caret, 'visual'],
+    [caret, 'normal'],
+  ])
+
+  for (const mode of ['standard', 'empty'] as const) {
+    const key = outlineKey(createOutlineInput(), mode, place, endSelection)
+    key.vim.setMode('visual')
+    key.vim.setMode('normal')
+    key.place(caret)
+    expect(key.vim.mode).toBe('normal')
+    expect(place).toHaveBeenLastCalledWith(caret, mode)
+  }
+  expect(endSelection).toHaveBeenCalledOnce()
 })
 
 // @requirement PRODUCT.md §27.6
