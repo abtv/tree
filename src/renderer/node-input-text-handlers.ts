@@ -6,9 +6,6 @@ import type { PendingCaret } from './node-input-types'
 import { getCaret, readEditableContent } from './editor-dom'
 import { currentLinkDraft } from './link-caret'
 import { clearPending, type VimCommandState } from './vim-command-state'
-import type { VimEditSessionState } from './vim-edit-session'
-import { startVimReplace, type FinishReplace } from './vim-session-finish'
-import type { VimMode } from './vim-editing'
 import type { EditorComposition } from './editor-composition'
 
 interface TextEditHandlerDeps {
@@ -17,10 +14,7 @@ interface TextEditHandlerDeps {
   pendingLinkDraft: { current: { nodeId: string; range: LinkRange } | undefined }
   schedulePendingCaret: (request: Omit<PendingCaret, 'normal' | 'revision' | 'focusToken'>) => void
   requestProjectionCommit: () => void
-  getMode: () => VimMode
-  session: VimEditSessionState
   commandState: VimCommandState
-  finishVimReplace: FinishReplace
 }
 
 export function createTextEditHandlers(
@@ -30,17 +24,7 @@ export function createTextEditHandlers(
   NodeInputBindings,
   'onTextChange' | 'onContentInput' | 'onContentChange' | 'onCompositionEnd' | 'onCompositionStart'
 > {
-  const {
-    store,
-    composition,
-    pendingLinkDraft,
-    schedulePendingCaret,
-    requestProjectionCommit,
-    getMode,
-    session,
-    commandState,
-    finishVimReplace,
-  } = deps
+  const { store, composition, pendingLinkDraft, schedulePendingCaret, requestProjectionCommit, commandState } = deps
   return {
     onTextChange: (event) => {
       // Replacing the textarea would cancel a native composition and orphan its compositionend,
@@ -96,33 +80,22 @@ export function createTextEditHandlers(
     },
     onCompositionEnd: (event) => {
       const input = event.currentTarget
-      const plain = input instanceof HTMLTextAreaElement
-      const text = plain ? input.value : readEditableContent(input).text
-      const cursor = getCaret(input)
-      if (!plain) {
+      if (!(input instanceof HTMLTextAreaElement)) {
         schedulePendingCaret({
           nodeId: node.id,
           input,
-          cursor,
+          cursor: getCaret(input),
         })
         // The committed text can equal the last pre-edit. Project this caret now even without a
         // store render, so a later unrelated render cannot replay it over a newer native selection.
         requestProjectionCommit()
       }
       composition.end(input)
-      if (getMode() === 'replace') {
-        startVimReplace(store, session, {
-          nodeId: node.id,
-          baseline: text,
-          position: cursor,
-        })
-      }
     },
     onCompositionStart: (event) => {
       const input = event.currentTarget
       const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
       clearPending(commandState)
-      finishVimReplace(undefined, 'preserve-selection')
       composition.start(input, text)
     },
   }

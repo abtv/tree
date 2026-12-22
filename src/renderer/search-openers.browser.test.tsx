@@ -4,7 +4,7 @@ import { caretOffset, editorAt, renderApp } from './test/browser-harness'
 import { syntheticImage } from './test/synthetic-image'
 
 // Vim state around the two keys that open Search, through the real App, store and Chrome key dispatch.
-// GlobalSearchPopup.test.tsx owns which key opens Search; App.test.tsx owns selection restore and Replace.
+// GlobalSearchPopup.test.tsx owns which key opens Search; App.test.tsx owns selection restore.
 
 const searchbox = () => page.getByRole('searchbox', { name: 'Search query' })
 const searchOpen = () => document.querySelector('[aria-label="Search query"]') !== null
@@ -112,45 +112,6 @@ it.each(OPENERS)('drops a count and a pending operator when %s opens Search', as
   await expect.element(row(3)).toHaveFocus()
   expect(rows()).toEqual(texts)
   expect(vimMode()).toBe('NORMAL')
-})
-
-// @requirement PRODUCT.md §20.14.7
-it('finds text typed in Replace mode and continues Replace after Search is cancelled', async () => {
-  const { node } = await renderApp({
-    vimEnabled: true,
-    document: {
-      roots: [
-        { id: 'one', text: 'alpha apple', children: [] },
-        { id: 'two', text: 'other example', children: [] },
-      ],
-    },
-  })
-  await expect.element(row(1)).toHaveFocus()
-  await userEvent.keyboard('0RZZ')
-  expect(vimMode()).toBe('REPLACE')
-
-  await userEvent.keyboard('{Meta>}f{/Meta}')
-  await searchbox().fill('ZZpha')
-
-  await expect.element(page.getByRole('option', { name: /ZZpha apple/ })).toBeVisible()
-
-  await cancelSearch()
-
-  await expect.element(row(1)).toHaveFocus()
-  expect(vimMode()).toBe('REPLACE')
-
-  await userEvent.keyboard('Q{Escape}')
-
-  await expect.poll(() => node('one').text).toBe('ZZQha apple')
-
-  // The commit before Search is one undo step and the typing after the cancel is the next.
-  await userEvent.keyboard('u')
-
-  await expect.poll(() => node('one').text).toBe('ZZpha apple')
-
-  await userEvent.keyboard('u')
-
-  await expect.poll(() => node('one').text).toBe('alpha apple')
 })
 
 // @requirement PRODUCT.md §20.14

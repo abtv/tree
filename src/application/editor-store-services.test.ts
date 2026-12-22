@@ -244,36 +244,33 @@ it('starts a new typing undo entry after opening the same node from Search', asy
 })
 
 // @requirement PRODUCT.md §2.6
-it('finishes pending text before toggling a star', async () => {
+it('ends the Insert session and keeps typing separate from a toggled star', async () => {
   vi.useFakeTimers()
   const store = await setup()
-  let pending = true
-  store.registerPendingEditFinisher(() => {
-    if (!pending) return false
-    pending = false
-    store.editText('root', 'Buffered text')
-    return true
-  })
+  const end = vi.fn()
+  store.registerInsertSessionEnd(end)
   const root = () => {
     const state = store.getSnapshot()
     if (state.status !== 'ready') throw new Error('Expected ready editor')
     return state.document.roots[0]!
   }
   const originalText = root().text
+  store.editText('root', 'Typed text')
 
   const changed = store.toggleStarNode()
 
   expect(changed).toBe(true)
-  expect(root()).toMatchObject({ text: 'Buffered text', starred: true })
+  expect(end).toHaveBeenCalledOnce()
+  expect(root()).toMatchObject({ text: 'Typed text', starred: true })
 
   store.editText('root', 'Later text')
   store.undo()
 
-  expect(root()).toMatchObject({ text: 'Buffered text', starred: true })
+  expect(root()).toMatchObject({ text: 'Typed text', starred: true })
 
   store.undo()
 
-  expect(root().text).toBe('Buffered text')
+  expect(root().text).toBe('Typed text')
   expect(root().starred).not.toBe(true)
 
   store.undo()

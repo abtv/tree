@@ -144,7 +144,6 @@ it.each([false, true])(
 
 it.each([
   { vim: false, state: 'insert', keys: 'x', text: 'xMoved' },
-  { vim: true, state: 'replace', keys: 'Rx', text: 'xoved' },
   { vim: true, state: 'visual', keys: 'v', text: 'Moved' },
 ])('resolves $state mode and its caret after a breadcrumb drop', async ({ vim, keys, text }) => {
   await mount(vim)

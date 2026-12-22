@@ -6,7 +6,7 @@
 
 Paste uses the current clipboard item created by the most recent copy operation. It does not use older clipboard history.
 
-When paste must wait for the clipboard or an image attachment write, it keeps the original insertion point. If the selected target's text or hyperlinks differ when the paste returns, or a new Vim Replace session has started on that target, Tree cancels the paste and reports “The paste could not finish because editing continued.” The user's edits and active Replace session are preserved. An earlier cut or paste may finish in its requested order. Each successful paste is a separate undo step.
+When paste must wait for the clipboard or an image attachment write, it keeps the original insertion point. If the selected target's text or hyperlinks differ when the paste returns, Tree cancels the paste and reports “The paste could not finish because editing continued.” The user's edits are preserved. An earlier cut or paste may finish in its requested order. Each successful paste is a separate undo step.
 
 Malformed break tags in clipboard HTML must not stall paste through superlinear matching or prevent extraction of valid hyperlink metadata that follows the closed tag.
 
@@ -74,7 +74,7 @@ Copying does not clear or otherwise change the visible text selection.
 
 `Cmd+X` cuts the selected text. When the selection contains hyperlinks, the cut clipboard content preserves both the text and the clickable hyperlink ranges.
 
-Cutting writes the selection to the clipboard before removing it from the node. If the node's text or hyperlinks differ when the write finishes, or a new Vim Replace session has started on that node, Tree cancels the removal and reports “The cut could not finish because the text changed.” The clipboard write still copies the original selection. Tree preserves the user's edits and the active Replace session.
+Cutting writes the selection to the clipboard before removing it from the node. If the node's text or hyperlinks differ when the write finishes, Tree cancels the removal and reports “The cut could not finish because the text changed.” The clipboard write still copies the original selection. Tree preserves the user's edits.
 
 Pasting that content into another node inserts the text and preserves its clickable hyperlinks. If only part of a hyperlink is selected, only the selected portion is pasted as a hyperlink when the selected text remains the complete URL; otherwise it is pasted as ordinary text.
 

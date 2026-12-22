@@ -88,7 +88,7 @@ for (const grouped of [false, true]) {
 }
 
 // @requirement PRODUCT.md §20.14
-it('preserves Replace on cancel and finishes it before a nested jump', async () => {
+it('preserves Insert on cancel and keeps its text through a nested jump', async () => {
   const { container } = await renderApp({
     vimEnabled: true,
     document: {
@@ -103,12 +103,12 @@ it('preserves Replace on cancel and finishes it before a nested jump', async () 
   await expect.poll(mode).toBe('NORMAL')
   await userEvent.keyboard('{Meta>}..,,{/Meta}')
   await userEvent.click(beta())
-  await userEvent.keyboard('0RX{Meta>}f{/Meta}')
+  await userEvent.keyboard('0iX{Meta>}f{/Meta}')
   await expect.poll(() => document.activeElement?.getAttribute('type')).toBe('search')
 
   await userEvent.keyboard('{Escape}')
 
-  expect(mode()).toBe('REPLACE')
+  expect(mode()).toBe('INSERT')
 
   await userEvent.keyboard('Y{Meta>}f{/Meta}')
   await userEvent.fill(container.querySelector<HTMLInputElement>('[aria-label="Search query"]')!, 'Nested')
@@ -122,9 +122,8 @@ it('preserves Replace on cancel and finishes it before a nested jump', async () 
   await expect.poll(() => document.activeElement?.closest('[data-node-id]')?.getAttribute('data-node-id')).toBe('child')
   expect(document.activeElement?.classList.contains('node-input')).toBe(true)
   expect(container.querySelector('.global-search-popup')).toBeNull()
-  expect(mode()).toBe('NORMAL')
 
   await userEvent.keyboard('{Meta>},{/Meta}')
 
-  await expect.poll(() => beta()?.value).toBe('XYta')
+  await expect.poll(() => beta()?.value).toBe('XYBeta')
 })

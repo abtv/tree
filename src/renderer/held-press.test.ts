@@ -640,7 +640,7 @@ describe('HeldPressOwner ends', () => {
     expect(owner.state).toEqual({ kind: 'idle' })
   })
 
-  it('does nothing for a release while idle, which still settles a Replace click', () => {
+  it('does nothing for a release while idle', () => {
     const p = page()
     const owner = new HeldPressOwner<Editor>()
 

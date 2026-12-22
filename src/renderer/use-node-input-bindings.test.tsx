@@ -259,152 +259,6 @@ describe('useNodeInputBindings', () => {
     expect(f.node().text).toBe('')
   })
 
-  // @requirement PRODUCT.md §20.2.6
-  it('keeps a Replace text click pending through another pointer and settles it with its own release', async () => {
-    const f = await fixture({ document: { roots: [node('node', 'first'), node('peer', 'second')] } })
-    const source = f.input('node')
-    const destination = f.input('peer')
-    destination.classList.add('node-input')
-    source.focus()
-    f.press('R')
-
-    act(() => {
-      destination.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: 12 }))
-      f.bindings('peer').onMouseDown({ currentTarget: destination, button: 0, detail: 1 } as never)
-      destination.focus()
-      f.bindings('node').onBlur()
-      setCaret(destination, 1)
-      // A finger lifted from a touch screen while the mouse button is still down.
-      document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, clientX: 12 }))
-      vi.advanceTimersByTime(1)
-    })
-
-    expect(f.result.current.vimMode).toBe('replace')
-
-    act(() => {
-      destination.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: 12 }))
-      f.bindings('peer').onMouseUp({ currentTarget: destination, button: 0 } as never)
-      vi.advanceTimersByTime(1)
-    })
-    f.press('Q', {}, 'peer')
-
-    expect(f.result.current.vimMode).toBe('replace')
-    expect(destination.value).toBe('sQcond')
-  })
-
-  // @requirement PRODUCT.md §20.2.6
-  it('ends Replace when a text click on another node is released outside every editor', async () => {
-    const f = await fixture({ document: { roots: [node('node', 'first'), node('peer', 'second')] } })
-    const source = f.input('node')
-    const destination = f.input('peer')
-    destination.classList.add('node-input')
-    source.focus()
-    f.press('R')
-
-    act(() => {
-      destination.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: 12 }))
-      f.bindings('peer').onMouseDown({ currentTarget: destination, button: 0, detail: 1 } as never)
-      destination.focus()
-      f.bindings('node').onBlur()
-      setCaret(destination, 1)
-      // The release lands outside the editor, so the editor's own mouseup never settles the click.
-      document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: 12 }))
-      vi.advanceTimersByTime(1)
-    })
-
-    expect(f.result.current.vimMode).toBe('normal')
-    expect(destination.value).toBe('second')
-  })
-
-  it('does not replace a whole dragged range after a double-click drag', async () => {
-    const f = await fixture({ document: { roots: [node('node', 'one word tail')] } })
-    const input = f.input()
-    input.focus()
-    f.press('R')
-    const pointer = (event: string) => new PointerEvent(event, { bubbles: true, pointerType: 'mouse', pointerId: 1 })
-    const mouse = { currentTarget: input, button: 0, detail: 2 }
-
-    act(() => {
-      input.dispatchEvent(pointer('pointerdown'))
-      f.bindings().onMouseDown(mouse as never)
-      input.setSelectionRange(4, 8)
-      input.dispatchEvent(pointer('pointermove'))
-      input.setSelectionRange(0, 8, 'backward')
-      input.dispatchEvent(pointer('pointermove'))
-      input.dispatchEvent(pointer('pointerup'))
-      f.bindings().onMouseUp(mouse as never)
-    })
-    f.press('X')
-    f.press('Escape')
-
-    expect(f.node().text).toBe('Xne word tail')
-  })
-
-  it.each(['drag', 'context menu'] as const)('continues Replace after a same-node %s', async (gesture) => {
-    const f = await fixture()
-    const input = f.input()
-    input.focus()
-    setCaret(input, 0)
-    f.press('R')
-    f.press('X')
-    const press = { currentTarget: input, button: gesture === 'drag' ? 0 : 2, detail: 1, preventDefault: vi.fn() }
-
-    act(() => f.bindings().onMouseDown(press as never))
-    if (gesture === 'drag') input.setSelectionRange(2, 5, 'backward')
-    act(() => f.bindings().onMouseUp(press as never))
-
-    expect(f.node().text).toBe('Xello')
-    expect(f.result.current.vimMode).toBe('replace')
-
-    f.press('Y')
-    f.press('Escape')
-
-    expect(f.node().text).toBe(gesture === 'drag' ? 'XeYlo' : 'XYllo')
-  })
-
-  it.each([false, true])(
-    'replaces a double-clicked word once and continues overwrite (pending: %s)',
-    async (pending) => {
-      const f = await fixture({ document: { roots: [node('node', 'one word tail')] } })
-      const input = f.input()
-      input.focus()
-
-      setCaret(input, 0)
-      f.press('R')
-      if (pending) f.press('X')
-
-      act(() => f.bindings().onMouseDown({ currentTarget: input, button: 0, detail: 2 } as never))
-      input.setSelectionRange(4, 8)
-
-      act(() => f.bindings().onMouseUp({ currentTarget: input, button: 0, detail: 2 } as never))
-
-      expect([input.selectionStart, input.selectionEnd]).toEqual([4, 8])
-      expect(f.result.current.vimMode).toBe('replace')
-
-      f.press('Y')
-
-      expect(input.value).toBe(`${pending ? 'X' : 'o'}ne Y tail`)
-
-      f.press('Z')
-
-      expect(input.value).toBe(`${pending ? 'X' : 'o'}ne YZtail`)
-
-      f.press('Escape')
-
-      expect(f.node().text).toBe(input.value)
-
-      f.press('z', { metaKey: true })
-
-      expect(f.node().text).toBe(`${pending ? 'X' : 'o'}ne word tail`)
-
-      if (pending) {
-        f.press('z', { metaKey: true })
-
-        expect(f.node().text).toBe('one word tail')
-      }
-    },
-  )
-
   // @requirement PRODUCT.md §20.2.9
   it('returns from a dated note image to the same text caret', async () => {
     const text = '2026-10-11 Image'
@@ -863,86 +717,6 @@ describe('useNodeInputBindings', () => {
     expect(getCaret(input)).toBe(2)
   })
 
-  it.each([false, true].flatMap((attached) => ['escape', 'undo', 'redo'].map((finish) => ({ attached, finish }))))(
-    'keeps the next command aligned when Replace types the existing character: %j',
-    async ({ attached, finish }) => {
-      const f = await fixture({ document: { roots: [attached ? image('abcd') : node('node', 'abcd')] } })
-      f.input().setSelectionRange(2, 2)
-
-      f.press('R')
-      f.press('c')
-      if (finish === 'escape') f.press('Escape')
-      else f.press('z', { metaKey: true, shiftKey: finish === 'redo' })
-
-      expect(f.node().text).toBe('abcd')
-      expect(f.result.current.vimMode).toBe('normal')
-      expect(getCaret(f.input())).toBe(2)
-
-      f.press('x')
-
-      expect(f.node().text).toBe('abd')
-    },
-  )
-
-  it.each(
-    [false, true].flatMap((attached) =>
-      [0, 2, 4].flatMap((cursor) =>
-        [false, true].flatMap((typed) =>
-          ['escape', 'undo', 'redo'].map((finish) => ({ attached, cursor, typed, finish })),
-        ),
-      ),
-    ),
-  )('uses the resolved Replace destination for the next edit: %j', async ({ attached, cursor, typed, finish }) => {
-    const f = await fixture({ document: { roots: [attached ? image('abcd') : node('node', 'abcd')] } })
-    f.input().setSelectionRange(cursor, cursor)
-
-    f.press('R')
-    if (typed) f.press('X')
-    if (finish === 'escape') f.press('Escape')
-    else f.press('z', { metaKey: true, shiftKey: finish === 'redo' })
-    const committed = typed ? 'abcd'.slice(0, cursor) + 'X' + 'abcd'.slice(cursor + 1) : 'abcd'
-    const expectedText = finish === 'undo' ? 'abcd' : committed
-    // A fresh Replace commit clears redo. Undo restores the edit's start; Escape and the
-    // unavailable redo retreat a changed session, while an empty session keeps its position.
-    const expectedCursor = Math.min(cursor, attached ? expectedText.length : expectedText.length - 1)
-
-    expect(f.node().text).toBe(expectedText)
-    expect(f.result.current.vimMode).toBe('normal')
-    expect(getCaret(f.input())).toBe(expectedCursor)
-
-    f.press('x')
-
-    expect(f.node().text).toBe(expectedText.slice(0, expectedCursor) + expectedText.slice(expectedCursor + 1))
-  })
-
-  it.each([false, true].flatMap((typed) => ['escape', 'undo', 'redo'].map((finish) => ({ typed, finish }))))(
-    'uses the image-only Replace destination for the next command: %j',
-    async ({ typed, finish }) => {
-      const f = await fixture({ document: { roots: [image('')] } })
-
-      f.press('R')
-      if (typed) f.press('X')
-      if (finish === 'escape') f.press('Escape')
-      else f.press('z', { metaKey: true, shiftKey: finish === 'redo' })
-      const text = typed && finish !== 'undo' ? 'X' : ''
-
-      expect(f.node().text).toBe(text)
-      expect(f.result.current.vimMode).toBe('normal')
-      expect(getCaret(f.input())).toBe(0)
-
-      if (text === '') {
-        f.press('Enter')
-
-        expect(f.preview).toHaveBeenCalledWith('image')
-      } else {
-        f.press('x')
-
-        expect(f.node().text).toBe('')
-        expect(f.node().attachment?.id).toBe('image')
-      }
-    },
-  )
-
   it.each(['', 'xy', 'Longer text'])(
     'projects the upward image destination from "%s" before Enter and exit',
     async (text) => {
@@ -1069,7 +843,16 @@ describe('Vim editing switch', () => {
     const hook = renderHook(() => {
       const [vimMode, setVimMode] = useState<VimMode>('normal')
       return {
-        ...useNodeInputBindings({ store, onPreviewAttachment: vi.fn(), vimEnabled: true, vimMode, setVimMode }),
+        ...useNodeInputBindings({
+          store,
+          vimEnabled: true,
+          vimMode,
+          setVimMode,
+          onPreviewAttachment: vi.fn(),
+          setImageCaretNodeId: vi.fn(),
+          setNodeVisualSelection: vi.fn(),
+          onFoldCommand: vi.fn(),
+        }),
         vimMode,
       }
     })

@@ -417,7 +417,7 @@ export function navigateReadOnlyOutline({
     })
   } else if (!textKey()) {
     clearPending(commands)
-    const edits = normal ? 'iaIAoORxXsDCS~pP' : 'dxcsuU~pP><'
+    const edits = normal ? 'iaIAoOxXsDCS~pP' : 'dxcsuU~pP><'
     if (key === 'Delete' || (key.length === 1 && edits.includes(key))) onBlockedEdit()
   }
 }

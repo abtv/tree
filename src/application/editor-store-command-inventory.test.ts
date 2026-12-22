@@ -19,11 +19,9 @@ const exclusions: Record<string, string> = {
   getRestoredSelectedRowTop: 'Read-only startup viewport metadata.',
   registerSelectedRowTopReader: 'Renderer measurement registration requires a viewport harness.',
   noteViewportChange: 'Scroll persistence accounting is covered by save-scheduler tests.',
-  registerPendingEditFinisher: 'Renderer edit lifecycle registration requires an input harness.',
+  registerInsertSessionEnd: 'Renderer edit lifecycle registration requires an input harness.',
   registerAttachmentSources: 'Transient paste sources require an input harness.',
   queueCommandHistoryWrite: 'Panel tests cover ordered preference writes, errors and quit without a document change.',
-  interruptPendingClipboardEdits:
-    'Starting a renderer draft during cut or paste is exercised in the Electron clipboard suite.',
   flushPersistence: 'Shutdown persistence lifecycle is covered by dedicated persistence tests.',
   reportError: 'Failure injection is covered by error and persistence-lock tests.',
   requestQuitWithoutSavingPrompt: 'Quit prompt lifecycle is covered by dedicated shutdown tests.',

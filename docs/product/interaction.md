@@ -18,7 +18,7 @@ The user normally interacts with the application through:
 
 The tree hierarchy can be navigated by entering and leaving nodes or inspected and edited through inline expansion. Expansion does not change the current location.
 
-Over ordinary node text, the mouse pointer is an I-beam only when the node editor has focus and standard editing, Vim Insert, or Vim Replace is active. Vim Normal, Visual, and whole-node Visual use the system arrow, following MacVim's distinction between text entry and navigation or selection. Unfocused node editors and text the user cannot edit — the current name in the location path, the Vim mode indicator, tooltips, status and error messages, and dialog text — also use the system arrow. The house button and the clickable names in the path use the hand pointer.
+Over ordinary node text, the mouse pointer is an I-beam only when the node editor has focus and standard editing or Vim Insert is active. Vim Normal, Visual, and whole-node Visual use the system arrow, following MacVim's distinction between text entry and navigation or selection. Unfocused node editors and text the user cannot edit — the current name in the location path, the Vim mode indicator, tooltips, status and error messages, and dialog text — also use the system arrow. The house button and the clickable names in the path use the hand pointer.
 
 A primary or secondary press on an area that is not an editor, a control, a dialog or a message — the margins, the space beside and below the node text, or the location and status bars around their controls — leaves keyboard focus, caret, selection and Vim mode in the node editor that has them, as the pin toggle does (§2.2). The next key acts on the editor. Such a press still dismisses an open suggestion popup outside it (§20.12). Status and error messages stay selectable text, and scrollbars keep their native behavior.
 
@@ -84,7 +84,7 @@ Search, the action palette, About Tree, branch popovers and import and quit conf
 
 Search and the action palette match field height, text size, magnifier, tint, inset focus ring and gaps around the field. The field text has the size of the rows below it, and the field is slightly taller than a row. Confirmation buttons wrap as needed and show a ring on focus. `Replace Notes` and `Quit without saving` use the error color.
 
-Text selections use the current appearance's highlight colors, including a word selected in Replace. Selected hyperlinks use the same foreground and background as the surrounding text selection in every appearance and editing mode. Any link highlight retained when focus moves to another control keeps that appearance's selection colors.
+Text selections use the current appearance's highlight colors. Selected hyperlinks use the same foreground and background as the surrounding text selection in every appearance and editing mode. Any link highlight retained when focus moves to another control keeps that appearance's selection colors.
 
 Save-error and inline image-error messages remain legible against the document surface in every appearance. Dark uses a lighter muted red for these messages. Light, Gray, and White use darker error colors.
 
@@ -122,9 +122,9 @@ White uses the Gray palette and styling with a pure white (`#ffffff`) document a
 
 Search and command results use the current Tree row's muted selection fill. The field focus ring uses a muted gray-violet. Paths, labels and hints use the secondary text color, and separators are subdued. Visual selections, text selections and the Visual badge share a stronger gray-violet highlight with the ordinary text color. These choices do not change the Light and Dark palettes. The palette's MIT attribution is retained in the distributed stylesheet.
 
-In Gray and White, the Normal and Insert badges, and the `READ ONLY` badge of Archive, use the ordinary text color on a lighter fill of the same gray-violet; the Replace badge uses that fill with the error text color. Application-drawn tooltips use the secondary gray-violet as their background.
+In Gray and White, the Normal and Insert badges, and the `READ ONLY` badge of Archive, use the ordinary text color on a lighter fill of the same gray-violet. Application-drawn tooltips use the secondary gray-violet as their background.
 
-In the dark appearance, Vim mode indicators share a dark gray background and use muted text colors from the document palette: green for Normal, cyan for Insert, sandy yellow for Visual and whole-node Visual, and red for Replace. The Visual indicators retain the shared selection highlight pair.
+In the dark appearance, Vim mode indicators share a dark gray background and use muted text colors from the document palette: green for Normal, cyan for Insert, and sandy yellow for Visual and whole-node Visual. The Visual indicators retain the shared selection highlight pair.
 
 The active toolbar pin uses the background of the current appearance's `NORMAL` badge, even in other modes or when the badge is hidden. Its icon stays white in Light and uses the ordinary text color in Dark, Gray and White, including on hover. The inactive pin has a transparent background and uses the palette's hover text color on hover. Both states use the secondary color for the keyboard focus outline.
 

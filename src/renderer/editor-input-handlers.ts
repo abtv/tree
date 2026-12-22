@@ -143,21 +143,10 @@ export function createEditorKeyDownHandler({
         clearPending(vim.commandState)
         vim.nodeVisual.shift(direction, 1, true)
       } else {
-        if (vim?.mode === 'replace') {
-          vim.finishReplace(event.currentTarget, 'preserve-selection')
-        }
         if (vim?.mode === 'normal' || vim?.mode === 'visual') clearPending(vim.commandState)
         const selection = getSelectionRange(event.currentTarget)
-        if (vim !== undefined) {
-          vim.shiftCurrentNode(node.id, direction, 1, selection, tabCursor, true)
-          if (vim.mode === 'replace') {
-            const inputText =
-              event.currentTarget instanceof HTMLTextAreaElement
-                ? event.currentTarget.value
-                : readEditableContent(event.currentTarget).text
-            vim.beginReplace(node.id, event.currentTarget, inputText, getCaret(event.currentTarget))
-          }
-        } else shiftFocusedNode(direction, selection, tabCursor)
+        if (vim !== undefined) vim.shiftCurrentNode(node.id, direction, 1, selection, tabCursor, true)
+        else shiftFocusedNode(direction, selection, tabCursor)
       }
       return
     }
@@ -181,22 +170,6 @@ export function createEditorKeyDownHandler({
       event.currentTarget.classList.remove('select-all')
     }
     const cursor = getCaret(event.currentTarget)
-    if (vim !== undefined && vim.mode === 'replace' && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      event.preventDefault()
-      if (event.key === 'Escape') {
-        const committed = vim.finishReplace(event.currentTarget, 'escape')
-        vim.setMode('normal')
-        if (!committed) {
-          const prior = vim.getCaretState(node.id, cursor, node.attachment !== undefined && cursor === node.text.length)
-          vim.applyCaretState(
-            node.id,
-            editCaretTransition(prior, cursor, node.text.length, node.attachment !== undefined),
-          )
-        }
-        store.endTextSession()
-      } else if (!store.isPersistenceLocked()) vim.handleReplaceKey(event.currentTarget, event.key)
-      return
-    }
     if (
       vim !== undefined &&
       !event.metaKey &&
@@ -350,9 +323,7 @@ export function createEditorKeyDownHandler({
     } else if (primary && event.key === 'Enter') {
       // Every Cmd-modified Enter is claimed so it can never fall through to node creation; only the
       // plain Cmd+Enter toggles the strikethrough (PRODUCT §2.5) of the whole-node Visual range, or
-      // else of this node. A pending Replace edit commits first without rewriting the DOM, so the
-      // toggle's render cannot rewind the visible replacement; Insert stays active and the caret
-      // stays where it is.
+      // else of this node. Insert stays active and the caret stays where it is.
       event.preventDefault()
       if (event.shiftKey || event.altKey) return
       const range = vim?.mode === 'visual-node' ? vim.nodeVisual.selection() : undefined

@@ -52,7 +52,6 @@
   --color-mode-background: #287980;
   --color-mode-normal-background: color-mix(in srgb, var(--color-text) 10%, var(--color-background));
   --color-pin-active: var(--color-text);
-  --color-mode-replace-background: #a5222f;
   --color-gutter-mark: #a39ea9;
   --color-focus-accent: #1a7068;
   --color-disclosure-hover-background: #cbc8d0;
@@ -92,13 +91,10 @@
   opacity: 1;
 }
 
-/* Mode badges use the muted selection fill and ordinary text; Visual keeps the stronger highlight and Replace the warning ink. */
+/* Mode badges use the muted selection fill and ordinary text; Visual keeps the stronger highlight. */
 :root:is([data-appearance='gray'], [data-appearance='white']) .vim-mode:not(.vim-mode-visual, .vim-mode-visual-node) {
   color: var(--color-text);
   background: var(--color-mode-normal-background);
-}
-:root:is([data-appearance='gray'], [data-appearance='white']) .vim-mode.vim-mode-replace {
-  color: var(--color-save-error);
 }
 
 /* Tooltips use the secondary gray-violet in place of the palette's teal. */

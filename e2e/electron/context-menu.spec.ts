@@ -112,41 +112,32 @@ test(
 // menu from the main process.
 // @requirement PRODUCT.md §13.2
 test.describe('editable node context menu (mode-independent)', { tag: '@boundary' }, () => {
-  test('ends Replace when the native menu selects all text', { tag: '@linux' }, async ({ userDataDir }) => {
+  test('selects the whole text in Visual mode from the native menu', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots: [{ id: 'a', text: 'alpha', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'a' },
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const editor = node(window, 1)
-    await window.keyboard.type('0lRZ')
+    await expect(editor).toBeFocused()
     await chooseEditorMenuItem(app, null)
 
     await editor.click({ button: 'right' })
 
     await expect.poll(() => lastEditorMenuLabels(app)).toContain('Select All')
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-
-    await window.keyboard.type('Q')
-
-    await expect(editor).toHaveValue('aZQha')
+    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
     await chooseEditorMenuItem(app, 'Select All')
 
     await editor.click({ button: 'right' })
 
-    // Replace ends with its edit committed, and Select All selects the whole text in Visual mode.
     await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
     await expect(editor).toBeFocused()
-    await expect(editor).toHaveValue('aZQha')
     await expect(editor).toHaveJSProperty('selectionStart', 0)
     await expect(editor).toHaveJSProperty('selectionEnd', 5)
     await window.keyboard.press('Escape')
 
     await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-    // The row cancels secondary pointerdown, so Chromium skips mousedown. Both keys share one draft.
-    await window.keyboard.press('Meta+z')
     await expect(editor).toHaveValue('alpha')
   })
 

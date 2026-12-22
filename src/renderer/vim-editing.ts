@@ -5,7 +5,7 @@ import {
   moveCharacterOffset,
 } from '../domain/text-characters'
 
-export type VimMode = 'insert' | 'normal' | 'replace' | 'visual' | 'visual-node'
+export type VimMode = 'insert' | 'normal' | 'visual' | 'visual-node'
 
 /** The start of the logical line holding `position`: the offset after the previous line break. */
 export function lineStart(text: string, position: number): number {

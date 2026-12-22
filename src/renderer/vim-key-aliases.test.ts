@@ -30,7 +30,7 @@ describe('Vim special-key aliases', () => {
     expect(original.key).toBe('ArrowLeft')
   })
 
-  it.each(['insert', 'replace', 'visual-node', undefined] as const)('leaves keys alone in %s mode', (mode) => {
+  it.each(['insert', 'visual-node', undefined] as const)('leaves keys alone in %s mode', (mode) => {
     const original = event('ArrowLeft')
 
     expect(aliasVimKeyEvent(original, mode, {})).toBe(original)

@@ -177,7 +177,7 @@ export class EditorStore {
   private readonly clock: Clock
   private readonly textSession: EditorTextSession
   private readonly saveScheduler: EditorSaveScheduler
-  private readonly pendingEditFinishers = new Set<() => boolean>()
+  private readonly insertSessionEnds = new Set<() => void>()
   private readonly attachmentSources = new Set<() => readonly (NodeForest | undefined)[]>()
   private pendingCommandHistoryWrite: Promise<void> | undefined
   private pendingClipboardOperation: Promise<void> | undefined
@@ -260,7 +260,7 @@ export class EditorStore {
   public toggleStarNode(id?: NodeId): boolean {
     const target = this.flagTarget(id)
     if (target === undefined) return false
-    this.finishPendingEdits()
+    this.endInsertSession()
     const state = this.runtime.ready()
     this.applyStructural(toggleStarNode(state.document, target.id), state.location, state.focus)
     return true
@@ -310,7 +310,7 @@ export class EditorStore {
   public openArchive(cursor: number): void {
     if (!this.notesWorkspace || this.archivePlace !== undefined) return
     if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openArchive(leaving))) return
-    this.finishPendingEdits()
+    this.endInsertSession()
     this.endTextSession()
     const place = this.captureWorkspacePlace(this.runtime.ready(), cursor)
     this.viewActivationListeners.forEach((listener) => listener())
@@ -323,7 +323,7 @@ export class EditorStore {
   public closeArchive(): void {
     if (this.archivePlace === undefined) return
     if (this.deferWorkspaceNavigation(undefined, () => this.closeArchive())) return
-    this.finishPendingEdits()
+    this.endInsertSession()
     this.endTextSession()
     const place = this.archivePlace
     this.showNotes({
@@ -340,7 +340,7 @@ export class EditorStore {
       return
     }
     if (this.deferWorkspaceNavigation(cursor, (leaving) => this.showNotesRoot(leaving))) return
-    this.finishPendingEdits()
+    this.endInsertSession()
     this.endTextSession()
     const current = this.runtime.ready()
     const transition = ancestorNavigationTransition(current.document, current.location, null)
@@ -543,21 +543,14 @@ export class EditorStore {
   }
 
   /**
-   * Registers a renderer-local pending-edit finisher. `flushPersistence` invokes registered
-   * finishers immediately before it captures state for each save and again after document and
-   * preference writes complete. A pending edit outside the store — the Vim Replace buffer — is thereby
-   * committed into the document and captured by the same flush, and an edit completed while a save
-   * is in flight is saved before the flush resolves. A finisher returns true only on the call that
-   * committed a change, must be idempotent, and must no-op (returning false) when nothing is
-   * pending; the returned flag makes the flush run one more pass so a commit that requested an
-   * immediate save is awaited rather than left in flight. Finishers are invoked only while the
-   * store is ready and not in the locked save-failure state, because a locked store rejects
-   * document changes; a finisher that would be rejected is left pending instead of consuming its
-   * edit.
+   * Registers how the editor ends a Vim Insert session without recording it for `.`
+   * (`docs/PRODUCT.md` §20.2.19). The store calls it when a flush, a star or a change of view
+   * interrupts the session, but never while a save failure locks editing. The typed text is already
+   * in the document, so the callback must not change it.
    */
-  public registerPendingEditFinisher(finish: () => boolean): () => void {
-    this.pendingEditFinishers.add(finish)
-    return () => this.pendingEditFinishers.delete(finish)
+  public registerInsertSessionEnd(end: () => void): () => void {
+    this.insertSessionEnds.add(end)
+    return () => this.insertSessionEnds.delete(end)
   }
 
   /** Read transient paste sources only when cleanup needs its keep set. */
@@ -582,10 +575,9 @@ export class EditorStore {
     const seal = options.sealEditsUntil
     const resumeImageRecognition = options.cancelImageRecognition ? this.imageToTextQueue.suspend() : undefined
     try {
-      let committed: boolean
       let historySaved: boolean
       do {
-        if (!seal?.aborted) this.finishPendingEdits()
+        if (!seal?.aborted) this.endInsertSession()
         await Promise.all(this.pendingEdits)
         // requestImmediateSave returns early without pending changes, so this guard only avoids the call.
         if (this.saveScheduler.hasPendingChanges()) this.saveScheduler.requestImmediateSave('flush')
@@ -598,9 +590,8 @@ export class EditorStore {
         await this.saveScheduler.drain()
         // Input may have reopened while the writes drained. Its new editing session belongs to the user.
         if (seal?.aborted) return
-        committed = this.finishPendingEdits()
+        this.endInsertSession()
       } while (
-        committed ||
         this.pendingEdits.size > 0 ||
         this.pendingCommandHistoryWrite !== undefined ||
         this.saveScheduler.hasPendingChanges() ||
@@ -630,11 +621,9 @@ export class EditorStore {
     }
   }
 
-  private finishPendingEdits(): boolean {
-    if (this.runtime.snapshot.status !== 'ready' || this.isPersistenceLocked()) return false
-    let committed = false
-    for (const finish of [...this.pendingEditFinishers]) committed = finish() || committed
-    return committed
+  private endInsertSession(): void {
+    if (this.runtime.snapshot.status !== 'ready' || this.isPersistenceLocked()) return
+    for (const end of this.insertSessionEnds) end()
   }
 
   public reportError(error: unknown): void {
@@ -1045,7 +1034,7 @@ export class EditorStore {
   public openSearchResult(nodeId: NodeId, cursor?: number, firstMatch?: number): void {
     if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openSearchResult(nodeId, leaving, firstMatch))) return
     const workspace = this.notesWorkspace
-    if (workspace) this.finishPendingEdits()
+    if (workspace) this.endInsertSession()
     const found = locateNode(this.runtime.ready().document, nodeId)
     if (found === undefined) return
 
@@ -1683,12 +1672,6 @@ export class EditorStore {
     return edit
   }
 
-  public interruptPendingClipboardEdits(nodeId: NodeId): void {
-    for (const edit of this.pendingClipboardEdits) {
-      if (edit.nodeId === nodeId) edit.expected = undefined
-    }
-  }
-
   // A clipboard edit requested before this paste belongs to its starting content.
   // Preserve rapid cut/paste and repeated paste without accepting an unrelated text edit.
   private advancePendingPastes(
@@ -1979,19 +1962,16 @@ export class EditorStore {
     if (result.status === 'success') {
       // Locking and the quit prompt both follow a failure that set saveError, and only this success
       // path clears any of the three, so the saveError check alone decides whether to publish.
-      const wasLocked = this.runtime.snapshot.persistenceLocked === true
       const changed =
         this.runtime.snapshot.saveError !== undefined ||
-        wasLocked ||
+        this.runtime.snapshot.persistenceLocked === true ||
         this.runtime.snapshot.quitWithoutSavingPrompt === true
       const next = { ...this.runtime.snapshot }
       delete next.saveError
       delete next.persistenceLocked
       delete next.quitWithoutSavingPrompt
       this.runtime.snapshot = next
-      // Commit any retained renderer draft before publishing that editing is available again.
-      if (wasLocked) this.finishPendingEdits()
-      if (changed && this.runtime.snapshot === next) this.runtime.emit()
+      if (changed) this.runtime.emit()
       // The document is saved, so a failed attachment cleanup is an operation error, not a save error.
       if ('cleanupError' in result) this.reportError(result.cleanupError)
       return

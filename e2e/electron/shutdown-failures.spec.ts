@@ -371,12 +371,12 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
     expect(readPersisted(userDataDir).document.roots[0]?.text).toBe(`${beforeQuit}${typedWhilePending}`)
   })
 
-  // The pending-edit finisher's ordering, failed-flush retry and in-flight capture are covered by
-  // `editor-store.test.ts`, `use-node-input-bindings.editing-sessions.test.tsx` and `App.test.tsx`. The menu quit, the
-  // window-close failure and retry, and the in-flight quit save keep their real paths above and below
-  // with ordinary pending text; native Cmd+Q in the editor keeps the pending Replace session.
+  // The end of the Insert recording, the failed-flush retry and the in-flight capture are covered by
+  // `editor-store.test.ts` and `use-node-input-bindings.editing-sessions.test.tsx`. The menu quit, the
+  // window-close failure and retry, and the in-flight quit save keep their real paths above and below;
+  // this case keeps native Cmd+Q inside an open Insert session.
   // @requirement PRODUCT.md §20.2.5
-  test('persists a pending Replace edit when Cmd+Q is pressed in the editor', async ({ userDataDir }) => {
+  test('persists unsaved Insert text when Cmd+Q is pressed in the editor', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
     await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
@@ -385,24 +385,23 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
 
     await typeInto(editor, 'abcd')
     await setCursor(editor, 2)
-    await window.keyboard.press('Escape')
-    await window.keyboard.press('R')
     await window.keyboard.type('XY')
 
-    await expect(editor).toHaveValue('aXYd')
+    await expect(editor).toHaveValue('abXYcd')
+    await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
 
     const closed = new Promise<void>((resolve) => app.once('close', resolve))
 
     await editor.press('Meta+q').catch(() => undefined)
     await closed
 
-    expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('aXYd')
+    expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('abXYcd')
   })
 
   // @requirement PRODUCT.md §16.2
   // @requirement PRODUCT.md §20.2.5
   test(
-    'saves a Replace draft on retry after a background save lock',
+    'keeps Normal navigation and unsaved text through a background save lock',
     { tag: '@linux' },
     async ({ userDataDir }, testInfo) => {
       const url = 'https://example.test'
@@ -431,21 +430,15 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
         await fireIdleSave(window)
         await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(attempt)
       }
-      await window.keyboard.press('0')
-      await window.keyboard.press('l')
-      await window.keyboard.press('R')
-      await window.keyboard.type('XY')
-      await expect(editor).toHaveValue('aXYd')
 
       await fireIdleSave(window)
 
       await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(3)
       await expect(window.getByText(SAVE_LOCKED_MESSAGE, { exact: true })).toBeVisible()
       await expect(editor).not.toBeEditable()
-      await expect(editor).toHaveValue('aXYd')
-      await window.screenshot({ path: testInfo.outputPath('locked-vim-replace-draft.png') })
+      await expect(editor).toHaveValue('abcd')
+      await window.screenshot({ path: testInfo.outputPath('locked-vim-text.png') })
 
-      await window.keyboard.press('Escape')
       await window.keyboard.press('0')
       await window.keyboard.press('l')
 
@@ -461,7 +454,7 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
       await window.getByRole('button', { name: 'Cancel' }).click()
       await expect(window.getByText(QUIT_WITHOUT_SAVING_PROMPT)).toHaveCount(0)
       await expect(peer).toBeFocused()
-      await expect(editor).toHaveValue('aXYd')
+      await expect(editor).toHaveValue('abcd')
       expect(app.process().exitCode).toBeNull()
 
       await restoreSaves(app)
@@ -470,7 +463,7 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
       await clickApplicationMenuQuit(app)
       await closed
 
-      expect(readPersisted(userDataDir).document.roots.map((root) => root.text)).toEqual(['aXYd', url])
+      expect(readPersisted(userDataDir).document.roots.map((root) => root.text)).toEqual(['abcd', url])
     },
   )
 

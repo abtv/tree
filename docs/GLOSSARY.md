@@ -98,7 +98,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Match level** (domain) — How closely a global search result matches the query, from 1, a full match, to 5, a match that needs recognized image text or an ancestor. Levels 1 to 3 are strong matches; levels 4 and 5 are weak. `PRODUCT.md §20.14.3`, `ARCHITECTURE.md §13.3.2`. *In code:* `MatchLevel`, `matchLevel`.
 
-**Mode** (product) — A Vim interaction mode: Insert, Normal, Visual or Replace. `PRODUCT.md §20.2.4`. *Avoid:* editing mode for the choice between standard editing and Vim editing.
+**Mode** (product) — A Vim interaction mode: Insert, Normal or Visual. `PRODUCT.md §20.2.4`. *Avoid:* editing mode for the choice between standard editing and Vim editing.
 
 **Node** (domain) — One element of a tree: a stable ID, text, child nodes and at most one attachment. `PRODUCT.md §1`, `PRODUCT.md §18`, `ARCHITECTURE.md §5`. *Avoid:* item, entry. Row is a different term. *In code:* `TreeNode`.
 

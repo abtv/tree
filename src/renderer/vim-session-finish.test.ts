@@ -3,20 +3,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { clearVisualRange, createVimCommandState, setVisualRange } from './vim-command-state'
-import {
-  beginInsertSession,
-  beginReplaceClick,
-  beginReplaceSession,
-  createVimEditSessionState,
-  takeReplaceClick,
-} from './vim-edit-session'
+import { beginInsertSession, createVimEditSessionState } from './vim-edit-session'
 import {
   finishInsertSession,
-  finishPendingEditSessions,
-  finishReplaceSession,
   prepareVimCommand,
-  resumeVimReplace,
-  startVimReplace,
   switchVimEditing,
   type VimTextCommandState,
 } from './vim-session-finish'
@@ -206,179 +196,6 @@ describe('counted Insert copies', () => {
   })
 })
 
-describe('Replace completion', () => {
-  it('retains the existing draft when a new Replace starts during a save lock', async () => {
-    const f = await fixture()
-    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
-    const draft = f.session.replace!
-    draft.typed = 'X'
-    vi.spyOn(f.store, 'isPersistenceLocked').mockReturnValue(true)
-
-    startVimReplace(f.store, f.session, { nodeId: 'node', baseline: 'hello', position: 3 })
-
-    expect(f.session.replace).toBe(draft)
-    expect(f.session.replace?.typed).toBe('X')
-  })
-
-  it('commits a draft without moving the caret when another node already has focus', async () => {
-    const f = await fixture()
-    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
-    f.session.replace!.typed = 'X'
-    f.store.createSiblingWithText('after', 'peer')
-
-    expect(finishReplaceSession(f.deps)).toBe(true)
-
-    expect(f.node('node').text).toBe('Xello')
-    expect(f.applyCaretState).not.toHaveBeenCalled()
-  })
-
-  it('keeps the previous dot and the pending draft when the store rejects Replace', async () => {
-    const f = await fixture()
-    const previous = { kind: 'delete', motion: 'l', count: 1 } as const
-    f.commandState.lastChange = previous
-    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
-    f.session.replace!.typed = 'X'
-    vi.spyOn(f.store, 'replaceTextRange').mockReturnValueOnce(false)
-
-    expect(finishReplaceSession(f.deps, undefined, 'escape')).toBe(false)
-
-    expect(f.commandState.lastChange).toBe(previous)
-    expect(f.session.replace?.typed).toBe('X')
-    expect(f.node().text).toBe('hello')
-    expect(f.applyCaretState).not.toHaveBeenCalled()
-  })
-
-  it('drops a paste still waiting for the clipboard when Replace starts in its node', async () => {
-    const f = await fixture()
-    let deliver!: () => void
-    const clipboard = new Promise<void>((resolve) => {
-      deliver = resolve
-    })
-    const pasting = f.store.paste('node', 5, async () => {
-      await clipboard
-      return { kind: 'text', text: 'pasted' }
-    })
-
-    startVimReplace(f.store, f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
-    deliver()
-    await pasting
-
-    expect(f.node().text).toBe('hello')
-    expect(f.session.replace).toMatchObject({ baseline: 'hello', position: 0 })
-  })
-
-  it('leaves the next session to a press that has not been released', async () => {
-    const f = await fixture()
-    beginReplaceClick(f.session)
-
-    resumeVimReplace(f.store, f.session, 'node', input('hello'))
-
-    expect(f.session.replace).toBeUndefined()
-
-    takeReplaceClick(f.session)
-    resumeVimReplace(f.store, f.session, 'node', input('hello'))
-
-    expect(f.session.replace).toMatchObject({ nodeId: 'node', baseline: 'hello', typed: '' })
-  })
-
-  // The later commit must report itself: the quit flush saves again only after a committed edit.
-  it.each(['a save lock', 'a refused edit'])(
-    'commits a Replace later as Escape ended it, without moving the caret, after %s',
-    async (obstacle) => {
-      const f = await fixture()
-      beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0, count: 2 })
-      f.session.replace!.typed = 'X'
-      const locked = vi.spyOn(f.store, 'isPersistenceLocked').mockReturnValue(obstacle === 'a save lock')
-      if (obstacle === 'a refused edit') vi.spyOn(f.store, 'replaceTextRange').mockReturnValueOnce(false)
-
-      expect(finishReplaceSession(f.deps, undefined, 'escape')).toBe(false)
-      expect(f.node().text).toBe('hello')
-
-      locked.mockReturnValue(false)
-
-      expect(finishReplaceSession(f.deps)).toBe(true)
-      expect(f.node().text).toBe('XXllo')
-      expect(f.applyCaretState).not.toHaveBeenCalled()
-    },
-  )
-
-  it.each([
-    { attached: false, caret: { cursor: 4, imageActive: false } },
-    { attached: true, caret: { cursor: 5, imageActive: true, imageTextReturnCursor: 4 } },
-  ])('ends a Replace typed to the end on the last character or the image: $attached', async ({ attached, caret }) => {
-    const f = await fixture(attached)
-    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 3 })
-    f.session.replace!.typed = 'XY'
-
-    expect(finishReplaceSession(f.deps)).toBe(true)
-
-    expect(f.node().text).toBe('helXY')
-    expect(f.applyCaretState).toHaveBeenCalledExactlyOnceWith('node', caret, false, 'after-edit')
-  })
-
-  // @requirement PRODUCT.md §20.2.4
-  it('commits a counted Replace repeated only when Escape applies the count', async () => {
-    const f = await fixture()
-    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0, count: 2 })
-    f.session.replace!.typed = 'XY'
-
-    expect(finishReplaceSession(f.deps, undefined, 'escape')).toBe(true)
-    expect(f.node().text).toBe('XYXYo')
-    expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'XY', replaced: 2, count: 2 })
-
-    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'XYXYo', position: 0, count: 2 })
-    f.session.replace!.typed = 'ab'
-
-    expect(finishReplaceSession(f.deps)).toBe(true)
-    expect(f.node().text).toBe('abXYo')
-    expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'ab', replaced: 2, count: 1 })
-  })
-
-  it.each([false, true])('consumes absent or empty work without committing (empty: %s)', async (empty) => {
-    const f = await fixture()
-    if (empty) beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 1 })
-
-    expect(finishReplaceSession(f.deps)).toBe(false)
-    expect(f.session.replace).toBeUndefined()
-    expect(f.node().text).toBe('hello')
-    expect(f.applyCaretState).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    { present: true, reason: 'interruption', preserve: false, cursor: 3, attached: false, same: true },
-    { present: false, reason: 'history', preserve: false, cursor: 2, attached: false, same: false },
-    { present: true, reason: 'preserve-selection', preserve: true, cursor: 3, attached: true, same: true },
-    { present: false, reason: 'preserve-selection', preserve: true, cursor: 3, attached: false, same: true },
-  ] as const)(
-    'commits once with correct publication timing: $present/$reason/$attached/$same',
-    async ({ present, reason, preserve, cursor, attached, same }) => {
-      const f = await fixture(attached)
-      if (!same) f.authority.nodeId = 'other'
-
-      beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 1 })
-      f.session.replace!.typed = 'XY'
-      const element = present ? input('native selection') : undefined
-      if (element instanceof HTMLTextAreaElement) element.setSelectionRange(1, 4)
-
-      expect(finishReplaceSession(f.deps, element, reason)).toBe(true)
-      expect(f.node().text).toBe('hXYlo')
-      expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'XY', replaced: 2, count: 1 })
-      expect(f.applyCaretState).toHaveBeenCalledWith(
-        'node',
-        { cursor, imageActive: false },
-        false,
-        preserve ? 'preserve-selection' : present ? 'immediate' : 'after-edit',
-      )
-      if (element instanceof HTMLTextAreaElement) {
-        expect(element.value).toBe(preserve ? 'native selection' : 'hXYlo')
-        if (preserve) expect([element.selectionStart, element.selectionEnd]).toEqual([1, 4])
-      }
-      expect(finishReplaceSession(f.deps, element)).toBe(false)
-      expect(f.applyCaretState).toHaveBeenCalledTimes(1)
-    },
-  )
-})
-
 describe('command interruption policy', () => {
   async function commandFixture(initialMode: VimMode) {
     const f = await fixture()
@@ -398,7 +215,6 @@ describe('command interruption policy', () => {
       commandState: f.commandState,
       finishInsert: (input, completion) =>
         finishInsertSession({ ...f.deps, getInput: () => element }, input, completion),
-      finishReplace: (input, reason) => finishReplaceSession(f.deps, input, reason),
       applyCaretState: f.applyCaretState,
       nodeVisual: {
         exit: () => {
@@ -440,35 +256,6 @@ describe('command interruption policy', () => {
     // nothing leaves no Visual highlight behind; select-all draws its own whole-text selection.
     if (block === undefined) expect(f.applyCaretState).not.toHaveBeenCalled()
     else expect(f.applyCaretState).toHaveBeenCalledExactlyOnceWith('node', { cursor: block, imageActive: false })
-  })
-
-  it.each([
-    { reason: 'text-edit', normal: true, preserve: true, cursor: 1, clear: true },
-    { reason: 'navigation', normal: true, preserve: false, cursor: 1, clear: true },
-    { reason: 'view-change', normal: true, preserve: false, cursor: 1, clear: true },
-    // Search commits the replacement so the store holds the text it searches, and stays in Replace (§20.14.7).
-    { reason: 'search-open', normal: false, preserve: true, cursor: 1, clear: true },
-    { reason: 'history', normal: true, preserve: false, cursor: 0, clear: true },
-    { reason: 'selection-command', normal: true, preserve: true, cursor: 1, clear: true },
-  ] as const)('resolves Replace for $reason without losing its command-specific outcome', async (expected) => {
-    const f = await commandFixture('replace')
-    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
-    f.session.replace!.typed = 'X'
-
-    prepareVimCommand(f.vim, expected.reason, f.element)
-
-    expect(f.node().text).toBe('Xello')
-    expect(f.session.replace).toBeUndefined()
-    expect(f.vim.mode).toBe(expected.normal ? 'normal' : 'replace')
-    expect(f.commandState.pending === undefined).toBe(expected.clear)
-    expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'X', replaced: 1, count: 1 })
-    expect(f.applyCaretState).toHaveBeenCalledWith(
-      'node',
-      { cursor: expected.cursor, imageActive: false },
-      false,
-      expected.preserve ? 'preserve-selection' : 'immediate',
-    )
-    if (expected.preserve) expect([f.element.selectionStart, f.element.selectionEnd]).toEqual([1, 3])
   })
 
   describe.each(['plain', 'structural'])('%s Insert', (kind) => {
@@ -556,69 +343,14 @@ describe('command interruption policy', () => {
     },
   )
 
-  it('ends a view mode without an editor and leaves the Replace text uncommitted', async () => {
-    const f = await commandFixture('replace')
-    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
-    f.session.replace!.typed = 'X'
+  it('ends whole-node Visual mode for a view change without an editor', async () => {
+    const f = await commandFixture('visual-node')
 
     prepareVimCommand(f.vim, 'view-change')
 
     expect(f.vim.mode).toBe('normal')
     expect(f.nodeVisual()).toBe(false)
-    expect(f.node().text).toBe('hello')
     expect(f.commandState.pending).toBeUndefined()
-  })
-})
-
-describe('pending edit flush', () => {
-  it('commits a real Replace session once while discarding structural capture', async () => {
-    const f = await fixture()
-
-    beginInsertSession(f.session, {
-      nodeId: 'node',
-      structural: { kind: 'open', originNodeId: 'origin', position: 'after' },
-    })
-    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
-    f.session.replace!.typed = 'X'
-    const changeVimMode = vi.fn()
-    const deps = {
-      session: f.session,
-      finishVimReplace: () => finishReplaceSession(f.deps),
-      getMode: () => 'replace' as const,
-      changeVimMode,
-    }
-
-    expect(finishPendingEditSessions(deps)).toBe(true)
-    expect(finishPendingEditSessions(deps)).toBe(false)
-    expect(f.node().text).toBe('Xello')
-    expect(f.session.insert).toBeUndefined()
-    expect(f.applyCaretState).toHaveBeenCalledTimes(1)
-  })
-  it.each([true, false])('consumes plain Insert and forwards the commit flag (%s)', (committed) => {
-    const session = createVimEditSessionState()
-
-    beginInsertSession(session, {
-      nodeId: 'node',
-      baseline: '',
-      position: 0,
-      change: { kind: 'insert', entry: 'i' },
-    })
-    const changeVimMode = vi.fn()
-    const finishVimReplace = vi.fn(() => {
-      expect(session.insert).toBeUndefined()
-
-      return committed
-    })
-
-    expect(
-      finishPendingEditSessions({
-        session,
-        finishVimReplace,
-        getMode: () => (committed ? 'replace' : 'insert'),
-        changeVimMode,
-      }),
-    ).toBe(committed)
-    expect(changeVimMode.mock.calls).toEqual(committed ? [['normal']] : [])
   })
 })
 
@@ -642,11 +374,7 @@ describe('Vim editing switch', () => {
         finishVimInsert: (input) => {
           events.push('insert')
           finishInsertSession({ ...f.deps, getInput: () => element }, input)
-        },
-        finishVimReplace: () => {
-          events.push('replace')
           f.authority.caret = { cursor: 5, imageActive: true }
-          return false
         },
         setNodeVisualSelection: () => events.push('visual'),
         applyCaretState: (...args) => {
@@ -657,7 +385,7 @@ describe('Vim editing switch', () => {
       false,
     )
 
-    expect(events).toEqual(['insert', 'replace', 'visual', 'caret', 'mode'])
+    expect(events).toEqual(['insert', 'visual', 'caret', 'mode'])
     expect(f.commandState.lastChange).toBeUndefined()
     expect(f.applyCaretState).toHaveBeenCalledWith(
       'node',
@@ -671,7 +399,6 @@ describe('Vim editing switch', () => {
     const element = input('hello') as HTMLTextAreaElement
     const changeVimMode = vi.fn()
     const finishVimInsert = vi.fn()
-    const finishVimReplace = vi.fn(() => false)
     const setNodeVisualSelection = vi.fn()
     return {
       ...f,
@@ -681,7 +408,6 @@ describe('Vim editing switch', () => {
         getInput: (): HTMLElement | undefined => element,
         changeVimMode,
         finishVimInsert,
-        finishVimReplace,
         setNodeVisualSelection,
       },
     }
@@ -730,8 +456,6 @@ describe('Vim editing switch', () => {
       )
       if (!enabled) {
         expect(f.switchDeps.finishVimInsert.mock.calls).toEqual(focused ? [[f.element]] : [])
-        const input = focused ? f.element : undefined
-        expect(f.switchDeps.finishVimReplace).toHaveBeenCalledWith(input, 'preserve-selection')
         expect(f.switchDeps.setNodeVisualSelection).toHaveBeenCalledWith(undefined)
       }
     },

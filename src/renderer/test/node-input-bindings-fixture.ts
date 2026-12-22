@@ -89,14 +89,11 @@ export async function fixture(options: RealStoreOptions & { mode?: VimMode; vimE
       return undefined
     }
     for (const [id, element] of inputs) {
-      // Replace holds its draft in the DOM until the session finishes.
-      if (hook.result.current.vimMode !== 'replace') {
-        const current = find(harness.snapshot().document.roots, id)
-        if (current !== undefined && element.value !== current.text) {
-          const cursor = element.selectionStart
-          element.value = current.text
-          element.setSelectionRange(cursor, cursor)
-        }
+      const current = find(harness.snapshot().document.roots, id)
+      if (current !== undefined && element.value !== current.text) {
+        const cursor = element.selectionStart
+        element.value = current.text
+        element.setSelectionRange(cursor, cursor)
       }
       element.classList.toggle('node-input-image-caret', hook.result.current.imageCaretNodeId === id)
     }

@@ -4,12 +4,10 @@ import { nodeText, setCaret } from './editor-dom'
 import { editorAt, renderApp } from './test/browser-harness'
 import type { TreeNode } from '../domain/document'
 
-// @requirement PRODUCT.md §20.2.4
 // @requirement PRODUCT.md §20.2.6
 // @requirement PRODUCT.md §20.2.10
 // @requirement PRODUCT.md §20.2.12
 // @requirement PRODUCT.md §20.2.19
-// The Electron cases retain the native word drag, clipboard interruptions, image clicks and rich double-click.
 const undo = '{Meta>}z{/Meta}'
 const mode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
 const plain = (id: string, text: string, children: TreeNode[] = []): TreeNode => ({ id, text, children })
@@ -41,141 +39,6 @@ it('does not repeat an Insert session interrupted by pointer focus', async () =>
   expect(first).toHaveValue('Xa')
 })
 
-it('shows an underline caret only in Replace in plain and linked editors', async () => {
-  const links = [{ start: 1, end: 4, url: 'https://example.org' }]
-  const { row } = await mount([plain('plain', 'abcdef'), { ...plain('linked', 'abcdef'), links }, plain('empty', '')])
-  const expectShape = (index: number, shape: string) => {
-    expect(document.activeElement).toBe(row(index))
-    expect(getComputedStyle(row(index)).getPropertyValue('caret-shape')).toBe(shape)
-  }
-
-  await userEvent.keyboard('lR')
-
-  expect(mode()).toBe('REPLACE')
-  expectShape(1, 'underscore')
-
-  for (const [index, x] of [
-    [2, 18],
-    [3, 8],
-  ] as const) {
-    await userEvent.click(row(index), { position: { x, y: 8 } })
-
-    expect(mode()).toBe('REPLACE')
-    expectShape(index, 'underscore')
-  }
-
-  await userEvent.keyboard('{Escape}i')
-
-  expect(mode()).toBe('INSERT')
-  expectShape(3, 'auto')
-})
-
-it("continues Replace after double-clicking another node's word (plain)", async () => {
-  const { first, row } = await mount([plain('root', 'start'), plain('peer', 'one word tail')])
-  await userEvent.keyboard('RX')
-
-  await userEvent.dblClick(row(2), { position: { x: 55, y: 8 } })
-
-  expect(mode()).toBe('REPLACE')
-  expect(first).toHaveValue('Xtart')
-
-  await userEvent.keyboard('YZ')
-
-  expect(row(2)).toHaveValue('one YZtail')
-
-  await userEvent.keyboard('{Escape}' + undo)
-
-  expect(row(2)).toHaveValue('one word tail')
-
-  await userEvent.keyboard(undo)
-
-  expect(first).toHaveValue('start')
-})
-
-it('moves buffered Replace from a linked editor to the clicked text in another node', async () => {
-  const url = 'https://example.org'
-  const links = [{ start: 6, end: 6 + url.length, url }]
-  const { first, row } = await mount([{ ...plain('one', 'alpha ' + url), links }, plain('two', 'needle')])
-  await userEvent.keyboard('0lRZ')
-
-  const next = row(2) as HTMLTextAreaElement
-  await userEvent.click(next, { position: { x: 12, y: 8 } })
-
-  expect(document.activeElement).toBe(next)
-  expect(mode()).toBe('REPLACE')
-  const caret = next.selectionStart
-
-  await userEvent.keyboard('Q{Escape}')
-
-  expect(next.value).toBe('needle'.slice(0, caret) + 'Q' + 'needle'.slice(caret + 1))
-
-  await userEvent.keyboard(undo)
-
-  expect(next.value).toBe('needle')
-  expect(nodeText(first)).toBe('aZpha ' + url)
-})
-
-it('continues Replace at the clicked caret of the same node and undoes each click-separated edit', async () => {
-  const { first } = await mount([plain('root', 'abcdef')], 2)
-  await userEvent.keyboard('RX')
-
-  await userEvent.click(first, { position: { x: 1, y: 8 } })
-
-  expect(mode()).toBe('REPLACE')
-
-  await userEvent.keyboard('Y')
-
-  expect(first).toHaveValue('YbXdef')
-
-  await userEvent.keyboard('{Escape}')
-
-  expect(mode()).toBe('NORMAL')
-
-  await userEvent.keyboard(undo)
-
-  expect(first).toHaveValue('abXdef')
-
-  await userEvent.keyboard(undo)
-
-  expect(first).toHaveValue('abcdef')
-})
-
-it('commits a pending Replace session before entering the node with its enter control', async () => {
-  await mount([plain('root', 'ab', [plain('child', 'child')])])
-  await userEvent.keyboard('RX')
-
-  await page.getByRole('button', { name: 'Enter node 1' }).click()
-
-  await expect.element(page.getByRole('textbox', { name: 'Current parent' })).toHaveValue('Xb')
-  expect(mode()).toBe('NORMAL')
-})
-
-it('commits a pending Replace session before Cmd+Backspace deletes the node', async () => {
-  const { row } = await mount([plain('root', 'ab'), plain('peer', 'peer')])
-  await userEvent.keyboard('RX')
-
-  await userEvent.keyboard('{Meta>}{Backspace}{/Meta}')
-
-  expect(row(1)).toHaveValue('peer')
-
-  await userEvent.keyboard(undo)
-
-  expect(row(1)).toHaveValue('Xb')
-})
-
-it('commits a pending Replace session before Cmd+A selects all', async () => {
-  const { first } = await mount([plain('root', 'abcd')], 2)
-  await userEvent.keyboard('RX')
-  expect(first).toHaveValue('abXd')
-
-  await userEvent.keyboard('{Meta>}a{/Meta}')
-
-  expect(first).toHaveValue('abXd')
-  expect(mode()).toBe('VISUAL')
-  expect(first).toHaveProperty('selectionStart', 0)
-  expect(first).toHaveProperty('selectionEnd', 4)
-})
-
 it('does not record a plain Insert session as repeatable after entering the node with its enter control', async () => {
   const { row } = await mount([plain('root', 'ab', [plain('child', 'child')])])
   await userEvent.keyboard('iX')
@@ -202,27 +65,6 @@ it('does not record a plain Insert session as repeatable after a breadcrumb navi
 
   expect(row(1)).toHaveValue('Root')
   expect(snapshot().document.roots[0]!.children[0]!.text).toBe('Xab')
-})
-
-it.each([false, true])('continues Replace in another node (pending edit %s)', async (pending) => {
-  const { first, row } = await mount([plain('root', 'abcd'), plain('peer', 'peer')])
-  await userEvent.keyboard(pending ? 'RX' : 'R')
-
-  await userEvent.click(row(2), { position: { x: 1, y: 8 } })
-
-  expect(document.activeElement).toBe(row(2))
-  expect(mode()).toBe('REPLACE')
-
-  await userEvent.keyboard('Y')
-
-  expect(mode()).toBe('REPLACE')
-  expect(first).toHaveValue(pending ? 'Xbcd' : 'abcd')
-  expect(row(2)).toHaveValue('Yeer')
-
-  await userEvent.keyboard('{Escape}')
-
-  expect(mode()).toBe('NORMAL')
-  expect(row(2)).toHaveValue('Yeer')
 })
 
 // @requirement PRODUCT.md §20.2.8

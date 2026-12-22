@@ -30,7 +30,7 @@ Only inserted words count toward the volume threshold. Deletions and other chang
 
 #### 16.1.2 Quit and Save Failures
 
-Every pending change is flushed before a normal quit completes. A pending Replace-mode replacement counts as a pending change: it is completed as one edit before that flush, so quitting or closing the window saves it.
+Every pending change is flushed before a normal quit completes.
 
 Editing remains available while a normal quit waits for saves. Edits made while emoji history is being saved also finish saving before quit completes. A failure saving those late edits keeps the application open under the same rules as any other save failure.
 
@@ -113,8 +113,6 @@ After three consecutive failed save attempts, the application stops saving autom
 * the save failure remains visible together with `Saving failed repeatedly. The last saved version is safe. Fix the problem and restart the application. Changes made since the last successful save are not saved.`
 
 A paste started before the lock must not change the document or restart automatic saving when its clipboard read or image write finishes after the lock. An image already being written is cleaned up if no document references it.
-
-If the lock arrives during Vim Replace, Tree retains the text already typed in that node. Escape returns to Normal and completes a counted Replace. Losing focus first ends Replace with one copy. A failed write keeps the previous change for `.`. A successful quit retry saves the retained draft without moving the user's current caret, including after navigation to another node.
 
 Quitting and closing the window from the locked state still attempt a final save:
 

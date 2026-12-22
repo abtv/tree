@@ -197,7 +197,7 @@ test.describe('Vim editing toggle', () => {
 
   // @requirement PRODUCT.md §20.2.3
   test(
-    'commits a pending replacement when Vim editing is switched off',
+    'keeps text typed in Insert when Vim editing is switched off',
     { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, seed)
@@ -206,15 +206,15 @@ test.describe('Vim editing toggle', () => {
       await editor.focus()
 
       await setCursor(editor, 0)
-      await window.keyboard.press('Shift+R')
+      await window.keyboard.press('i')
 
-      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+      await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
 
       await window.keyboard.type('X')
 
       await clickApplicationMenuItem(app, 'Edit', 'Vim Editing')
 
-      await expect(editor).toHaveValue('Xbc')
+      await expect(editor).toHaveValue('Xabc')
       await expect(window.getByLabel('Vim mode')).toHaveCount(0)
 
       await window.keyboard.press('Meta+z')
@@ -223,11 +223,11 @@ test.describe('Vim editing toggle', () => {
 
       await window.keyboard.press('Meta+Shift+z')
 
-      await expect(editor).toHaveValue('Xbc')
+      await expect(editor).toHaveValue('Xabc')
 
       await closeApp(app)
 
-      expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('Xbc')
+      expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('Xabc')
     },
   )
 
@@ -243,7 +243,6 @@ test.describe('Vim editing toggle', () => {
       { label: 'INSERT', keys: ['i'], color: 'rgb(140, 208, 211)' },
       { label: 'VISUAL', keys: ['Escape', 'v'], color: 'rgb(240, 223, 175)' },
       { label: 'VISUAL NODE', keys: ['Escape', 'V'], color: 'rgb(240, 223, 175)' },
-      { label: 'REPLACE', keys: ['Escape', 'R'], color: 'rgb(204, 147, 147)' },
     ]
     for (const { label, keys, color } of states) {
       for (const key of keys) await window.keyboard.press(key)

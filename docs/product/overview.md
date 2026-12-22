@@ -18,7 +18,7 @@ The user's location is one level: either the root nodes or the immediate childre
 
 The application is keyboard-first. Mouse interaction is primarily used for moving nodes by drag-and-drop.
 
-Text remains editable inline. The user chooses between standard text editing and Vim-inspired editing, which adds Insert, Normal, Visual, and Replace interaction modes, as defined in §20.2.
+Text remains editable inline. The user chooses between standard text editing and Vim-inspired editing, which adds Insert, Normal, and Visual interaction modes, as defined in §20.2.
 
 The application automatically saves changes.
 

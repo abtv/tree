@@ -543,25 +543,3 @@ it('places the Normal block by character on lines separated by hard line breaks'
 
   expect(blockStart(editor)).toBe(8)
 })
-
-it('ends Replace when a press in another node drags a text selection', async () => {
-  const { editor, container } = await mount('abcd', note('peer', 'peer text here'))
-  const peer = await editorAt(container, 2)
-  await userEvent.keyboard('RX')
-
-  await drag(center(editor, 2), center(editor, 32), 5)
-
-  expect(mode()).toBe('REPLACE')
-  expect(blockStart(editor)).toBe(0)
-  expect(selectedText(editor).length).toBeGreaterThan(1)
-
-  await userEvent.keyboard('Y')
-
-  expect(editor).toHaveValue('Ybcd')
-
-  await drag(center(peer, 2), center(peer, 60), 5)
-
-  expect(editor).toHaveValue('Ybcd')
-  expect(peer).toHaveFocus()
-  expect(mode()).toBe('NORMAL')
-})

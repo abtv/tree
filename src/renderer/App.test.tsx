@@ -257,51 +257,6 @@ it.each(['standard', 'insert', 'visual'].flatMap((mode) => [false, true].map((ri
   },
 )
 
-// @requirement PRODUCT.md §20.14.7
-it.each(['aZpha', 'absent'])(
-  'commits Replace text for Search and continues Replace after cancelling %s',
-  async (query) => {
-    const store = await createSeededStore(
-      { roots: [{ id: 'one', text: 'alpha apple', children: [] }] },
-      { currentParentId: null, selectedNodeId: 'one' },
-    )
-    renderReact(<App store={store} initialVimEnabled />)
-    const editor = screen.getByRole('textbox', { name: 'Node 1' })
-    act(() => editor.focus())
-    act(() => setSelectionRange(editor, 1, 2))
-    fireEvent.keyDown(editor, { key: 'R' })
-    fireEvent.keyDown(editor, { key: 'Z' })
-
-    fireEvent.keyDown(editor, { key: 'f', metaKey: true })
-    const prompt = screen.getByRole('searchbox', { name: 'Search query' })
-    const text = () => {
-      const state = store.getSnapshot()
-      return state.status === 'ready' ? state.document.roots[0]!.text : undefined
-    }
-
-    // Search reads the store, so the replacement typed so far is already there.
-    expect(text()).toBe('aZpha apple')
-
-    fireEvent.change(prompt, { target: { value: query } })
-    if (query === 'aZpha') expect(await screen.findByRole('option', { name: /aZpha apple/ })).toBeInTheDocument()
-    fireEvent.keyDown(prompt, { key: 'Escape' })
-    const restored = screen.getByRole('textbox', { name: 'Node 1' })
-    fireEvent.keyDown(restored, { key: 'Q' })
-    fireEvent.keyDown(restored, { key: 'Escape' })
-
-    expect(text()).toBe('aZQha apple')
-
-    // The commit before Search is its own undo step; typing after the cancel is the next one.
-    act(() => store.undo())
-
-    expect(text()).toBe('aZpha apple')
-
-    act(() => store.undo())
-
-    expect(text()).toBe('alpha apple')
-  },
-)
-
 // @requirement PRODUCT.md §20.2.7
 it('shows an operation failure in the status bar without taking editor focus', async () => {
   const store = await createSeededStore(
@@ -318,7 +273,7 @@ it('shows an operation failure in the status bar without taking editor focus', a
   expect(editor).toBe(document.activeElement)
 })
 
-it.each(['insert', 'replace'])('preserves %s editing when background OCR completes', async (mode) => {
+it('preserves Insert editing when background OCR completes', async () => {
   let finish!: (text: string[]) => void
   const store = await createSeededStore(
     {
@@ -342,24 +297,19 @@ it.each(['insert', 'replace'])('preserves %s editing when background OCR complet
     store.selectNode('other', 0)
   })
   const input = screen.getByRole('textbox', { name: 'Node 2' }) as HTMLTextAreaElement
-  fireEvent.keyDown(input, { key: mode === 'replace' ? 'R' : 'i' })
-  if (mode === 'replace') fireEvent.keyDown(input, { key: 'X' })
-  else {
-    fireEvent.change(input, { target: { value: 'Xabcd' } })
-    input.setSelectionRange(1, 1)
-  }
+  fireEvent.keyDown(input, { key: 'i' })
+  fireEvent.change(input, { target: { value: 'Xabcd' } })
+  input.setSelectionRange(1, 1)
 
   await act(async () => {
     finish(['Recognized'])
   })
 
-  expect(screen.getByLabelText('Vim mode')).toHaveTextContent(mode.toUpperCase())
-  expect(input).toHaveValue(mode === 'replace' ? 'Xbcd' : 'Xabcd')
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('INSERT')
+  expect(input).toHaveValue('Xabcd')
   fireEvent.keyDown(input, { key: 'Escape' })
-  if (mode === 'insert') {
-    fireEvent.keyDown(input, { key: '.' })
-    expect(input).toHaveValue('XXabcd')
-  }
+  fireEvent.keyDown(input, { key: '.' })
+  expect(input).toHaveValue('XXabcd')
 })
 
 it.each(['colon', 'palette'])(
@@ -642,7 +592,7 @@ describe('App breadcrumb move matrix', () => {
 
 describe('line number editing states', () => {
   // @requirement PRODUCT.md §2.1
-  it.each(['standard', 'normal', 'insert', 'replace', 'visual', 'visual-node'] as const)(
+  it.each(['standard', 'normal', 'insert', 'visual', 'visual-node'] as const)(
     'preserves %s mode, caret and pending commands when toggling',
     async (mode) => {
       const store = await createSeededStore(
@@ -655,7 +605,6 @@ describe('line number editing states', () => {
         input.focus()
       })
       if (mode === 'insert') fireEvent.keyDown(input, { key: 'i' })
-      if (mode === 'replace') fireEvent.keyDown(input, { key: 'R' })
       if (mode === 'visual') fireEvent.keyDown(input, { key: 'v' })
       if (mode === 'visual-node') fireEvent.keyDown(input, { key: 'V' })
       if (mode === 'normal') fireEvent.keyDown(input, { key: '2' })
@@ -692,7 +641,7 @@ describe('App drag editing-state matrix', () => {
     const states =
       route === 'gap'
         ? (['visual-node'] as const)
-        : (['standard', 'normal', 'insert', 'replace', 'visual', 'visual-node'] as const)
+        : (['standard', 'normal', 'insert', 'visual', 'visual-node'] as const)
     for (const state of states) {
       it(`${state} preserves text, caret and history through a ${route} drop`, async () => {
         const source = { id: 'x', text: 'Bravo', children: [{ id: 'leaf', text: 'Subtree', children: [] }] }
@@ -724,13 +673,6 @@ describe('App drag editing-state matrix', () => {
         if (state === 'standard' || state === 'insert') {
           fireEvent.change(input(), { target: { value: 'BrXavo', selectionStart: 3, selectionEnd: 3 } })
         }
-        if (state === 'replace') {
-          fireEvent.keyDown(input(), { key: 'R' })
-          fireEvent.keyDown(input(), { key: 'X' })
-
-          expect(input()).toHaveValue('BrXvo')
-          expect(store.getSnapshot()).toMatchObject({ document: original })
-        }
         if (state === 'visual') {
           fireEvent.keyDown(input(), { key: 'v' })
           fireEvent.keyDown(input(), { key: 'l' })
@@ -742,8 +684,8 @@ describe('App drag editing-state matrix', () => {
 
           expect(row()).toHaveClass('node-row-visual-selected')
         }
-        const edited = state === 'standard' || state === 'insert' || state === 'replace'
-        const text = state === 'replace' ? 'BrXvo' : edited ? 'BrXavo' : 'Bravo'
+        const edited = state === 'standard' || state === 'insert'
+        const text = edited ? 'BrXavo' : 'Bravo'
         const moved = { ...source, text }
         const editedOriginal = {
           roots: [{ ...ancestor, children: [{ ...parent, children: [moved, receiver] }] }, original.roots[1]!],
@@ -819,11 +761,7 @@ describe('App drag editing-state matrix', () => {
         expect(input()).toHaveValue(text)
 
         // The drag clears the text selection, so character Visual mode ends for Normal (PRODUCT §20.2.8).
-        const normalCaret =
-          state === 'normal' ||
-          state === 'replace' ||
-          state === 'visual' ||
-          (state === 'visual-node' && route !== 'gap')
+        const normalCaret = state === 'normal' || state === 'visual' || (state === 'visual-node' && route !== 'gap')
 
         expect([input().selectionStart, input().selectionEnd]).toEqual([
           frozenCursor,
@@ -2168,33 +2106,7 @@ describe('App', () => {
     expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
   })
 
-  it('commits a pending Replace edit before Cmd+V pastes at the typed end', async () => {
-    const store = createStore({ kind: 'text', text: 'PASTED' })
-
-    await act(async () => {
-      await store.initialize()
-    })
-    renderReact(<App initialVimEnabled store={store} />)
-    const input = screen.getByRole('textbox', { name: 'Node 1' }) as HTMLTextAreaElement
-
-    fireEvent.change(input, { target: { value: 'abcd' } })
-    input.setSelectionRange(2, 2)
-
-    fireEvent.keyDown(input, { key: 'R' })
-    fireEvent.keyDown(input, { key: 'X' })
-
-    expect(input).toHaveValue('abXd')
-
-    fireEvent.keyDown(input, { key: 'v', metaKey: true })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-
-    expect(input).toHaveValue('abXPASTEDd')
-    expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
-  })
-
-  it('commits a pending Replace edit before Cmd+A and Cmd+X cut the visible selection', async () => {
+  it('cuts the whole text that Cmd+A selects and returns to Normal mode', async () => {
     const writeClipboard = vi.fn(async () => undefined)
     const store = createStore({ kind: 'text', text: '' }, writeClipboard)
 
@@ -2204,11 +2116,9 @@ describe('App', () => {
     renderReact(<App initialVimEnabled store={store} />)
     const input = screen.getByRole('textbox', { name: 'Node 1' }) as HTMLTextAreaElement
 
-    fireEvent.change(input, { target: { value: 'abcd' } })
+    fireEvent.change(input, { target: { value: 'abXd' } })
     input.setSelectionRange(2, 2)
 
-    fireEvent.keyDown(input, { key: 'R' })
-    fireEvent.keyDown(input, { key: 'X' })
     fireEvent.keyDown(input, { key: 'a', metaKey: true })
 
     expect(screen.getByLabelText('Vim mode')).toHaveTextContent(/^VISUAL$/)
@@ -2223,7 +2133,7 @@ describe('App', () => {
     expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
   })
 
-  it('commits a pending Replace edit before the native paste fallback', async () => {
+  it('pastes at the caret through the native paste fallback', async () => {
     const store = createStore({ kind: 'text', text: 'PASTED' })
 
     await act(async () => {
@@ -2232,11 +2142,8 @@ describe('App', () => {
     renderReact(<App initialVimEnabled store={store} />)
     const input = screen.getByRole('textbox', { name: 'Node 1' }) as HTMLTextAreaElement
 
-    fireEvent.change(input, { target: { value: 'abcd' } })
-    input.setSelectionRange(2, 2)
-
-    fireEvent.keyDown(input, { key: 'R' })
-    fireEvent.keyDown(input, { key: 'X' })
+    fireEvent.change(input, { target: { value: 'abXd' } })
+    input.setSelectionRange(3, 3)
 
     fireEvent.paste(input)
     await act(async () => {
@@ -2564,35 +2471,6 @@ describe('App', () => {
       fireEvent.keyDown(root, { key: 'x' })
 
       expect(rootText(store)).toBe('ac')
-    })
-
-    // @requirement PRODUCT.md §20.2.3
-    it('commits a pending replacement as one edit when Vim editing is disabled', async () => {
-      const store = await seededRoot('abc')
-      const setVimEnabled = vi.spyOn(window.treeApi, 'setVimEnabled')
-      renderReact(<App initialVimEnabled store={store} />)
-      const root = screen.getByRole('textbox', { name: 'Node 1' }) as HTMLTextAreaElement
-      root.focus()
-      root.setSelectionRange(0, 1)
-
-      fireEvent.keyDown(root, { key: 'R' })
-
-      expect(screen.getByLabelText('Vim mode')).toHaveTextContent('REPLACE')
-
-      fireEvent.keyDown(root, { key: 'X' })
-
-      expect(rootText(store)).toBe('abc')
-
-      changeVimEditingFromMenu(false)
-
-      expect(setVimEnabled).not.toHaveBeenCalled()
-      expect(rootText(store)).toBe('Xbc')
-      expect(root).toHaveValue('Xbc')
-      expect(screen.queryByLabelText('Vim mode')).toBeNull()
-
-      act(() => store.undo())
-
-      expect(rootText(store)).toBe('abc')
     })
 
     // @requirement PRODUCT.md §20.2.3
@@ -3315,44 +3193,6 @@ describe('App', () => {
     fireEvent.keyDown(first, { key: 'z', metaKey: true, shiftKey: true })
 
     expect(first).toHaveValue('A')
-  })
-
-  it('commits a pending Replace edit when the store flushes persistence for quit', async () => {
-    const save = vi.fn(async () => undefined)
-    const services: EditorServices = {
-      load: async () => null,
-      save,
-      readClipboard: async () => ({ kind: 'text', text: '' }),
-      writeAttachment: async () => undefined,
-      cleanupAttachments: async () => undefined,
-    }
-    const store = new EditorStore(services, () => 'root')
-
-    await act(async () => {
-      await store.initialize()
-    })
-    renderReact(<App initialVimEnabled store={store} />)
-    const root = screen.getByRole('textbox', { name: 'Node 1' }) as HTMLTextAreaElement
-
-    fireEvent.change(root, { target: { value: 'abcd' } })
-    root.setSelectionRange(2, 2)
-
-    fireEvent.keyDown(root, { key: 'R' })
-    fireEvent.keyDown(root, { key: 'X' })
-
-    expect(root).toHaveValue('abXd')
-
-    await act(async () => {
-      await store.flushPersistence()
-    })
-
-    const state = store.getSnapshot()
-
-    expect(state.status === 'ready' && state.document.roots[0]!.text).toBe('abXd')
-    expect(save).toHaveBeenLastCalledWith(
-      expect.objectContaining({ document: { roots: [{ id: 'root', text: 'abXd', children: [] }] } }),
-    )
-    expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
   })
 
   it('quits the application when Cmd+Q is pressed in an editable node', async () => {

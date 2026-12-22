@@ -1,10 +1,9 @@
-import { applyReplaceKey, beginInsertSession, type VimEditSessionState } from './vim-edit-session'
-import { resumeVimReplace, startStructuralInsert, startVimReplace } from './vim-session-finish'
+import { beginInsertSession, type VimEditSessionState } from './vim-edit-session'
+import { startStructuralInsert } from './vim-session-finish'
 import type { EditorStore } from '../application/editor-store'
 import { moveSelectionBoundaryTransition } from '../application/editor-command-transitions'
 import { requireNode, type TreeNode } from '../domain/document'
 import { caretStateFor } from './caret-projection-state'
-import { setCaret, setEditableText } from './editor-dom'
 import type { NodeVisualSelection, PendingCaret } from './node-input-types'
 import type { VimCaretState } from './vim-caret-transition'
 import { swapNodeVisual, type VimCommandState } from './vim-command-state'
@@ -20,7 +19,6 @@ interface VimKeyboardStateDeps {
   session: VimEditSessionState
   readAuthority: () => { nodeId?: string; caret: VimCaretState }
   finishVimInsert: VimKeyboardState['finishInsert']
-  finishVimReplace: VimKeyboardState['finishReplace']
   applyCaretState: VimKeyboardState['applyCaretState']
   syncImageCaretToFocus: VimKeyboardState['syncImageCaretToFocus']
   moveVimViewport: VimKeyboardState['moveViewport']
@@ -50,7 +48,6 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
     session,
     readAuthority,
     finishVimInsert,
-    finishVimReplace,
     applyCaretState,
     syncImageCaretToFocus,
     moveVimViewport,
@@ -83,25 +80,6 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       beginInsertSession(session, { nodeId, baseline, position, change })
     },
     finishInsert: finishVimInsert,
-    beginReplace: (nodeId, _input, baseline, position, count) => {
-      startVimReplace(store, session, {
-        nodeId,
-        baseline,
-        position,
-        ...(count !== undefined && count > 1 ? { count } : {}),
-      })
-    },
-    handleReplaceKey: (input, key) => {
-      if (session.replace === undefined && key.length === 1 && getMode() === 'replace')
-        resumeVimReplace(store, session, node.id, input)
-      if (session.replace?.nodeId !== node.id) return false
-      const result = applyReplaceKey(session.replace, key)
-      if (result === undefined) return false
-      setEditableText(input, result.workingText)
-      setCaret(input, result.cursor)
-      return true
-    },
-    finishReplace: finishVimReplace,
     imageTextCursor: {
       get current() {
         return readAuthority().caret.imageTextReturnCursor

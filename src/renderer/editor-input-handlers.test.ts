@@ -928,18 +928,6 @@ it('routes Normal Ctrl counters before application shortcuts', () => {
   expect(selectAll).not.toHaveBeenCalledWith('node')
 })
 
-async function pendingReplaceFixture() {
-  const fixture = await textFixture({ id: 'node', text: 'abcd', children: [] }, 'replace')
-  fixture.input.value = 'abXd'
-  // The session owner's callback is the handler's seam. Commit a known buffered edit here;
-  // clipboard and history outcomes then prove that dispatch happened after this callback.
-  fixture.vim.finishReplace = vi.fn(() => {
-    fixture.store.replaceTextRange('node', 2, 3, 'X')
-    return true
-  })
-  return fixture
-}
-
 /**
  * The image caret is owned by the caret authority, so assert the authority's resulting state rather
  * than the `setImageCaret` call that the pre-owner wiring used to emit. `fromFocus` is still a call
@@ -1327,12 +1315,35 @@ describe('editor keyboard handler', () => {
     expect(vim.commandState.pending).toBeUndefined()
   })
 
-  it.each(['normal', 'insert', 'replace', 'visual'] as const)(
+  // `R` once opened Replace mode; it has no command now and must not reach the text.
+  it('changes nothing for R in Normal mode and drops an unfinished command', async () => {
+    const { store, node, input, dispatch, vim, commandState } = await textFixture({
+      id: 'node',
+      text: 'abcd',
+      children: [],
+    })
+    input.setSelectionRange(1, 1)
+    const replaceTextRange = vi.spyOn(store, 'replaceTextRange')
+
+    dispatch('d')
+    const event = dispatch('R')
+    dispatch('R')
+
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(vim.mode).toBe('normal')
+    expect(commandState.pending).toBeUndefined()
+    expect(commandState.lastChange).toBeUndefined()
+    expect(replaceTextRange).not.toHaveBeenCalled()
+    expect(node().text).toBe('abcd')
+    expect(input.selectionStart).toBe(1)
+  })
+
+  it.each(['normal', 'insert', 'visual'] as const)(
     'routes Tab and Shift+Tab through focused subtree shifts in %s mode',
     (mode) => {
       const store = createStore()
       const input = document.createElement('textarea')
-      input.value = mode === 'replace' ? 'xBravo' : 'Bravo'
+      input.value = 'Bravo'
       input.setSelectionRange(1, 3)
       const { handle, vim } = vimHandler(store, { id: 'node', text: 'Bravo', children: [] }, mode)
       if (mode === 'normal') vim.commandState.pending = { count: '2', motionCount: '' }
@@ -1355,10 +1366,6 @@ describe('editor keyboard handler', () => {
       expect(vim.mode).toBe(mode)
       expect(vim.commandState.pending).toBeUndefined()
       if (mode === 'insert') expect(vim.finishInsert).not.toHaveBeenCalled()
-      if (mode === 'replace') {
-        expect(vim.finishReplace).toHaveBeenNthCalledWith(1, input, 'preserve-selection')
-        expect(vim.beginReplace).toHaveBeenNthCalledWith(1, 'node', input, 'xBravo', 1)
-      }
       if (mode === 'visual') {
         expect(vim.commandState.visualAnchor).toBe(1)
         expect(vim.commandState.visualFocus).toBe(2)
@@ -2710,7 +2717,7 @@ describe('editor keyboard handler', () => {
   })
 
   it('blocks an unhandled Ctrl-modified key in every non-Insert Vim mode instead of letting it reach native editing', () => {
-    for (const mode of ['normal', 'replace', 'visual', 'visual-node'] as const) {
+    for (const mode of ['normal', 'visual', 'visual-node'] as const) {
       const store = createStore()
       const input = document.createElement('textarea')
       input.value = 'text'
@@ -2895,38 +2902,14 @@ describe('editor keyboard handler', () => {
     }
   })
 
-  it('commits and ends a pending Replace session before undoing it', () => {
+  it.each(['undo', 'redo'] as const)('moves the image caret to the focus after Cmd+Z %s in Normal mode', (action) => {
     const store = createStore()
     const input = document.createElement('textarea')
-    const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'replace')
-    const finishReplace = vi.fn(() => true)
-    vim.finishReplace = finishReplace
+    const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'normal')
 
-    handle(keyEvent(input, 'z', { metaKey: true }))
+    handle(keyEvent(input, 'z', { metaKey: true, shiftKey: action === 'redo' }))
 
-    expect(finishReplace).toHaveBeenCalledWith(input, 'history')
-    expect(finishReplace.mock.invocationCallOrder[0]).toBeLessThan(
-      (store.undo as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!,
-    )
-    expect(store.undo).toHaveBeenCalledOnce()
-    expect(vim.mode).toBe('normal')
-    expect(vim.syncImageCaretToFocus).toHaveBeenCalledOnce()
-  })
-
-  it('commits and ends a pending Replace session before Cmd+Shift+Z redo', () => {
-    const store = createStore()
-    const input = document.createElement('textarea')
-    const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'replace')
-    const finishReplace = vi.fn(() => true)
-    vim.finishReplace = finishReplace
-
-    handle(keyEvent(input, 'z', { metaKey: true, shiftKey: true }))
-
-    expect(finishReplace).toHaveBeenCalledWith(input, 'history')
-    expect(finishReplace.mock.invocationCallOrder[0]).toBeLessThan(
-      (store.redo as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!,
-    )
-    expect(store.redo).toHaveBeenCalledOnce()
+    expect(store[action]).toHaveBeenCalledOnce()
     expect(vim.mode).toBe('normal')
     expect(vim.syncImageCaretToFocus).toHaveBeenCalledOnce()
   })
@@ -2949,72 +2932,20 @@ describe('editor keyboard handler', () => {
   })
 
   // Cmd+P has no command (ADR 0050): it must not reach Vim as `p` or end the editing session.
-  it.each(['normal', 'replace'] as const)('leaves %s mode and a pending command alone on Cmd+P', (mode) => {
+  it.each(['normal', 'insert'] as const)('leaves %s mode and a pending command alone on Cmd+P', (mode) => {
     const store = createStore()
     const input = document.createElement('textarea')
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, mode)
     vim.commandState.pending = { count: '2', motionCount: '', prefix: 'g' }
     const pending = vim.commandState.pending
-    vim.finishReplace = vi.fn(() => true)
 
     handle(keyEvent(input, 'p', { metaKey: true }))
 
     expect(vim.mode).toBe(mode)
-    expect(vim.finishReplace).not.toHaveBeenCalled()
+    expect(vim.finishInsert).not.toHaveBeenCalled()
     expect(vim.commandState.pending).toBe(pending)
     expect(store.paste).not.toHaveBeenCalled()
     expect(store.pasteNodeForest).not.toHaveBeenCalled()
-  })
-
-  it('commits and ends a pending Replace session before Cmd+. enters the selected node', () => {
-    const store = createStore()
-    const input = document.createElement('textarea')
-    const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'replace')
-    const finishReplace = vi.fn(() => true)
-    vim.finishReplace = finishReplace
-
-    handle(keyEvent(input, '.', { metaKey: true }))
-
-    expect(finishReplace).toHaveBeenCalledWith(input)
-    expect(finishReplace.mock.invocationCallOrder[0]).toBeLessThan(
-      (store.enter as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!,
-    )
-    expect(store.enter).toHaveBeenCalledOnce()
-    expect(vim.mode).toBe('normal')
-  })
-
-  it('commits and ends a pending Replace session before Cmd+, leaves the current parent', () => {
-    const store = createStore()
-    const input = document.createElement('textarea')
-    const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'replace')
-    const finishReplace = vi.fn(() => true)
-    vim.finishReplace = finishReplace
-
-    handle(keyEvent(input, ',', { metaKey: true }))
-
-    expect(finishReplace).toHaveBeenCalledWith(input)
-    expect(finishReplace.mock.invocationCallOrder[0]).toBeLessThan(
-      (store.leave as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!,
-    )
-    expect(store.leave).toHaveBeenCalledOnce()
-    expect(vim.mode).toBe('normal')
-  })
-
-  it('commits and ends a pending Replace session before Cmd+Backspace deletes the node', () => {
-    const store = createStore()
-    const input = document.createElement('textarea')
-    const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'replace')
-    const finishReplace = vi.fn(() => true)
-    vim.finishReplace = finishReplace
-
-    handle(keyEvent(input, 'Backspace', { metaKey: true }))
-
-    expect(finishReplace).toHaveBeenCalledWith(input)
-    expect(finishReplace.mock.invocationCallOrder[0]).toBeLessThan(
-      (store.deleteSelected as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!,
-    )
-    expect(store.deleteSelected).toHaveBeenCalledOnce()
-    expect(vim.mode).toBe('normal')
   })
 
   it('finishes a pending Insert session before Cmd+. and Cmd+Backspace, staying in Insert mode', () => {
@@ -3263,27 +3194,6 @@ describe('editor keyboard handler', () => {
       expect(store.toggleStrikethrough).toHaveBeenCalledExactlyOnceWith('node', 'node')
       expect(vim.finishInsert).not.toHaveBeenCalled()
       expect(vim.mode).toBe('insert')
-    })
-
-    it('commits a pending Replace edit without rewriting the DOM, then returns to Normal', () => {
-      const store = createStore()
-      const input = textInput()
-      const { handle, vim } = vimHandler(store, node, 'replace')
-      const order: string[] = []
-      vim.finishReplace = vi.fn(() => {
-        order.push('commit')
-        return true
-      })
-      vi.mocked(store.toggleStrikethrough).mockImplementation(() => {
-        order.push('toggle')
-        return true
-      })
-
-      handle(keyEvent(input, 'Enter', { metaKey: true }))
-
-      expect(vim.finishReplace).toHaveBeenCalledExactlyOnceWith(input, 'preserve-selection')
-      expect(order).toEqual(['commit', 'toggle'])
-      expect(vim.mode).toBe('normal')
     })
 
     it('toggles the current node in character Visual mode and keeps the mode and its range', () => {
@@ -3629,26 +3539,6 @@ describe('editor keyboard handler', () => {
     expect(store.replaceTextRange).not.toHaveBeenCalled()
   })
 
-  it('does not type a keydown the native composition flag marks as composing in Replace mode', () => {
-    const store = createStore()
-    const input = document.createElement('textarea')
-    input.value = 'abcd'
-    input.setSelectionRange(2, 3)
-    const { handle, vim } = vimHandler(store, { id: 'node', text: 'abcd', children: [] }, 'replace')
-
-    const event = keyEvent(input, 'X', { isComposing: true })
-
-    handle(event)
-
-    expect(event.preventDefault).not.toHaveBeenCalled()
-    expect(vim.handleReplaceKey).not.toHaveBeenCalled()
-    expect(vim.finishReplace).not.toHaveBeenCalled()
-    expect(input.value).toBe('abcd')
-    expect(input.selectionStart).toBe(2)
-    expect(input.selectionEnd).toBe(3)
-    expect(store.replaceTextRange).not.toHaveBeenCalled()
-  })
-
   it('does not end an Insert session for an Escape the native composition flag marks as composing', () => {
     const store = createStore()
     const input = document.createElement('textarea')
@@ -3876,80 +3766,18 @@ describe('editor keyboard handler', () => {
     expect(input.selectionEnd).toBe(input.value.length)
   })
 
-  it('commits and ends a pending Replace session before Cmd+V pastes at the typed end', async () => {
-    const { node, store, input, clipboard, dispatch, vim } = await pendingReplaceFixture()
-    clipboard.current = { kind: 'text', text: 'YZ' }
-    input.setSelectionRange(3, 3)
-
-    dispatch('v', { metaKey: true })
-
-    expect(vim.finishReplace).toHaveBeenCalledWith(input, 'preserve-selection')
-    expect(vim.mode).toBe('normal')
-
-    await vi.waitFor(() => expect(node().text).toBe('abXYZd'))
-
-    store.undo()
-
-    expect(node().text).toBe('abXd')
-
-    store.undo()
-
-    expect(node().text).toBe('abcd')
-  })
-
-  it('commits and ends a pending Replace session before Cmd+X cuts the visible selection', async () => {
-    const { node, store, input, clipboard, dispatch, vim } = await pendingReplaceFixture()
-    input.setSelectionRange(0, 4)
-
-    dispatch('x', { metaKey: true })
-
-    expect(vim.finishReplace).toHaveBeenCalledWith(input, 'preserve-selection')
-    expect(vim.mode).toBe('normal')
-
-    await vi.waitFor(() => expect(node().text).toBe(''))
-
-    expect(clipboard.written?.text).toBe('abXd')
-
-    store.undo()
-
-    expect(node().text).toBe('abXd')
-
-    store.undo()
-
-    expect(node().text).toBe('abcd')
-  })
-
-  it('commits and ends a pending Replace session before Cmd+A selects all', () => {
+  it('does not end an Insert session for a Cmd+X with no selection', () => {
     const store = createStore()
     const input = document.createElement('textarea')
-    input.value = 'abXd'
+    input.value = 'abcd'
     input.setSelectionRange(3, 3)
-    const { handle, vim } = vimHandler(store, { id: 'node', text: 'abcd', children: [] }, 'replace')
-    const finishReplace = vi.fn(() => true)
-    vim.finishReplace = finishReplace
-
-    handle(keyEvent(input, 'a', { metaKey: true }))
-
-    expect(finishReplace).toHaveBeenCalledWith(input, 'preserve-selection')
-    expect(vim.mode).toBe('visual')
-    expect(input.selectionStart).toBe(0)
-    expect(input.selectionEnd).toBe(input.value.length)
-  })
-
-  it('does not commit a pending Replace session for a Cmd+X with no selection', () => {
-    const store = createStore()
-    const input = document.createElement('textarea')
-    input.value = 'abXd'
-    input.setSelectionRange(3, 3)
-    const { handle, vim } = vimHandler(store, { id: 'node', text: 'abcd', children: [] }, 'replace')
-    const finishReplace = vi.fn(() => true)
-    vim.finishReplace = finishReplace
+    const { handle, vim } = vimHandler(store, { id: 'node', text: 'abcd', children: [] }, 'insert')
 
     handle(keyEvent(input, 'x', { metaKey: true }))
 
-    expect(finishReplace).not.toHaveBeenCalled()
+    expect(vim.finishInsert).not.toHaveBeenCalled()
     expect(store.cut).not.toHaveBeenCalled()
-    expect(vim.mode).toBe('replace')
+    expect(vim.mode).toBe('insert')
   })
 
   it.each([
@@ -4044,7 +3872,6 @@ describe('editor keyboard handler', () => {
       },
       commandState: vim.commandState,
       finishInsert: vim.finishInsert,
-      finishReplace: vim.finishReplace,
       setMode: vim.setMode,
     }
   }
@@ -4064,60 +3891,14 @@ describe('editor keyboard handler', () => {
     expect(vim.setMode).not.toHaveBeenCalled()
   })
 
-  it('commits Replace before the context menu selects the visible text', async () => {
-    const { node, store, input, vim } = await pendingReplaceFixture()
+  it('selects the whole text in Visual mode from the Normal-mode context menu', async () => {
+    const { node, store, input, vim } = await textFixture({ id: 'node', text: 'abcd', children: [] })
 
     executeEditorContextMenuCommand('selectAll', store, node(), input, textCommandState(vim))
 
     // The context menu's Select All is the same Visual selection of the whole text as Cmd+A.
     expect(vim.mode).toBe('visual')
-    expect(node().text).toBe('abXd')
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4])
-    store.undo()
-    expect(node().text).toBe('abcd')
-  })
-
-  it('commits and ends a pending Replace session before the context-menu Paste', async () => {
-    const { node, store, input, clipboard, vim } = await pendingReplaceFixture()
-    clipboard.current = { kind: 'text', text: 'YZ' }
-    input.setSelectionRange(3, 3)
-
-    executeEditorContextMenuCommand('paste', store, node(), input, textCommandState(vim))
-
-    expect(vim.finishReplace).toHaveBeenCalledWith(input, 'preserve-selection')
-    expect(vim.mode).toBe('normal')
-
-    await vi.waitFor(() => expect(node().text).toBe('abXYZd'))
-
-    store.undo()
-
-    expect(node().text).toBe('abXd')
-
-    store.undo()
-
-    expect(node().text).toBe('abcd')
-  })
-
-  it('commits and ends a pending Replace session before the context-menu Cut', async () => {
-    const { node, store, input, clipboard, vim } = await pendingReplaceFixture()
-    input.setSelectionRange(0, 4)
-
-    executeEditorContextMenuCommand('cut', store, node(), input, textCommandState(vim))
-
-    expect(vim.finishReplace).toHaveBeenCalledWith(input, 'preserve-selection')
-    expect(vim.mode).toBe('normal')
-
-    await vi.waitFor(() => expect(node().text).toBe(''))
-
-    expect(clipboard.written?.text).toBe('abXd')
-
-    store.undo()
-
-    expect(node().text).toBe('abXd')
-
-    store.undo()
-
-    expect(node().text).toBe('abcd')
   })
 
   it('clears a Normal-mode pending command before the context-menu Paste', () => {
@@ -4744,21 +4525,6 @@ describe('editor keyboard handler', () => {
     expect(caretRequests).toEqual([])
     expect(after!.preventDefault).toHaveBeenCalledOnce()
     expect(before!.preventDefault).toHaveBeenCalledOnce()
-  })
-
-  it('keeps the caret in place when Replace mode ends without a change', () => {
-    const store = createStore()
-    const input = document.createElement('textarea')
-    input.value = 'abcd'
-    input.setSelectionRange(2, 2)
-    const { handle, vim } = vimHandler(store, { id: 'node', text: input.value, children: [] }, 'replace')
-    vim.finishReplace = vi.fn(() => false)
-
-    handle(keyEvent(input, 'Escape'))
-
-    expect(vim.mode).toBe('normal')
-    expect(input.selectionStart).toBe(2)
-    expect(input.selectionEnd).toBe(3)
   })
 
   it('supports WORD and backward word-end motions with operators', async () => {
@@ -5402,17 +5168,6 @@ describe('editor keyboard handler', () => {
     expect(fixture.input.selectionStart).toBe(1)
   })
 
-  // @requirement PRODUCT.md §20.2.19
-  it('replaces the count of an uncounted Replace with the count before dot', async () => {
-    const fixture = await textFixture({ id: 'node', text: '123456789', children: [] })
-    fixture.vim.commandState.lastChange = { kind: 'overwrite', text: 'ab', replaced: 2, count: 1 }
-    fixture.input.setSelectionRange(4, 4)
-
-    fixture.press('3', '.')
-
-    expect(fixture.node().text).toBe('1234ababab')
-  })
-
   // @requirement PRODUCT.md §20.2.27
   it.each(['y', 'd', 'c'])('cancels %ss without changing text, caret, register or dot', async (operator) => {
     const f = await textFixture({ id: 'node', text: '"one" two', children: [] })
@@ -5538,7 +5293,7 @@ describe('editor keyboard handler', () => {
 
   // @requirement PRODUCT.md §20.4
   it.each<[string, Parameters<typeof keyEvent>[2], VimKeyboardState['mode'] | undefined]>([
-    ['x', {}, 'replace'],
+    ['x', {}, 'normal'],
     ['r', { ctrlKey: true }, 'normal'],
     ['Escape', {}, 'insert'],
     ['q', {}, 'normal'],
@@ -5697,15 +5452,14 @@ describe('editor keyboard handler', () => {
       handle(keyEvent(input, 'Tab'))
       expect(vim.commandState.pending).toBeUndefined()
       expect(shift).toHaveBeenCalledOnce()
-      expect(vim.beginReplace).not.toHaveBeenCalled()
     },
   )
 
   // @requirement PRODUCT.md §20.2.5
-  it.each(['insert', 'replace'] as const)('ends the text session when Escape leaves %s mode', (mode) => {
+  it('ends the text session when Escape leaves Insert mode', () => {
     const store = createStore()
     const input = document.createElement('textarea')
-    const { handle, vim } = vimHandler(store, { id: 'node', text: '', children: [] }, mode)
+    const { handle, vim } = vimHandler(store, { id: 'node', text: '', children: [] }, 'insert')
 
     handle(keyEvent(input, 'Escape'))
 

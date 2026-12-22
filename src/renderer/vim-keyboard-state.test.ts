@@ -5,7 +5,7 @@ import { createRealStoreHarness } from './test/real-store-harness'
 import type { NodeVisualSelection } from './node-input-types'
 import type { VimCaretState } from './vim-caret-transition'
 import { createVimCommandState } from './vim-command-state'
-import { beginReplaceClick, createVimEditSessionState, settleReplaceClick, takeReplaceClick } from './vim-edit-session'
+import { createVimEditSessionState } from './vim-edit-session'
 import { createVimKeyboardState } from './vim-keyboard-state'
 
 afterEach(() => document.body.replaceChildren())
@@ -51,7 +51,6 @@ async function fixture(selection?: NodeVisualSelection, text = 'hello', unavaila
     session,
     readAuthority: () => authority,
     finishVimInsert: vi.fn(),
-    finishVimReplace: vi.fn(() => true),
     applyCaretState: vi.fn(),
     syncImageCaretToFocus: vi.fn(),
     moveVimViewport: vi.fn(),
@@ -181,55 +180,6 @@ describe('session and command ports', () => {
     f.vim.finishInsert(element, 'escape')
 
     expect(f.deps.finishVimInsert).toHaveBeenCalledWith(element, 'escape')
-  })
-
-  it('waits for a settled gesture and a printable key before resuming an interrupted Replace', async () => {
-    const f = await fixture()
-    const element = input()
-    element.focus()
-    element.setSelectionRange(1, 1)
-    const vim = createVimKeyboardState({ ...f.deps, getMode: () => 'replace' }, f.node())
-
-    beginReplaceClick(f.session)
-
-    expect(vim.handleReplaceKey(element, 'X')).toBe(false)
-    expect(f.session.replace).toBeUndefined()
-
-    settleReplaceClick(f.session)
-
-    expect(vim.handleReplaceKey(element, 'Y')).toBe(false)
-
-    takeReplaceClick(f.session)
-
-    expect(vim.handleReplaceKey(element, 'Shift')).toBe(false)
-    expect(vim.handleReplaceKey(element, 'Backspace')).toBe(false)
-    expect(f.session.replace).toBeUndefined()
-
-    expect(vim.handleReplaceKey(element, 'Z')).toBe(true)
-    expect(element.value).toBe('hZllo')
-  })
-
-  it('projects accepted Replace keys and rejects keys without pending work', async () => {
-    const f = await fixture()
-    const element = input()
-
-    expect(f.vim.handleReplaceKey(element, 'X')).toBe(false)
-
-    f.vim.beginReplace('previous', element, 'old note', 0)
-    expect(f.vim.handleReplaceKey(element, 'Q')).toBe(false)
-    expect(element.value).toBe('hello')
-
-    f.vim.beginReplace('node', element, 'hello', 1)
-
-    expect(f.session.replace).toMatchObject({ nodeId: 'node', baseline: 'hello', position: 1 })
-    expect(f.vim.handleReplaceKey(element, 'ArrowLeft')).toBe(false)
-    expect(element.value).toBe('hello')
-    expect(f.vim.handleReplaceKey(element, 'X')).toBe(true)
-    expect(element.value).toBe('hXllo')
-    expect(element.selectionStart).toBe(2)
-    expect(element.selectionEnd).toBe(2)
-    expect(f.vim.finishReplace(element, 'escape')).toBe(true)
-    expect(f.deps.finishVimReplace).toHaveBeenCalledWith(element, 'escape')
   })
 
   it('moves the real store boundary before synchronizing image focus', async () => {

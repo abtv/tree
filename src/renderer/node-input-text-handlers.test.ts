@@ -7,8 +7,6 @@ import { EditorComposition } from './editor-composition'
 import { createTextEditHandlers } from './node-input-text-handlers'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { createVimCommandState } from './vim-command-state'
-import { createVimEditSessionState } from './vim-edit-session'
-import type { VimMode } from './vim-editing'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -34,26 +32,15 @@ function richInput(text: string, cursor = text.length) {
 async function fixture(text = 'hello', links?: LinkRange[]) {
   const node: TreeNode = { id: 'node', text, children: [], ...(links === undefined ? {} : { links }) }
   const harness = await createRealStoreHarness({ document: { roots: [node] } })
-  let mode: VimMode = 'insert'
   const deps = {
     store: harness.store,
     composition: new EditorComposition(),
     pendingLinkDraft: { current: undefined as { nodeId: string; range: LinkRange } | undefined },
     schedulePendingCaret: vi.fn(),
     requestProjectionCommit: vi.fn(),
-    getMode: () => mode,
-    session: createVimEditSessionState(),
     commandState: createVimCommandState(),
-    finishVimReplace: vi.fn(() => true),
   } satisfies Parameters<typeof createTextEditHandlers>[0]
-  return {
-    ...harness,
-    deps,
-    handlers: () => createTextEditHandlers(deps, harness.node()),
-    setMode: (value: VimMode) => {
-      mode = value
-    },
-  }
+  return { ...harness, deps, handlers: () => createTextEditHandlers(deps, harness.node()) }
 }
 
 describe('rich composition caret', () => {
@@ -203,54 +190,30 @@ it('treats a missing content-change text value as empty', async () => {
 })
 
 describe('composition transitions', () => {
-  it('clears pending commands before finishing Replace and marking composition active', async () => {
-    const f = await fixture()
-    const input = textarea('hello')
-    f.deps.commandState.pending = { count: '', operator: 'd', motionCount: '' }
-    f.deps.finishVimReplace.mockImplementation(() => {
-      expect(f.deps.commandState.pending).toBeUndefined()
-      expect(f.deps.composition.owns(input)).toBe(false)
-
-      return true
-    })
-
-    f.handlers().onCompositionStart({ currentTarget: input } as never)
-
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(undefined, 'preserve-selection')
-    expect(f.deps.composition.owns(input)).toBe(true)
-  })
-
   it.each(['textarea', 'rich'] as const)(
-    'resumes Replace with the %s native insertion position and text',
+    'clears pending commands and starts composition in a %s editor',
     async (kind) => {
       const f = await fixture()
-      const handlers = f.handlers()
+      const input = kind === 'textarea' ? textarea('hello') : richInput('hello')
+      f.deps.commandState.pending = { count: '', operator: 'd', motionCount: '' }
 
-      f.setMode('replace')
-      const input = kind === 'textarea' ? textarea('composed', 4) : richInput('composed', 4)
-      f.deps.composition.start(input, 'hello')
+      f.handlers().onCompositionStart({ currentTarget: input } as never)
 
-      handlers.onCompositionEnd({ currentTarget: input } as never)
-
-      expect(f.deps.session.replace).toEqual({ nodeId: 'node', baseline: 'composed', position: 4, typed: '' })
-      expect(f.deps.composition.owns(input)).toBe(false)
-      // A textarea keeps its own caret; only the rich editor projects one after composition.
-      expect(f.deps.schedulePendingCaret).toHaveBeenCalledTimes(kind === 'rich' ? 1 : 0)
+      expect(f.deps.commandState.pending).toBeUndefined()
+      expect(f.deps.composition.owns(input)).toBe(true)
+      expect(f.deps.composition.initialText(input)).toBe('hello')
     },
   )
 
-  it.each(['insert', 'normal', 'visual'] as const)(
-    'ends composition without creating a Replace session in %s mode',
-    async (mode) => {
-      const f = await fixture()
-      const input = textarea('hello')
-      f.deps.composition.start(input, 'hello')
+  it.each(['textarea', 'rich'] as const)('ends composition in a %s editor', async (kind) => {
+    const f = await fixture()
+    const input = kind === 'textarea' ? textarea('composed', 4) : richInput('composed', 4)
+    f.deps.composition.start(input, 'hello')
 
-      f.setMode(mode)
-      f.handlers().onCompositionEnd({ currentTarget: input } as never)
+    f.handlers().onCompositionEnd({ currentTarget: input } as never)
 
-      expect(f.deps.session.replace).toBeUndefined()
-      expect(f.deps.composition.owns(input)).toBe(false)
-    },
-  )
+    expect(f.deps.composition.owns(input)).toBe(false)
+    // A textarea keeps its own caret; only the rich editor projects one after composition.
+    expect(f.deps.schedulePendingCaret).toHaveBeenCalledTimes(kind === 'rich' ? 1 : 0)
+  })
 })

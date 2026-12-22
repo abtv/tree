@@ -109,7 +109,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     toggleExpansion: vi.fn(),
     foldHidesRow: vi.fn(() => false),
     applyFold: vi.fn(),
-    registerPendingEditFinisher: vi.fn(() => () => undefined),
+    registerInsertSessionEnd: vi.fn(() => () => undefined),
     registerAttachmentSources: vi.fn(() => () => undefined),
     queueCommandHistoryWrite: vi.fn(),
     flushPersistence: vi.fn(async () => {}),
@@ -156,7 +156,6 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     deleteEmptySelected: vi.fn(),
     moveNodeToParent: vi.fn(() => false),
     paste: vi.fn(async () => {}),
-    interruptPendingClipboardEdits: vi.fn(),
     undo: vi.fn(),
     redo: vi.fn(),
   }

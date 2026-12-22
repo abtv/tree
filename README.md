@@ -33,7 +33,7 @@ The command panel keeps application commands and their shortcuts within reach. P
 ## Features
 
 * **Nested outlines.** Edit text inline, expand branches, or enter a node to focus on its children.
-* **Flexible editing.** Use standard text editing or enable Vim-inspired editing with Normal, Insert, Visual, and Replace modes.
+* **Flexible editing.** Use standard text editing or enable Vim-inspired editing with Normal, Insert, and Visual modes.
 * **Easy organization.** Use `Tab` and `Shift+Tab` to move a node and its subtree one level in or out. Drag nodes to reorder them or move them to another parent. Undo or redo edits.
 * **Image attachments.** Paste images into nodes and open them in a larger preview.
 * **Local storage.** Documents and images stay on your machine, with automatic saving. Tree can automatically recover from retained document versions.

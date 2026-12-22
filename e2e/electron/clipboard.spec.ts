@@ -14,12 +14,9 @@ import {
   lockSystemClipboard,
   node,
   nodeTexts,
-  parent,
   readPersisted,
-  seedDocument,
   setCursor,
   test,
-  tryReadPersisted,
   typeInto,
   unlockSystemClipboard,
   writeClipboardImage,
@@ -382,96 +379,4 @@ test.describe('clipboard (mode-independent, second part)', { tag: ['@boundary', 
 
     expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('Xabc')
   })
-})
-
-test.describe('clipboard in Vim Replace', { tag: ['@boundary', '@native-clipboard'] }, () => {
-  // @requirement PRODUCT.md §13.1
-  test('preserves a new Replace session when a delayed cut finishes', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'target', text: 'abcdef', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'target' },
-    })
-    const { app, window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
-    await window.clock.install()
-    const field = node(window, 1)
-    const error = 'Operation failed: The cut could not finish because the text changed.'
-    allowRendererError(exactMessage(error))
-    const gate = await holdClipboard(app, 'tree:write-clipboard')
-    await selectForCut(field, 0, 2)
-    await lockSystemClipboard()
-
-    await field.press('Meta+x')
-    await gate.waitForStart()
-    await setCursor(field, 3)
-    await field.press('R')
-    await window.keyboard.type('X')
-    await expect(field).toHaveValue('abcXef')
-    await gate.release()
-
-    await expect(window.getByText(error)).toBeVisible()
-    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('ab')
-    unlockSystemClipboard()
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-    await expect(field).toBeFocused()
-    await expect(field).toHaveJSProperty('selectionStart', 4)
-
-    await field.press('Escape')
-    await fireIdleSave(window)
-    await expect.poll(() => tryReadPersisted(userDataDir)?.document.roots[0]?.text, idleSavePoll).toBe('abcXef')
-
-    await field.press('u')
-    await expect(field).toHaveValue('abcdef')
-  })
-
-  for (const editor of ['plain row', 'decorated parent'] as const) {
-    // @requirement PRODUCT.md §12
-    test(`preserves a new Replace session when a delayed paste returns to a ${editor}`, async ({ userDataDir }) => {
-      const heading = editor === 'decorated parent'
-      const original = heading ? 'abc https://ab' : 'abc'
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            {
-              id: 'target',
-              text: original,
-              ...(heading ? { links: [{ start: 4, end: 14, url: 'https://ab' }] } : {}),
-              children: [{ id: 'child', text: 'Child', children: [] }],
-            },
-          ],
-        },
-        location: { currentParentId: heading ? 'target' : null, selectedNodeId: 'target' },
-      })
-      const { app, window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
-      await window.clock.install()
-      const field = heading ? parent(window) : node(window, 1)
-      const textProperty = heading ? 'textContent' : 'value'
-      await setCursor(field, 0)
-      const error = 'Operation failed: The paste could not finish because editing continued.'
-      allowRendererError(exactMessage(error))
-      const gate = await holdClipboard(app, 'tree:read-clipboard')
-      await writeClipboardText(app, 'P')
-
-      await firePaste(field)
-      await gate.waitForStart()
-      await field.press('R')
-      await window.keyboard.type('X')
-      const draft = 'X' + original.slice(1)
-      await expect(field).toHaveJSProperty(textProperty, draft)
-      await gate.release()
-
-      await expect(window.getByText(error)).toBeVisible()
-      unlockSystemClipboard()
-      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-      await expect(field).toHaveJSProperty(textProperty, draft)
-      await window.keyboard.type('Y')
-      await field.press('Escape')
-      const committed = 'XY' + original.slice(2)
-      await expect(field).toHaveJSProperty(textProperty, committed)
-      await fireIdleSave(window)
-      await expect.poll(() => tryReadPersisted(userDataDir)?.document.roots[0]?.text, idleSavePoll).toBe(committed)
-
-      await field.press('u')
-      await expect(field).toHaveJSProperty(textProperty, original)
-    })
-  }
 })

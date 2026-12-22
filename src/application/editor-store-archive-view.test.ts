@@ -344,23 +344,22 @@ describe('Archive in the main view', () => {
   })
 
   it.each(['open Archive', 'leave Archive', 'leave Archive for the notes Top level'] as const)(
-    'finishes a buffered edit before it goes to %s',
+    'ends the Insert session before it goes to %s',
     async (target) => {
       const { store } = await open()
       store.enter()
       if (target !== 'open Archive') store.openArchive(0)
-      const finish = vi.fn(() => {
-        store.editText('b', 'buffered')
-        return true
-      })
-      store.registerPendingEditFinisher(finish)
+      const shown = store.isArchiveOpen()
+      const end = vi.fn(() => store.isArchiveOpen())
+      store.registerInsertSessionEnd(end)
 
       if (target === 'open Archive') store.openArchive(0)
       else if (target === 'leave Archive') store.closeArchive()
       else store.showNotesRoot(0)
 
-      expect(finish).toHaveBeenCalledOnce()
-      expect(ready(store).document.roots[0]!.children[0]!.text).toBe('buffered')
+      expect(end).toHaveBeenCalledOnce()
+      expect(end).toHaveReturnedWith(shown)
+      expect(store.isArchiveOpen()).toBe(!shown)
     },
   )
 
@@ -693,18 +692,15 @@ describe('Search results in the main view', () => {
     expect(saves).toHaveLength(saved + 1)
   })
 
-  it('finishes pending edits before it opens a result', async () => {
+  it('ends the Insert session before it opens a result', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 100)
-    let finished = 0
-    store.registerPendingEditFinisher(() => {
-      finished++
-      return false
-    })
+    const end = vi.fn()
+    store.registerInsertSessionEnd(end)
 
     store.openSearchResult('other', 0)
 
-    expect(finished).toBe(1)
+    expect(end).toHaveBeenCalledOnce()
     expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
   })
 })

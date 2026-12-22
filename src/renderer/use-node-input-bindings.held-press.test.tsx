@@ -16,8 +16,8 @@ installNodeInputBindingsLifecycle()
 
 describe('useNodeInputBindings', () => {
   // @requirement PRODUCT.md §20.2.6
-  it.each(['insert', 'replace'] as const)('keeps %s mode for a mouse selection', async (mode) => {
-    const f = await fixture({ document: { roots: [node('node', 'abcdef')] }, mode })
+  it('keeps Insert mode for a mouse selection', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abcdef')] }, mode: 'insert' })
     const input = f.input()
     input.focus()
 
@@ -27,11 +27,11 @@ describe('useNodeInputBindings', () => {
       document.dispatchEvent(new Event('selectionchange'))
     })
 
-    expect(f.result.current.vimMode).toBe(mode)
+    expect(f.result.current.vimMode).toBe('insert')
 
     fireEvent.pointerUp(input, { button: 0, pointerType: 'mouse', pointerId: 1 })
 
-    expect(f.result.current.vimMode).toBe(mode)
+    expect(f.result.current.vimMode).toBe('insert')
     expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4])
   })
 

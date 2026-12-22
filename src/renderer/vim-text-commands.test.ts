@@ -35,7 +35,7 @@ describe('Vim text command calculations', () => {
     ['s', { kind: 'substitute', count: 1, insertedText: 'z' }, 1, 'azb', 1],
     ['~', { kind: 'case', mode: 'toggle', count: 2 }, 1, 'a👩‍💻B', 7],
     ['p', { kind: 'paste', text: 'z', after: true }, 1, 'a👩‍💻zb', 6],
-    ['a Replace repeat', { kind: 'overwrite', text: 'z', replaced: 1 }, 1, 'azb', 1],
+    ['a Visual put repeat', { kind: 'overwrite', text: 'z', replaced: 1 }, 1, 'azb', 1],
   ] as const)('keeps a joined emoji whole for %s', (_name, change, cursor, nextText, nextCursor) => {
     expect(calculateTextChange('a👩‍💻b', cursor, change)).toMatchObject({ kind: 'edit', nextText, nextCursor })
   })
@@ -49,10 +49,9 @@ describe('Vim text command calculations', () => {
   })
 
   // @requirement PRODUCT.md §20.2.19
-  it.each([
-    { kind: 'insert', entry: 'i', insertedText: 'X', count: Number.MAX_SAFE_INTEGER },
-    { kind: 'overwrite', replaced: 1, text: 'X', count: Number.MAX_SAFE_INTEGER },
-  ] as const)('rejects an oversized dot replay of $kind before generating text', (change) => {
+  it('rejects an oversized dot replay of an insertion before generating text', () => {
+    const change = { kind: 'insert', entry: 'i', insertedText: 'X', count: Number.MAX_SAFE_INTEGER } as const
+
     expect(calculateTextChange('ab', 0, change, true)).toBeUndefined()
   })
 
@@ -733,16 +732,10 @@ describe('Vim text changes beyond deletion', () => {
     })
   })
 
-  // @requirement PRODUCT.md §20.2.33
   // @requirement PRODUCT.md §20.2.20
-  it('preserves the line break when repeating Replace, but not when replaying a Visual put over it', () => {
-    const text = 'ab\ncd'
-    const overwrite = { kind: 'overwrite', text: 'xy', replaced: 2 } as const
+  it('replaces a line break when replaying a Visual put over it', () => {
+    const put = calculateTextChange('ab\ncd', 1, { kind: 'overwrite', text: 'xy', replaced: 2 }, true)
 
-    const replace = calculateTextChange(text, 1, { ...overwrite, count: 1 }, true)
-    const put = calculateTextChange(text, 1, overwrite, true)
-
-    expect(replace).toMatchObject({ kind: 'edit', start: 1, end: 2, nextText: 'axy\ncd', nextCursor: 2 })
     expect(put).toMatchObject({ kind: 'edit', start: 1, end: 3, nextText: 'axycd', nextCursor: 2 })
   })
 

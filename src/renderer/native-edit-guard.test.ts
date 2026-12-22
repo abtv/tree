@@ -31,18 +31,18 @@ it.each(['normal', 'visual', 'visual-node'] as const)('rejects every native edit
 })
 
 // @requirement PRODUCT.md §20.2.27
-it.each(['insert', 'replace'] as const)('rejects only native formatting in %s mode', (mode) => {
+it('rejects only native formatting in insert mode', () => {
   for (const inputType of ['insertText', 'deleteWordBackward', 'insertFromPaste', 'historyUndo']) {
-    expect(rejectsNativeEdit(mode, { inputType, composing: false }), inputType).toBe(false)
+    expect(rejectsNativeEdit('insert', { inputType, composing: false }), inputType).toBe(false)
   }
   for (const inputType of ['formatBold', 'formatItalic', 'formatUnderline']) {
-    expect(rejectsNativeEdit(mode, { inputType, composing: false }), inputType).toBe(true)
+    expect(rejectsNativeEdit('insert', { inputType, composing: false }), inputType).toBe(true)
   }
 })
 
 // @requirement PRODUCT.md §20.2.27
 it('keeps the edits of a text composition in every mode', () => {
-  for (const mode of ['normal', 'visual', 'visual-node', 'insert', 'replace'] as const) {
+  for (const mode of ['normal', 'visual', 'visual-node', 'insert'] as const) {
     expect(rejectsNativeEdit(mode, { inputType: 'insertText', composing: true }), mode).toBe(false)
     for (const inputType of ['insertCompositionText', 'insertFromComposition', 'deleteCompositionText']) {
       expect(rejectsNativeEdit(mode, { inputType, composing: false }), `${mode} ${inputType}`).toBe(false)
@@ -52,7 +52,7 @@ it('keeps the edits of a text composition in every mode', () => {
 
 // @requirement PRODUCT.md §20.2.27
 it('keeps a native cut in every mode', () => {
-  for (const mode of ['normal', 'visual', 'visual-node', 'insert', 'replace'] as const) {
+  for (const mode of ['normal', 'visual', 'visual-node', 'insert'] as const) {
     expect(rejectsNativeEdit(mode, { inputType: 'deleteByCut', composing: false }), mode).toBe(false)
   }
 })

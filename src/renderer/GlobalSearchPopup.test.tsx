@@ -737,7 +737,6 @@ it('opens an empty Search with / in Vim Normal mode and drops a typed count', ()
 it.each([
   ['Vim editing is off', { vimEnabled: false }],
   ['Insert mode', { mode: 'insert' }],
-  ['Replace mode', { mode: 'replace' }],
   ['Visual mode', { mode: 'visual' }],
   ['node Visual mode', { mode: 'visual-node' }],
   ['a pending f', { awaiting: 'f' }],

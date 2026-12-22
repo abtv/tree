@@ -117,13 +117,13 @@ test(
     await window.keyboard.press('j')
     await expect(window).toHaveScreenshot('gray-moved-focus.png')
 
-    // The Replace badge and the pin tooltip use the palette's muted fills, not saturated blocks.
-    await window.keyboard.press('Shift+R')
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+    // The Insert badge and the pin tooltip use the palette's muted fills, not saturated blocks.
+    await window.keyboard.press('i')
+    await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
     await window.locator('.window-pin button').hover()
     await expect(window.locator('.window-pin .status-tooltip')).toBeVisible()
     const size = await window.evaluate(() => ({ width: innerWidth, height: innerHeight }))
-    await expect(window).toHaveScreenshot('gray-replace-tooltip.png', {
+    await expect(window).toHaveScreenshot('gray-insert-tooltip.png', {
       clip: { x: size.width - 360, y: 0, width: 360, height: size.height },
     })
     await window.mouse.move(10, 200)

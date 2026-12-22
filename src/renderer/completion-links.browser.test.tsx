@@ -51,7 +51,7 @@ const toggle = '{Meta>}{Enter}{/Meta}'
 
 // @requirement PRODUCT.md §20.5
 // @requirement PRODUCT.md §20.2.6
-it('uses the same selection colors in Replace and Insert for plain text and links', async () => {
+it('uses the same Insert selection colors for plain text and links', async () => {
   const url = 'https://example.com'
   const link = { start: 0, end: url.length, url }
   await renderApp({
@@ -72,12 +72,8 @@ it('uses the same selection colors in Replace and Insert for plain text and link
   for (const appearance of appearances) {
     await setAppearance(appearance)
     await userEvent.keyboard('i')
-    const expected = selection(editor)
 
-    await userEvent.keyboard('{Escape}R')
-
-    expect.soft(selection(editor)).toEqual(expected)
-    expect.soft(selection(element('[aria-label="Node 2"] a'))).toEqual(expected)
+    expect.soft(selection(element('[aria-label="Node 2"] a'))).toEqual(selection(editor))
     await userEvent.keyboard('{Escape}')
   }
 })

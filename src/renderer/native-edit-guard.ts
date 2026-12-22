@@ -11,7 +11,7 @@ export interface NativeEdit {
 /**
  * Whether Tree rejects an edit the browser is about to make in a node editor.
  *
- * The application owns every edit outside Insert and Replace, so a native edit there bypasses its
+ * The application owns every edit outside Insert, so a native edit there bypasses its
  * commands and document model: Option+Backspace deletes a word, Option with a letter types a
  * character, and a menu action undoes or deletes text (PRODUCT §20.2.27). Native formatting adds
  * markup the node never stores, so it is rejected in every mode.

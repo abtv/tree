@@ -1,10 +1,9 @@
-import { reconcileInsertFocus, replaceClickMoved, takeReplaceClick, type VimEditSessionState } from './vim-edit-session'
+import { reconcileInsertFocus, type VimEditSessionState } from './vim-edit-session'
 import {
   contextMenuCaret,
   getCaret,
   getSelectionRange,
   isCollapsedSelection,
-  readEditableContent,
   setNormalCaret,
   setSelectionRange,
 } from './editor-dom'
@@ -13,8 +12,6 @@ import {
   finishVimBlur,
   prepareVimCommand,
   prepareVimPointerPress,
-  startVimReplace,
-  type FinishReplace,
   type VimTextCommandState,
 } from './vim-session-finish'
 import type { NodeInputBindings } from './NodeInput'
@@ -44,7 +41,6 @@ interface PointerHandlerDeps {
   ) => void
   changeVimMode: (mode: VimMode) => void
   finishVimInsert: (input: HTMLElement) => void
-  finishVimReplace: FinishReplace
   setSelectAllNodeId: (nodeId: string | undefined) => void
   shortcuts?: ShortcutProfile | undefined
 }
@@ -66,7 +62,6 @@ export function createPointerHandlers(
     getInput,
     readAuthority,
     applyCaretState,
-    changeVimMode,
     setSelectAllNodeId,
     shortcuts = APPLE_SHORTCUTS,
   } = deps
@@ -84,7 +79,6 @@ export function createPointerHandlers(
       // another node, so the command assembly that belongs to this node must clear with it.
       const goal = commandState.verticalGoal
       const snapshot = store.getSnapshot()
-      const windowFocused = document.hasFocus()
       const verticalArrival =
         event?.relatedTarget instanceof Element &&
         event.relatedTarget.matches('.node-input') &&
@@ -95,10 +89,9 @@ export function createPointerHandlers(
         snapshot.focus.token === goal.focusToken
       finishVimBlur(deps, node.id, input, {
         verticalArrival,
-        windowFocused,
         // Temporary window/modal interruptions keep Visual endpoints, but still finish edit sessions.
         returnsToSelection:
-          (event?.relatedTarget === null && !windowFocused) ||
+          (event?.relatedTarget === null && !document.hasFocus()) ||
           (event?.relatedTarget instanceof Element &&
             event.relatedTarget.closest('[data-editor-selection-return]') !== null),
       })
@@ -189,47 +182,12 @@ export function createPointerHandlers(
       setSelectAllNodeId(undefined)
       getInput(node.id)?.classList.remove('select-all')
       store.endTextSession()
-      prepareVimPointerPress(deps, node.id, event.currentTarget, {
+      prepareVimPointerPress(deps, event.currentTarget, {
         button: event.button,
-        detail: event.detail,
         contextMenu: shortcuts.isContextMenuClick(event),
       })
     },
     onMouseUp: (event: MouseEvent<HTMLElement>) => {
-      if (getMode() === 'replace') {
-        // The release completes an ordinary text click: the replacement continues at the clicked
-        // caret or double-clicked word as a new session. A dragged selection keeps its existing
-        // interruption rule; a word selection stays visible until the first replacement key.
-        const moved = replaceClickMoved(session)
-        const gesture = session.replaceGesture
-        if (!takeReplaceClick(session)) return
-        const input = event.currentTarget
-        const selection = getSelectionRange(input)
-        const word = gesture.kind === 'idle' ? undefined : gesture.word
-        const selectedWord =
-          selection.start !== selection.end &&
-          (word === 'unread' || (word?.start === selection.start && word.end === selection.end))
-        // A drag that began elsewhere and was released over this input must not start its session.
-        if (input.ownerDocument.activeElement !== input || (selection.start !== selection.end && !selectedWord)) {
-          if (moved) changeVimMode('normal')
-          return
-        }
-        const cursor = selectedWord ? selection.start : getCaret(input)
-        applyCaretState(
-          node.id,
-          pointerCaretTransition(readAuthority().caret, cursor, node.text.length, node.attachment !== undefined),
-          false,
-          'preserve-selection',
-        )
-        const baseline = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
-        startVimReplace(store, session, {
-          nodeId: node.id,
-          baseline,
-          position: cursor,
-          ...(selectedWord ? { selectionEnd: selection.end } : {}),
-        })
-        return
-      }
       if (getMode() !== 'normal') return
       applyCaretState(
         node.id,

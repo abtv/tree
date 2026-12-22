@@ -119,8 +119,6 @@
   --color-mode-normal-background: #3b6d50;
   --color-mode-normal-foreground: var(--color-white);
   --color-pin-active: var(--color-mode-normal-foreground);
-  --color-mode-replace-background: #a04b45;
-  --color-mode-replace-foreground: var(--color-white);
   --color-gutter-mark: #b3ab9b;
   /* A calm teal for keyboard focus outlines and the workspace accent, distinct from the link color. */
   --color-focus-accent: #1c7166;
@@ -615,7 +613,7 @@ body:not(.node-drag-active) .location-link:hover {
 }
 
 /* A selected row without an editor has no native caret. Draw a block in Vim Normal
-   and a thin line in Insert, Replace and standard editing. */
+   and a thin line in Insert and standard editing. */
 .vim-state-normal .row-caret {
   color: var(--color-white);
   background: var(--color-ink);
@@ -626,8 +624,7 @@ body:not(.node-drag-active) .location-link:hover {
   height: 1.3em;
   vertical-align: text-bottom;
 }
-.vim-state-insert .row-caret,
-.vim-state-replace .row-caret {
+.vim-state-insert .row-caret {
   margin-right: -1px;
   border-left: 1px solid var(--color-caret);
 }
@@ -909,11 +906,10 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   color: var(--highlight-foreground);
 }
 
-/* Replace can update the field without a React render. The empty placeholder
-   lets :placeholder-shown follow the live textarea value while a menu has focus.
+/* The empty placeholder lets :placeholder-shown follow the live textarea value.
    Rich and read-only captions expose their text directly. */
 .node-input-image-only:is(:placeholder-shown, :not(textarea):empty) {
-  &:not(:is(.vim-state-insert, .vim-state-replace) :focus) {
+  &:not(.vim-state-insert :focus) {
     height: 1px;
     min-height: 1px;
     margin: 0;
@@ -935,10 +931,6 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
 .vim-state-normal .node-input {
   caret-color: transparent;
   caret-shape: block;
-}
-
-.vim-state-replace .node-input {
-  caret-shape: underscore;
 }
 
 /* A `::selection` rule on `.node-input` alone does not reach text inside its links, so the
@@ -975,8 +967,8 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   background: var(--highlight-background);
 }
 
-:is(.vim-state-insert, .vim-state-replace, .vim-state-visual) .node-input::selection,
-:is(.vim-state-insert, .vim-state-replace, .vim-state-visual) .node-input *::selection {
+:is(.vim-state-insert, .vim-state-visual) .node-input::selection,
+:is(.vim-state-insert, .vim-state-visual) .node-input *::selection {
   color: var(--highlight-foreground);
   background: var(--highlight-background);
 }
@@ -1176,11 +1168,6 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   background: var(--highlight-background);
 }
 
-.vim-mode-replace {
-  color: var(--color-mode-replace-foreground);
-  background: var(--color-mode-replace-background);
-}
-
 .node-input a,
 .read-only-node a {
   color: var(--color-link);
@@ -1218,8 +1205,7 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   background: transparent;
 }
 
-.vim-state-insert .node-input:focus,
-.vim-state-replace .node-input:focus {
+.vim-state-insert .node-input:focus {
   cursor: text;
 }
 
@@ -1539,8 +1525,6 @@ body.node-drag-invalid * {
     --color-mode-normal-background: var(--color-mode-indicator-background);
     --color-mode-normal-foreground: var(--color-level-3);
     --color-pin-active: var(--color-text);
-    --color-mode-replace-background: var(--color-mode-indicator-background);
-    --color-mode-replace-foreground: var(--color-level-5);
     --color-level-0: #dfaf8f;
     --color-level-1: #f0dfaf;
     --color-level-2: #8cd0d3;

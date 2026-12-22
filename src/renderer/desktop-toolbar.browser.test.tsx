@@ -78,15 +78,15 @@ it('adds the current name only after the last heading line scrolls out and remov
 
 // @requirement PRODUCT.md §2.2
 // @requirement PRODUCT.md §20.2.5
-it('finishes a buffered replacement before the house button leaves the current place', async () => {
+it('keeps text typed in Insert when the house button leaves the current place', async () => {
   const { editor, node } = await mount(true)
-  await userEvent.keyboard('Rxy')
-  expect(editor).toHaveValue('xyte 0')
+  await userEvent.keyboard('ixy')
+  expect(editor).toHaveValue('xyNote 0')
 
   await page.getByRole('button', { name: 'Top level', exact: true }).click()
 
   expect(document.activeElement?.closest('.node-row')).toHaveAttribute('data-node-id', 'group')
-  expect(node('n0').text).toBe('xyte 0')
+  expect(node('n0').text).toBe('xyNote 0')
 
   await userEvent.keyboard('{Escape}u')
 
@@ -131,10 +131,10 @@ it.each([
 
 // @requirement PRODUCT.md §20.5
 // @requirement PRODUCT.md §20.2.5
-it('continues one pending replacement after a window drag by the path', async () => {
+it('continues one Insert session after a window drag by the path', async () => {
   const { editor, node } = await mount(true)
   const drag = vi.spyOn(window.treeApi, 'dragWindow')
-  await userEvent.keyboard('Rx')
+  await userEvent.keyboard('ix')
   const from = center(page.getByRole('button', { name: 'Group', exact: true }).element(), 8)
 
   await userEvent.pointer({ coords: from, keys: '[MouseLeft>]' })
@@ -144,7 +144,7 @@ it('continues one pending replacement after a window drag by the path', async ()
   await userEvent.keyboard('y')
 
   expect(document.activeElement).toBe(editor)
-  expect(editor).toHaveValue('xyte 0')
+  expect(editor).toHaveValue('xyNote 0')
 
   await userEvent.keyboard('{Escape}u')
 

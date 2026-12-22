@@ -1,28 +1,19 @@
 import type { EditorStore } from '../application/editor-store'
 import { requireNode } from '../domain/document'
-import { characterBoundaries } from '../domain/text-characters'
-import { getCaret, hasMultiCharacterSelection, nodeText, readEditableContent, setEditableText } from './editor-dom'
+import { getCaret, hasMultiCharacterSelection, readEditableContent } from './editor-dom'
 import { editCaretTransition, type VimCaretState } from './vim-caret-transition'
 import { clearCommandAssembly, clearPending, recordRepeatChange, type VimCommandState } from './vim-command-state'
 import {
   beginInsertSession,
-  beginReplaceClick,
-  beginReplaceSession,
-  continueReplaceClickAfterBlur,
-  countedReplaceSession,
   insertRepeatChange,
-  resolveReplaceCommit,
   structuralRepeatChange,
   takeInsertSession,
-  takeReplaceSession,
-  takeReplaceClick,
   type VimEditSessionState,
-  type VimReplaceSession,
   type VimStructuralInsert,
 } from './vim-edit-session'
 import type { VimMode } from './vim-editing'
 import type { NodeVisualSelection } from './node-input-types'
-import type { VimInsertCopies, VimKeyboardState, VimReplaceFinish } from './vim-keyboard-types'
+import type { VimInsertCopies, VimKeyboardState } from './vim-keyboard-types'
 
 type Authority = { nodeId?: string; caret: VimCaretState }
 type ApplyCaretState = (
@@ -31,13 +22,11 @@ type ApplyCaretState = (
   fromFocus?: boolean,
   timing?: 'immediate' | 'after-edit' | 'preserve-selection',
 ) => void
-export type FinishReplace = VimKeyboardState['finishReplace']
 
 /** Live session handles shared by keyboard, pointer, search and view commands. */
 export interface VimTextCommandState {
   mode: VimKeyboardState['mode']
   commandState: VimKeyboardState['commandState']
-  finishReplace?: VimKeyboardState['finishReplace']
   finishInsert?: VimKeyboardState['finishInsert']
   getCaretState?: VimKeyboardState['getCaretState']
   applyCaretState?: VimKeyboardState['applyCaretState']
@@ -89,13 +78,12 @@ function leaveCharacterVisual(
 
 /**
  * Resolve the session before an application command. Callers name the interruption rather than
- * choosing commit flags, clearing owners and changing modes themselves. These policies deliberately
- * differ: Search borrows the current mode, text edits preserve selection, and history retreats the
- * Replace caret. Text edits, navigation, view changes, history and select-all end character Visual
- * mode; Search, a strikethrough toggle and a fold command keep it with its range. Whole-node Visual
- * mode keeps its range through text edits, Search and a fold command; the others end it. Search
- * (PRODUCT §20.14.7) commits a Replace edit so the store holds the text, and keeps every mode.
- * None captures an Insert change for dot-repeat (PRODUCT §20.2.5/6/19).
+ * clearing owners and changing modes themselves. These policies deliberately differ: Search borrows
+ * the current mode (PRODUCT §20.14.7) and text edits act at the selection start. Text edits,
+ * navigation, view changes, history and select-all end character Visual mode; Search, a
+ * strikethrough toggle and a fold command keep it with its range. Whole-node Visual mode keeps its
+ * range through text edits, Search and a fold command; the others end it. None captures an Insert
+ * change for dot-repeat (PRODUCT §20.2.5/6/19).
  */
 export function prepareVimCommand(
   vim: VimTextCommandState | undefined,
@@ -112,62 +100,30 @@ export function prepareVimCommand(
         return
       }
       if (mode === 'visual-node') return
-      if (mode === 'replace') {
-        vim.finishReplace?.(input, 'preserve-selection')
-        vim.setMode('normal')
-      }
       clearCommandAssembly(vim.commandState)
       leaveCharacterVisual(vim, input, 'start')
       return
     case 'navigation':
+    case 'view-change':
       if (input !== undefined) vim.finishInsert?.(input)
       leaveCommandAssembly(vim)
       leaveCharacterVisual(vim, input, 'active-end')
-      if (vim.mode === 'replace') {
-        vim.finishReplace?.(input)
-        vim.setMode('normal')
-      }
-      return
-    case 'view-change':
-      if (input !== undefined) {
-        vim.finishInsert?.(input)
-        if (mode === 'replace') vim.finishReplace?.(input)
-      }
-      clearCommandAssembly(vim.commandState)
-      leaveCharacterVisual(vim, input, 'active-end')
-      if (mode === 'replace' || mode === 'visual-node') {
-        vim.nodeVisual?.exit()
-        vim.setMode('normal')
-      }
       return
     case 'search-open':
-      // Search reads the store, so the replacement typed so far is committed; Replace mode stays.
-      if (mode === 'replace') vim.finishReplace?.(input, 'preserve-selection')
       if (mode === 'visual') clearPending(vim.commandState)
       else clearCommandAssembly(vim.commandState)
       return
     case 'history':
-      if (mode === 'replace') {
-        vim.finishReplace?.(input, 'history')
-        vim.setMode('normal')
-      } else if (mode === 'insert' && input !== undefined) vim.finishInsert?.(input)
+      if (mode === 'insert' && input !== undefined) vim.finishInsert?.(input)
       leaveCommandAssembly(vim)
       leaveCharacterVisual(vim, input, 'active-end')
       return
     case 'select-all':
-      if (mode === 'replace') {
-        vim.finishReplace?.(input, 'preserve-selection')
-        vim.setMode('normal')
-      }
       leaveCommandAssembly(vim)
       // The whole text is selected right after, so no block is drawn in between.
       leaveCharacterVisual(vim, undefined, 'active-end')
       return
     case 'selection-command':
-      if (mode === 'replace') {
-        vim.finishReplace?.(input, 'preserve-selection')
-        vim.setMode('normal')
-      }
       leaveCommandAssembly(vim)
       return
     case 'command':
@@ -181,7 +137,6 @@ interface PointerSession {
   getMode(): VimMode
   changeVimMode(mode: VimMode): void
   finishVimInsert(input: HTMLElement): void
-  finishVimReplace: FinishReplace
 }
 
 /** DOM adapters supply focus facts; this module owns their effect on the editing session. */
@@ -189,7 +144,7 @@ export function finishVimBlur(
   deps: PointerSession,
   nodeId: string,
   input: HTMLElement | undefined,
-  focus: { verticalArrival: boolean; windowFocused: boolean; returnsToSelection?: boolean },
+  focus: { verticalArrival: boolean; returnsToSelection?: boolean },
 ): void {
   const { commandState, session } = deps
   const goal = commandState.verticalGoal
@@ -204,141 +159,20 @@ export function finishVimBlur(
   const transferring =
     insert && 'structural' in insert && insert.structural.originNodeId === nodeId && insert.nodeId !== nodeId
   if (input !== undefined && !transferring) deps.finishVimInsert(input)
-  deps.finishVimReplace()
-  if (deps.getMode() === 'replace' && !continueReplaceClickAfterBlur(session, focus.windowFocused))
-    deps.changeVimMode('normal')
 }
 
-/** Resolve a text press before native selection changes, without committing another node into this input. */
+/** Resolve a text press before native selection changes. */
 export function prepareVimPointerPress(
-  deps: PointerSession,
-  nodeId: string,
+  deps: Omit<PointerSession, 'session'>,
   input: HTMLElement,
-  press: { button: number; detail: number; contextMenu: boolean },
+  press: { button: number; contextMenu: boolean },
 ): void {
   deps.finishVimInsert(input)
-  const replacement = deps.session.replace
-  if (replacement === undefined || replacement.nodeId === nodeId)
-    deps.finishVimReplace(input, press.button === 2 || press.detail >= 2 ? 'preserve-selection' : 'interruption')
-  else if (press.button === 0 && !press.contextMenu) deps.finishVimReplace(undefined, 'preserve-selection')
-
-  takeReplaceClick(deps.session)
-  if (deps.getMode() === 'replace' && press.button === 0 && !press.contextMenu)
-    beginReplaceClick(deps.session, press.detail)
   clearCommandAssembly(deps.commandState)
   // A primary press replaces the selection, so it ends character Visual mode; an ordinary press
   // then follows its own selection (PRODUCT §20.2.6). A secondary press keeps the selection for the
   // context menu, as Vim's popup menu keeps a selection it was opened on.
   if (deps.getMode() === 'visual' && press.button === 0 && !press.contextMenu) deps.changeVimMode('normal')
-}
-
-export function startVimReplace(
-  store: EditorStore,
-  session: VimEditSessionState,
-  draft: Omit<VimReplaceSession, 'typed'>,
-): void {
-  if (store.isPersistenceLocked()) return
-  beginReplaceSession(session, draft)
-  store.interruptPendingClipboardEdits(draft.nodeId)
-}
-
-/** An interruption can commit the draft while leaving Replace active in the editor. */
-export function resumeVimReplace(
-  store: EditorStore,
-  session: VimEditSessionState,
-  nodeId: string,
-  input: HTMLElement,
-): void {
-  if (session.replace !== undefined || session.replaceGesture.kind !== 'idle') return
-  startVimReplace(store, session, { nodeId, baseline: nodeText(input), position: getCaret(input) })
-}
-
-export function finishReplaceSession(
-  deps: {
-    store: EditorStore
-    session: VimEditSessionState
-    commandState: VimCommandState
-    readAuthority: () => Authority
-    applyCaretState: ApplyCaretState
-  },
-  input?: HTMLElement,
-  reason: VimReplaceFinish = 'interruption',
-): boolean {
-  const { store, session: sessionState, commandState, readAuthority, applyCaretState } = deps
-  const finish = reason === 'escape' ? 'escape' : 'interruption'
-  if (store.isPersistenceLocked()) {
-    if (sessionState.replace !== undefined) sessionState.replace.deferredFinish ??= finish
-    return false
-  }
-  const typedSession = takeReplaceSession(sessionState)
-  if (typedSession === undefined) return false
-  const once = resolveReplaceCommit(typedSession)
-  if (once === undefined) return false
-  // Only Escape completes a counted `R` with its repetitions, as in Vim.
-  const session =
-    (typedSession.deferredFinish ?? finish) === 'escape' ? countedReplaceSession(typedSession) : typedSession
-  const commit = resolveReplaceCommit(session)!
-  const { finalText, replacedStart, replacedEnd, rawCursor } = commit
-  if (!store.replaceTextRange(session.nodeId, replacedStart, replacedEnd, session.typed)) {
-    typedSession.deferredFinish ??= finish
-    sessionState.replace = typedSession
-    return false
-  }
-  const count = session === typedSession ? 1 : (typedSession.count ?? 1)
-  recordRepeatChange(commandState, {
-    kind: 'overwrite',
-    text: typedSession.typed,
-    replaced: characterBoundaries(typedSession.baseline.slice(once.replacedStart, once.replacedEnd)).length - 1,
-    // A Replace always records its count, so a count before `.` replaces it; a Visual put has none.
-    count,
-  })
-  // A delayed write commits the draft without moving the caret after the session already ended.
-  if (typedSession.deferredFinish !== undefined) return true
-  const state = store.getSnapshot()
-  // A locked draft can be saved later, after navigation has focused a different editor.
-  const focusedNodeId = state.status === 'ready' ? state.focus?.nodeId : undefined
-  if (input === undefined && focusedNodeId !== undefined && focusedNodeId !== session.nodeId) return true
-  const hasAttachment =
-    state.status === 'ready' && requireNode(state.document, session.nodeId).node.attachment !== undefined
-  const prior =
-    readAuthority().nodeId === session.nodeId ? readAuthority().caret : { cursor: rawCursor, imageActive: false }
-  const retreatCursor = reason === 'escape' || reason === 'history'
-  const committedCursor = retreatCursor ? Math.max(0, rawCursor - 1) : rawCursor
-  const next = editCaretTransition(prior, committedCursor, finalText.length, hasAttachment)
-  // A command-driven commit must not rewrite the DOM: the visible text already equals the
-  // committed text, and the user's selection is what the command is about to act on.
-  const preserveDomSelection = reason === 'preserve-selection'
-  if (input !== undefined && !preserveDomSelection) {
-    setEditableText(input, finalText)
-  }
-  applyCaretState(
-    session.nodeId,
-    next,
-    false,
-    preserveDomSelection ? 'preserve-selection' : input === undefined ? 'after-edit' : 'immediate',
-  )
-  return true
-}
-
-// The store invokes this before it captures a quit save and again after that save completes, so
-// a pending Replace buffer is committed into the document and persisted by the quit flush rather
-// than dying with the renderer. The commit path is the same one blur uses: no DOM rewrite (the
-// visible text already equals the committed text), no Escape-style caret retreat, and a return to
-// Normal mode so a failed quit leaves the editor in a consistent state. The session is consumed
-// before the commit, so repeated invocations are no-ops; the returned flag tells the flush to run
-// another pass when this call committed an edit.
-export function finishPendingEditSessions(deps: {
-  session: VimEditSessionState
-  finishVimReplace: FinishReplace
-  getMode: () => VimMode
-  changeVimMode: (mode: VimMode) => void
-}): boolean {
-  const { session, finishVimReplace, getMode, changeVimMode } = deps
-  // Shutdown ends either kind of Insert without recording it (PRODUCT §20.2.19).
-  takeInsertSession(session)
-  const committed = finishVimReplace()
-  if (getMode() === 'replace') changeVimMode('normal')
-  return committed
 }
 
 /** The store has already selected the destination, which may reuse the initiating node. */
@@ -390,7 +224,6 @@ export function switchVimEditing(
     changeVimMode: (mode: VimMode) => void
     applyCaretState: ApplyCaretState
     finishVimInsert: (input: HTMLElement) => void
-    finishVimReplace: FinishReplace
     commandState: VimCommandState
     setNodeVisualSelection: (selection: NodeVisualSelection | undefined) => void
   },
@@ -403,7 +236,6 @@ export function switchVimEditing(
     changeVimMode,
     applyCaretState,
     finishVimInsert,
-    finishVimReplace,
     commandState,
     setNodeVisualSelection,
   } = deps
@@ -433,10 +265,8 @@ export function switchVimEditing(
     return
   }
   // Disabling resolves every Vim session the way a focus change would, except that the editor
-  // keeps focus: Insert bookkeeping finishes, a pending replacement commits as one edit without
-  // rewriting the visible text, and Visual ranges and an unfinished command clear.
+  // keeps focus: Insert bookkeeping finishes, and Visual ranges and an unfinished command clear.
   if (input !== undefined) finishVimInsert(input)
-  finishVimReplace(input, 'preserve-selection')
   clearCommandAssembly(commandState)
   setNodeVisualSelection(undefined)
   const caret = readAuthority().nodeId === node.id ? readAuthority().caret : undefined

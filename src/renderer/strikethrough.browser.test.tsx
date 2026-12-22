@@ -41,27 +41,6 @@ it('keeps a Normal-mode select-all highlighted across a toggle', async () => {
   expect([first.selectionStart, first.selectionEnd]).toEqual([0, 5])
 })
 
-it('commits a pending Replace edit before toggling and returns to Normal mode', async () => {
-  const { first, mode, struck } = await renderTasks()
-  await userEvent.keyboard('RZe')
-  await expect.poll(mode).toBe('REPLACE')
-
-  await userEvent.keyboard(toggle)
-
-  await expect.poll(struck).toEqual([true, false, false])
-  expect(first.value).toBe('Zepha')
-  expect(mode()).toBe('NORMAL')
-
-  await userEvent.keyboard('u')
-
-  await expect.poll(struck).toEqual([false, false, false])
-  expect(first.value).toBe('Zepha')
-
-  await userEvent.keyboard('u')
-
-  await expect.poll(() => first.value).toBe('Alpha')
-})
-
 it('toggles the whole-node Visual range and the current node in character Visual mode', async () => {
   const { first, container, mode, struck } = await renderTasks()
   const second = await editorAt(container, 2)

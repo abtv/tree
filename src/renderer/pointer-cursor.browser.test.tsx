@@ -20,7 +20,6 @@ it.each([false, true])('uses the text pointer only for focused text entry (Vim %
     ? [
         { label: 'NORMAL', keys: '', cursor: 'default' },
         { label: 'INSERT', keys: 'i', cursor: 'text' },
-        { label: 'REPLACE', keys: '{Escape}R', cursor: 'text' },
         { label: 'VISUAL', keys: '{Escape}vl', cursor: 'default' },
         { label: 'VISUAL NODE', keys: '{Escape}V', cursor: 'default' },
       ]

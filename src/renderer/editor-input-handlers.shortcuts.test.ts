@@ -12,7 +12,7 @@ import { createVimKeyboardDouble } from './test/vim-keyboard-double'
 
 type Mode = VimKeyboardState['mode'] | 'standard'
 
-const modes: Mode[] = ['standard', 'insert', 'normal', 'visual', 'visual-node', 'replace']
+const modes: Mode[] = ['standard', 'insert', 'normal', 'visual', 'visual-node']
 const node: TreeNode = { id: 'node', text: 'hello', children: [] }
 const storeCalls = [
   'copy',
@@ -129,7 +129,7 @@ describe('Cmd and Ctrl in Vim modes', () => {
     expect(redo.store.undo).not.toHaveBeenCalled()
   })
 
-  it.each(['visual', 'visual-node', 'replace'] as const)('blocks Ctrl+D/U/O/R in %s', (mode) => {
+  it.each(['visual', 'visual-node'] as const)('blocks Ctrl+D/U/O/R in %s', (mode) => {
     for (const key of ['d', 'u', 'o', 'r']) {
       const { press, store } = setup(mode)
 
@@ -139,7 +139,7 @@ describe('Cmd and Ctrl in Vim modes', () => {
     }
   })
 
-  it.each(['normal', 'visual', 'visual-node', 'replace'] as const)('blocks an unmapped Ctrl key in %s', (mode) => {
+  it.each(['normal', 'visual', 'visual-node'] as const)('blocks an unmapped Ctrl key in %s', (mode) => {
     const { press } = setup(mode)
 
     expect(press({ key: 'n', ctrl: true }).preventDefault).toHaveBeenCalled()

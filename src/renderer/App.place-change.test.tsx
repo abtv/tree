@@ -94,7 +94,7 @@ it.each(entries)('records the caret being left and gives focus to the new place:
 // @requirement PRODUCT.md §20.7
 // @requirement PRODUCT.md §20.2.5
 // @requirement PRODUCT.md §27.6
-it.each(entries.flatMap((entry) => (['INSERT', 'REPLACE', 'VISUAL'] as const).map((mode) => [entry, mode] as const)))(
+it.each(entries.flatMap((entry) => (['INSERT', 'VISUAL'] as const).map((mode) => [entry, mode] as const)))(
   'finishes the Vim session on %s from %s before the change',
   async (entry, mode) => {
     const f = await setUp(true)
@@ -102,8 +102,7 @@ it.each(entries.flatMap((entry) => (['INSERT', 'REPLACE', 'VISUAL'] as const).ma
     if (mode === 'INSERT') {
       await f.press(input, 'i')
       await f.input(input, 'Xapple one', 1)
-    } else if (mode === 'REPLACE') await f.press(input, 'R')
-    else {
+    } else {
       await f.press(input, 'v')
       await f.press(input, 'l')
     }

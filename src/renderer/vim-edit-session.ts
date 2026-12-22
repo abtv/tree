@@ -1,6 +1,5 @@
 import type { NodeForest, NodeVisualCommand } from '../application/editor-store'
 import { cloneNode, type TreeNode } from '../domain/document'
-import { characterBoundaries, moveCharacterOffset } from '../domain/text-characters'
 import { canRepeatVimText } from '../domain/vim-repeat-limits'
 import type { VimRegister, VimStructuralChange, VimTextChange } from './vim-keyboard-types'
 
@@ -30,32 +29,6 @@ export function diffTypedText(baseline: string, finalText: string, position: num
   }
 }
 
-export interface VimReplaceCommit {
-  finalText: string
-  replacedStart: number
-  replacedEnd: number
-  rawCursor: number
-}
-
-/** The text a pending Replace session commits, or undefined when nothing was typed. */
-export function resolveReplaceCommit(session: {
-  baseline: string
-  position: number
-  typed: string
-  selectionEnd?: number
-}): VimReplaceCommit | undefined {
-  if (session.typed === '') return undefined
-  const replaced = replaceLength(session)
-  const finalText =
-    session.baseline.slice(0, session.position) + session.typed + session.baseline.slice(session.position + replaced)
-  return {
-    finalText,
-    replacedStart: session.position,
-    replacedEnd: session.position + replaced,
-    rawCursor: session.position + session.typed.length,
-  }
-}
-
 export interface VimInsertSession {
   nodeId: string
   baseline: string
@@ -78,46 +51,9 @@ export function structuralRepeatChange(session: VimStructuralInsert, text: strin
   return { kind: 'structural-visual', command: session.command, span: session.span, text }
 }
 
-export interface VimReplaceSession {
-  nodeId: string
-  baseline: string
-  position: number
-  typed: string
-  /** A pointer-selected word is replaced by the first character, before overwrite continues. */
-  selectionEnd?: number
-  /** The count of a counted `R`: Escape repeats the typed text that many times. */
-  count?: number
-  /** The first attempt to finish this draft while writing was blocked. */
-  deferredFinish?: 'escape' | 'interruption'
-}
-
-/** The session a counted `R` commits at Escape: its typed text repeated `count` times. */
-export function countedReplaceSession(session: VimReplaceSession): VimReplaceSession {
-  const count = session.count ?? 1
-  if (count <= 1 || session.typed === '') return session
-  if (!canRepeatVimText(session.typed, count)) return session
-  return { ...session, typed: session.typed.repeat(count) }
-}
-
-function replaceLength(session: Pick<VimReplaceSession, 'baseline' | 'position' | 'typed' | 'selectionEnd'>): number {
-  if (session.typed === '') return 0
-  const { baseline, position } = session
-  const keys = characterBoundaries(session.typed).length - 1
-  // The first key replaces a pointer-selected word whole; every key overwrites one whole character,
-  // so an emoji is replaced entirely and never split.
-  // As in Vim, Replace never overwrites a line break: typing past the line's end inserts before it.
-  const newline = baseline.indexOf('\n', position)
-  const lineEnd = newline === -1 ? baseline.length : newline
-  const first =
-    session.selectionEnd !== undefined && session.selectionEnd > position
-      ? session.selectionEnd
-      : Math.min(lineEnd, moveCharacterOffset(baseline, position, 1))
-  return Math.min(moveCharacterOffset(baseline, first, 1, keys - 1), Math.max(lineEnd, first)) - position
-}
-
 /**
- * The single owner of the renderer-local Vim register and the one pending Insert or Replace
- * session. The `begin*`/`take*` transitions are the only writers of the pending sessions. A
+ * The single owner of the renderer-local Vim register and the one pending Insert session. The
+ * `begin*`/`take*` transitions are the only writers of the pending session. A
  * structural register value is a forest: `visualCommandRegister`, `cutRegister` and `forestRegister` produce it,
  * and counted `yy` assigns the sibling forest it selected. The text commands assign the yanked or
  * deleted text directly.
@@ -127,63 +63,10 @@ function replaceLength(session: Pick<VimReplaceSession, 'baseline' | 'position' 
 export interface VimEditSessionState {
   register: VimRegister
   insert?: VimInsertRecording | undefined
-  replace?: VimReplaceSession | undefined
-  replaceGesture: VimReplaceGesture
 }
-
-export type VimReplaceGesture =
-  | { readonly kind: 'idle' }
-  | {
-      readonly kind: 'pressed' | 'settling'
-      readonly identity: object
-      readonly moved: boolean
-      /** On a double-click the browser selects the word after mousedown, before the first move. */
-      readonly word?: 'unread' | { start: number; end: number }
-    }
 
 export function createVimEditSessionState(): VimEditSessionState {
-  return { register: { kind: 'empty' }, replaceGesture: { kind: 'idle' } }
-}
-
-export function beginReplaceClick(state: VimEditSessionState, detail = 1): void {
-  state.replaceGesture = {
-    kind: 'pressed',
-    identity: {},
-    moved: false,
-    ...(detail === 2 ? { word: 'unread' as const } : {}),
-  }
-}
-
-/** Capture the native word once, before the browser extends it into a word-by-word drag. */
-export function rememberReplaceWord(state: VimEditSessionState, selection: { start: number; end: number }): void {
-  const gesture = state.replaceGesture
-  if (gesture.kind === 'pressed' && gesture.word === 'unread') state.replaceGesture = { ...gesture, word: selection }
-}
-
-export function replaceClickMoved(state: VimEditSessionState): boolean {
-  return state.replaceGesture.kind !== 'idle' && state.replaceGesture.moved
-}
-
-/** Release waits for the native mouseup/click before consuming this particular press. */
-export function settleReplaceClick(state: VimEditSessionState): object | undefined {
-  if (state.replaceGesture.kind !== 'pressed') return undefined
-  state.replaceGesture = { ...state.replaceGesture, kind: 'settling' }
-  return state.replaceGesture.identity
-}
-
-/** A press can carry Replace across input blur only while the window still has focus. */
-export function continueReplaceClickAfterBlur(state: VimEditSessionState, windowFocused: boolean): boolean {
-  if (state.replaceGesture.kind === 'idle' || !windowFocused) return false
-  state.replaceGesture = { ...state.replaceGesture, moved: true }
-  return true
-}
-
-/** End the press intent, reporting whether one was pending. */
-export function takeReplaceClick(state: VimEditSessionState, identity?: object): boolean {
-  if (state.replaceGesture.kind === 'idle' || (identity !== undefined && identity !== state.replaceGesture.identity))
-    return false
-  state.replaceGesture = { kind: 'idle' }
-  return true
+  return { register: { kind: 'empty' } }
 }
 
 export function beginInsertSession(state: VimEditSessionState, session: VimInsertRecording): void {
@@ -200,40 +83,6 @@ export function takeInsertSession(state: VimEditSessionState): VimInsertRecordin
 /** A windowed row can unmount without blur. Refocusing the same row still belongs to the same edit. */
 export function reconcileInsertFocus(state: VimEditSessionState, nodeId: string): void {
   if (state.insert && state.insert.nodeId !== nodeId) takeInsertSession(state)
-}
-
-export function beginReplaceSession(state: VimEditSessionState, session: Omit<VimReplaceSession, 'typed'>): void {
-  state.replace = { ...session, typed: '' }
-}
-
-/** Consume the pending Replace session, clearing it before the caller can observe it. */
-export function takeReplaceSession(state: VimEditSessionState): VimReplaceSession | undefined {
-  const session = state.replace
-  state.replace = undefined
-  return session
-}
-
-/**
- * Apply one Replace-mode key to its pending session and return the DOM working text and caret.
- * Backspace and single-character keys are consumed; any other key leaves `typed` unchanged and
- * returns undefined so the caller can fall through to ordinary handling.
- */
-export function applyReplaceKey(
-  session: VimReplaceSession | undefined,
-  key: string,
-): { workingText: string; cursor: number } | undefined {
-  if (session === undefined) return undefined
-  if (key === 'Backspace') session.typed = session.typed.slice(0, -1)
-  else if (key.length === 1) session.typed += key
-  else return undefined
-  // Mutation triage: a larger bound only matters once it exceeds the remaining baseline, where
-  // `slice` past the end is already empty, so the working text is unchanged.
-  const replaced = replaceLength(session)
-  return {
-    workingText:
-      session.baseline.slice(0, session.position) + session.typed + session.baseline.slice(session.position + replaced),
-    cursor: session.position + session.typed.length,
-  }
 }
 
 /**

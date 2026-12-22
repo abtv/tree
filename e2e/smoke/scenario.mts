@@ -1,7 +1,7 @@
 export const parentText = 'Smoke parent'
 // Exceed the production word threshold after indenting, so persistence needs no idle wait or fake clock.
 const savedChildText = `today 🐱 Smoke child one two three four five six seven eight nine ten.`
-export const childText = `${savedChildText.slice(0, -1)}!`
+export const childText = `${savedChildText}!`
 
 export interface SmokeDriver {
   click: (selector: string) => Promise<void>
@@ -27,7 +27,6 @@ export interface SmokeDriver {
       | 'd'
       | '0'
       | '$'
-      | 'R'
       | 'i'
       | 'o'
       | 'z'
@@ -107,16 +106,14 @@ export async function happyPath(driver: SmokeDriver) {
   await driver.waitFor(`return window.treeApi.load().then(state => state.document.roots.some(root =>
     root.text === ${JSON.stringify(parentText)} && root.children.some(child => child.text === ${JSON.stringify(savedChildText)})))`)
 
-  // Replace keeps the edit in its renderer buffer, outside the idle autosave.
+  // Quit inside Insert, before the idle autosave is due: one character is below the volume-save threshold.
   await driver.enableVim()
   await driver.waitFor(`return document.querySelector('.vim-mode')?.textContent === 'NORMAL'`)
   await driver.press(focused, '$')
-  await driver.press(focused, 'R')
+  await driver.press(focused, 'a')
   await driver.type(focused, '!')
   await driver.waitFor(rendered)
-  await driver.waitFor(`return document.querySelector('.vim-mode')?.textContent === 'REPLACE'`)
-  await driver.waitFor(`return window.treeApi.load().then(state => state.document.roots.some(root =>
-    root.text === ${JSON.stringify(parentText)} && root.children.some(child => child.text === ${JSON.stringify(savedChildText)})))`)
+  await driver.waitFor(`return document.querySelector('.vim-mode')?.textContent === 'INSERT'`)
   const restored = await driver.quitAndReopen()
   await restored.waitFor(rendered)
   await restored.waitFor(`return document.querySelector('.vim-mode')?.textContent === 'NORMAL'`)

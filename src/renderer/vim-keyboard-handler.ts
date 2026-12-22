@@ -464,11 +464,6 @@ export function handleVimKey(
     })
     vim.setMode('insert')
     setCaret(input, insertPosition(node.text, cursor, entry))
-  } else if (!visual && event.key === 'R') {
-    if (store.isPersistenceLocked()) return handled()
-    vim.beginReplace(node.id, input, node.text, cursor, count)
-    vim.setMode('replace')
-    setCaret(input, cursor)
   } else if (!visual && (event.key === 'o' || event.key === 'O')) {
     if (pending.count !== '') {
       clearPending(commandState)
@@ -751,8 +746,7 @@ export function handleVimKey(
  * it repeats the given number of times instead.
  */
 function withRepeatCount(change: VimTextChange, count: number): VimTextChange | undefined {
-  if (change.kind === 'number') return undefined
-  if (change.kind === 'overwrite') return change.count === undefined ? undefined : { ...change, count }
+  if (change.kind === 'number' || change.kind === 'overwrite') return undefined
   return { ...change, count }
 }
 

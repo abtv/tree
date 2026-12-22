@@ -40,11 +40,8 @@ export type VimTextChange =
       /** Set for `gp` and `gP`: the caret goes to the character after the inserted text. */
       past?: boolean
     }
-  /**
-   * `replaced` counts whole characters (grapheme clusters), not UTF-16 code units. A counted
-   * Replace (`3R`) records its typed text once with `count`; both `text` and `replaced` repeat.
-   */
-  | { kind: 'overwrite'; text: string; replaced: number; count?: number }
+  /** A character Visual put. `replaced` counts whole characters (grapheme clusters), not UTF-16 code units. */
+  | { kind: 'overwrite'; text: string; replaced: number }
   | {
       kind: 'case'
       mode: 'toggle' | 'lower' | 'upper'
@@ -126,9 +123,6 @@ export type VimPendingCommand = VimCommandCounts &
  */
 export type VimFoldCommand = NodeFoldCommand | 'close-all' | 'open-all'
 
-/** Escape alone completes a count. History also retreats. */
-export type VimReplaceFinish = 'escape' | 'history' | 'interruption' | 'preserve-selection'
-
 export interface VimInsertCopies {
   nodeId: string
   position: number
@@ -146,11 +140,6 @@ export interface VimKeyboardState {
    * Interruptions discard both plain and structural recording and keep the previous change.
    */
   finishInsert: (input: HTMLElement, completion?: 'escape') => VimInsertCopies | undefined
-  /** `count` is the count of a counted `R`, whose typed text Escape repeats. */
-  beginReplace: (nodeId: string, input: HTMLElement, baseline: string, position: number, count?: number) => void
-  handleReplaceKey: (input: HTMLElement, key: string) => boolean
-  /** Commit a Replace draft according to the command that interrupted it. */
-  finishReplace: (input?: HTMLElement, reason?: VimReplaceFinish) => boolean
   imageTextCursor: { current: number | undefined }
   getCaretState: (nodeId: string, cursor: number, imageActive: boolean) => VimCaretState
   /** Publish the complete Normal intent and project it through the hook's registered input. */

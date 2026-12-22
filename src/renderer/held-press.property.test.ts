@@ -68,7 +68,7 @@ const isMulti = (range: Range): boolean => Math.abs(range.anchor - range.focus) 
 const pointerId = fc.constantFrom(1, 1, 1, 2, 3)
 const rarely = fc.constantFrom(false, false, false, true)
 const offset = fc.integer({ min: 0, max: 8 })
-const mode = fc.constantFrom<VimMode>('normal', 'visual', 'visual-node', 'insert', 'replace')
+const mode = fc.constantFrom<VimMode>('normal', 'visual', 'visual-node', 'insert')
 const key: fc.Arbitrary<Step> = fc.record({
   kind: fc.constant('key' as const),
   key: fc.constantFrom('Shift', 'Meta', 'x', 'd', 'y', 'Escape'),
@@ -259,7 +259,7 @@ function runCommand(page: Page, command: Command): void {
   const editor = page.focused
   if (!isEditor(editor)) return
   if (command.text !== null) page.text[editor] = command.text
-  if (command.mode === 'normal' || command.mode === 'replace') {
+  if (command.mode === 'normal') {
     page.selection[editor] = { anchor: command.anchor, focus: command.anchor + 1 }
     page.authority = { editor, cursor: command.anchor }
   } else if (command.mode === 'visual')
@@ -408,7 +408,7 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
             const editor = page.focused
             if (!isEditor(editor)) break
             page.text[editor] += current.text
-            if (page.mode === 'normal' || page.mode === 'replace') {
+            if (page.mode === 'normal') {
               page.selection[editor] = { anchor: current.caret, focus: current.caret + 1 }
               page.authority = { editor, cursor: current.caret }
             } else page.selection[editor] = { anchor: current.caret, focus: current.caret }

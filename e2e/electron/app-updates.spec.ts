@@ -730,7 +730,7 @@ test('ordinary Quit leaves a downloaded update unrequested', { tag: '@boundary' 
 
 // @requirement PRODUCT.md §26
 test(
-  'failed update save retains the pending Vim Replace edit without starting installation',
+  'failed update save retains the unsaved Vim edit without starting installation',
   { tag: '@boundary' },
   async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir, {
@@ -744,10 +744,8 @@ test(
     const editor = window.locator('.node-input').first()
     await typeInto(editor, 'abcd')
     await setCursor(editor, 2)
-    await window.keyboard.press('Escape')
-    await window.keyboard.press('R')
     await window.keyboard.type('XY')
-    await expect(editor).toHaveValue('aXYd')
+    await expect(editor).toHaveValue('abXYcd')
     await app.evaluate(() => {
       ;(globalThis as unknown as { __treeUpdates: { downloaded(): void } }).__treeUpdates.downloaded()
     })
@@ -765,7 +763,7 @@ test(
     const closed = app.waitForEvent('close')
     await clickApplicationMenuItem(app, 'Tree', 'Restart and Install 1.2.4')
     await closed
-    expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('aXYd')
+    expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('abXYcd')
   },
 )
 

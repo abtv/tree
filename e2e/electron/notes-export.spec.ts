@@ -341,7 +341,7 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
 
   // @requirement PRODUCT.md §25.2
   test(
-    'flushes a pending Vim Replace edit through the same path as quit',
+    'flushes unsaved text typed in Vim Insert through the same path as quit',
     { tag: '@linux' },
     async ({ userDataDir }) => {
       seed(userDataDir)
@@ -349,13 +349,13 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
       const { app, window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
 
       await choosePath(app, destination)
-      await window.keyboard.press('R')
-      await window.keyboard.type('ABC')
+      await window.keyboard.press('i')
+      await window.keyboard.type('ABC ')
       await startExport(app)
 
       await expect(window.locator('.data-activity')).toContainText('Exported “Notes.zip”.')
-      expect(exportedText(destination)).toBe('ABCthetic export notes')
-      expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('ABCthetic export notes')
+      expect(exportedText(destination)).toBe('ABC Synthetic export notes')
+      expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('ABC Synthetic export notes')
     },
   )
 })

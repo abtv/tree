@@ -1,49 +1,18 @@
 import {
-  replaceClickMoved,
-  continueReplaceClickAfterBlur,
-  settleReplaceClick,
-  applyReplaceKey,
   beginInsertSession,
-  beginReplaceSession,
-  beginReplaceClick,
-  countedReplaceSession,
   createVimEditSessionState,
   diffTypedText,
   insertRepeatChange,
   structuralRepeatChange,
   forestRegister,
   registerSource,
-  rememberReplaceWord,
-  resolveReplaceCommit,
   takeInsertSession,
-  takeReplaceSession,
-  takeReplaceClick,
   visualCommandRegister,
-  type VimReplaceSession,
 } from './vim-edit-session'
 import { describe, expect, it } from 'vitest'
 import type { NodeForest } from '../application/editor-store'
 import type { TreeNode } from '../domain/document'
 import type { VimRegister } from './vim-keyboard-types'
-
-// @requirement PRODUCT.md §20.2.4
-it.each(['#', '@', '&'])('keeps the typed case after %s while Backspace restores old spelling', (prefix) => {
-  const session = { nodeId: 'n', baseline: `${prefix}OldName`, position: 4, typed: '' }
-
-  expect(applyReplaceKey(session, 'W')).toEqual({ workingText: `${prefix}OldWame`, cursor: 5 })
-  expect(applyReplaceKey(session, 'Backspace')).toEqual({ workingText: `${prefix}OldName`, cursor: 4 })
-  expect(applyReplaceKey(session, 'Y')).toEqual({ workingText: `${prefix}OldYame`, cursor: 5 })
-  expect(resolveReplaceCommit(session)?.finalText).toBe(`${prefix}OldYame`)
-})
-
-// @requirement PRODUCT.md §4.3
-it('overwrites a whole joined emoji for each Replace key, never half of it', () => {
-  const session = { nodeId: 'n', baseline: 'a👩‍💻b', position: 1, typed: '' }
-
-  expect(applyReplaceKey(session, 'z')).toEqual({ workingText: 'azb', cursor: 2 })
-  expect(applyReplaceKey(session, 'y')).toEqual({ workingText: 'azy', cursor: 3 })
-  expect(resolveReplaceCommit(session)).toEqual({ finalText: 'azy', replacedStart: 1, replacedEnd: 7, rawCursor: 3 })
-})
 
 describe('diffTypedText', () => {
   it('reports no change when the final text matches the baseline', () => {
@@ -77,148 +46,15 @@ describe('diffTypedText', () => {
   })
 })
 
-describe('Replace at a line break', () => {
-  // @requirement PRODUCT.md §20.2.33
-  it('appends before a line break instead of overwriting it', () => {
-    expect(resolveReplaceCommit({ baseline: 'abc\ndef', position: 0, typed: 'xyxy' })?.finalText).toBe('xyxy\ndef')
-  })
-})
-
-describe('countedReplaceSession', () => {
-  const session = { nodeId: 'node', baseline: 'abcdef', position: 0, typed: 'xy' }
-
-  // @requirement PRODUCT.md §20.2.10
-  it('repeats the typed text for a counted R', () => {
-    expect(countedReplaceSession({ ...session, count: 3 })).toMatchObject({ typed: 'xyxyxy' })
-  })
-
-  it.each([
-    ['no count', session],
-    ['a count of one', { ...session, count: 1 }],
-    ['nothing typed', { ...session, typed: '', count: 3 }],
-  ])('keeps the session for %s', (_name, input) => {
-    expect(countedReplaceSession(input)).toBe(input)
-  })
-})
-
-describe('resolveReplaceCommit', () => {
-  it('replaces the selected word before overwriting subsequent characters', () => {
-    const session = { nodeId: 'a', baseline: 'one word tail', position: 4, selectionEnd: 8, typed: '' }
-
-    expect(applyReplaceKey(session, 'X')).toEqual({ workingText: 'one X tail', cursor: 5 })
-    expect(applyReplaceKey(session, 'Y')).toEqual({ workingText: 'one XYtail', cursor: 6 })
-    expect(resolveReplaceCommit(session)).toEqual({
-      finalText: 'one XYtail',
-      replacedStart: 4,
-      replacedEnd: 9,
-      rawCursor: 6,
-    })
-    expect(applyReplaceKey(session, 'Backspace')).toEqual({ workingText: 'one X tail', cursor: 5 })
-    expect(applyReplaceKey(session, 'Backspace')).toEqual({ workingText: 'one word tail', cursor: 4 })
-    expect(resolveReplaceCommit(session)).toBeUndefined()
-  })
-
-  it('returns undefined when nothing was typed', () => {
-    expect(resolveReplaceCommit({ baseline: 'abc', position: 1, typed: '' })).toBeUndefined()
-  })
-
-  it('overwrites in place when typed text fits within the remaining baseline', () => {
-    expect(resolveReplaceCommit({ baseline: 'abcd', position: 1, typed: 'X' })).toEqual({
-      finalText: 'aXcd',
-      replacedStart: 1,
-      replacedEnd: 2,
-      rawCursor: 2,
-    })
-  })
-
-  it('appends past the end of the baseline once typed text exceeds it', () => {
-    expect(resolveReplaceCommit({ baseline: 'ab', position: 1, typed: 'XYZ' })).toEqual({
-      finalText: 'aXYZ',
-      replacedStart: 1,
-      replacedEnd: 2,
-      rawCursor: 4,
-    })
-  })
-
-  it('shrinks the replaced range after a Backspace during Replace', () => {
-    const grown = resolveReplaceCommit({ baseline: 'ab', position: 1, typed: 'XY' })
-
-    expect(grown).toEqual({ finalText: 'aXY', replacedStart: 1, replacedEnd: 2, rawCursor: 3 })
-    expect(resolveReplaceCommit({ baseline: 'ab', position: 1, typed: 'X' })).toEqual({
-      finalText: 'aX',
-      replacedStart: 1,
-      replacedEnd: 2,
-      rawCursor: 2,
-    })
-  })
-})
-
 describe('VimEditSessionState', () => {
-  it('remembers only the initial double-click word until release', () => {
-    const state = createVimEditSessionState()
-    beginReplaceClick(state, 2)
-
-    rememberReplaceWord(state, { start: 4, end: 8 })
-    rememberReplaceWord(state, { start: 0, end: 8 })
-    settleReplaceClick(state)
-
-    expect(state.replaceGesture).toMatchObject({ kind: 'settling', word: { start: 4, end: 8 } })
-
-    takeReplaceClick(state)
-    rememberReplaceWord(state, { start: 0, end: 8 })
-
-    expect(state.replaceGesture).toEqual({ kind: 'idle' })
-  })
-
-  it('settles only the released press and rejects a timer belonging to an earlier click', () => {
-    const state = createVimEditSessionState()
-
-    expect(settleReplaceClick(state)).toBeUndefined()
-    expect(continueReplaceClickAfterBlur(state, true)).toBe(false)
-
-    beginReplaceClick(state)
-    expect(continueReplaceClickAfterBlur(state, false)).toBe(false)
-    const old = settleReplaceClick(state)!
-
-    expect(state.replaceGesture.kind).toBe('settling')
-    expect(settleReplaceClick(state)).toBeUndefined()
-    expect(continueReplaceClickAfterBlur(state, true)).toBe(true)
-
-    beginReplaceClick(state)
-
-    expect(replaceClickMoved(state)).toBe(false)
-    expect(takeReplaceClick(state, old)).toBe(false)
-
-    const current = settleReplaceClick(state)!
-
-    expect(takeReplaceClick(state, current)).toBe(true)
-    expect(takeReplaceClick(state, current)).toBe(false)
-    expect(state.replaceGesture.kind).toBe('idle')
-  })
-  it('consumes a click once and clears its blur state', () => {
-    const state = createVimEditSessionState()
-
-    beginReplaceClick(state)
-
-    expect(replaceClickMoved(state)).toBe(false)
-
-    continueReplaceClickAfterBlur(state, true)
-
-    expect(replaceClickMoved(state)).toBe(true)
-    expect(takeReplaceClick(state)).toBe(true)
-    expect(replaceClickMoved(state)).toBe(false)
-    expect(takeReplaceClick(state)).toBe(false)
-  })
-
   it('starts with an empty register and no pending session', () => {
     const state = createVimEditSessionState()
 
     expect(state.register).toEqual({ kind: 'empty' })
     expect(state.insert).toBeUndefined()
-    expect(state.replace).toBeUndefined()
   })
 
-  it('takes a pending Insert session exactly once and leaves the other slots untouched', () => {
+  it('takes a pending Insert session exactly once and leaves the register untouched', () => {
     const state = createVimEditSessionState()
     const register: VimRegister = { kind: 'text', value: 'kept' }
     state.register = register
@@ -234,73 +70,16 @@ describe('VimEditSessionState', () => {
     expect(takeInsertSession(state)).toBe(session)
     expect(takeInsertSession(state)).toBeUndefined()
     expect(state.register).toBe(register)
-    expect(state.replace).toBeUndefined()
   })
 
-  it('starts a Replace session with no typed text and takes it exactly once', () => {
-    const state = createVimEditSessionState()
-
-    beginReplaceSession(state, { nodeId: 'a', baseline: 'abc', position: 2 })
-
-    expect(state.replace).toEqual({ nodeId: 'a', baseline: 'abc', position: 2, typed: '' })
-
-    const taken = takeReplaceSession(state)
-
-    expect(taken).toEqual({ nodeId: 'a', baseline: 'abc', position: 2, typed: '' })
-    expect(takeReplaceSession(state)).toBeUndefined()
-  })
-
-  it('replaces a prior session of the same kind rather than accumulating one', () => {
+  it('replaces a prior session rather than accumulating one', () => {
     const state = createVimEditSessionState()
 
     beginInsertSession(state, { nodeId: 'a', baseline: 'a', position: 0, change: { kind: 'insert', entry: 'i' } })
     beginInsertSession(state, { nodeId: 'b', baseline: 'b', position: 0, change: { kind: 'insert', entry: 'a' } })
-    beginReplaceSession(state, { nodeId: 'a', baseline: 'a', position: 0 })
-    beginReplaceSession(state, { nodeId: 'b', baseline: 'b', position: 1 })
 
     expect(takeInsertSession(state)?.nodeId).toBe('b')
-    expect(takeReplaceSession(state)?.nodeId).toBe('b')
     expect(takeInsertSession(state)).toBeUndefined()
-    expect(takeReplaceSession(state)).toBeUndefined()
-  })
-})
-
-describe('applyReplaceKey', () => {
-  function session(overrides: Partial<VimReplaceSession> = {}): VimReplaceSession {
-    return { nodeId: 'a', baseline: 'abcd', position: 1, typed: '', ...overrides }
-  }
-
-  it('returns undefined when there is no pending session', () => {
-    expect(applyReplaceKey(undefined, 'X')).toBeUndefined()
-  })
-
-  it('consumes Backspace on empty typed text without changing the baseline', () => {
-    expect(applyReplaceKey(session(), 'Backspace')).toEqual({ workingText: 'abcd', cursor: 1 })
-  })
-
-  it('overwrites in place and appends past the end of the baseline', () => {
-    const target = session()
-
-    expect(applyReplaceKey(target, 'X')).toEqual({ workingText: 'aXcd', cursor: 2 })
-    expect(applyReplaceKey(target, 'Y')).toEqual({ workingText: 'aXYd', cursor: 3 })
-    expect(applyReplaceKey(target, 'Z')).toEqual({ workingText: 'aXYZ', cursor: 4 })
-    expect(target.typed).toBe('XYZ')
-  })
-
-  it('shrinks the working text again when Backspace removes a typed character', () => {
-    const target = session({ typed: 'XY' })
-
-    // The character the shorter typed text no longer overwrites reappears, matching a commit of
-    // the shorter session (`baseline.slice(position + replaced)` is re-exposed).
-    expect(applyReplaceKey(target, 'Backspace')).toEqual({ workingText: 'aXcd', cursor: 2 })
-  })
-
-  it('leaves a key it does not consume untouched', () => {
-    const target = session({ typed: 'X' })
-
-    expect(applyReplaceKey(target, 'Enter')).toBeUndefined()
-    expect(applyReplaceKey(target, 'ArrowLeft')).toBeUndefined()
-    expect(target.typed).toBe('X')
   })
 })
 

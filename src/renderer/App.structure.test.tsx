@@ -7,17 +7,16 @@ import { createAppHarness, settleApp } from './test/app-harness'
 
 // Real App and store coverage for structural editing rules: the Tab structure state matrix, Cmd+Backspace deletion
 // and Backspace on empty nodes. The Electron specs keep the native keys: tab-structure.spec.ts the trusted Tab in
-// standard editing, Replace mode and on an image caret; inline-expansion.spec.ts native Cmd+Backspace and Backspace on
+// standard editing, Insert mode and on an image caret; inline-expansion.spec.ts native Cmd+Backspace and Backspace on
 // an empty row; empty-node.spec.ts native Backspace at a row start.
 type Harness = Awaited<ReturnType<typeof createAppHarness>>
-type VimState = 'normal' | 'insert' | 'replace' | 'visual' | 'visual-node'
+type VimState = 'normal' | 'insert' | 'visual' | 'visual-node'
 type State = 'standard' | VimState
 
-const STATES: readonly State[] = ['standard', 'normal', 'insert', 'replace', 'visual', 'visual-node']
+const STATES: readonly State[] = ['standard', 'normal', 'insert', 'visual', 'visual-node']
 const MODE_LABEL: Record<VimState, string> = {
   normal: 'NORMAL',
   insert: 'INSERT',
-  replace: 'REPLACE',
   visual: 'VISUAL',
   'visual-node': 'VISUAL NODE',
 }
@@ -44,10 +43,6 @@ async function enterState(f: Harness, state: State, id: string, caret: number): 
   if (state === 'standard') return select(f, inputOf(id), 1, 3)
   await f.focus(inputOf(id), caret)
   if (state === 'insert') await f.press(focused(), 'i')
-  if (state === 'replace') {
-    await f.press(focused(), 'R')
-    await f.press(focused(), 'x')
-  }
   if (state === 'visual') await f.press(focused(), 'v')
   if (state === 'visual-node') {
     await f.press(focused(), 'V')
@@ -145,9 +140,8 @@ describe('Tab structure state matrix', () => {
       const focusId = state === 'visual-node' ? 'c' : 'b'
       const selection = f.selection(inputOf('b'))
 
-      expect(inputOf('b')).toHaveValue(state === 'replace' ? 'Brxvo' : 'Bravo')
       // A scripted focus leaves the Normal caret collapsed here; the first motion draws its block.
-      if (state !== 'visual-node' && state !== 'replace')
+      if (state !== 'visual-node')
         expect(selection).toEqual(
           state === 'standard' ? { start: 1, end: 3 } : { start: 2, end: state === 'visual' ? 3 : 2 },
         )
@@ -161,14 +155,12 @@ describe('Tab structure state matrix', () => {
       if (state !== 'visual-node') expect(f.selection(inputOf('b'))).toEqual(selection)
       expect(mode()).toBe(state === 'standard' ? null : MODE_LABEL[state])
 
-      // The text edit after the move continues at the kept caret: a new Replace session, or Insert text.
-      if (state === 'replace') await f.press(focused(), 'y')
+      // The text edit after the move continues at the kept caret.
       if (state === 'insert') await f.input(focused(), 'Br!avo', 3)
       if (state === 'standard') await f.input(focused(), 'Bravo!', 6)
       if (state === 'normal') await f.press(focused(), 'l')
 
-      const edited =
-        state === 'standard' ? 'Bravo!' : state === 'insert' ? 'Br!avo' : state === 'replace' ? 'Brxyo' : 'Bravo'
+      const edited = state === 'standard' ? 'Bravo!' : state === 'insert' ? 'Br!avo' : 'Bravo'
 
       expect(inputOf('b')).toHaveValue(edited)
       if (state === 'normal') expect(f.selection(inputOf('b'))).toEqual({ start: 3, end: 4 })
@@ -181,7 +173,7 @@ describe('Tab structure state matrix', () => {
       expect(inputOf(focusId)).toHaveFocus()
       expect(mode()).toBe(state === 'standard' ? null : MODE_LABEL[state])
 
-      if (state !== 'standard' && state !== 'insert' && state !== 'replace') return
+      if (state !== 'standard' && state !== 'insert') return
       if (state !== 'standard') await f.press(focused(), 'Escape')
 
       // Each move is its own undo step, separate from the text edits on either side of it.
@@ -193,17 +185,11 @@ describe('Tab structure state matrix', () => {
       await undo(f)
 
       expect(depthOf('b')).toBe('1')
-      expect(inputOf('b')).toHaveValue(state === 'replace' ? 'Brxvo' : 'Bravo')
+      expect(inputOf('b')).toHaveValue('Bravo')
 
       await undo(f)
 
       expect(depthOf('b')).toBe('0')
-      expect(inputOf('b')).toHaveValue(state === 'replace' ? 'Brxvo' : 'Bravo')
-
-      if (state !== 'replace') return
-
-      await undo(f)
-
       expect(inputOf('b')).toHaveValue('Bravo')
     },
   )
@@ -236,13 +222,12 @@ describe('Tab structure state matrix', () => {
       if (state !== 'visual-node') expect(f.selection(inputOf('b'))).toEqual(selection)
       expect(mode()).toBe(state === 'standard' ? null : MODE_LABEL[state])
 
-      if (state !== 'insert' && state !== 'replace') return
+      if (state !== 'insert') return
 
       // The blocked move keeps the pending session, so one undo removes the text typed before and after it.
-      if (state === 'replace') await f.press(focused(), 'y')
-      else await f.input(focused(), '!!Bravo', 2)
+      await f.input(focused(), '!!Bravo', 2)
 
-      expect(inputOf('b')).toHaveValue(state === 'replace' ? 'xyavo' : '!!Bravo')
+      expect(inputOf('b')).toHaveValue('!!Bravo')
 
       await f.press(focused(), 'Escape')
       await undo(f)

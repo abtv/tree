@@ -11,11 +11,11 @@ afterEach(() => document.body.replaceChildren())
 const pending: PendingCaret = { nodeId: 'first', cursor: 2, normal: true, revision: 3, focusToken: 1 }
 
 describe('pending caret mode compatibility', () => {
-  it.each<VimMode>(['normal', 'insert', 'replace', 'visual', 'visual-node'])('ignores absent work in %s', (mode) => {
+  it.each<VimMode>(['normal', 'insert', 'visual', 'visual-node'])('ignores absent work in %s', (mode) => {
     expect(pendingCaretAfterModeChange(undefined, mode, 4)).toBeUndefined()
   })
 
-  it.each<VimMode>(['normal', 'insert', 'replace', 'visual', 'visual-node'])(
+  it.each<VimMode>(['normal', 'insert', 'visual', 'visual-node'])(
     'retains only projections compatible with %s and advances their revision',
     (mode) => {
       for (const normal of [true, false]) {

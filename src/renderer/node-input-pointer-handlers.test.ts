@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
-import {
-  replaceClickMoved,
-  continueReplaceClickAfterBlur,
-  beginInsertSession,
-  beginReplaceClick,
-  beginReplaceSession,
-  rememberReplaceWord,
-  createVimEditSessionState,
-} from './vim-edit-session'
+import { beginInsertSession, createVimEditSessionState } from './vim-edit-session'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '../domain/document'
 import { getCaret, getSelectionRange, setCaret, setSelectionRange } from './editor-dom'
@@ -76,7 +68,7 @@ async function fixture(options: { mode?: VimMode; node?: Partial<TreeNode> } = {
       return mode
     },
     commandState,
-    finishReplace: vi.fn(() => true),
+    finishInsert: vi.fn(),
     setMode: vi.fn(),
   }
   const deps = {
@@ -93,7 +85,6 @@ async function fixture(options: { mode?: VimMode; node?: Partial<TreeNode> } = {
       mode = next
     }),
     finishVimInsert: vi.fn(),
-    finishVimReplace: vi.fn(() => true),
     setSelectAllNodeId: vi.fn(),
   } satisfies Parameters<typeof createPointerHandlers>[0]
   return {
@@ -160,19 +151,6 @@ describe('blur', () => {
     },
   )
 
-  it('finishes Replace normally when a returning modal takes focus', async () => {
-    const f = await fixture({ mode: 'replace' })
-    const input = textarea('hello')
-    f.inputs.set('node', input)
-    const destination = document.createElement('button')
-    destination.setAttribute('data-editor-selection-return', '')
-
-    f.handlers().onBlur({ relatedTarget: destination } as never)
-
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith()
-    expect(f.deps.changeVimMode).toHaveBeenCalledExactlyOnceWith('normal')
-  })
-
   it.each(['arrival', 'same-node', 'different-selection', 'stale-focus', 'no-goal', 'control', 'loading'] as const)(
     'retains the desired vertical column only for its verified destination: %s',
     async (context) => {
@@ -202,7 +180,8 @@ describe('blur', () => {
   it.each(['command-input-line', 'menu-trigger', 'menu-item'])(
     'preserves editing sessions while %s borrows focus',
     async (surface) => {
-      const f = await fixture({ mode: 'replace' })
+      const f = await fixture()
+      f.inputs.set('node', textarea('hello'))
       const panel = document.createElement('label')
       if (surface === 'command-input-line') panel.className = surface
       else panel.setAttribute('data-editor-focus-borrow', '')
@@ -212,7 +191,6 @@ describe('blur', () => {
       f.handlers().onBlur({ relatedTarget: surface === 'menu-trigger' ? panel : input } as never)
 
       expect(f.deps.finishVimInsert).not.toHaveBeenCalled()
-      expect(f.deps.finishVimReplace).not.toHaveBeenCalled()
       expect(f.deps.changeVimMode).not.toHaveBeenCalled()
     },
   )
@@ -229,7 +207,6 @@ describe('blur', () => {
     expect(f.deps.setSelectAllNodeId).toHaveBeenCalledExactlyOnceWith(undefined)
     expect(f.commandState.pending).toBeUndefined()
     expect(f.deps.finishVimInsert).toHaveBeenCalledExactlyOnceWith(input)
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith()
     expect(f.deps.changeVimMode).not.toHaveBeenCalled()
     expect(endTextSession).toHaveBeenCalledOnce()
   })
@@ -240,7 +217,6 @@ describe('blur', () => {
     f.handlers().onBlur()
 
     expect(f.deps.finishVimInsert).not.toHaveBeenCalled()
-    expect(f.deps.finishVimReplace).toHaveBeenCalledOnce()
   })
 
   it.each(['node', 'other'])('ends structural Insert when the destination blurs (origin %s)', async (originNodeId) => {
@@ -267,39 +243,12 @@ describe('blur', () => {
     expect(f.deps.finishVimInsert).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['replace', 'normal'],
-    ['insert', undefined],
-    ['normal', undefined],
-  ] as const)('handles %s mode by switching to %s', async (mode, expected) => {
+  it.each(['insert', 'normal'] as const)('keeps %s mode', async (mode) => {
     const f = await fixture({ mode })
 
     f.handlers().onBlur()
 
-    if (expected === undefined) expect(f.deps.changeVimMode).not.toHaveBeenCalled()
-    else expect(f.deps.changeVimMode).toHaveBeenCalledExactlyOnceWith(expected)
-  })
-
-  it('keeps Replace mode while an ordinary text click is pending, but still commits the replacement', async () => {
-    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
-    const f = await fixture({ mode: 'replace' })
-
-    beginReplaceClick(f.session)
-    f.handlers().onBlur()
-
-    expect(f.deps.finishVimReplace).toHaveBeenCalledOnce()
     expect(f.deps.changeVimMode).not.toHaveBeenCalled()
-    expect(replaceClickMoved(f.session)).toBe(true)
-  })
-
-  it('ends Replace when the window lost focus during the press', async () => {
-    vi.spyOn(document, 'hasFocus').mockReturnValue(false)
-    const f = await fixture({ mode: 'replace' })
-
-    beginReplaceClick(f.session)
-    f.handlers().onBlur()
-
-    expect(f.deps.changeVimMode).toHaveBeenCalledExactlyOnceWith('normal')
   })
 })
 
@@ -327,7 +276,6 @@ describe('mouse down', () => {
     expect(input.classList.contains('select-all')).toBe(false)
     expect(endTextSession).toHaveBeenCalledOnce()
     expect(f.deps.finishVimInsert).toHaveBeenCalledExactlyOnceWith(input)
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(input, 'interruption')
     expect(f.commandState.pending).toBeUndefined()
   })
 
@@ -339,66 +287,7 @@ describe('mouse down', () => {
     f.handlers().onMouseDown(event)
 
     expect(event.preventDefault).toHaveBeenCalledOnce()
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(input, 'preserve-selection')
-  })
-
-  it('commits without rewriting a double-click selection', async () => {
-    const f = await fixture({ mode: 'replace' })
-    const input = textarea('hello word')
-    input.setSelectionRange(6, 10)
-
-    f.handlers().onMouseDown(mouse(input, { detail: 2 }))
-
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(input, 'preserve-selection')
-  })
-
-  it('commits the original node without moving focus or writing into the pressed editor', async () => {
-    const f = await fixture({ mode: 'replace' })
-
-    beginReplaceSession(f.session, { nodeId: 'other', baseline: 'other', position: 0 })
-    f.handlers().onMouseDown(mouse(textarea('hello')))
-
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(undefined, 'preserve-selection')
-    expect(f.session.replaceGesture.kind).toBe('pressed')
-  })
-
-  it.each([{ button: 2 }, { button: 0, ctrlKey: true }])(
-    'keeps a different node’s Replace buffer on a context press %o',
-    async (press) => {
-      const f = await fixture({ mode: 'replace' })
-      beginReplaceSession(f.session, { nodeId: 'other', baseline: 'other', position: 0 })
-
-      f.handlers().onMouseDown(mouse(textarea('hello'), press))
-
-      expect(f.deps.finishVimReplace).not.toHaveBeenCalled()
-      expect(f.session.replaceGesture.kind).toBe('idle')
-    },
-  )
-
-  it.each([
-    ['a primary click in Replace', 'replace', { button: 0 }, true],
-    ['a right click in Replace', 'replace', { button: 2 }, false],
-    ['a Control-click in Replace', 'replace', { button: 0, ctrlKey: true }, false],
-    ['a primary click in Insert', 'insert', { button: 0 }, false],
-    ['a primary click in Normal', 'normal', { button: 0 }, false],
-  ] as const)('marks the click intent for %s: %s', async (_name, mode, extra, marked) => {
-    const f = await fixture({ mode })
-
-    f.handlers().onMouseDown(mouse(textarea('hello'), extra))
-
-    expect(f.session.replaceGesture.kind !== 'idle').toBe(marked)
-  })
-
-  it('ends Replace on a blur after a context press follows a press whose release never arrived', async () => {
-    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
-    const f = await fixture({ mode: 'replace' })
-    const input = textarea('hello')
-    f.handlers().onMouseDown(mouse(input))
-
-    f.handlers().onMouseDown(mouse(input, { button: 2 }))
-    f.handlers().onBlur()
-
-    expect(f.deps.changeVimMode).toHaveBeenCalledExactlyOnceWith('normal')
+    expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(['hello', 1, 1])
   })
 
   it('interrupts a structural session even when there is no blur', async () => {
@@ -433,124 +322,12 @@ describe('mouse down', () => {
 })
 
 describe('mouse up', () => {
-  it('keeps the original word when a small pointer movement leaves its selection intact', async () => {
-    const f = await fixture({ mode: 'replace' })
-    const input = textarea('hello word tail')
-    input.focus()
-    input.setSelectionRange(6, 10)
-    beginReplaceClick(f.session, 2)
-    rememberReplaceWord(f.session, { start: 6, end: 10 })
+  it.each(['insert', 'visual'] as const)('does nothing outside Normal mode (%s)', async (mode) => {
+    const f = await fixture({ mode })
 
-    f.handlers().onMouseUp(mouse(input, { detail: 2 }))
+    f.handlers().onMouseUp(mouse(textarea('hello')))
 
-    expect(f.session.replace).toMatchObject({ position: 6, selectionEnd: 10 })
-  })
-
-  it.each([false, true])('keeps a double-clicked word as the new Replace range (cross-node: %s)', async (moved) => {
-    const f = await fixture({ mode: 'replace' })
-
-    beginReplaceClick(f.session, 2)
-    if (moved) continueReplaceClickAfterBlur(f.session, true)
-    const input = textarea('hello word tail')
-    input.focus()
-    input.setSelectionRange(6, 10)
-
-    f.handlers().onMouseUp(mouse(input, { detail: 2 }))
-
-    expect(f.session.replace).toEqual({
-      nodeId: 'node',
-      baseline: 'hello word tail',
-      position: 6,
-      selectionEnd: 10,
-      typed: '',
-    })
-    expect([input.selectionStart, input.selectionEnd]).toEqual([6, 10])
-    expect(f.deps.changeVimMode).not.toHaveBeenCalled()
-  })
-
-  it.each(['insert', 'replace', 'visual'] as const)(
-    'does nothing outside Normal mode without a pending Replace click (%s)',
-    async (mode) => {
-      const f = await fixture({ mode })
-
-      f.handlers().onMouseUp(mouse(textarea('hello')))
-
-      expect(f.deps.applyCaretState).not.toHaveBeenCalled()
-      expect(f.session.replace).toBeUndefined()
-    },
-  )
-
-  it('continues Replace with a new session at the clicked caret and the current text', async () => {
-    const f = await fixture({ mode: 'replace' })
-
-    beginReplaceClick(f.session)
-    const input = textarea('hello', 2)
-    input.focus()
-
-    f.handlers().onMouseUp(mouse(input))
-
-    expect(f.session.replace).toEqual({ nodeId: 'node', baseline: 'hello', position: 2, typed: '' })
-    expect(f.session.replaceGesture.kind).toBe('idle')
-    expect(f.deps.applyCaretState).toHaveBeenCalledExactlyOnceWith(
-      'node',
-      expect.objectContaining({ cursor: 2 }),
-      false,
-      'preserve-selection',
-    )
-  })
-
-  it('reads rich input text for the new session', async () => {
-    const f = await fixture({ mode: 'replace' })
-
-    beginReplaceClick(f.session)
-    const input = richInput('hello', 4)
-    input.tabIndex = 0
-    input.focus()
-
-    setCaret(input, 4)
-    f.handlers().onMouseUp(mouse(input))
-
-    expect(f.session.replace).toEqual({ nodeId: 'node', baseline: 'hello', position: 4, typed: '' })
-  })
-
-  it('starts no session for a same-node dragged selection and keeps the mode', async () => {
-    const f = await fixture({ mode: 'replace' })
-
-    beginReplaceClick(f.session)
-    const input = textarea('hello')
-    input.focus()
-    input.setSelectionRange(1, 3)
-
-    f.handlers().onMouseUp(mouse(input))
-
-    expect(f.session.replace).toBeUndefined()
-    expect(f.session.replaceGesture.kind).toBe('idle')
-    expect(f.deps.changeVimMode).not.toHaveBeenCalled()
-  })
-
-  it('ends Replace for a selection dragged in a node the press moved to', async () => {
-    const f = await fixture({ mode: 'replace' })
-
-    beginReplaceClick(f.session)
-    continueReplaceClickAfterBlur(f.session, true)
-    const input = textarea('hello')
-    input.focus()
-    input.setSelectionRange(1, 3)
-
-    f.handlers().onMouseUp(mouse(input))
-
-    expect(f.session.replace).toBeUndefined()
-    expect(f.deps.changeVimMode).toHaveBeenCalledExactlyOnceWith('normal')
-  })
-
-  it('starts no session when the release lands on an input that is not focused', async () => {
-    const f = await fixture({ mode: 'replace' })
-
-    beginReplaceClick(f.session)
-    f.handlers().onMouseUp(mouse(textarea('hello', 2)))
-
-    expect(f.session.replace).toBeUndefined()
-    expect(f.session.replaceGesture.kind).toBe('idle')
+    expect(f.deps.applyCaretState).not.toHaveBeenCalled()
   })
 
   it('publishes the pointer caret in Normal mode', async () => {
@@ -722,7 +499,7 @@ describe('paste', () => {
   })
 
   it('finishes the Vim session, cancels the native paste, and pastes through the store', async () => {
-    const f = await fixture({ mode: 'replace' })
+    const f = await fixture()
     f.clipboard.current = { kind: 'text', text: ' world' }
     const input = textarea('hello', 5)
     const event = { currentTarget: input, preventDefault: vi.fn() } as never
@@ -731,7 +508,7 @@ describe('paste', () => {
 
     expect(f.deps.setSelectAllNodeId).toHaveBeenCalledExactlyOnceWith(undefined)
     expect((event as { preventDefault: () => void }).preventDefault).toHaveBeenCalledOnce()
-    expect(f.deps.vimTextCommandState.finishReplace).toHaveBeenCalledOnce()
+    expect(f.deps.vimTextCommandState.finishInsert).toHaveBeenCalledExactlyOnceWith(input)
 
     await vi.waitFor(() => expect(f.node().text).toBe('hello world'))
   })

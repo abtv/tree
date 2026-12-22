@@ -16,7 +16,6 @@ import { nodeFlagsLabel } from './node-flags'
 export interface NodeInputBindings {
   selectedAll: boolean
   disabled: boolean
-  readReplaceDraft: () => string | undefined
   inputRef: (input: HTMLElement | null) => void
   onBlur: (event?: FocusEvent<HTMLElement>) => void
   onTextChange: (event: ChangeEvent<HTMLTextAreaElement>) => void
@@ -52,7 +51,6 @@ export function NodeInput({
   imageCaretActive = false,
   selectedAll,
   disabled,
-  readReplaceDraft,
   inputRef,
   onBlur,
   onTextChange,
@@ -71,7 +69,6 @@ export function NodeInput({
   onPaste,
   onSelect,
 }: NodeInputProps): React.JSX.Element {
-  const draft = readReplaceDraft()
   const hasLinks = (node.links?.length ?? 0) > 0
   const [compositionProjection, setCompositionProjection] = useState<'plain' | 'rich'>()
   const [richEditor, setRichEditor] = useState<{ nodeId: string; enabled: boolean }>({
@@ -107,10 +104,8 @@ export function NodeInput({
     // Commit the projection before registration/row measurement. Native input often already made
     // exactly this edit; replacing its DOM would discard selection and disturb scroll anchoring.
     if (input !== null && !plain && compositionProjection === undefined) {
-      if (draft === undefined) {
-        const html = richTextHtml(node)
-        syncRichTextHtml(input, html + (node.text.endsWith('\n') ? '<br data-trailing-line>' : ''))
-      } else if (input.textContent !== draft) input.textContent = draft
+      const html = richTextHtml(node)
+      syncRichTextHtml(input, html + (node.text.endsWith('\n') ? '<br data-trailing-line>' : ''))
     }
     inputRef(input)
   }
@@ -162,7 +157,7 @@ export function NodeInput({
         readOnly={disabled}
         placeholder={imageOnly ? '' : undefined}
         rows={1}
-        value={draft ?? node.text}
+        value={node.text}
         onChange={onTextChange}
       />
     )

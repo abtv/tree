@@ -114,84 +114,6 @@ describe('useNodeInputBindings', () => {
     expect(f.node().text).toBe('hello')
   })
 
-  // @requirement PRODUCT.md §16.2
-  it.each([
-    ['node', 'Escape', '3', 'XXX'],
-    ['node', 'blur', '3', 'X'],
-    ['peer', 'Escape', '3', 'XXX'],
-    ['peer', 'blur', '3', 'X'],
-    ['peer', 'Escape', '999999999999', 'X'],
-  ])('recovers a Replace on %s first ended by %s with count %s', async (target, firstFinish, count, repeatedText) => {
-    let shouldFail = true
-    const save = vi.fn(async () => {
-      if (shouldFail) throw new Error('save failure')
-    })
-    const f = await fixture({
-      document: { roots: [node('node', 'hello'), node('peer', 'another node')] },
-      services: { save },
-    })
-    const element = f.input()
-    save.mockClear()
-    element.setSelectionRange(0, 0)
-    f.press('x')
-    expect(f.node().text).toBe('ello')
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      await act(async () => vi.runOnlyPendingTimersAsync())
-      expect(save).toHaveBeenCalledTimes(attempt)
-    }
-    for (const digit of count) f.press(digit)
-    f.press('R')
-    f.press('X')
-    expect(element.value).toBe('Xllo')
-    await act(async () => vi.runOnlyPendingTimersAsync())
-    expect(f.snapshot().persistenceLocked).toBe(true)
-
-    f.press('Q')
-    expect(element.value).toBe('Xllo')
-    if (firstFinish === 'blur') act(() => f.bindings().onBlur())
-    f.press('Escape')
-
-    expect(f.result.current.vimMode).toBe('normal')
-    expect(f.bindings().readReplaceDraft?.()).toBe('Xllo')
-    expect(f.node().text).toBe('ello')
-
-    f.press('R')
-    expect(f.result.current.vimMode).toBe('normal')
-    act(() => f.bindings().onBlur())
-
-    expect(f.bindings().readReplaceDraft?.()).toBe('Xllo')
-    await expect(act(async () => f.store.flushPersistence())).rejects.toThrow('save failure')
-    expect(f.bindings().readReplaceDraft?.()).toBe('Xllo')
-
-    const destination = f.input(target)
-    act(() => f.store.selectNode(target, 0))
-    expect(f.result.current.readEditorCaret()).toBe(0)
-
-    const unlockedTexts: string[] = []
-    const unsubscribe = f.store.subscribe(() => {
-      if (!f.snapshot().persistenceLocked) unlockedTexts.push(f.node('node').text)
-    })
-    shouldFail = false
-    await act(async () => f.store.flushPersistence())
-    unsubscribe()
-
-    const recoveredText = repeatedText + 'ello'.slice(repeatedText.length)
-    expect(unlockedTexts[0]).toBe(recoveredText)
-    expect(f.snapshot().persistenceLocked).toBeUndefined()
-    expect(f.result.current.vimMode).toBe('normal')
-    expect(f.node('node').text).toBe(recoveredText)
-    expect(f.bindings('node').readReplaceDraft?.()).toBeUndefined()
-    expect(f.snapshot().location.selectedNodeId).toBe(target)
-    expect(f.result.current.readEditorCaret()).toBe(0)
-    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ document: f.snapshot().document }))
-
-    destination.setSelectionRange(1, 1)
-    f.press('.')
-
-    const beforeRepeat = target === 'node' ? recoveredText : 'another node'
-    expect(f.node(target).text).toBe(beforeRepeat[0] + repeatedText + beforeRepeat.slice(1 + repeatedText.length))
-  })
-
   it('ignores context menus while persistence is locked', async () => {
     const f = await fixture({
       services: {
@@ -677,39 +599,18 @@ describe('useNodeInputBindings', () => {
     expect(f.node('b').text).toBe('b-----')
   })
 
-  // @requirement PRODUCT.md §20.2.4
-  it('repeats the typed text of a counted Replace at Escape', async () => {
-    const f = await fixture({ document: { roots: [node('a', 'abcdefg')] } })
-    f.input().setSelectionRange(0, 0)
-
-    f.press('2')
-    f.press('R')
-    f.press('x')
-    f.press('y')
-    f.press('Escape')
-
-    expect(f.node('a').text).toBe('xyxyefg')
-    expect(getCaret(f.input())).toBe(3)
-  })
-
   // @requirement PRODUCT.md §20.2.10
-  it.each([
-    { entry: 'i', first: 'xabc', replayed: 'xdef' },
-    { entry: 'R', first: 'xbc', replayed: 'xef' },
-  ])('keeps one copy and records it when $entry exceeds the repeat limit', async ({ entry, first, replayed }) => {
+  it('keeps one copy and records it when Insert exceeds the repeat limit', async () => {
     const f = await fixture({ document: { roots: [node('a', 'abc'), node('b', 'def')] } })
     f.input().setSelectionRange(0, 0)
 
     for (const digit of '999999999999') f.press(digit)
-    f.press(entry)
-    if (entry === 'R') f.press('x')
-    else {
-      f.type('xabc')
-      f.input().setSelectionRange(1, 1)
-    }
+    f.press('i')
+    f.type('xabc')
+    f.input().setSelectionRange(1, 1)
     f.press('Escape')
 
-    expect(f.node('a').text).toBe(first)
+    expect(f.node('a').text).toBe('xabc')
     expect(f.result.current.vimMode).toBe('normal')
     expect(getCaret(f.input())).toBe(0)
 
@@ -719,7 +620,7 @@ describe('useNodeInputBindings', () => {
     f.input('b').setSelectionRange(0, 0)
     f.press('.')
 
-    expect(f.node('b').text).toBe(replayed)
+    expect(f.node('b').text).toBe('xdef')
   })
 
   it('replays a completed change in another node', async () => {
@@ -948,13 +849,14 @@ describe('useNodeInputBindings', () => {
     expect(f.clipboard.written).toEqual({ text: 'ell', html: 'ell' })
   })
 
-  it.each(['native', 'menu'])('commits pending Replace before %s Paste', async (path) => {
+  it.each(['native', 'menu'])('keeps %s Paste as its own undo step', async (path) => {
     const f = await fixture({ document: { roots: [node('node', 'abcd')] } })
     f.clipboard.current = { kind: 'text', text: '!' }
     f.input().setSelectionRange(2, 2)
 
-    f.press('R')
+    f.press('r')
     f.press('X')
+    f.input().setSelectionRange(3, 3)
     await act(async () => {
       if (path === 'native')
         f.bindings().onPaste({ currentTarget: f.input(), preventDefault: () => undefined } as never)
@@ -981,13 +883,11 @@ describe('useNodeInputBindings', () => {
     expect(f.node().text).toBe('abcd')
   })
 
-  it('keeps selection through right-click commit so context-menu Cut removes it', async () => {
-    const f = await fixture({ document: { roots: [node('node', 'abcd')] } })
+  it('keeps selection through a right click so context-menu Cut removes it', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'abXd')] } })
     window.treeApi = { showEditorContextMenu: async () => 'cut' } as unknown as Window['treeApi']
     f.input().setSelectionRange(2, 2)
 
-    f.press('R')
-    f.press('X')
     f.press('a', { metaKey: true })
 
     expect([f.input().selectionStart, f.input().selectionEnd]).toEqual([0, 4])
@@ -1012,28 +912,26 @@ describe('useNodeInputBindings', () => {
     expect(f.result.current.vimMode).toBe('normal')
   })
 
-  it('commits a pending Replace session exactly once when the store re-enters the finish path', async () => {
-    const f = await fixture({ document: { roots: [node('node', 'ab')] } })
-    f.input().setSelectionRange(2, 2)
+  // @requirement PRODUCT.md §20.2.6
+  it('ends whole-node Visual mode when context-menu Select All selects the text', async () => {
+    const f = await fixture({ document: { roots: [node('a', 'Alpha'), node('b', 'B')] } })
+    window.treeApi = { showEditorContextMenu: async () => 'selectAll' } as unknown as Window['treeApi']
+    f.press('V')
 
-    f.press('R')
-    f.press('X')
-    // A real store notification can synchronously blur while the first commit is on the stack.
-    const unregister = f.store.subscribe(() => f.bindings().onBlur())
+    expect(f.result.current.selection).toEqual({ anchorId: 'a', focusId: 'a' })
 
-    f.press('Escape')
-    unregister()
+    await act(async () => {
+      f.bindings().onContextMenu({
+        currentTarget: f.input(),
+        clientX: 1,
+        clientY: 2,
+        preventDefault: () => undefined,
+      } as never)
+    })
 
-    expect(f.node().text).toBe('abX')
-    expect(f.result.current.vimMode).toBe('normal')
-
-    act(() => f.store.undo())
-
-    expect(f.node().text).toBe('ab')
-
-    act(() => f.store.undo())
-
-    expect(f.node().text).toBe('ab')
+    expect(f.result.current.vimMode).toBe('visual')
+    expect(f.result.current.selection).toBeUndefined()
+    expect([f.input().selectionStart, f.input().selectionEnd]).toEqual([0, 5])
   })
 
   it('reads the register written directly by the keyboard handler through the shared owner', async () => {
@@ -1131,7 +1029,7 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'A', 'A', 'C'])
   })
 
-  it('captures structural and Replace sessions from a contenteditable input', async () => {
+  it('captures a structural session from a contenteditable input', async () => {
     const f = await fixture({ document: { roots: [node('a', 'A')] } })
 
     f.press('o')
@@ -1161,23 +1059,6 @@ describe('useNodeInputBindings', () => {
     press('.')
 
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'Opened', 'Opened'])
-
-    const repeatedId = f.node().id
-
-    f.bindings(repeatedId).inputRef(input)
-    setCaret(input, 0)
-    press('R')
-    act(() => f.bindings().onCompositionStart({ currentTarget: input } as never))
-    input.textContent = 'あOpened'
-
-    act(() => f.bindings().onContentInput({ currentTarget: input } as never))
-    setCaret(input, 1)
-    act(() => f.bindings().onCompositionEnd({ currentTarget: input } as never))
-    press('X')
-    press('Escape')
-
-    expect(f.node().text).toBe('あXpened')
-    expect(f.result.current.vimMode).toBe('normal')
   })
 
   it('requests the native menu for a contenteditable selection and copies its linked text', async () => {
@@ -1286,139 +1167,45 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document).toEqual(before)
   })
 
-  it('overwrites and appends in Replace mode, then commits one repeatable range edit', async () => {
-    const f = await fixture({ document: { roots: [node('node', 'abcd')] } })
-    f.input().setSelectionRange(2, 2)
-
-    f.press('R')
-    f.press('X')
-    f.press('Y')
-    f.press('Z')
-
-    expect(f.input().value).toBe('abXYZ')
-    expect(f.node().text).toBe('abcd')
-
-    f.press('Backspace')
-
-    expect(f.input().value).toBe('abXY')
-
-    f.press('Escape')
-
-    expect(f.node().text).toBe('abXY')
-    expect(f.result.current.vimMode).toBe('normal')
-
-    act(() => f.store.undo())
-
-    expect(f.node().text).toBe('abcd')
-
-    act(() => f.store.redo())
-    f.input().setSelectionRange(0, 0)
-
-    f.press('.')
-
-    expect(f.node().text).toBe('XYXY')
-  })
-
-  it('resumes Replace mode after native text composition', async () => {
-    const f = await fixture({ document: { roots: [node('node', 'abcd')] } })
-    f.input().setSelectionRange(2, 2)
-
-    f.press('R')
-    act(() => f.bindings().onCompositionStart({ currentTarget: f.input() } as never))
-    f.type('abあcd')
-    f.input().setSelectionRange(3, 3)
-
-    act(() => f.bindings().onCompositionEnd({ currentTarget: f.input() } as never))
-    f.press('X')
-    f.press('Escape')
-
-    expect(f.node().text).toBe('abあXd')
-    expect(f.result.current.vimMode).toBe('normal')
-  })
-
-  it('keeps the native insertion end when composition consumes a typed Replace buffer', async () => {
-    const f = await fixture({ document: { roots: [node('node', 'abc')] } })
-    const input = f.input()
-    input.setSelectionRange(3, 3)
-
-    f.press('R')
-    f.press('X')
-
-    expect(getCaret(input)).toBe(4)
-
-    act(() => f.bindings().onCompositionStart({ currentTarget: input } as never))
-
-    expect(f.node().text).toBe('abcX')
-    expect(f.result.current.vimMode).toBe('replace')
-    expect(input.selectionStart).toBe(4)
-    expect(input.selectionEnd).toBe(4)
-  })
-
-  it('registers a pending-edit finisher with the store and unregisters it on unmount', () => {
+  it('registers the end of its Insert session with the store and unregisters it on unmount', () => {
     const unregister = vi.fn()
-    let finish: (() => boolean) | undefined
-    const registerPendingEditFinisher = vi.fn((callback: () => boolean) => {
-      finish = callback
-      return unregister
-    })
-    const store = createEditorStoreDouble({ registerPendingEditFinisher })
+    const registerInsertSessionEnd = vi.fn(() => unregister)
+    const store = createEditorStoreDouble({ registerInsertSessionEnd })
     const { unmount } = renderHook(() =>
-      useNodeInputBindings({ store, vimEnabled: true, onPreviewAttachment: () => undefined }),
+      useNodeInputBindings({
+        store,
+        vimEnabled: true,
+        setVimMode: vi.fn(),
+        onPreviewAttachment: vi.fn(),
+        setImageCaretNodeId: vi.fn(),
+        setNodeVisualSelection: vi.fn(),
+        onFoldCommand: vi.fn(),
+      }),
     )
 
-    expect(registerPendingEditFinisher).toHaveBeenCalledOnce()
-    expect(finish).toBeTypeOf('function')
+    expect(registerInsertSessionEnd).toHaveBeenCalledExactlyOnceWith(expect.any(Function))
 
     unmount()
 
     expect(unregister).toHaveBeenCalledOnce()
   })
 
-  it.each([false, true])('flushes a Replace session once, with typed content: %s', async (typed) => {
+  // @requirement PRODUCT.md §20.2.19
+  it('ends the Insert recording when a flush saves the notes, so dot repeats the earlier change', async () => {
     const f = await fixture({ document: { roots: [node('node', 'abcd')] } })
-    f.input().setSelectionRange(2, 2)
+    f.input().setSelectionRange(0, 0)
+    f.press('x')
 
-    f.press('R')
-    if (typed) f.press('X')
-
+    f.press('i')
+    f.type('Xbcd')
+    f.input().setSelectionRange(1, 1)
     await act(async () => f.store.flushPersistence())
+    f.press('Escape')
 
-    expect(f.node().text).toBe(typed ? 'abXd' : 'abcd')
-    expect(f.result.current.vimMode).toBe('normal')
-    if (typed) {
-      expect(f.input().value).toBe('abXd')
-      expect(f.input().selectionStart).toBe(3)
-    }
-    if (typed) expect(f.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'abXd' }] } })
+    expect(f.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'Xbcd' }] } })
 
-    const before = f.snapshot().document
+    f.press('.')
 
-    await act(async () => f.store.flushPersistence())
-
-    expect(f.snapshot().document).toBe(before)
-
-    if (typed) {
-      act(() => f.store.undo())
-
-      expect(f.node().text).toBe('abcd')
-    }
+    expect(f.node().text).toBe('bcd')
   })
-
-  it.each(['blur', 'pointer'])(
-    'activates image caret when Replace commits at its terminal position through %s',
-    async (path) => {
-      const f = await fixture({ document: { roots: [image()] } })
-      f.input().setSelectionRange(2, 2)
-
-      f.press('R')
-      f.press('X')
-      act(() => {
-        if (path === 'blur') f.bindings().onBlur()
-        else f.bindings().onMouseDown({ currentTarget: f.input(), button: 0 } as never)
-      })
-
-      expect(f.node().text).toBe('abX')
-      expect(f.result.current.imageCaretNodeId).toBe('node')
-    },
-  )
 })

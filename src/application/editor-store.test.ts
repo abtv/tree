@@ -3842,7 +3842,6 @@ describe('EditorStore', () => {
     await vi.waitFor(() => expect(release).toBeTypeOf('function'))
 
     store.editText('other', 'changed')
-    store.interruptPendingClipboardEdits('other')
     release!()
 
     await expect(pending).resolves.toBe(true)
@@ -3879,7 +3878,6 @@ describe('EditorStore', () => {
     const pending = store.cut('root', 1, 2)
     await vi.waitFor(() => expect(release).toBeTypeOf('function'))
     store.editText('other', 'x')
-    store.interruptPendingClipboardEdits('other')
     release!()
     await pending
 
@@ -4675,7 +4673,7 @@ describe('EditorStore', () => {
 
   describe('late edits during emoji persistence', () => {
     // @requirement PRODUCT.md §16.1.2
-    it.each(['text', 'buffered', 'pending-paste', 'immediate'] as const)(
+    it.each(['text', 'pending-paste', 'immediate'] as const)(
       'waits for a late %s edit and its document save',
       async (edit) => {
         const services = loadedState(
@@ -4708,13 +4706,6 @@ describe('EditorStore', () => {
           new Promise<ClipboardValue>((resolve) => {
             releaseClipboard = () => resolve({ kind: 'text', text: 'late' })
           })
-        let buffered = false
-        store.registerPendingEditFinisher(() => {
-          if (!buffered) return false
-          buffered = false
-          store.editText('root', 'buffered')
-          return true
-        })
         store.editText('root', 'before')
         store.emojiHistory.remember('smile')
         let flushed = false
@@ -4730,7 +4721,6 @@ describe('EditorStore', () => {
         let paste: Promise<void> | undefined
         const immediateText = 'one two three four five six seven eight nine ten'
         if (edit === 'text') store.editText('root', 'after')
-        else if (edit === 'buffered') buffered = true
         else if (edit === 'immediate') store.editText('root', immediateText)
         else paste = store.paste('root', 0)
         if (edit === 'immediate') await vi.waitFor(() => expect(services.saves).toHaveLength(2))
@@ -4750,14 +4740,7 @@ describe('EditorStore', () => {
           document: {
             roots: [
               {
-                text:
-                  edit === 'text'
-                    ? 'after'
-                    : edit === 'buffered'
-                      ? 'buffered'
-                      : edit === 'immediate'
-                        ? immediateText
-                        : 'latebefore',
+                text: edit === 'text' ? 'after' : edit === 'immediate' ? immediateText : 'latebefore',
               },
             ],
           },
@@ -4768,7 +4751,6 @@ describe('EditorStore', () => {
         await store.flushPersistence()
 
         expect(flushed).toBe(true)
-        expect(buffered).toBe(false)
         expect(services.saves).toHaveLength(2)
       },
     )
@@ -4866,144 +4848,53 @@ describe('EditorStore', () => {
     expect(store.getSnapshot()).toMatchObject({ saveError: 'late save failed' })
   })
 
-  it('commits a registered pending edit before the flush captures a save', async () => {
+  // @requirement PRODUCT.md §20.2.19
+  it('ends the Insert session before a flush saves and again after the writes complete', async () => {
     const services = createServices()
     const store = new EditorStore(services, ids('root'))
-
     await store.initialize()
     await store.flushPersistence()
-    services.saves.length = 0
+    store.editText('root', 'typed')
     const order: string[] = []
-    let committed = false
-
-    store.registerPendingEditFinisher(() => {
-      order.push('finish')
-      if (committed) return false
-      committed = true
-      store.editText('root', 'typed')
-      return true
-    })
-    services.save = async (state) => {
-      order.push('save')
-      services.saves.push(state)
-    }
-
-    await store.flushPersistence()
-
-    expect(order).toEqual(['finish', 'save', 'finish'])
-    expect(services.saves).toHaveLength(1)
-    expect(services.saves[0]).toMatchObject({ document: { roots: [{ text: 'typed' }] } })
-  })
-
-  it('retains a pending-edit commit after a failed flush and saves it on retry', async () => {
-    const services = createServices()
-    const store = new EditorStore(services, ids('root'))
-
-    await store.initialize()
-    await store.flushPersistence()
-    services.saves.length = 0
-    let commits = 0
-
-    store.registerPendingEditFinisher(() => {
-      if (commits > 0) return false
-      commits += 1
-      store.editText('root', 'typed')
-      return true
-    })
+    store.registerInsertSessionEnd(() => order.push('end'))
     services.save = async () => {
-      throw new Error('disk full')
+      order.push('save')
     }
+
+    await store.flushPersistence()
+
+    expect(order).toEqual(['end', 'save', 'end'])
+  })
+
+  it('keeps the Insert session while a save failure locks editing and ends it once a flush succeeds', async () => {
+    const { store, services } = await lockEditor(new FakeClock())
+    const end = vi.fn()
+    store.registerInsertSessionEnd(end)
 
     await expect(store.flushPersistence()).rejects.toThrow('disk full')
 
-    expect(commits).toBe(1)
-
-    const failed = store.getSnapshot()
-
-    expect(failed.status === 'ready' && failed.document.roots[0]!.text).toBe('typed')
+    expect(end).not.toHaveBeenCalled()
 
     services.save = async (state) => {
       services.saves.push(state)
     }
     await store.flushPersistence()
 
-    expect(commits).toBe(1)
-    expect(services.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'typed' }] } })
+    expect(end).toHaveBeenCalledOnce()
+    expect(store.isPersistenceLocked()).toBe(false)
   })
 
-  it('defers a pending-edit finisher while locked and commits it after a successful flush unlocks the store', async () => {
-    const clock = new FakeClock()
-    const { store, services } = await lockEditor(clock)
-    let commits = 0
-
-    store.registerPendingEditFinisher(() => {
-      if (commits > 0) return false
-      commits += 1
-      store.editText('root', 'replace commit')
-      return true
-    })
-
-    await expect(store.flushPersistence()).rejects.toThrow('disk full')
-    expect(commits).toBe(0)
-
-    services.save = async (state) => {
-      services.saves.push(state)
-    }
-    await store.flushPersistence()
-
-    expect(commits).toBe(1)
-    expect(services.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'replace commit' }] } })
-
-    const recovered = store.getSnapshot()
-
-    expect(recovered.status === 'ready' && recovered.persistenceLocked).toBeUndefined()
-  })
-
-  it('captures a pending edit completed while the flush save is in flight', async () => {
-    const { services, pending } = deferredSaveServices()
-    const store = new EditorStore(services, ids('root'))
-
-    await store.initialize()
-    await store.flushPersistence()
-    services.saves.length = 0
-    pending.length = 0
-
-    store.editText('root', 'before quit')
-    let armed = false
-    let committed = false
-
-    store.registerPendingEditFinisher(() => {
-      if (!armed || committed) return false
-      committed = true
-      store.editText('root', 'completed while pending')
-      return true
-    })
-
-    const flush = store.flushPersistence()
-    await vi.waitFor(() => expect(pending).toHaveLength(1))
-    armed = true
-
-    pending[0]!.resolve()
-    await vi.waitFor(() => expect(pending).toHaveLength(2))
-
-    pending[1]!.resolve()
-    await flush
-
-    expect(committed).toBe(true)
-    expect(services.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'completed while pending' }] } })
-  })
-
-  it('does not finish a new editing session on behalf of an already canceled quit', async () => {
+  it('does not end a new editing session on behalf of an already canceled quit', async () => {
     const store = new EditorStore(createServices(), ids('root'), new FakeClock())
     await store.initialize()
     const attempt = new AbortController()
     attempt.abort()
-    const finish = vi.fn(() => false)
-    store.registerPendingEditFinisher(finish)
+    const end = vi.fn()
+    store.registerInsertSessionEnd(end)
 
     await store.flushPersistence({ sealEditsUntil: attempt.signal })
 
-    expect(finish).not.toHaveBeenCalled()
+    expect(end).not.toHaveBeenCalled()
     expect(store.isPersistenceLocked()).toBe(false)
   })
 
@@ -5017,14 +4908,14 @@ describe('EditorStore', () => {
     const saving = store.flushPersistence({ sealEditsUntil: attempt.signal })
     await vi.waitFor(() => expect(pending).toHaveLength(1))
     attempt.abort()
-    const finishNewSession = vi.fn(() => false)
-    store.registerPendingEditFinisher(finishNewSession)
+    const endNewSession = vi.fn()
+    store.registerInsertSessionEnd(endNewSession)
     pending[0]!.resolve()
     await saving
 
-    expect(finishNewSession).not.toHaveBeenCalled()
+    expect(endNewSession).not.toHaveBeenCalled()
     await store.flushPersistence()
-    expect(finishNewSession).toHaveBeenCalled()
+    expect(endNewSession).toHaveBeenCalled()
   })
 
   // @requirement PRODUCT.md §20.2.30
@@ -5093,63 +4984,19 @@ describe('EditorStore', () => {
     expect(services.saves).toHaveLength(1)
   })
 
-  it('waits for the immediate save a post-save pending-edit commit requests', async () => {
-    const { services, pending } = deferredSaveServices()
-    const store = new EditorStore(services, ids('root'))
-
-    await store.initialize()
-    await store.flushPersistence()
-    services.saves.length = 0
-    pending.length = 0
-
-    store.editText('root', 'before')
-    let armed = false
-    let committed = false
-
-    store.registerPendingEditFinisher(() => {
-      if (!armed || committed) return false
-      committed = true
-      store.editText('root', 'one two three four five six seven eight nine ten')
-      return true
-    })
-
-    const flush = store.flushPersistence()
-    await vi.waitFor(() => expect(pending).toHaveLength(1))
-    armed = true
-
-    pending[0]!.resolve()
-    await vi.waitFor(() => expect(pending).toHaveLength(2))
-
-    let flushed = false
-    void flush.then(() => {
-      flushed = true
-    })
-
-    await tick()
-
-    expect(flushed).toBe(false)
-
-    pending[1]!.resolve()
-    await flush
-
-    expect(services.saves.at(-1)).toMatchObject({
-      document: { roots: [{ text: 'one two three four five six seven eight nine ten' }] },
-    })
-  })
-
-  it('stops invoking a pending-edit finisher after it unregisters', async () => {
+  it('stops ending Insert sessions through a callback that unregistered', async () => {
     const services = createServices()
     const store = new EditorStore(services, ids('root'))
 
     await store.initialize()
     await store.flushPersistence()
-    const finish = vi.fn(() => false)
-    const unregister = store.registerPendingEditFinisher(finish)
+    const end = vi.fn()
+    const unregister = store.registerInsertSessionEnd(end)
 
     unregister()
     await store.flushPersistence()
 
-    expect(finish).not.toHaveBeenCalled()
+    expect(end).not.toHaveBeenCalled()
   })
 
   it('keeps pending edits reported until the last overlapping clipboard read settles', async () => {
@@ -7387,7 +7234,6 @@ describe('EditorStore', () => {
         return { kind: 'text', text: 'P' }
       })
       store.toggleStarNode()
-      store.interruptPendingClipboardEdits('child')
       store.editText('child', 'changed')
       pending.open()
       await pasting
@@ -7395,26 +7241,6 @@ describe('EditorStore', () => {
       expect(store.getSnapshot()).toMatchObject({
         document: { roots: [{ text: 'abcP', starred: true, children: [{ text: 'changed' }] }] },
       })
-    })
-
-    it('cancels only cuts requested before a new local draft starts on the target', async () => {
-      const pending = gate()
-      const services = textState('abcd')
-      services.writeClipboard = () => pending.promise
-      const store = new EditorStore(services, ids('unused'), new FakeClock())
-      await store.initialize()
-
-      const first = store.cut('root', 0, 1)
-      store.interruptPendingClipboardEdits('root')
-      const second = store.cut('root', 1, 2)
-      pending.open()
-      await Promise.all([first, second])
-
-      expect(rootText(store)).toBe('acd')
-
-      store.undo()
-
-      expect(rootText(store)).toBe('abcd')
     })
 
     it('cancels the second cut when the first cut changes its target', async () => {
@@ -8024,30 +7850,6 @@ describe('EditorStore', () => {
       expect(isLocked()).toBe(true)
     }
 
-    it('commits a pending-edit finisher before the save that an earlier pending change requests', async () => {
-      const services = createServices()
-      const store = new EditorStore(services, ids('root'), new FakeClock())
-
-      await store.initialize()
-      await store.flushPersistence()
-      services.saves.length = 0
-
-      store.editText('root', 'a')
-      let committed = false
-
-      store.registerPendingEditFinisher(() => {
-        if (committed) return false
-        committed = true
-        store.editText('root', 'ab')
-        return true
-      })
-
-      await store.flushPersistence()
-
-      expect(services.saves).toHaveLength(1)
-      expect(services.saves[0]).toMatchObject({ document: { roots: [{ text: 'ab' }] } })
-    })
-
     it('keeps flushing until a clipboard edit that starts during the flush save has been saved', async () => {
       const { services, pending } = deferredSaveServices()
       const readGate = { open: () => {} }
@@ -8085,15 +7887,15 @@ describe('EditorStore', () => {
       expect(services.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'beforepasted' }] } })
     })
 
-    it('does not invoke pending-edit finishers before the store is ready and still completes the flush', async () => {
+    it('does not end an Insert session before the store is ready and still completes the flush', async () => {
       const store = new EditorStore(createServices(), ids('root'))
-      const finish = vi.fn(() => true)
+      const end = vi.fn()
 
-      store.registerPendingEditFinisher(finish)
+      store.registerInsertSessionEnd(end)
 
       await store.flushPersistence()
 
-      expect(finish).not.toHaveBeenCalled()
+      expect(end).not.toHaveBeenCalled()
       expect(store.getSnapshot()).toEqual({ status: 'loading' })
     })
 

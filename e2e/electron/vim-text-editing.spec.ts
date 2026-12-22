@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import {
   attachmentPath,
   expect,
-  firePaste,
   launchTree as launchTreeBase,
   lockSystemClipboard,
   node,
@@ -16,7 +15,6 @@ import {
   typeInto,
   writeClipboardText,
 } from './fixtures'
-import { doubleClickDragText } from './text-pointer'
 
 const launchTree = (userDataDir: string) => launchTreeBase(userDataDir, { initialMode: 'normal' })
 
@@ -33,31 +31,8 @@ function seedAttachmentImage(userDataDir: string, attachmentId: string): void {
 
 // Vim text-command rules, counts, repeats and undo grouping are owned by the focused suites named in
 // docs/VIM_CONFORMANCE.md. These cases keep the Electron representatives: the rich editor and physical
-// shifted-key order of Normal commands, native text-editing keys, application shortcuts, pointer and blur
-// interruptions, the system clipboard and committed Replace baselines.
+// shifted-key order of Normal commands, native text-editing keys and the image caret on a real attachment.
 test.describe('Vim editing: text editing', () => {
-  // @requirement PRODUCT.md §20.2.6
-  test('keeps a native word drag distinct from a Replace click', { tag: '@input' }, async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'root', text: 'alpha beta gamma', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-    const { window } = await launchTree(userDataDir)
-    const editor = node(window, 1)
-    await pressShifted(window, 'R')
-
-    await doubleClickDragText(window, editor, 13, 2)
-
-    await expect(editor).toHaveJSProperty('selectionStart', 0)
-    await expect(editor).toHaveJSProperty('selectionEnd', 16)
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-
-    await window.keyboard.type('X')
-    await window.keyboard.press('Escape')
-
-    expect(await editor.inputValue()).toBe('Xlpha beta gamma')
-  })
-
   // @requirement PRODUCT.md §20.2.16
   test(
     'restores the Normal caret after a counted change across an empty line',
@@ -104,7 +79,7 @@ test.describe('Vim editing: text editing', () => {
 
   // @requirement PRODUCT.md §4.3
   test(
-    'deletes, replaces, puts after and overwrites a joined emoji whole (rich)',
+    'deletes, replaces and puts after a joined emoji whole (rich)',
     { tag: ['@linux', '@input'] },
     async ({ userDataDir }) => {
       const prefix = 'https://ab'
@@ -168,17 +143,6 @@ test.describe('Vim editing: text editing', () => {
       await window.keyboard.press('p')
 
       await expect.poll(value).toBe(`${prefix} ${emoji}${emoji}z`)
-
-      await window.keyboard.press('u')
-      await expect.poll(value).toBe(`${prefix} ${emoji}z`)
-      await setCursor(editor, onEmoji)
-
-      // Replace mode overwrites the whole emoji with one typed character.
-      await window.keyboard.press('R')
-      await window.keyboard.type('Q')
-      await window.keyboard.press('Escape')
-
-      await expect.poll(value).toBe(`${prefix} Qz`)
     },
   )
 
@@ -209,99 +173,10 @@ test.describe('Vim editing: text editing', () => {
       },
     )
 
-    // Pending and empty buffers, the plain editor and the same node remain in the focused hook matrix, and
-    // src/renderer/vim-text-editing.browser.test.tsx double-clicks the other combinations with trusted input.
-    test(
-      'continues Replace after double-click word selection (rich, pending true)',
-      { tag: ['@input', '@render'] },
-      async ({ userDataDir }) => {
-        const suffix = ' https://example.com'
-        seedDocument(userDataDir, {
-          document: { roots: [{ id: 'root', text: `one word tail${suffix}`, children: [] }] },
-          location: { currentParentId: null, selectedNodeId: 'root' },
-        })
-        const { window } = await launchTree(userDataDir)
-        const editor = node(window, 1)
-        await editor.focus()
-
-        await setCursor(editor, 0)
-        await window.keyboard.press('R')
-        await window.keyboard.type('X')
-
-        await editor.dblclick({ position: { x: 55, y: 8 } })
-        const selectedWord = () =>
-          editor.evaluate((element) =>
-            element instanceof HTMLTextAreaElement
-              ? element.value.slice(element.selectionStart, element.selectionEnd)
-              : document.getSelection()?.toString(),
-          )
-
-        await expect.poll(selectedWord).toBe('word')
-        await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-        // Distinguish the theme highlight from the system selection color on this short word.
-        await expect(window.locator('.node-list')).toHaveScreenshot('vim-replace-word-selection.png', {
-          threshold: 0.02,
-        })
-
-        await window.keyboard.type('Y')
-        const text = () =>
-          editor.evaluate((element) => (element instanceof HTMLTextAreaElement ? element.value : element.textContent))
-
-        await expect.poll(text).toBe(`Xne Y tail${suffix}`)
-
-        await window.keyboard.type('Z')
-
-        await expect.poll(text).toBe(`Xne YZtail${suffix}`)
-
-        await window.keyboard.press('Escape')
-
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-        await window.keyboard.press('Meta+z')
-
-        await expect.poll(text).toBe(`Xne word tail${suffix}`)
-
-        await window.keyboard.press('Meta+z')
-
-        await expect.poll(text).toBe(`one word tail${suffix}`)
-      },
-    )
-
-    test(
-      'clears the image caret when a pending Replace session commits on blur',
-      { tag: ['@linux', '@input'] },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, {
-          document: {
-            roots: [
-              { id: 'root', text: 'abcd', attachment: { id: 'image', mimeType: 'image/png' }, children: [] },
-              { id: 'peer', text: 'peer', children: [] },
-            ],
-          },
-          location: { currentParentId: null, selectedNodeId: 'root' },
-        })
-        seedAttachmentImage(userDataDir, 'image')
-        const { window } = await launchTree(userDataDir)
-        const editor = node(window, 1)
-        await editor.focus()
-
-        await setCursor(editor, 1)
-        await editor.press('j')
-        await window.keyboard.press('R')
-        await window.keyboard.type('X')
-        await node(window, 2).click()
-
-        await expect(editor).toHaveValue('abcdX')
-        await expect(editor).not.toHaveClass(/node-input-image-caret/)
-        await expect(node(window, 2)).toBeFocused()
-        await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-      },
-    )
-
-    // The only Electron case for leaving an entered image caret through Replace and Escape (DEVELOPMENT.md §8
+    // The only Electron case for leaving an entered image caret through typed text and Escape (DEVELOPMENT.md §8
     // image-caret invariant); the attachment renders from a real file.
     test(
-      'leaves an image caret on replacement text after Escape',
+      'leaves an image caret on typed text after Escape',
       { tag: ['@linux', '@boundary'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, {
@@ -320,7 +195,7 @@ test.describe('Vim editing: text editing', () => {
 
         await expect(editor).toHaveClass(/node-input-image-caret/)
 
-        await window.keyboard.press('R')
+        await window.keyboard.press('i')
         await window.keyboard.type('XY')
         await window.keyboard.press('Escape')
 
@@ -339,104 +214,6 @@ test.describe('Vim editing: text editing', () => {
         await expect(editor).not.toHaveClass(/node-input-image-caret/)
         await expect(editor).toHaveJSProperty('selectionStart', 5)
         await expect(editor).toHaveJSProperty('selectionEnd', 6)
-      },
-    )
-  })
-
-  // Fresh applications: Playwright media emulation survives renderer reload.
-  test.describe(() => {
-    test.use({ sharedApplicationReset: 'off' })
-
-    test(
-      'activates the image caret when a same-node pointer click commits a Replace session',
-      { tag: ['@input', '@render'] },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, {
-          document: {
-            roots: [{ id: 'root', text: 'abcd', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
-          },
-          location: { currentParentId: null, selectedNodeId: 'root' },
-        })
-        seedAttachmentImage(userDataDir, 'image')
-        const { window } = await launchTree(userDataDir)
-        const editor = node(window, 1)
-        await editor.focus()
-
-        await setCursor(editor, 1)
-        await editor.press('j')
-
-        await expect(editor).toHaveClass(/node-input-image-caret/)
-
-        await window.keyboard.press('R')
-        await window.keyboard.type('X')
-        await editor.click()
-        await window.keyboard.press('Escape')
-
-        await expect(editor).toHaveValue('abcdX')
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-        await expect(editor).toHaveClass(/node-input-image-caret/)
-
-        const nodeList = window.locator('.node-list')
-        const nodeListBounds = await nodeList.boundingBox()
-
-        expect(nodeListBounds).not.toBeNull()
-        await expect(window).toHaveScreenshot('vim-replace-click-image-caret-light.png', { clip: nodeListBounds! })
-
-        await window.emulateMedia({ colorScheme: 'dark' })
-        const darkNodeListBounds = await nodeList.boundingBox()
-
-        expect(darkNodeListBounds).not.toBeNull()
-        await expect(window).toHaveScreenshot('vim-replace-click-image-caret-dark.png', { clip: darkNodeListBounds! })
-      },
-    )
-
-    test(
-      'undoes a pending Replace-mode edit and focuses the restored text',
-      { tag: ['@input', '@render'] },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, {
-          document: {
-            roots: [
-              { id: 'root', text: 'abcd', attachment: { id: 'image', mimeType: 'image/png' }, children: [] },
-              { id: 'peer', text: 'peer', children: [] },
-            ],
-          },
-          location: { currentParentId: null, selectedNodeId: 'root' },
-        })
-        seedAttachmentImage(userDataDir, 'image')
-        const { window } = await launchTree(userDataDir)
-        const editor = node(window, 1)
-        await editor.focus()
-
-        await setCursor(editor, 1)
-        await editor.press('j')
-
-        await expect(editor).toHaveClass(/node-input-image-caret/)
-
-        await window.keyboard.press('R')
-        await window.keyboard.type('XY')
-
-        await expect(editor).toHaveValue('abcdXY')
-
-        await window.keyboard.press('Meta+z')
-
-        await expect(editor).toHaveValue('abcd')
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-        // The undone replacement started at offset 4, which is this node's image character, so the
-        // caret lands back on the image the replacement was typed from.
-        await expect(editor).toHaveClass(/node-input-image-caret/)
-
-        const restoredList = window.locator('.node-list')
-        const lightBounds = await restoredList.boundingBox()
-
-        expect(lightBounds).not.toBeNull()
-        await expect(window).toHaveScreenshot('vim-replace-undo-light.png', { clip: lightBounds! })
-
-        await window.emulateMedia({ colorScheme: 'dark' })
-        const darkBounds = await restoredList.boundingBox()
-
-        expect(darkBounds).not.toBeNull()
-        await expect(window).toHaveScreenshot('vim-replace-undo-dark.png', { clip: darkBounds! })
       },
     )
   })
@@ -445,55 +222,12 @@ test.describe('Vim editing: text editing', () => {
     test.use({ sharedApplicationReset: sharedApplicationAdopted() })
 
     test(
-      'ends a pending Replace session on Cmd+Shift+Z with a valid Normal caret',
-      { tag: ['@linux', '@input'] },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, {
-          document: {
-            roots: [{ id: 'root', text: 'abcd', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
-          },
-          location: { currentParentId: null, selectedNodeId: 'root' },
-        })
-        seedAttachmentImage(userDataDir, 'image')
-        const { window } = await launchTree(userDataDir)
-        const editor = node(window, 1)
-        await editor.focus()
-
-        await setCursor(editor, 1)
-        await editor.press('j')
-
-        await expect(editor).toHaveClass(/node-input-image-caret/)
-
-        await window.keyboard.press('R')
-        await window.keyboard.type('XY')
-
-        await window.keyboard.press('Meta+Shift+z')
-
-        await expect(editor).toHaveValue('abcdXY')
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-        await expect(editor).not.toHaveClass(/node-input-image-caret/)
-        await expect(editor).toHaveJSProperty('selectionStart', 5)
-        await expect(editor).toHaveJSProperty('selectionEnd', 6)
-
-        await editor.press('l')
-
-        await expect(editor).toHaveClass(/node-input-image-caret/)
-
-        await editor.press('h')
-
-        await expect(editor).not.toHaveClass(/node-input-image-caret/)
-        await expect(editor).toHaveJSProperty('selectionStart', 5)
-        await expect(editor).toHaveJSProperty('selectionEnd', 6)
-      },
-    )
-
-    test(
-      'commits a pending Replace session before Cmd+V pastes at the typed end',
+      'cuts the whole text that Cmd+A selects in Normal mode',
       { tag: ['@boundary', '@native-clipboard'] },
       async ({ userDataDir }) => {
         await lockSystemClipboard()
         seedDocument(userDataDir, {
-          document: { roots: [{ id: 'root', text: 'abcd', children: [] }] },
+          document: { roots: [{ id: 'root', text: 'abXd', children: [] }] },
           location: { currentParentId: null, selectedNodeId: 'root' },
         })
         const { app, window } = await launchTree(userDataDir)
@@ -501,71 +235,6 @@ test.describe('Vim editing: text editing', () => {
         await editor.focus()
 
         await setCursor(editor, 2)
-        await window.keyboard.press('R')
-        await window.keyboard.type('X')
-
-        await expect(editor).toHaveValue('abXd')
-
-        await writeClipboardText(app, 'PASTED')
-        // Suppress Chromium's native paste so only the application's command can change the text.
-        await window.evaluate(() => {
-          document.addEventListener('paste', (event) => event.preventDefault(), true)
-        })
-
-        await window.keyboard.press('Meta+v')
-
-        await expect(editor).toHaveValue('abXPASTEDd')
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      },
-    )
-
-    test(
-      'commits a pending Replace session before the native paste fallback',
-      { tag: ['@boundary', '@native-clipboard'] },
-      async ({ userDataDir }) => {
-        await lockSystemClipboard()
-        seedDocument(userDataDir, {
-          document: { roots: [{ id: 'root', text: 'abcd', children: [] }] },
-          location: { currentParentId: null, selectedNodeId: 'root' },
-        })
-        const { app, window } = await launchTree(userDataDir)
-        const editor = node(window, 1)
-        await editor.focus()
-
-        await setCursor(editor, 2)
-        await window.keyboard.press('R')
-        await window.keyboard.type('X')
-
-        await expect(editor).toHaveValue('abXd')
-
-        await writeClipboardText(app, 'PASTED')
-
-        await firePaste(editor)
-
-        await expect(editor).toHaveValue('abXPASTEDd')
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      },
-    )
-
-    test(
-      'commits a pending Replace session before Cmd+A and Cmd+X cut the visible selection',
-      { tag: ['@boundary', '@native-clipboard'] },
-      async ({ userDataDir }) => {
-        await lockSystemClipboard()
-        seedDocument(userDataDir, {
-          document: { roots: [{ id: 'root', text: 'abcd', children: [] }] },
-          location: { currentParentId: null, selectedNodeId: 'root' },
-        })
-        const { app, window } = await launchTree(userDataDir)
-        const editor = node(window, 1)
-        await editor.focus()
-
-        await setCursor(editor, 2)
-        await window.keyboard.press('R')
-        await window.keyboard.type('X')
-
-        await expect(editor).toHaveValue('abXd')
-
         await window.keyboard.press('Meta+a')
         // Suppress Chromium's native cut so the clipboard payload can only come from the application.
         await window.evaluate(() => {
@@ -617,7 +286,7 @@ test.describe('Vim editing: text editing', () => {
   test.describe('shared text-editing reset', { tag: '@boundary' }, () => {
     test.use({ sharedApplicationReset: sharedApplicationAdopted() })
 
-    for (const mode of ['Visual', 'Replace'] as const) {
+    for (const mode of ['Visual', 'Insert'] as const) {
       test(`poisons ${mode} state and the text register before reset`, { tag: '@linux' }, async ({ userDataDir }) => {
         seedDocument(userDataDir, {
           document: { roots: [{ id: 'poison', text: 'POISON', children: [] }] },
@@ -639,8 +308,8 @@ test.describe('Vim editing: text editing', () => {
 
         await expect(editor).toHaveValue('OISON')
 
-        await editor.press(mode === 'Visual' ? 'v' : 'R')
-        if (mode === 'Replace') await window.keyboard.type('X')
+        await editor.press(mode === 'Visual' ? 'v' : 'i')
+        if (mode === 'Insert') await window.keyboard.type('X')
 
         await expect(window.getByLabel('Vim mode')).toHaveText(mode.toUpperCase())
       })

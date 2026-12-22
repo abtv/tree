@@ -28,19 +28,13 @@ it('toggles, undoes, redoes and restores stars through the persistence service',
   const store = new EditorStore(services, () => 'root')
   await store.initialize()
 
-  let pending = true
-  store.registerPendingEditFinisher(() => {
-    if (!pending) return false
-    pending = false
-    store.editText('root', 'Finished replacement')
-    return true
-  })
+  store.editText('root', 'Typed text')
 
   expect(store.toggleStarNode()).toBe(true)
   expect(store.starTarget?.starred).toBe(true)
   store.undo()
   expect(store.starTarget?.starred).toBeUndefined()
-  expect(store.starTarget?.text).toBe('Finished replacement')
+  expect(store.starTarget?.text).toBe('Typed text')
   store.redo()
   expect(store.toggleStarNode('deleted')).toBe(false)
   await store.flushPersistence()

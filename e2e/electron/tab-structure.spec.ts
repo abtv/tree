@@ -25,11 +25,11 @@ const imageBytes = Buffer.from(
 )
 
 // The Tab state matrix, the root and zoom boundaries and deeper outdents live in src/renderer/App.structure.test.tsx.
-// Electron keeps the trusted Tab key with its native focus traversal suppressed: standard editing, counted Insert, Replace
-// with Escape and Cmd+Z history, and an image caret on real attachment files.
+// Electron keeps the trusted Tab key with its native focus traversal suppressed: standard editing, Insert
+// with Escape and Cmd+Z history, counted Insert, and an image caret on real attachment files.
 // @requirement PRODUCT.md §20.2.24
 describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
-  const states = mode === 'vim' ? (['replace'] as const) : (['standard'] as const)
+  const states = mode === 'vim' ? (['insert'] as const) : (['standard'] as const)
 
   for (const state of states) {
     test(
@@ -44,8 +44,8 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
           await input.evaluate((element) => (element as HTMLTextAreaElement).setSelectionRange(1, 3))
         else await input.evaluate((element) => (element as HTMLTextAreaElement).setSelectionRange(5, 5))
 
-        if (state === 'replace') {
-          await window.keyboard.press('R')
+        if (state === 'insert') {
+          await window.keyboard.press('A')
           await window.keyboard.type('x')
         }
         const selectionBeforeShift = await input.evaluate((element) => {
@@ -55,7 +55,7 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
 
         await window.keyboard.press('Tab')
 
-        if (state === 'replace') {
+        if (state === 'insert') {
           await expect(input).toHaveValue('Bravox')
           await expect
             .poll(() =>
@@ -65,7 +65,7 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
               }),
             )
             .toEqual(selectionBeforeShift)
-          await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+          await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
 
           await window.keyboard.type('y')
 
@@ -98,7 +98,7 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
         await window.keyboard.press('Shift+Tab')
 
         await expect(window.locator('.node-row[data-node-id="b"]')).toHaveAttribute('data-depth', '0')
-        if (state === 'replace') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+        if (state === 'insert') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
         await expect(input).toBeFocused()
 
         if (state === 'standard') {
@@ -117,7 +117,7 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
           await expect(window.locator('.node-row[data-node-id="b"]')).toHaveAttribute('data-depth', '0')
         }
 
-        if (state === 'replace') {
+        if (state === 'insert') {
           await window.keyboard.press('Meta+z')
 
           await expect(window.locator('.node-row[data-node-id="b"]')).toHaveAttribute('data-depth', '1')
@@ -144,7 +144,7 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
   test.describe('nested seeds retain fresh applications', () => {
     test.use({ sharedApplicationReset: 'off' })
 
-    const zoomStates = mode === 'vim' ? (['replace'] as const) : ([] as const)
+    const zoomStates = mode === 'vim' ? (['insert'] as const) : ([] as const)
 
     for (const state of zoomStates) {
       test(
@@ -175,10 +175,10 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
           const input = node(window, 1)
 
           await input.evaluate((element) => (element as HTMLTextAreaElement).setSelectionRange(0, 0))
-          await window.keyboard.press('R')
+          await window.keyboard.press('i')
           await window.keyboard.type('x')
 
-          await expect(input).toHaveValue('xravo')
+          await expect(input).toHaveValue('xBravo')
           await expect(input).toBeFocused()
 
           const selectionBefore = await input.evaluate((element) => {
@@ -189,7 +189,7 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
           await window.keyboard.press('Shift+Tab')
 
           await expect(parent(window)).toHaveValue('Alpha')
-          await expect(input).toHaveValue('xravo')
+          await expect(input).toHaveValue('xBravo')
           await expect(node(window, 2)).toHaveValue('Charlie')
           await expect(input).toBeFocused()
           await expect
@@ -200,11 +200,11 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
               }),
             )
             .toEqual(selectionBefore)
-          await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+          await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
 
           await window.keyboard.type('y')
 
-          await expect(input).toHaveValue('xyavo')
+          await expect(input).toHaveValue('xyBravo')
 
           await window.keyboard.press('Escape')
           await window.keyboard.press('Meta+z')

@@ -409,7 +409,6 @@ describe('command panel owner', () => {
   // @requirement PRODUCT.md §20.2.28
   it.each<[VimMode, boolean]>([
     ['insert', true],
-    ['replace', true],
     ['visual', true],
     ['visual-node', true],
     ['normal', false],
@@ -425,7 +424,6 @@ describe('command panel owner', () => {
   it.each<[VimMode, boolean]>([
     ['normal', true],
     ['insert', true],
-    ['replace', true],
     ['visual', true],
     ['visual-node', true],
     ['insert', false],

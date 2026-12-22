@@ -31,9 +31,8 @@ async function renderEditor(rich = false) {
   return { editor, container, mode, cancel }
 }
 
-// A surface such as Search borrows focus this way and keeps Replace pending (`docs/PRODUCT.md` §20.14.7).
-// @requirement PRODUCT.md §20.14.7
-it('a host surface can borrow focus without finishing a Replace session', async () => {
+// A surface that borrows focus this way keeps the Insert recording that dot repeats.
+it('a host surface can borrow focus without finishing an Insert session', async () => {
   const { editor, container, mode } = await renderEditor()
   const button = document.createElement('button')
   button.setAttribute('data-editor-focus-borrow', '')
@@ -41,16 +40,20 @@ it('a host surface can borrow focus without finishing a Replace session', async 
   button.style.cssText = 'position:fixed;right:16px;top:70px;z-index:100'
   container.append(button)
   setCaret(editor, 2)
-  await userEvent.keyboard('RX')
+  await userEvent.keyboard('iX')
 
   await userEvent.click(button)
 
-  expect(mode()).toBe('REPLACE')
+  expect(mode()).toBe('INSERT')
 
   editor.focus()
   await userEvent.keyboard('Y{Escape}')
 
-  await expect.poll(() => (editor as HTMLTextAreaElement).value).toBe('alXYa beta')
+  await expect.poll(() => (editor as HTMLTextAreaElement).value).toBe('alXYpha beta')
+
+  await userEvent.keyboard('.')
+
+  await expect.poll(() => (editor as HTMLTextAreaElement).value).toBe('alXXYYpha beta')
 })
 
 // @requirement PRODUCT.md §20.2.28
@@ -65,37 +68,26 @@ it('opens on a rich editor and restores its selection', async () => {
   expect(document.getSelection()?.toString()).toBe(before)
 })
 
-for (const [name, keys] of [
-  ['REPLACE', 'RX'],
-  ['VISUAL', 'vl'],
-] as const) {
-  it(`resumes ${name} and its selection after shortcut cancellation`, async () => {
-    const { editor, cancel, mode } = await renderEditor()
-    const input = editor as HTMLTextAreaElement
-    setCaret(input, 2)
-    await userEvent.keyboard(keys)
-    const selection = () => [input.selectionStart, input.selectionEnd]
-    const before = selection()
+it('resumes VISUAL and its selection after shortcut cancellation', async () => {
+  const { editor, cancel, mode } = await renderEditor()
+  const input = editor as HTMLTextAreaElement
+  setCaret(input, 2)
+  await userEvent.keyboard('vl')
+  const selection = () => [input.selectionStart, input.selectionEnd]
+  const before = selection()
 
-    await cancel()
+  await cancel()
 
-    expect(mode()).toBe(name)
-    expect(selection()).toEqual(before)
+  expect(mode()).toBe('VISUAL')
+  expect(selection()).toEqual(before)
 
-    if (name === 'REPLACE') {
-      await userEvent.keyboard('Z{Escape}')
+  await userEvent.keyboard('l')
 
-      await expect.poll(() => input.value).toBe('alXZa beta')
-    } else {
-      await userEvent.keyboard('l')
+  expect(input.selectionEnd - input.selectionStart).toBe(before[1]! - before[0]! + 1)
+})
 
-      expect(input.selectionEnd - input.selectionStart).toBe(before[1]! - before[0]! + 1)
-    }
-  })
-}
-
-it('preserves a rich Visual selection and a rich Replace buffer while open', async () => {
-  const { editor, cancel, mode } = await renderEditor(true)
+it('preserves a rich Visual selection while open', async () => {
+  const { editor, cancel } = await renderEditor(true)
   setCaret(editor, 5)
   await userEvent.keyboard('vh')
   const selection = () => {
@@ -107,32 +99,17 @@ it('preserves a rich Visual selection and a rich Replace buffer while open', asy
   await cancel()
 
   expect(selection()).toEqual(backward)
-
-  await userEvent.keyboard('{Escape}')
-  setCaret(editor, 11)
-  await userEvent.keyboard('RX')
-  await cancel()
-
-  expect(mode()).toBe('REPLACE')
-
-  await userEvent.keyboard('{Escape}')
-
-  await expect.poll(() => editor.textContent).toBe('2026-10-17 Xttps://example.com')
-
-  await userEvent.keyboard('u')
-
-  await expect.poll(() => editor.textContent).toBe(linked)
 })
 
 // @requirement PRODUCT.md §2.6
-it('finishes replacement before the separate star history entry', async () => {
+it('keeps a text change and a star as separate history entries', async () => {
   const { container, node } = await renderApp({
     vimEnabled: true,
     document: { roots: [{ id: 'alpha', text: 'Alpha', children: [] }] },
   })
   const editor = (await editorAt(container, 1)) as HTMLTextAreaElement
   editor.focus()
-  await userEvent.keyboard('RZ' + shortcut)
+  await userEvent.keyboard('rZ' + shortcut)
   await userEvent.fill(container.querySelector<HTMLInputElement>('[role="combobox"]')!, 'toggle-star-node')
 
   await userEvent.keyboard('{Enter}')

@@ -13,7 +13,6 @@ const noop = (): void => undefined
 const bindings: NodeInputBindings = {
   selectedAll: false,
   disabled: false,
-  readReplaceDraft: () => undefined,
   inputRef: noop,
   onBlur: noop,
   onTextChange: noop,
@@ -54,23 +53,6 @@ describe('native rich editing', () => {
 
     expect(input.textContent).toBe('due https://ab note')
     expect(document.activeElement).toBe(input)
-  })
-
-  it.each(['plain text', 'due https://ab'])('projects a live Replace draft on rerender of %s', (original) => {
-    const value = node(original)
-    const field = (draft?: string) => (
-      <NodeInput {...bindings} node={value} label="Node 1" readReplaceDraft={() => draft} />
-    )
-    const { rerender } = render(field())
-    const input = screen.getByLabelText('Node 1')
-    const text = () => (input instanceof HTMLTextAreaElement ? input.value : input.textContent)
-
-    rerender(field('<X>' + original.slice(3)))
-    expect(text()).toBe('<X>' + original.slice(3))
-    expect(input.childElementCount).toBe(0)
-
-    rerender(field())
-    expect(text()).toBe(original)
   })
 
   it('keeps the same focused rich field, focusable and not editable, while editing is locked', () => {

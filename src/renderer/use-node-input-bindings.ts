@@ -1,12 +1,4 @@
-import {
-  rememberReplaceWord,
-  replaceClickMoved,
-  resolveReplaceCommit,
-  settleReplaceClick,
-  createVimEditSessionState,
-  registerSource,
-  takeReplaceClick,
-} from './vim-edit-session'
+import { createVimEditSessionState, registerSource, takeInsertSession } from './vim-edit-session'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { EditorStore, FocusIntent, NodeVisualCommand } from '../application/editor-store'
 import { requireNode, type LinkRange, type TreeNode } from '../domain/document'
@@ -18,7 +10,6 @@ import {
   getCaret,
   getPointerSelectionEndpoints,
   getSelectionEndpoints,
-  getSelectionRange,
   hasAttachmentCharacter,
   isCollapsedSelection,
   setCaret,
@@ -82,15 +73,15 @@ interface UseNodeInputBindingsOptions {
    */
   vimEnabled: boolean
   vimMode?: VimMode
-  setVimMode?: (mode: VimMode) => void
-  setImageCaretNodeId?: (nodeId: string | undefined) => void
+  setVimMode: (mode: VimMode) => void
+  setImageCaretNodeId: (nodeId: string | undefined) => void
   nodeVisualSelection?: NodeVisualSelection | undefined
-  setNodeVisualSelection?: (selection: NodeVisualSelection | undefined) => void
+  setNodeVisualSelection: (selection: NodeVisualSelection | undefined) => void
   /**
    * Applies a Normal-mode fold key to the inline-expansion state. `EditorStore` owns that state, so
    * the keyboard handler dispatches the command here instead of touching it directly.
    */
-  onFoldCommand?: (command: VimFoldCommand, nodeId: string) => void
+  onFoldCommand: (command: VimFoldCommand, nodeId: string) => void
   /** The platform's primary-modifier profile; Apple conventions when absent. */
   shortcuts?: ShortcutProfile
 }
@@ -122,11 +113,11 @@ export function useNodeInputBindings({
   persistenceLocked = false,
   vimEnabled,
   vimMode = 'insert',
-  setVimMode = () => undefined,
-  setImageCaretNodeId = () => undefined,
+  setVimMode,
+  setImageCaretNodeId,
   nodeVisualSelection,
-  setNodeVisualSelection = () => undefined,
-  onFoldCommand = () => undefined,
+  setNodeVisualSelection,
+  onFoldCommand,
   shortcuts = APPLE_SHORTCUTS,
 }: UseNodeInputBindingsOptions): NodeInputBindingsResult {
   const inputs = useRef(new Map<string, HTMLElement>())
@@ -320,11 +311,8 @@ export function useNodeInputBindings({
   // (for example after Escape already ended the visual freeze).
   const beginFrozenCaret = useCallback(
     (nodeId: string, pointerId: number): void => {
-      // A press held long enough to move the node is a drag, not a text click (PRODUCT §20.2.6),
-      // so the blur below must end Replace mode as before. The drag clears the text selection
-      // (PRODUCT §11), and character Visual mode cannot outlive its selection, so it ends for Normal
-      // mode however the drag began (PRODUCT §20.2.8).
-      takeReplaceClick(vimSession.current)
+      // The drag clears the text selection (PRODUCT §11), and character Visual mode cannot outlive
+      // its selection, so it ends for Normal mode however the drag began (PRODUCT §20.2.8).
       for (const effect of heldPress.current.dragBegan(heldPressFacts))
         if (effect.kind === 'leave-visual') leaveVisual()
       const endsVisual = caretProjection.current.mode === 'visual'
@@ -342,8 +330,8 @@ export function useNodeInputBindings({
       const input = inputs.current.get(nodeId)
       if (input === undefined || document.activeElement !== input) {
         // A press on a row's blank area keeps another editor's focus (PRODUCT §20) until the hold
-        // becomes a drag. The drag then finishes that editor's buffered session through its blur, as
-        // the press used to, and gives focus back, so a cancelled drag leaves the editor usable.
+        // becomes a drag. The drag then finishes that editor's Insert session through its blur and
+        // gives focus back, so a cancelled drag leaves the editor usable.
         const active = document.activeElement
         const activeId = [...inputs.current.entries()].find(([, candidate]) => candidate === active)?.[0]
         if (active instanceof HTMLElement && activeId !== undefined) {
@@ -562,33 +550,14 @@ export function useNodeInputBindings({
     [store, vimSession],
   )
 
-  const finishVimReplace = useCallback<sessionFinish.FinishReplace>(
-    (input, reason) => {
-      return sessionFinish.finishReplaceSession(
-        {
-          store,
-          session: vimSession.current,
-          commandState: vimCommandState.current,
-          readAuthority: () => caretProjection.current.authority,
-          applyCaretState,
-        },
-        input,
-        reason,
-      )
-    },
-    [store, applyCaretState, vimSession, vimCommandState],
+  // A save before quitting ends either kind of Insert without recording it (docs/PRODUCT.md §20.2.19).
+  useEffect(
+    () =>
+      store.registerInsertSessionEnd(() => {
+        takeInsertSession(vimSession.current)
+      }),
+    [store],
   )
-
-  const finishPendingEdits = useCallback((): boolean => {
-    return sessionFinish.finishPendingEditSessions({
-      session: vimSession.current,
-      finishVimReplace,
-      getMode: () => caretProjection.current.mode,
-      changeVimMode,
-    })
-  }, [finishVimReplace, changeVimMode, vimSession])
-
-  useEffect(() => store.registerPendingEditFinisher(finishPendingEdits), [store, finishPendingEdits])
 
   const finishVimInsert = useCallback(
     (input: HTMLElement, completion?: 'escape') => {
@@ -616,7 +585,6 @@ export function useNodeInputBindings({
       get commandState(): VimCommandState {
         return vimCommandState.current
       },
-      finishReplace: finishVimReplace,
       finishInsert: finishVimInsert,
       restoreVisual,
       nodeVisual: { exit: () => setNodeVisualSelection(undefined) },
@@ -628,7 +596,6 @@ export function useNodeInputBindings({
       setMode: changeVimMode,
     }),
     [
-      finishVimReplace,
       finishVimInsert,
       restoreVisual,
       changeVimMode,
@@ -710,7 +677,7 @@ export function useNodeInputBindings({
         // Cmd+A's deliberate selection survives the transition to Normal, and a held press keeps its own.
         if (!hasMultiCharacterSelection(focusedInput) && !heldPress.current.ownsSelection(focusedInput))
           setNormalCaret(focusedInput, getCaret(focusedInput))
-      } else if (vimMode === 'insert' || vimMode === 'replace') setCaret(focusedInput, getCaret(focusedInput))
+      } else if (vimMode === 'insert') setCaret(focusedInput, getCaret(focusedInput))
     }
 
     if (changes.focusChanged && focus !== undefined) {
@@ -877,8 +844,6 @@ export function useNodeInputBindings({
     // block mid-press would replace the selection being extended, so the block is drawn again only
     // when the press ends.
     const owner = heldPress.current
-    const gestureSession = vimSession.current
-    let settlementTimer: ReturnType<typeof globalThis.setTimeout> | undefined
     // In Normal mode the caret authority owns the block, so a selection the browser's drag grew
     // without a move, as its autoscroll can, gives way to the block on the authority's character.
     const redrawKeyboardBlock = (): void => {
@@ -919,13 +884,8 @@ export function useNodeInputBindings({
     // A Control-click opens a native menu that can swallow the release, so the press stops owning
     // the selection here; otherwise later keyboard motions would draw no block caret.
     const onContextMenu = (): void => run(owner.contextMenu(heldPressFacts))
-    const onMove = (event: PointerEvent): void => {
-      const moved = owner.move(event.pointerId, { x: event.clientX, y: event.clientY }, heldPressFacts)
-      const gesture = vimSession.current.replaceGesture
-      if (moved.text !== undefined && gesture.kind === 'pressed' && gesture.word === 'unread')
-        rememberReplaceWord(vimSession.current, getSelectionRange(moved.text.input))
-      run(moved.effects)
-    }
+    const onMove = (event: PointerEvent): void =>
+      run(owner.move(event.pointerId, { x: event.clientX, y: event.clientY }, heldPressFacts).effects)
     // The native press extends the selection after its move event, so the selection change, not the
     // move, is when a held native press has a new selection to follow. A cell press follows it too:
     // the first extension is when its anchor can be written safely.
@@ -962,20 +922,6 @@ export function useNodeInputBindings({
         },
         heldPressFacts,
       )
-      // Another pointer's release leaves the held press, and its Replace click, in place.
-      if (released.ignored) return
-      // The input's mouseup follows this event in the same task; a release it never receives
-      // (outside any input, a cancelled pointer, a lost window) must not leave the click pending.
-      const identity = settleReplaceClick(vimSession.current)
-      if (identity !== undefined) {
-        globalThis.clearTimeout(settlementTimer)
-        settlementTimer = globalThis.setTimeout(() => {
-          settlementTimer = undefined
-          const moved = replaceClickMoved(vimSession.current)
-          if (!takeReplaceClick(vimSession.current, identity) || caretProjection.current.mode !== 'replace') return
-          if (moved) changeVimMode('normal')
-        })
-      }
       run(released.effects)
     }
     // The page side of the owner's effects, in order. The two redraws and the whole-node Visual click
@@ -1055,8 +1001,6 @@ export function useNodeInputBindings({
     normalCaretResizeObserver.current = observer
     for (const input of inputs.current.values()) observer?.observe(input)
     return () => {
-      globalThis.clearTimeout(settlementTimer)
-      takeReplaceClick(gestureSession)
       observer?.disconnect()
       document.removeEventListener('pointerdown', onPress, true)
       document.removeEventListener('mousedown', onMouseDown, true)
@@ -1074,16 +1018,7 @@ export function useNodeInputBindings({
       globalThis.removeEventListener('blur', onRelease)
       normalCaretResizeObserver.current = undefined
     }
-  }, [
-    applyCaretState,
-    changeVimMode,
-    finishVimReplace,
-    leaveVisual,
-    heldPressFacts,
-    setNodeVisualSelection,
-    shortcuts,
-    store,
-  ])
+  }, [applyCaretState, changeVimMode, leaveVisual, heldPressFacts, setNodeVisualSelection, shortcuts, store])
 
   const shiftFocusedNode = useCallback<NodeInputBindingsResult['shiftFocusedNode']>(
     (id, direction, selection, cursor) => {
@@ -1098,10 +1033,6 @@ export function useNodeInputBindings({
       decorateCompletionBindings(node, {
         selectedAll: selectAllNodeId === node.id,
         disabled: persistenceLocked,
-        readReplaceDraft: () => {
-          const draft = vimSession.current.replace
-          return draft?.nodeId === node.id ? resolveReplaceCommit(draft)?.finalText : undefined
-        },
         inputRef: (input: HTMLElement | null) => {
           if (input === null) {
             const previous = inputs.current.get(node.id)
@@ -1124,10 +1055,7 @@ export function useNodeInputBindings({
             pendingLinkDraft,
             schedulePendingCaret,
             requestProjectionCommit,
-            getMode: () => caretProjection.current.mode,
-            session: vimSession.current,
             commandState: vimCommandState.current,
-            finishVimReplace,
           },
           node,
         ),
@@ -1145,7 +1073,6 @@ export function useNodeInputBindings({
             applyCaretState,
             changeVimMode,
             finishVimInsert,
-            finishVimReplace,
             setSelectAllNodeId,
             shortcuts,
           },
@@ -1171,7 +1098,6 @@ export function useNodeInputBindings({
                   session: vimSession.current,
                   readAuthority: () => caretProjection.current.authority,
                   finishVimInsert,
-                  finishVimReplace,
                   applyCaretState,
                   moveVimViewport,
                   revealVerticalCaret,
@@ -1205,7 +1131,6 @@ export function useNodeInputBindings({
       shiftCurrentNode,
       restoreVisual,
       verticalOperator,
-      finishVimReplace,
       finishVimInsert,
       moveVimViewport,
       revealVerticalCaret,
@@ -1241,14 +1166,13 @@ export function useNodeInputBindings({
           changeVimMode,
           applyCaretState,
           finishVimInsert,
-          finishVimReplace,
           commandState: vimCommandState.current,
           setNodeVisualSelection,
         },
         enabled,
       )
     },
-    [store, changeVimMode, applyCaretState, finishVimInsert, finishVimReplace, setNodeVisualSelection],
+    [store, changeVimMode, applyCaretState, finishVimInsert, setNodeVisualSelection],
   )
 
   const dragFreeze = useMemo<NodeDragCaretFreeze>(
