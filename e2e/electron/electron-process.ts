@@ -6,7 +6,7 @@ import { basename, join } from 'node:path'
 const execFileAsync = promisify(execFile)
 
 export function isOwnedElectronCommand(command: string, marker: string, executable: string): boolean {
-  if (!/^tree-e2e-(?:p\d+-)?$/.test(marker)) return false
+  if (!/^tree-(?:e2e-(?:p\d+-)?|perf-)$/.test(marker)) return false
   const executables = [executable]
   const mainSuffix = '/Contents/MacOS/Electron'
   if (executable.endsWith(mainSuffix)) {

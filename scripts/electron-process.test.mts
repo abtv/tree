@@ -18,6 +18,18 @@ it('cleans owned macOS helpers only from the same Electron bundle', () => {
   }
 })
 
+it('keeps the cleanup of performance and E2E applications apart', () => {
+  const executable = '/work/node_modules/electron/dist/electron'
+  const performance = `${executable} --user-data-dir=/tmp/tree-perf-abcd entry.cjs`
+  const endToEnd = `${executable} --user-data-dir=/tmp/tree-e2e-p42-abcd entry.cjs`
+
+  expect(isOwnedElectronCommand(performance, 'tree-perf-', executable)).toBe(true)
+  expect(isOwnedElectronCommand(endToEnd, 'tree-perf-', executable)).toBe(false)
+  expect(isOwnedElectronCommand(performance, 'tree-e2e-', executable)).toBe(false)
+  expect(isOwnedElectronCommand(performance, 'tree-perf', executable)).toBe(false)
+  expect(isOwnedElectronCommand(performance, 'tree-', executable)).toBe(false)
+})
+
 it.each(['/work/node_modules/electron/dist/electron', '/work with spaces/Electron.app/Contents/MacOS/Electron'])(
   'matches only the owned Electron executable and user-data directory (%s)',
   (executable) => {
