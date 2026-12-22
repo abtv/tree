@@ -33,7 +33,7 @@ The checklist is a minimum inspection guide, not a reason to stop following a de
 
 ## Report
 
-Deliver the full structured report, even when no vulnerabilities are confirmed. Under the explicit exception in AGENTS.md §12, the three-line delivery limit and restriction on technical evidence do not apply. A brief opening summary may precede the report but must not replace it. Use the following sections: summary and scope; confirmed findings; unconfirmed candidates and hardening suggestions; coverage and validation; limitations and next actions. State when a findings section is empty.
+Deliver the full structured report, even when no vulnerabilities are confirmed. Under the explicit exception in [Agent Workflow Procedures §12](AGENT_WORKFLOW.md#delivery-reports), the three-line delivery limit and restriction on technical evidence do not apply. A brief opening summary may precede the report but must not replace it. Use the following sections: summary and scope; confirmed findings; unconfirmed candidates and hardening suggestions; coverage and validation; limitations and next actions. State when a findings section is empty.
 
 Lead with confirmed findings ordered by severity. For each finding include:
 

@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Architecture Decision Records (ADRs) capture important technical or architectural decisions and the rationale at the time they were made. They are historical records and are not edited to follow later implementation changes, but a fact that remains live and is owned elsewhere is referenced rather than restated. Two additions keep a record usable without rewriting it. A note under the `Date` line links the later ADR or commit that replaces part of the decision. A later Product Owner decision on the same subject may be added to the Decision section as a dated sentence that keeps the earlier value. The conventions are defined in [Agent Workflow Procedures §8](../AGENT_WORKFLOW.md#8-plans-and-architecture-decisions).
+Architecture Decision Records (ADRs) capture important technical or architectural decisions and the rationale at the time they were made. They are historical records and are not edited to follow later implementation changes, but a fact that remains live and is owned elsewhere is referenced rather than restated. Two additions keep a record usable without rewriting it. A note under the `Date` line links the later ADR or commit that replaces part of the decision. A later Product Owner decision on the same subject may be added to the Decision section as a dated sentence that keeps the earlier value. [Agent Workflow Procedures §8](../AGENT_WORKFLOW.md#architecture-decisions) defines when to write a record and its status values.
 
 | ADR | Title | Status | Date |
 | --- | --- | --- | --- |
@@ -41,7 +41,7 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0035](0035-persist-agenda-day-subtrees.md) | Persist Agenda Day Subtrees | Superseded by ADR 0040 | 2026-12-03 |
 | [0036](0036-claude-code-answers-through-the-local-cli.md) | Claude Code Answers Through the Local CLI | Superseded by ADR 0050 | 2026-12-05 |
 | [0037](0037-fixed-allow-list-for-claude-answers.md) | Fixed Allow List for Claude Answers (amends ADR 0036) | Superseded by ADR 0050 | 2026-12-05 |
-| [0038](0038-workspace-tabs-in-the-document-view.md) | Workspace Tabs in the Document View | Accepted | 2026-12-06 |
+| [0038](0038-workspace-tabs-in-the-document-view.md) | Workspace Tabs in the Document View | Superseded by ADR 0046 | 2026-12-06 |
 | [0039](0039-screenshot-baselines-compared-on-the-capturing-host.md) | Screenshot Baselines Compared on the Capturing Host | Accepted | 2026-12-08 |
 | [0040](0040-remove-agenda.md) | Remove Agenda | Accepted | 2026-12-09 |
 | [0041](0041-reduce-keywords-to-completion.md) | Reduce Keywords to Completion | Accepted | 2026-12-10 |

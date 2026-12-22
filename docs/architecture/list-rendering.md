@@ -62,7 +62,7 @@ Performance assessment (PRODUCT.md §22.1): the correction costs a binary search
 
 The list uses a two-column grid: a hidden number-font sizer and the outline content. The sizer uses the digit count of the full displayed list. When compact desktop Vim hides numbers, CSS removes the sizer from layout and sets `--number-column` to zero so the active line still reaches the leading edge. All other layouts reserve the column in both states. Number glyphs and the selected-row background use that same font cell width; on desktop the column also has a minimum width (`--number-column-min`). CSS caps editable text at `120ch` of the editor font without capping row feedback. The grid uses no DOM polling or font-measurement loop. The digit count is constant retained state and causes no document copies, disk writes or syncs.
 
-`NodeListFrame` exposes the resolved indent as `--row-indent`. The desktop stylesheet supplies a compact override at small window widths. `useNodeListDrag` reads the computed step once on drag activation so pointer movement uses the same distance as the visible levels without measuring on every move.
+`NodeListFrame` exposes the resolved indent as `--row-indent`. The desktop stylesheet sets it through `--compact-row-indent`, which follows the note size at every width and narrows in small windows. `useNodeListDrag` reads the computed step once on drag activation so pointer movement uses the same distance as the visible levels without measuring on every move.
 
 ---
 

@@ -164,7 +164,7 @@ The location bar is confined to a single line. When space is limited, shorter se
 
 The location bar is sticky: it stays fixed at the top of the window while the content scrolls beneath it, and the content never shows through it. The scrollbar belongs to the content area below the bar and never overlaps it.
 
-* On desktop, the pin toggle sits at the right end of the top toolbar after a short vertical divider in both editing modes. A compact window (§9) always floats and hides the toggle. There is no Vim editing toggle in the status bar (§20.2.7).
+* On desktop, the pin toggle sits at the right end of the top toolbar after a short vertical divider in both editing modes. A compact window (§9) always floats and hides the toggle. There is no Vim editing toggle in the status bar (§20.2.1).
 * When enabled, the application window stays above other application windows, including after another application receives focus. The setting persists across application restarts.
 * Each pin toggle reverses the current choice, including while an earlier change is awaiting confirmation. A late reply does not reverse a newer choice.
 * The toggle has a visually distinct active state (§20.5) and a tooltip naming its current action (`Pin window on top` or `Unpin window from top`), shown below the toggle while the pointer is over it or it has keyboard focus. The tooltip is drawn by the application, because native `title` tooltips do not appear in the application window.

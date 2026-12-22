@@ -320,7 +320,7 @@ The `Publish demo video and screenshots` workflow described below captures the i
 
 Run `npm run screenshots:readme` on macOS to build and capture the images locally, for example after changing the capture script. It writes `tree-overview.png`, `tree-focus-dark.png`, `tree-search.png`, and `tree-commands.png` to ignored `reports/readme/`, replacing that directory only after every capture succeeds. Capture uses a verified device scale factor of 2 and lossless PNG output; README images keep their logical width of 860 pixels so high-density displays receive sharp text. Inspect all images, including matching node text and order, before relying on a script change. The command never stages or commits files.
 
-The README maintenance rules are owned by `AGENTS.md` §11. This documentation gallery is separate from visual regression baselines: it is not a pixel acceptance test.
+The README maintenance rules are in [Agent Workflow Procedures §11](AGENT_WORKFLOW.md#readme-screenshots). This documentation gallery is separate from visual regression baselines: it is not a pixel acceptance test.
 
 ### Demo Video Generation
 

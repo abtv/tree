@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-12
 
+The Deleted Nodes outline below is now called [Archive](../product/workspace.md#276-archive). [ADR 0046](0046-replace-workspace-tabs-with-panes.md) removes workspace tabs: a cut now requires that Archive is shown instead of an active tab. Commit `a5008be2` (2026-12-16) removed local search and with it the outline's Find (see [Product](../PRODUCT.md#retired-numbers)).
+
 ## Context
 
 The Product Owner approved cutting archived branches with Vim `dd` and showing archive-only Undo and Redo in Deleted Nodes. [ADR 0042](0042-additional-presentations-stay-outside-the-editor-snapshot.md) requires an explicit boundary before a separate presentation supports editing commands. The original cut also let the notes store publish another store's state and required React to track the same archive revision.

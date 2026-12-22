@@ -203,10 +203,11 @@ src/
 │   ├── native/
 │   └── preload/
 ├── shared/
+│   └── test/
 └── test/
 ```
 
-`test/` directories under `src/`, `src/application/` and `src/renderer/` hold shared test support. Add a subdirectory when a group of modules needs its own boundary, not in advance.
+`test/` directories under `src/`, `src/application/`, `src/renderer/` and `src/shared/` hold shared test support. Add a subdirectory when a group of modules needs its own boundary, not in advance.
 
 The domain isolates shared document types, hyperlink normalization, the derived node index, attachment accounting, tree operations, and persisted-state parsing in `document-types.ts`, `document-links.ts`, `document-index.ts`, `document-attachments.ts`, `document-operations.ts`, and `document-serialization.ts`. `document.ts` is the public domain entry point and re-exports the domain API from those modules.
 

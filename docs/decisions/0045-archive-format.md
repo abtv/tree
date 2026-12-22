@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-13
 
+[ADR 0046](0046-replace-workspace-tabs-with-panes.md) removes workspace tabs. An Archive tab no longer selects format 9, no save writes the `trash: true` marker, and readers ignore it. The choice of format by archived content below still stands.
+
 ## Context
 
 Archive keeps complete branches until the user removes them or moves them back to notes. Format 9 readers reject an archive above the previous entry limit ([PRODUCT §16.1.3](../product/persistence.md#1613-stored-documents-and-recovery)). An older reader could mistake a larger format 9 file for damage and replace it with an earlier generation.

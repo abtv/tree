@@ -232,8 +232,8 @@ local tests do not establish those controls.
 | Domain and layer import boundaries | `eslint.config.mjs` import restrictions | lint step of `npm run check` |
 
 `npm run check:full` includes the browser component tests through `npm run check`,
-but not the Electron smoke tests or the Linux Electron container subset.
-See the [full validation scope](DEVELOPMENT.md#9-full-validation).
+but not the Electron smoke tests, the Linux Electron container subset or the native
+desktop system selection. See the [full validation scope](DEVELOPMENT.md#9-full-validation).
 The final step runs `npm run audit`. A registry connectivity failure must be reported
 rather than treated as a clean audit. Between runs, a workflow audits dependencies every eight hours at high severity
 or above and Dependabot proposes updates; `docs/DEVELOPMENT.md` describes both.

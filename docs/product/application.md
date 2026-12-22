@@ -30,10 +30,9 @@ Only `Cmd+0` in the active application moves the window. The Dock, the applicati
 
 `Cmd+0` must not change:
 
-* current node;
 * current parent;
 * selected node;
-* cursor position;
+* caret position;
 * undo history;
 * redo history;
 * navigation state.

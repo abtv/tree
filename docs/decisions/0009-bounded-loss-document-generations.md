@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-09-14
 
+Commit `dc896d24` (2026-11-19) added an exception to the load rule below: a newer document format in the primary, or in an interrupted save at least as new as the candidate, stops loading instead of promoting an older copy. See [Generations and recovery](../architecture/persistence.md#1311-generations-and-recovery).
+
 ## Context
 
 ADR 0008 accepted `fsync` as the durability primitive and recorded the residual exposure: the operating system hands flushed bytes to the storage device, but the device may lose or reorder its own write-back cache on power failure. At that time every save rewrote the primary and a single backup inside the same short window, so a power loss could tear all candidates at once and leave no loadable document. The Product Owner approved a stronger behavior: the application must always open the newest loadable document, and an abrupt termination should risk at most a bounded interval of recent work. Spreading recovery candidates over time was chosen to make one power loss much less likely to remove every copy.

@@ -8,7 +8,7 @@ Workspace tabs left the product on 2026-12-16 ([ADR 0046](../decisions/0046-repl
 
 The sidebar with its marks pane left the product on 2026-12-19 ([ADR 0048](../decisions/0048-remove-the-sidebar.md)). Notes saved with a sidebar width or a hidden sidebar open as usual and save without them (§16.1). Tree has no sidebar or pane commands or menu items. The former shortcuts `Ctrl+Cmd+S`, `Cmd+Shift+[`, `Cmd+Shift+]`, `Ctrl+Tab` and `Ctrl+Shift+Tab` are unbound. Focused controls still handle these keys normally. For example, modified Tab dismisses emoji suggestions (§20.12).
 
-The workspace commands are available while the notes are open. They do nothing while a dialog, an image preview or the command panel is open, or while applying an update blocks editing (§26); their menu items are then disabled.
+The workspace command, **Show Archive** (§27.6), is available while the notes are open. It does nothing while a dialog, an image preview or the command panel is open, or while applying an update blocks editing (§26); its menu item is then disabled.
 
 ### 27.6 Archive
 
@@ -16,7 +16,7 @@ On desktop, deleting whole nodes keeps their complete branches and images in Arc
 
 Standard desktop editing uses the same branch register, clipboard export, history and placement as Vim. **Cut branch** acts as one `dd`, **Copy branch** as one `yy`, and **Paste branch** as `p` (§20.2.21). The register survives switching editing modes. In Archive the row menu offers only Cut branch and Copy branch. It explains that cutting immediately removes the branch and that the user must paste it into notes before closing Tree. Until then the user can undo the cut. Pasting in Archive is unavailable. Feedback follows §20.2.7.
 
-To open Archive in the main view, choose **Show Archive** in the command panel or **Archive** in Search. Standard editing also offers **Outline > Show Archive** (§9.3). The location bar then reads `Top level` followed by `Archive`. The command and the search destination share an archive box icon. Archived roots start collapsed. When the list is empty, a silver archive box and the caption `Archive is empty` below it appear together at the horizontal and vertical center of the content area. Deleted branches keep the active-line tint, text and heading indicators of notes (§2.1, §2.5–2.6), including link colors (§12).
+To open Archive in the main view, choose **Show Archive** in the command panel or **Archive** in Search. Standard editing also offers **Outline > Show Archive** (§9.3). The location bar then shows the house button followed by `Archive`. The command and the search destination share an archive box icon. Archived roots start collapsed. When the list is empty, a silver archive box and the caption `Archive is empty` below it appear together at the horizontal and vertical center of the content area. Deleted branches keep the active-line tint, text and heading indicators of notes (§2.1, §2.5–2.6), including link colors (§12).
 
 A user can expand and enter branches, search and copy text, and view images. Text is read-only. Vim navigation and folds work when Vim is enabled. `Space` and `Backspace` do nothing on an Archive row. While Archive is shown, Search returns deleted branches and desktop destinations, never live notes, and opens a result inside Archive (§20.14).
 
@@ -24,7 +24,7 @@ Archive first opens on the newest deletion in each session. Later visits in the 
 
 **Leaving Archive.** The notes keep their place while Archive is shown.
 
-* The house button and the `Top level` breadcrumb show the notes top level.
+* The house button shows the notes top level.
 * `Cmd+,` and Vim `Ctrl+o` at Archive's top list return to the notes place Archive was opened from, with its selection and caret. Inside a deleted branch they go up within Archive.
 * The `Top level` destination of Search shows the notes top level (§20.14.7).
 * Opening or leaving Archive finishes pending edits under the shared editing rules. With Vim editing enabled, it returns to Normal mode before the other view is shown.

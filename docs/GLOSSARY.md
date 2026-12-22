@@ -142,7 +142,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Struck-through node** (domain) — A node in the struck-through state, which the user sets for a finished task. Its text has a line through it. `PRODUCT.md §2.5`, `ARCHITECTURE.md §5.1`, ADR 0018. *Avoid:* complete, completed, done or finished node; completion state. *In code:* `struckThrough`, `node-struck-through.ts`.
 
-**Subtree** (domain) — A node together with all its descendants. `PRODUCT.md §2.4`. *Avoid:* branch. *In code:* `moveSubtree`.
+**Subtree** (domain) — A node together with all its descendants. Product text and the UI call it a branch. `PRODUCT.md §2.4`. *UI:* `Cut Branch`, `Branch copied`. *In code:* `moveSubtree`.
 
 **Text-editing session** (domain) — Consecutive text edits in one node that undo treats as one history entry. `PRODUCT.md §10`. *Avoid:* edit session, continuous editing session, text session. *In code:* `EditorTextSession`.
 

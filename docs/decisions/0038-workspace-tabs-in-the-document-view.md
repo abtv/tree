@@ -1,13 +1,13 @@
 # Workspace Tabs in the Document View
 
-Status: Accepted
+Status: Superseded by ADR 0046
 Date: 2026-12-06
 
 [ADR 0040](0040-remove-agenda.md) removes Agenda and replaces the Agenda tab rule below: a saved tab with the `agenda` flag reopens at its saved Tree place, and no save writes the flag. [ADR 0041](0041-reduce-keywords-to-completion.md) removes the keyword view and replaces the keyword tab rule below in the same way: a saved tab with `keyword` reopens at its saved Tree place, and no save writes the field. On 2026-12-10 the Product Owner asked that the width of the tab column (`docs/PRODUCT.md` §27.4) also be saved with the notes; it is the optional `view.tabColumnWidth` field under this decision and its consequences, described in `docs/ARCHITECTURE.md` §13.5.7. On the same day the Product Owner asked that a hidden tab column stay hidden after a restart; it is the optional `view.tabColumnHidden` field under the same rules. [ADR 0048](0048-remove-the-sidebar.md) retires both fields.
 
 Tab groups (former `docs/PRODUCT.md` §27.5) superseded the manual pin rule below. Tree restored the places of older pinned tabs and grouped them by their current nodes, and ignored the legacy `pinned` flag.
 
-[ADR 0046](0046-replace-workspace-tabs-with-panes.md) removes workspace tabs and supersedes the saved tab list below: Tree no longer writes `view.workspaceTabs` and ignores it when reading. The saved width and hidden choice of the column remain, as the sidebar's.
+[ADR 0046](0046-replace-workspace-tabs-with-panes.md) removes workspace tabs and supersedes the saved tab list below: Tree no longer writes `view.workspaceTabs` and ignores it when reading. The saved width and hidden choice of the column remained as the sidebar's until ADR 0048 retired them.
 
 ## Context
 

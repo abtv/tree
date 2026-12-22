@@ -14,6 +14,10 @@ Clarification (2026-12-08): after a commit the main process no longer rejects sa
 
 The export snapshot in decision 4 has one exception. The next save can overwrite `document.json.tmp` in place, so export copies that file and preserves its timestamps. See [File-service integration](../architecture/desktop-data.md#13122-file-service-integration).
 
+The fallback in decision 1 is in use: the worker checks each image itself, and the main process does not decode archive images. See [Archive worker and jobs](../architecture/desktop-data.md#13131-archive-worker-and-jobs).
+
+[ADR 0047](0047-remove-the-browser-version.md) removed the browser version. The shared archive code now serves only the desktop application, which still imports archives that the browser version exported.
+
 ## Context
 
 The Product Owner wants notes to move in both directions between the browser version and the desktop application through the notes archive of [ADR 0022](0022-notes-archive-format-and-worker.md) and `docs/PRODUCT.md` §24.2. The desktop application stores notes in `userData/data/`: `document.json`, an interrupted-save `document.json.tmp`, retained generations `document.<N>.json`, a legacy `document.json.bak`, and `attachments/<id>.png` ([ADR 0008](0008-fsync-based-persistence-durability.md), [ADR 0009](0009-bounded-loss-document-generations.md)). Preference files share that directory and can be written at any time. Loading promotes the newest valid candidate among the primary, the temporary file and every generation, so an old generation left beside imported notes could reopen the replaced notes. On macOS the Electron main thread routes input to the renderer; archive work there would stall typing (`docs/PRODUCT.md` §1.1, §22). The production renderer CSP has `worker-src 'none'`.

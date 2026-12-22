@@ -14,7 +14,7 @@ The color-ownership guard inspects the shared, desktop and Dayfox stylesheets an
 
 #### 8.11.2 Semantic Presentation
 
-Semantic presentation belongs to shared renderer rules, not individual palettes. Theme styles override semantic CSS custom properties; they must not fork completion or search-match rules by surface. Global Search uses `.node-search-match` for result matches, with the result-only underline kept in its shared result rule. `appearanceCommands` in `command-registry.ts` supplies the appearance command list and its value type. Product semantics and any explicit palette exceptions are owned by PRODUCT.md §20.5.
+Semantic presentation belongs to shared renderer rules, not individual palettes. Theme styles override semantic CSS custom properties; they must not fork completion or search-match rules by surface. Global Search uses `.node-search-match` for result matches; `desktop-workspace.css` draws them with the `--workspace-match` fill and the `--workspace-match-ink` text color, without an underline. `appearanceCommands` in `command-registry.ts` supplies the appearance command list and its value type. Product semantics and any explicit palette exceptions are owned by PRODUCT.md §20.5.
 
 #### 8.11.3 Desktop Appearance Preference
 

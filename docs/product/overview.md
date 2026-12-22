@@ -41,7 +41,7 @@ A section of this document may carry a bold **Exploratory.** line directly under
 
 Only the Product Owner sets or removes the marker. No section is exploratory unless it carries one, and an agent must never add a marker, remove a marker, or treat a section as exploratory because the behavior looks new or incomplete.
 
-The requirements in a marked section stay normative: they are implemented, tested, and validated exactly like every other section. What the marker changes is how an agent may resolve what the section does not yet say, which `AGENTS.md` §5 defines.
+The requirements in a marked section stay normative: they are implemented, tested, and validated exactly like every other section. What the marker changes is how an agent may resolve what the section does not yet say, which `docs/AGENT_WORKFLOW.md` §5 defines.
 
 ### 1.3 Platform Conventions
 
@@ -52,4 +52,4 @@ A requirement in this document that deliberately differs from the guidelines tak
 The desktop application menu starts with **About Tree**, **Check for Updates…** and
 the current download or installation action (§26). A separator precedes Quit Tree. About Tree opens the About dialog, which §9.4 defines.
 
-Cmd is the primary modifier on every platform, including the Linux test container, where only native menu accelerators use Ctrl.
+Cmd is the primary modifier on every platform, including the Linux test container, where only native menu accelerators and the global `Cmd+0` shortcut use Ctrl.

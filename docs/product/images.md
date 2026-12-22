@@ -66,8 +66,8 @@ results follow the cancellation rules above. Completed text follows the image th
 Undo/Redo without adding an invisible undo step or clearing redo. Hidden text is derived
 data: older Tree versions may discard it when re-saving the document.
 
-An image without a completed hidden recognition result has a yellow border and the
-tooltip `Image text recognition is not complete`. This includes queued work, errors,
+An image without a completed hidden recognition result has a yellow border (orange in
+Gray and White) and the tooltip `Image text recognition is not complete`. This includes queued work, errors,
 timeouts, interrupted work after restart, older images, and platforms without OCR.
 A successful empty result counts as completed and removes the border. No automatic
 retry occurs. The border does not change image geometry or replace the image-caret
@@ -115,7 +115,7 @@ A recently displayed image appears in the first frame when its row is displayed 
 
 Clicking an attached image opens an image preview.
 
-`Cmd+Y` opens the image preview for the selected node or the editable current parent when that node has an attached image, in every Vim mode and whether or not Vim mode is enabled. When neither the selected node nor the current parent has an image, `Cmd+Y` does nothing. The shortcut is scoped to Tree, where it previews attachments rather than files. [Finder uses the same shortcut for Quick Look](https://support.apple.com/en-us/102650).
+`Cmd+Y` opens the image preview for the selected node or the editable current parent when that node has an attached image, in every Vim mode and whether or not Vim mode is enabled. When that node has no image, `Cmd+Y` does nothing. The shortcut is scoped to Tree, where it previews attachments rather than files. [Finder uses the same shortcut for Quick Look](https://support.apple.com/en-us/102650).
 
 The image preview is a modal overlay within the application window and can be closed immediately. If the image is still loading after 200 ms, the overlay shows `Loading image…`. An image that finishes loading after dismissal does not reopen the preview. When ready, the image is fitted within the available window area while preserving its aspect ratio, without enlarging it beyond its natural size.
 
