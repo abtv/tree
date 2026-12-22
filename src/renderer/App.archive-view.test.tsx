@@ -539,6 +539,24 @@ it.each(['/', 'n', 'N', 'Cmd+E'])('keeps the visible Visual range in Archive aft
   expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('VISUAL')
 })
 
+// Notes keep the same range in src/renderer/App.vim-navigation.test.tsx.
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §20.2.6
+it('keeps a whole-node range in Archive after Cmd+E', async () => {
+  const f = await openDeletedNodes()
+  await f.keys('Vjo')
+
+  await f.press(document.activeElement as HTMLElement, 'e', { metaKey: true })
+
+  expect(vimModeBadge()).toHaveTextContent('VISUAL NODE')
+  expect(selectedRows()).toEqual(['first', 'child', 'second'])
+
+  await f.press(document.activeElement as HTMLElement, 'e', { metaKey: true })
+
+  expect(vimModeBadge()).toHaveTextContent('VISUAL NODE')
+  expect(selectedRows()).toEqual(['first', 'second'])
+})
+
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.2.6
 it.each(['gg', 'gd'])('ignores Normal navigation %s during a deleted row selection', async (keys) => {

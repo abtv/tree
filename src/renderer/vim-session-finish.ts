@@ -92,7 +92,8 @@ function leaveCharacterVisual(
  * choosing commit flags, clearing owners and changing modes themselves. These policies deliberately
  * differ: Search borrows the current mode, text edits preserve selection, and history retreats the
  * Replace caret. Text edits, navigation, view changes, history and select-all end character Visual
- * mode; Search, a strikethrough toggle and a fold command keep it with its range. Search
+ * mode; Search, a strikethrough toggle and a fold command keep it with its range. Whole-node Visual
+ * mode keeps its range through text edits, Search and a fold command; the others end it. Search
  * (PRODUCT §20.14.7) commits a Replace edit so the store holds the text, and keeps every mode.
  * None captures an Insert change for dot-repeat (PRODUCT §20.2.5/6/19).
  */
@@ -170,7 +171,7 @@ export function prepareVimCommand(
       leaveCommandAssembly(vim)
       return
     case 'command':
-      leaveCommandAssembly(vim)
+      clearCommandAssembly(vim.commandState)
   }
 }
 

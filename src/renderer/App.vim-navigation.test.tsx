@@ -10,6 +10,8 @@ const editor = (index: number): HTMLElement => screen.getByRole('textbox', { nam
 const heading = (): HTMLElement | null => screen.queryByRole('textbox', { name: 'Current parent' })
 const focused = (): HTMLElement => document.activeElement as HTMLElement
 const mode = (): string | null => screen.getByLabelText('Vim mode').textContent
+const selectedRows = (): Array<string | undefined> =>
+  [...document.querySelectorAll<HTMLElement>('.node-row-visual-selected')].map((row) => row.dataset.nodeId)
 
 // @requirement PRODUCT.md §20.2.6
 it.each(['breadcrumb', 'enter control'] as const)(
@@ -86,7 +88,78 @@ it('keeps whole-node Visual mode and its range when < moves the displayed locati
   expect(f.snapshot().location.currentParentId).toBeNull()
   expect(f.snapshot().document.roots.map(({ text }) => text)).toEqual(['Bravo', 'One', 'Two'])
   expect(mode()).toBe('VISUAL NODE')
-  expect(
-    [...document.querySelectorAll<HTMLElement>('.node-row-visual-selected')].map((row) => row.dataset.nodeId),
-  ).toEqual(['one', 'two'])
+  expect(selectedRows()).toEqual(['one', 'two'])
+})
+
+// Archive keeps the same range in src/renderer/App.archive-view.test.tsx.
+// @requirement PRODUCT.md §2.4
+// @requirement PRODUCT.md §20.2.6
+it('keeps whole-node Visual mode and its range after Cmd+E, so the next command acts on the whole range', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'one', text: 'One', children: [] },
+        { id: 'two', text: 'Two', children: [{ id: 'child', text: 'Child', children: [] }] },
+        { id: 'three', text: 'Three', children: [] },
+        { id: 'four', text: 'Four', children: [] },
+      ],
+    },
+  })
+  await f.focus(editor(1), 0)
+  await f.press(focused(), 'V')
+  await f.press(focused(), 'j')
+
+  await f.press(focused(), 'e', { metaKey: true })
+
+  expect(mode()).toBe('VISUAL NODE')
+  expect(selectedRows()).toEqual(['one', 'two', 'child'])
+  expect(editor(2)).toHaveFocus()
+
+  await f.press(focused(), '2')
+  await f.press(focused(), 'e', { metaKey: true })
+
+  expect(mode()).toBe('VISUAL NODE')
+  expect(selectedRows()).toEqual(['one', 'two'])
+
+  // The fold discarded the unfinished count, so this motion extends the range by one sibling.
+  await f.press(focused(), 'j')
+
+  expect(selectedRows()).toEqual(['one', 'two', 'three'])
+
+  await f.press(focused(), 'd')
+
+  expect(mode()).toBe('NORMAL')
+  expect(f.snapshot().document.roots.map(({ id }) => id)).toEqual(['four'])
+})
+
+// A same-parent drop or a click on an image-only row selects another node and keeps the range (§20.2.8).
+// @requirement PRODUCT.md §2.4
+// @requirement PRODUCT.md §20.2.6
+it('ends whole-node Visual mode when Cmd+E on an ancestor hides the range', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [{ id: 'parent', text: 'Parent', children: [{ id: 'child', text: 'Child', children: [] }] }],
+    },
+  })
+  await f.focus(editor(1), 0)
+  await f.press(focused(), 'e', { metaKey: true })
+  await f.focus(editor(2), 0)
+  await f.press(focused(), 'V')
+  act(() => f.store.selectNode('parent', 0))
+  await settleApp()
+
+  expect(mode()).toBe('VISUAL NODE')
+  expect(selectedRows()).toEqual(['child'])
+
+  await f.press(editor(1), 'e', { metaKey: true })
+
+  expect(screen.queryByRole('textbox', { name: 'Node 2' })).toBeNull()
+  expect(mode()).toBe('NORMAL')
+
+  // The hidden child stays: in Normal mode a single d only waits for its motion.
+  await f.press(editor(1), 'd')
+
+  expect(f.snapshot().document.roots[0]!.children.map(({ id }) => id)).toEqual(['child'])
 })

@@ -431,19 +431,36 @@ describe('command interruption policy', () => {
     })
   })
 
-  it.each(['text-edit', 'navigation', 'view-change', 'history', 'selection-command', 'command'] as const)(
-    'retains a whole-node range only for a text edit (%s)',
-    async (reason) => {
-      const f = await commandFixture('visual-node')
-      const retains = reason === 'text-edit'
+  // @requirement PRODUCT.md §20.2.6
+  it.each([
+    { reason: 'text-edit', keeps: true },
+    { reason: 'navigation', keeps: false },
+    { reason: 'view-change', keeps: false },
+    { reason: 'search-open', keeps: true },
+    { reason: 'history', keeps: false },
+    { reason: 'select-all', keeps: false },
+    { reason: 'selection-command', keeps: false },
+    { reason: 'command', keeps: true },
+  ] as const)('ends or keeps whole-node Visual mode with its range for $reason', async ({ reason, keeps }) => {
+    const f = await commandFixture('visual-node')
 
-      prepareVimCommand(f.vim, reason, f.element)
+    prepareVimCommand(f.vim, reason, f.element)
 
-      expect(f.nodeVisual()).toBe(retains)
-      expect(f.vim.mode).toBe(retains ? 'visual-node' : 'normal')
-      expect(f.commandState.lastChange).toBe(f.previous)
-    },
-  )
+    // The mode and its range end together or survive together, as in character Visual mode.
+    expect(f.vim.mode).toBe(keeps ? 'visual-node' : 'normal')
+    expect(f.nodeVisual()).toBe(keeps)
+    expect(f.commandState.lastChange).toBe(f.previous)
+  })
+
+  // @requirement PRODUCT.md §2.4
+  it('discards an unfinished command before a fold command in whole-node Visual mode', async () => {
+    const f = await commandFixture('visual-node')
+
+    prepareVimCommand(f.vim, 'command')
+
+    expect(f.commandState.pending).toBeUndefined()
+    expect(f.vim.mode).toBe('visual-node')
+  })
 
   it.each(['text-edit', 'navigation'] as const)(
     'leaves an Insert session open for %s without an editor',
