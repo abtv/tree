@@ -119,6 +119,56 @@ for (const kind of ['plain', 'rich'] as const) {
   )
 }
 
+// Only macOS selects the word under a secondary press. The browser tier runs on Linux in CI, so it cannot catch this.
+// @requirement PRODUCT.md §20.5
+test('keeps the caret through a secondary press on the location path', { tag: '@input' }, async ({ userDataDir }) => {
+  seedDocument(userDataDir, {
+    document: {
+      roots: [
+        {
+          id: 'garden',
+          text: 'Garden',
+          children: [
+            {
+              id: 'spring',
+              text: 'Spring beds',
+              children: [
+                { id: 'soil', text: 'Dig the soil', children: [] },
+                { id: 'seeds', text: 'Order seeds', children: [] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    location: { currentParentId: 'spring', selectedNodeId: 'seeds' },
+  })
+  const { window } = await launchTree(userDataDir, { vimPreference: false })
+  const editor = node(window, 2)
+  const name = window.getByRole('button', { name: 'Garden', exact: true })
+  const home = window.locator('.location-root')
+  const presses = [
+    () => name.click({ button: 'right' }),
+    () => name.click({ modifiers: ['Control'] }),
+    () => home.click({ button: 'right' }),
+  ]
+
+  for (const press of presses) {
+    await setCursor(editor, 3)
+    await press()
+    await window.keyboard.type('Z')
+
+    await expect(editor).toHaveValue('OrdZer seeds')
+
+    await press()
+    await window.keyboard.press('Backspace')
+
+    // A caret lost to the path would join the row with the one above it.
+    await expect.poll(() => nodeTexts(window)).toEqual(['Dig the soil', 'Order seeds'])
+    await expect(editor).toBeFocused()
+  }
+})
+
 // @requirement PRODUCT.md §11
 // @requirement PRODUCT.md §20
 test(

@@ -60,6 +60,9 @@
 }
 .location-bar {
   -webkit-app-region: drag;
+  /* A press on the path leaves focus in the editor. On macOS a secondary press would still take its caret by selecting
+     the nearest word of the path. */
+  user-select: none;
 }
 .scroll-viewport:not([inert]) .current-parent-input {
   view-timeline: --note-heading block;

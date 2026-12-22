@@ -97,7 +97,7 @@ The location bar (§2.2) fills the window's top strip. The window has no title o
 * The strip has the same color as the document background in every appearance, with no system title bar.
 * The path starts at the left edge of the window, with the house button first.
 * The strip outside the toolbar buttons and location path drags the window. Each button takes clicks over its whole area.
-* Dragging the house button or a name in the path does too. A press that moves less than 4px is a click. A drag opens nothing and keeps the editor's focus, caret and mode.
+* Dragging the house button or a name in the path does too. A press moving under 4px is a click. A drag or a secondary click opens nothing and keeps editor focus, caret and mode.
 
 The desktop strip is 38px tall. A thin line separates it from the content, matching the top of the status bar. Notes leave 8px above the heading and keep top-level rows aligned with children under a one-line heading. Short dividers flank Undo and Redo as a group. Windows up to 510px wide omit these two buttons.
 
