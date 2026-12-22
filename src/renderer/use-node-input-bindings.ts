@@ -33,7 +33,6 @@ import {
   clearCommandAssembly,
   clearVisualRange,
   createVimCommandState,
-  followVisualRange,
   setVisualRange,
   type VimCommandState,
 } from './vim-command-state'
@@ -420,23 +419,11 @@ export function useNodeInputBindings({
     applyCaretState(target.id, next)
   }, [store, applyCaretState])
 
-  const restoreVisual = useCallback((): void => {
-    nodeVisualCommands.restoreVisual({
-      store,
-      commandState: vimCommandState.current,
-      setNodeVisualSelection,
-      changeVimMode,
-      syncImageCaretToFocus,
-      schedulePendingVisualSelection,
-    })
-  }, [store, setNodeVisualSelection, changeVimMode, syncImageCaretToFocus])
-
   const moveNodeVisual = useCallback(
     (direction: 'up' | 'down' | 'first' | 'last', count = 1): void => {
       nodeVisualCommands.moveNodeVisual(
         {
           store,
-          commandState: vimCommandState.current,
           nodeVisualSelection,
           setNodeVisualSelection,
           syncImageCaretToFocus,
@@ -586,7 +573,6 @@ export function useNodeInputBindings({
         return vimCommandState.current
       },
       finishInsert: finishVimInsert,
-      restoreVisual,
       nodeVisual: { exit: () => setNodeVisualSelection(undefined) },
       register: registerHandle,
       getCaretState: (nodeId, cursor, imageActive) =>
@@ -597,7 +583,6 @@ export function useNodeInputBindings({
     }),
     [
       finishVimInsert,
-      restoreVisual,
       changeVimMode,
       vimCommandState,
       registerHandle,
@@ -754,15 +739,6 @@ export function useNodeInputBindings({
 
     const visual = projection.takeVisual()
     if (visual !== undefined) {
-      // Focus can blur the previous node and clear Visual endpoints; restore them after focus.
-      if (visual.endpoints !== undefined)
-        setVisualRange(
-          vimCommandState.current,
-          visual.nodeId,
-          visual.endpoints.anchor,
-          visual.endpoints.focus,
-          visual.endpoints.hadText,
-        )
       const input = inputs.current.get(visual.nodeId)
       if (input !== undefined) setSelectionRange(input, visual.start, visual.end)
     }
@@ -885,7 +861,7 @@ export function useNodeInputBindings({
     // the selection here; otherwise later keyboard motions would draw no block caret.
     const onContextMenu = (): void => run(owner.contextMenu(heldPressFacts))
     const onMove = (event: PointerEvent): void =>
-      run(owner.move(event.pointerId, { x: event.clientX, y: event.clientY }, heldPressFacts).effects)
+      run(owner.move(event.pointerId, { x: event.clientX, y: event.clientY }, heldPressFacts))
     // The native press extends the selection after its move event, so the selection change, not the
     // move, is when a held native press has a new selection to follow. A cell press follows it too:
     // the first extension is when its anchor can be written safely.
@@ -908,22 +884,22 @@ export function useNodeInputBindings({
     // button stays down, no longer changes the selection (PRODUCT §20.2.6).
     // A key typed while an ordinary press is held on the focused editor settles the press as its
     // release would, where the pointer was last seen. A still press is a click on the pressed
-    // character, so the key acts there. A selection becomes the character Visual range that `gv`
-    // restores, written exactly first: the moving end of a cell press's drag can lag that range and a
-    // native press's selection can have left a rich field, and a native command such as Cmd+C reads
-    // the native selection.
+    // character, so the key acts there. A selection becomes the character Visual range, written
+    // exactly first: the moving end of a cell press's drag can lag that range and a native press's
+    // selection can have left a rich field, and a native command such as Cmd+C reads the native
+    // selection.
     const onKeyDown = (event: KeyboardEvent): void => run(owner.keyDown(event.key, heldPressFacts))
-    const onRelease = (event: Event): void => {
-      const released = owner.release(
-        {
-          type: event.type as ReleaseEvent['type'],
-          pointerId: pointerIdOf(event),
-          point: event instanceof MouseEvent ? { x: event.clientX, y: event.clientY } : undefined,
-        },
-        heldPressFacts,
+    const onRelease = (event: Event): void =>
+      run(
+        owner.release(
+          {
+            type: event.type as ReleaseEvent['type'],
+            pointerId: pointerIdOf(event),
+            point: event instanceof MouseEvent ? { x: event.clientX, y: event.clientY } : undefined,
+          },
+          heldPressFacts,
+        ),
       )
-      run(released.effects)
-    }
     // The page side of the owner's effects, in order. The two redraws and the whole-node Visual click
     // caret read the page after the writes before them, so they keep their guards here.
     function run(effects: readonly HeldPressEffect<HTMLElement>[]): void {
@@ -941,12 +917,9 @@ export function useNodeInputBindings({
           case 'place-caret':
             placePointerCaret(effect.node, effect.cursor, effect.keepSelection)
             break
-          case 'visual-range': {
-            const { node, anchor, focus } = effect
-            if (effect.remember) setVisualRange(vimCommandState.current, node.id, anchor, focus, node.text.length > 0)
-            else followVisualRange(vimCommandState.current, node.id, anchor, focus)
+          case 'visual-range':
+            setVisualRange(vimCommandState.current, effect.node.id, effect.anchor, effect.focus)
             break
-          }
           case 'change-mode':
             changeVimMode(effect.mode)
             break
@@ -1112,7 +1085,6 @@ export function useNodeInputBindings({
                   shiftNodeVisual,
                   joinNodeVisual,
                   shiftCurrentNode,
-                  restoreVisual,
                   verticalOperator,
                   repeatStructural,
                   onFoldCommand,
@@ -1129,7 +1101,6 @@ export function useNodeInputBindings({
       shiftNodeVisual,
       joinNodeVisual,
       shiftCurrentNode,
-      restoreVisual,
       verticalOperator,
       finishVimInsert,
       moveVimViewport,

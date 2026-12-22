@@ -172,11 +172,6 @@ export interface VimKeyboardState {
     selection: () => { anchorId: string; focusId: string } | undefined
   }
   /**
-   * Normal `gv` (`docs/PRODUCT.md` §20.2.25): re-enter the remembered Visual selection when it is
-   * still valid and displayed; otherwise do nothing.
-   */
-  restoreVisual: () => void
-  /**
    * Character Visual `>` or `<`: moves the current node and keeps the character selection
    * `[start, end)` selected once the moved row has rendered.
    */

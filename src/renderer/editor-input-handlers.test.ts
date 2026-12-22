@@ -707,13 +707,13 @@ it.each([
   expect(f.commandState.lastChange).toBeUndefined()
 })
 
-// @requirement PRODUCT.md §20.2.25
-it.each(['v', 'vl', 'vo'])('remembers that %s selected an empty text', async (keys) => {
+// @requirement PRODUCT.md §20.2.20
+it.each(['v', 'vl', 'vo'])('keeps the Visual range at the start of an empty text for %s', async (keys) => {
   const f = await textFixture({ id: 'node', text: '', children: [] })
 
   f.press(...keys)
 
-  expect(f.commandState.lastVisual).toEqual({ kind: 'text', nodeId: 'node', anchor: 0, focus: 0, hadText: false })
+  expect(f.commandState).toMatchObject({ visualNodeId: 'node', visualAnchor: 0, visualFocus: 0 })
 })
 
 // @requirement PRODUCT.md §20.2.20
@@ -3053,7 +3053,7 @@ describe('editor keyboard handler', () => {
     const input = document.createElement('textarea')
     input.value = 'text'
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'visual')
-    setVisualRange(vim.commandState, 'node', 0, 1, true)
+    setVisualRange(vim.commandState, 'node', 0, 1)
     vim.commandState.pending = { count: '', motionCount: '', prefix: 'i' }
 
     handle(keyEvent(input, key, options))
@@ -3063,8 +3063,6 @@ describe('editor keyboard handler', () => {
     expect(vim.commandState.visualAnchor).toBeUndefined()
     expect(vim.commandState.visualFocus).toBeUndefined()
     expect(vim.commandState.pending).toBeUndefined()
-    // The `gv` memory keeps the selection the command ended.
-    expect(vim.commandState.lastVisual).toEqual({ kind: 'text', nodeId: 'node', anchor: 0, focus: 1, hadText: true })
   })
 
   it.each([
@@ -3200,7 +3198,7 @@ describe('editor keyboard handler', () => {
       const store = createStore()
       const input = textInput()
       const { handle, vim } = vimHandler(store, node, 'visual')
-      setVisualRange(vim.commandState, 'node', 0, 2, true)
+      setVisualRange(vim.commandState, 'node', 0, 2)
 
       handle(keyEvent(input, 'Enter', { metaKey: true }))
 
@@ -3753,7 +3751,7 @@ describe('editor keyboard handler', () => {
     const input = document.createElement('textarea')
     input.value = example.text
     const { handle, vim } = vimHandler(store, { id: 'node', text: example.text, children: [] }, example.mode)
-    if (example.mode === 'visual') setVisualRange(vim.commandState, 'node', 0, 2, true)
+    if (example.mode === 'visual') setVisualRange(vim.commandState, 'node', 0, 2)
     vim.commandState.pending = { count: '', motionCount: '', prefix: 'i' }
 
     handle(keyEvent(input, 'a', { metaKey: true }))
@@ -3809,7 +3807,7 @@ describe('editor keyboard handler', () => {
     input.value = 'text'
     input.setSelectionRange(0, 2)
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'visual')
-    setVisualRange(vim.commandState, 'node', 0, 1, true)
+    setVisualRange(vim.commandState, 'node', 0, 1)
     vim.commandState.pending = { count: '', motionCount: '', prefix: 'i' }
 
     handle(keyEvent(input, 'v', { metaKey: true }))
@@ -4379,31 +4377,22 @@ describe('editor keyboard handler', () => {
     })
   })
 
-  describe('Normal gv', () => {
-    it('asks the hook to restore the remembered Visual selection and keeps the saved change', async () => {
-      const { press, vim } = await textFixture({ id: 'node', text: 'abc', children: [] })
+  describe('Character Visual range', () => {
+    // @requirement PRODUCT.md §20.2.27
+    it.each(['gv', 'dgv'])('gives %s no command after a Visual selection has ended', async (keys) => {
+      const { input, press, vim, node } = await textFixture({ id: 'node', text: 'abc', children: [] })
       const saved = { kind: 'delete', motion: 'w', count: 1 } as const
       vim.commandState.lastChange = saved
+      input.setSelectionRange(0, 0)
+      press('v', 'l', 'Escape')
 
-      press('g', 'v')
+      press(...keys)
 
-      expect(vim.restoreVisual).toHaveBeenCalledTimes(1)
+      expect(vim.mode).toBe('normal')
+      expect(node().text).toBe('abc')
+      expect([input.selectionStart, input.selectionEnd]).toEqual([1, 2])
       expect(vim.commandState.pending).toBeUndefined()
       expect(vim.commandState.lastChange).toBe(saved)
-    })
-
-    it('is neither a continuation of an operator nor a Visual-mode command', async () => {
-      const { press, vim } = await textFixture({ id: 'node', text: 'abc', children: [] })
-
-      press('d', 'g', 'v')
-
-      expect(vim.restoreVisual).not.toHaveBeenCalled()
-
-      const visual = await textFixture({ id: 'node', text: 'abc', children: [] }, 'visual')
-
-      visual.press('g', 'v')
-
-      expect(visual.vim.restoreVisual).not.toHaveBeenCalled()
     })
 
     // @requirement PRODUCT.md §20.2.20
@@ -4413,93 +4402,49 @@ describe('editor keyboard handler', () => {
 
       press('o')
 
-      expect(vim.commandState.lastVisual).toEqual({ kind: 'text', nodeId: 'node', anchor: 0, focus: 0, hadText: true })
+      expect(vim.commandState).toMatchObject({ visualNodeId: 'node', visualAnchor: 0, visualFocus: 0 })
       expect([input.selectionStart, input.selectionEnd]).toEqual([0, 1])
     })
 
-    it('remembers a character Visual selection written by v, a motion, a text object, and o', async () => {
+    // @requirement PRODUCT.md §20.2.20
+    it('writes the range of v, a motion, o and a text object, and clears it with the mode', async () => {
       const { input, press, vim } = await textFixture({ id: 'node', text: 'one two', children: [] })
       input.setSelectionRange(1, 1)
 
       press('v')
 
-      expect(vim.commandState.lastVisual).toEqual({
-        kind: 'text',
-        nodeId: 'node',
-        anchor: 1,
-        focus: 1,
-        hadText: true,
-      })
+      expect(vim.commandState).toMatchObject({ visualNodeId: 'node', visualAnchor: 1, visualFocus: 1 })
 
       press('l')
 
-      expect(vim.commandState.lastVisual).toEqual({
-        kind: 'text',
-        nodeId: 'node',
-        anchor: 1,
-        focus: 2,
-        hadText: true,
-      })
+      expect(vim.commandState).toMatchObject({ visualNodeId: 'node', visualAnchor: 1, visualFocus: 2 })
 
       press('o')
 
-      expect(vim.commandState.lastVisual).toEqual({
-        kind: 'text',
-        nodeId: 'node',
-        anchor: 2,
-        focus: 1,
-        hadText: true,
-      })
+      expect(vim.commandState).toMatchObject({ visualNodeId: 'node', visualAnchor: 2, visualFocus: 1 })
 
       press('i', 'w')
 
-      expect(vim.commandState.lastVisual).toEqual({
-        kind: 'text',
-        nodeId: 'node',
-        anchor: 0,
-        focus: 2,
-        hadText: true,
-      })
+      expect(vim.commandState).toMatchObject({ visualNodeId: 'node', visualAnchor: 0, visualFocus: 2 })
 
       press('Escape')
 
+      expect(vim.commandState.visualNodeId).toBeUndefined()
       expect(vim.commandState.visualAnchor).toBeUndefined()
-      expect(vim.commandState.lastVisual).toEqual({
-        kind: 'text',
-        nodeId: 'node',
-        anchor: 0,
-        focus: 2,
-        hadText: true,
-      })
-    })
-
-    it('remembers the incoming text after a Visual put', async () => {
-      const { input, press, vim } = await textFixture({ id: 'node', text: 'red blue', children: [] }, 'visual')
-      vim.register.current = { kind: 'text', value: 'green' }
-      input.setSelectionRange(4, 8)
-
-      press('p')
-
-      expect(vim.commandState.lastVisual).toEqual({
-        kind: 'text',
-        nodeId: 'node',
-        anchor: 4,
-        focus: 8,
-        hadText: true,
-      })
+      expect(vim.commandState.visualFocus).toBeUndefined()
     })
 
     // @requirement PRODUCT.md §4.3
-    it('remembers incoming text that ends with an emoji up to the start of that emoji', async () => {
+    it('leaves the caret on the whole emoji that ends a Visual put', async () => {
       const { input, press, vim, node } = await textFixture({ id: 'node', text: 'red blue', children: [] }, 'visual')
       vim.register.current = { kind: 'text', value: 'go👩‍💻' }
       input.setSelectionRange(4, 8)
 
       press('p')
 
-      // The Visual put repeat counts the four replaced characters, and `gv` ends on the whole emoji.
+      // The Visual put repeat counts the four replaced characters, and the block covers the whole emoji.
       expect(node().text).toBe('red go👩‍💻')
-      expect(vim.commandState.lastVisual).toMatchObject({ anchor: 4, focus: 6 })
+      expect([input.selectionStart, input.selectionEnd]).toEqual([6, 11])
       expect(vim.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'go👩‍💻', replaced: 4 })
     })
   })

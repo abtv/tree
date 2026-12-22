@@ -5,14 +5,12 @@ import {
   commandNodeVisual,
   joinNodeVisual,
   moveNodeVisual,
-  restoreVisual,
   shiftCurrentNode,
   shiftNodeVisual,
   verticalOperator,
 } from './vim-node-visual-commands'
 import { createVimEditSessionState } from './vim-edit-session'
 import type { NodeVisualSelection } from './node-input-types'
-import { rememberNodeRange } from './vim-visual-memory'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { createRealStoreHarness } from './test/real-store-harness'
 
@@ -35,104 +33,13 @@ async function setup(roots: TreeNode[] = [node('a', [node('child')]), node('b'),
   }
 }
 
-describe('whole-node Visual restoration and movement', () => {
-  // @requirement PRODUCT.md §4.3
-  it('restores a whole compound emoji as the remembered Visual character', async () => {
-    const deps = await setup([{ ...node('c'), text: 'A👩‍💻Z' }])
-    deps.commandState.lastVisual = { kind: 'text', nodeId: 'c', anchor: 1, focus: 1, hadText: true }
-
-    restoreVisual(deps)
-
-    expect(deps.schedulePendingVisualSelection).toHaveBeenCalledWith({
-      nodeId: 'c',
-      start: 1,
-      end: 6,
-      endpoints: { anchor: 1, focus: 1, hadText: true },
-    })
-  })
-  it('ignores restoration without saved Visual memory', async () => {
-    const deps = await setup()
-
-    restoreVisual(deps)
-
-    expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
-    expect(deps.changeVimMode).not.toHaveBeenCalled()
-  })
-
-  it('restores a reverse node range and synchronizes the image caret after switching mode', async () => {
-    const deps = await setup()
-
-    rememberNodeRange(deps.commandState, deps.snapshot().document, 'c', 'a')
-    restoreVisual(deps)
-
-    expect(deps.setNodeVisualSelection).toHaveBeenCalledWith({ anchorId: 'c', focusId: 'a' })
-    expect(deps.snapshot().location.selectedNodeId).toBe('a')
-    expect(deps.changeVimMode).toHaveBeenCalledWith('visual-node')
-    expect(deps.syncImageCaretToFocus).toHaveBeenCalledOnce()
-    expect(deps.changeVimMode.mock.invocationCallOrder[0]).toBeLessThan(
-      deps.syncImageCaretToFocus.mock.invocationCallOrder[0]!,
-    )
-    expect(deps.schedulePendingVisualSelection).not.toHaveBeenCalled()
-  })
-
-  it('restores reversed character endpoints after selecting their lower offset', async () => {
-    const deps = await setup()
-    deps.commandState.lastVisual = { kind: 'text', nodeId: 'c', anchor: 4, focus: 1, hadText: true }
-    const events: string[] = []
-    const selectNode = deps.store.selectNode.bind(deps.store)
-    deps.store.selectNode = (id, cursor) => {
-      events.push('focus')
-      return selectNode(id, cursor)
-    }
-    deps.schedulePendingVisualSelection.mockImplementation(() => events.push('pending'))
-    deps.changeVimMode.mockImplementation(() => events.push('mode'))
-
-    restoreVisual(deps)
-
-    expect(events).toEqual(['focus', 'pending', 'mode'])
-    expect(deps.snapshot().location.selectedNodeId).toBe('c')
-    expect(deps.schedulePendingVisualSelection).toHaveBeenCalledWith({
-      nodeId: 'c',
-      start: 1,
-      end: 5,
-      endpoints: { anchor: 4, focus: 1, hadText: true },
-    })
-    expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
-    expect(deps.syncImageCaretToFocus).not.toHaveBeenCalled()
-    expect(deps.commandState).toMatchObject({ visualNodeId: 'c', visualAnchor: 4, visualFocus: 1 })
-  })
-
-  it('restores a character selection on the current-parent heading', async () => {
-    const real = await createRealStoreHarness({
-      document: { roots: [node('parent', [node('child')])] },
-      location: { currentParentId: 'parent', selectedNodeId: 'child' },
-      clock: { setTimeout: () => 0, clearTimeout: () => undefined },
-    })
-    const deps = { ...(await setup()), ...real }
-    deps.commandState.lastVisual = { kind: 'text', nodeId: 'parent', anchor: 0, focus: 2, hadText: true }
-
-    restoreVisual(deps)
-
-    expect(deps.snapshot().location.selectedNodeId).toBe('parent')
-    expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
-  })
-
+describe('whole-node Visual movement', () => {
   it('goes to the first sibling from a distant one', async () => {
     const deps = await setup()
 
     moveNodeVisual({ ...deps, nodeVisualSelection: { anchorId: 'c', focusId: 'c' } }, 'first')
 
     expect(deps.setNodeVisualSelection).toHaveBeenCalledWith({ anchorId: 'c', focusId: 'a' })
-  })
-
-  it('ignores saved memory whose node no longer exists', async () => {
-    const deps = await setup()
-    deps.commandState.lastVisual = { kind: 'text', nodeId: 'missing', anchor: 0, focus: 0, hadText: true }
-
-    restoreVisual(deps)
-
-    expect(deps.changeVimMode).not.toHaveBeenCalled()
-    expect(deps.schedulePendingVisualSelection).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -148,7 +55,6 @@ describe('whole-node Visual restoration and movement', () => {
     expect(deps.setNodeVisualSelection).toHaveBeenCalledWith({ anchorId: 'c', focusId })
     expect(deps.snapshot().location.selectedNodeId).toBe(focusId)
     expect(deps.syncImageCaretToFocus).toHaveBeenCalledOnce()
-    expect(deps.commandState.lastVisual).toMatchObject({ kind: 'nodes', anchorId: 'c', focusId })
   })
 
   it('uses the default one-node count', async () => {
@@ -180,16 +86,13 @@ describe('whole-node Visual restoration and movement', () => {
     const deps = await setup()
 
     deps.store.selectNode(focusId, 2)
-    rememberNodeRange(deps.commandState, deps.snapshot().document, anchorId, focusId)
     const before = deps.snapshot()
-    const memory = deps.commandState.lastVisual
     const publish = vi.fn()
     const unsubscribe = deps.store.subscribe(publish)
 
     moveNodeVisual({ ...deps, nodeVisualSelection: { anchorId, focusId } }, direction, count)
 
     expect(deps.snapshot()).toBe(before)
-    expect(deps.commandState.lastVisual).toBe(memory)
     expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
     expect(deps.syncImageCaretToFocus).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
@@ -209,16 +112,14 @@ describe('whole-node Visual restoration and movement', () => {
     },
   )
 
-  it('ignores both commands while the store is loading', async () => {
+  it('ignores a movement while the store is loading', async () => {
     const deps = await setup()
     const store = createEditorStoreDouble({ snapshot: { status: 'loading' } })
-    deps.commandState.lastVisual = { kind: 'text', nodeId: 'c', anchor: 0, focus: 0, hadText: true }
 
-    restoreVisual({ ...deps, store })
     moveNodeVisual({ ...deps, store, nodeVisualSelection: { anchorId: 'a', focusId: 'b' } }, 'down')
 
     expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
-    expect(deps.changeVimMode).not.toHaveBeenCalled()
+    expect(deps.syncImageCaretToFocus).not.toHaveBeenCalled()
   })
 })
 
@@ -289,7 +190,7 @@ describe('whole-node Visual mutations', () => {
     else expect(deps.session.register.kind).toBe('nodes')
   })
 
-  it.each(['p', 'P'] as const)('puts a counted forest with %s and remembers incoming nodes', async (command) => {
+  it.each(['p', 'P'] as const)('puts a counted forest with %s', async (command) => {
     const deps = await setup()
     const source = { nodes: [node('incoming')], sourceIds: ['incoming'] }
     const register = { kind: 'nodes' as const, value: source }
@@ -301,7 +202,6 @@ describe('whole-node Visual mutations', () => {
     expect(roots.map((root) => root.text)).toEqual(['a', 'incoming', 'incoming'])
     expect(new Set(roots.map((root) => root.id)).size).toBe(3)
     expect(roots[1]?.id).not.toBe('incoming')
-    expect(deps.commandState.lastVisual).toMatchObject({ kind: 'nodes', ids: roots.slice(1).map((root) => root.id) })
     expect(deps.commandState.lastChange).toEqual({ kind: 'structural-visual', command, span: 2, source, repeat: 2 })
     if (command === 'P') expect(deps.session.register).toBe(register)
     else expect(deps.session.register).toMatchObject({ kind: 'nodes', value: { sourceIds: ['b', 'c'] } })

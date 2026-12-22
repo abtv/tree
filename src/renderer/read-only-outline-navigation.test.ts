@@ -626,40 +626,20 @@ describe('Archive branch selection', () => {
     f.type('V')
 
     expect(f.at()).toEqual(['parent', 2, 'normal'])
-    expect(f.shared.commandState.lastVisual).toBeUndefined()
   })
 
-  // @requirement PRODUCT.md §20.2.25
-  it('restores the last branch or character selection while it stays visible', async () => {
-    const f = await archive({ trash: [row('a', 'alpha'), row('b', 'b', [row('child')]), row('c')] })
+  // @requirement PRODUCT.md §20.2.27
+  it.each(['Vjoy', 'vly'])('gives gv no command after %s, and the next key starts a new command', async (selection) => {
+    const f = await archive({ trash: [row('a', 'alpha'), row('b', 'bravo'), row('c', 'charlie')] })
+    f.type(selection)
 
-    f.type('Vjoy')
-    f.type('Ggx')
-    expect(f.at()).toEqual(['c', 0, 'normal'])
-    f.type('gv')
-    expect(f.nodeRange()).toEqual(['b', 'a'])
-    f.type('V')
-
-    f.shared.commandState.lastVisual = { kind: 'text', nodeId: 'a', anchor: 3, focus: 1, hadText: true }
     f.type('Ggv')
-    expect(f.at()).toEqual(['a', [3, 1], 'visual'])
-    f.type('v')
 
-    // A folded parent hides the remembered row.
-    f.shared.commandState.lastVisual = { kind: 'text', nodeId: 'child', anchor: 0, focus: 1, hadText: true }
-    f.type('Ggv')
     expect(f.at()).toEqual(['c', 0, 'normal'])
-  })
 
-  it('restores a selection on the heading and ignores gv without a memory', async () => {
-    const f = await archive({ trash: [row('parent', 'parent', [row('child')])], inside: 'parent' })
+    f.type('l')
 
-    f.type('gv')
-    expect(f.at()).toEqual(['child', 0, 'normal'])
-
-    f.shared.commandState.lastVisual = { kind: 'text', nodeId: 'parent', anchor: 0, focus: 2, hadText: true }
-    f.type('gv')
-    expect(f.at()).toEqual(['parent', [0, 2], 'visual'])
+    expect(f.at()).toEqual(['c', 1, 'normal'])
   })
 })
 

@@ -220,7 +220,7 @@ describe('HeldPressOwner press', () => {
     const keyed = keyedWithKept(p)
     keyed.press(mouse({ shiftKey: true }), p.facts)
 
-    expect(keyed.release({ type: 'pointerup', pointerId: 1, point: undefined }, p.facts).effects).toEqual([
+    expect(keyed.release({ type: 'pointerup', pointerId: 1, point: undefined }, p.facts)).toEqual([
       { kind: 'redraw-focused-block' },
     ])
   })
@@ -248,14 +248,14 @@ describe('HeldPressOwner multi-click and move', () => {
 
     const moved = owner.move(1, { x: 4, y: 1 }, p.facts)
 
-    expect(moved.text?.point).toEqual({ x: 4, y: 1 })
-    expect(moved.effects).toEqual([
+    expect(textOf(owner).point).toEqual({ x: 4, y: 1 })
+    expect(moved).toEqual([
       { kind: 'place-caret', node: NODE, cursor: 4, keepSelection: true },
-      { kind: 'visual-range', node: NODE, anchor: 2, focus: 4, remember: false },
+      { kind: 'visual-range', node: NODE, anchor: 2, focus: 4 },
       { kind: 'change-mode', mode: 'visual' },
     ])
     // Before the native drag extends, nothing is written, and the press's own boundary stays.
-    expect(moved.text).toMatchObject({ followedMode: 'visual', anchorBoundary: 4 })
+    expect(textOf(owner)).toMatchObject({ followedMode: 'visual', anchorBoundary: 4 })
   })
 
   it('writes the anchor of a cell drag once the drag extends, only where the press chose another boundary', () => {
@@ -266,13 +266,13 @@ describe('HeldPressOwner multi-click and move', () => {
 
     const first = owner.move(1, { x: 4.5, y: 0 }, p.facts)
 
-    expect(first.effects[0]).toEqual({ kind: 'select', input: 'a', anchor: 2, focus: 5 })
+    expect(first[0]).toEqual({ kind: 'select', input: 'a', anchor: 2, focus: 5 })
     expect(textOf(owner).anchorBoundary).toBe(2)
 
     p.reads.length = 0
     const second = owner.move(1, { x: 5.5, y: 0 }, p.facts)
 
-    expect(second.effects.map((effect) => effect.kind)).toEqual(['place-caret', 'visual-range', 'change-mode'])
+    expect(second.map((effect) => effect.kind)).toEqual(['place-caret', 'visual-range', 'change-mode'])
     expect(p.reads).not.toContain('native-anchor')
   })
 
@@ -284,7 +284,7 @@ describe('HeldPressOwner multi-click and move', () => {
 
     const moved = owner.move(1, { x: 6.25, y: 0 }, p.facts)
 
-    expect(moved.effects).toEqual([])
+    expect(moved).toEqual([])
     expect(textOf(owner)).toMatchObject({ followedMode: 'normal', anchorBoundary: 4 })
   })
 
@@ -297,7 +297,7 @@ describe('HeldPressOwner multi-click and move', () => {
 
     const moved = owner.move(1, { x: 2.25, y: 0 }, p.facts)
 
-    expect(moved.effects).toEqual([{ kind: 'change-mode', mode: 'normal' }])
+    expect(moved).toEqual([{ kind: 'change-mode', mode: 'normal' }])
     expect(textOf(owner)).toMatchObject({ followedMode: 'normal', anchorBoundary: 2 })
   })
 
@@ -308,20 +308,26 @@ describe('HeldPressOwner multi-click and move', () => {
 
     const moved = owner.move(1, { x: 4, y: 1 }, p.facts)
 
-    expect(moved.text?.point).toEqual({ x: 4, y: 1 })
-    expect(moved.effects).toEqual([])
+    expect(textOf(owner).point).toEqual({ x: 4, y: 1 })
+    expect(moved).toEqual([])
   })
 
   it('ignores a move while idle, from another pointer or of a press without text', () => {
     const p = page()
     const owner = new HeldPressOwner<Editor>()
 
-    expect(owner.move(1, { x: 4, y: 0 }, p.facts)).toEqual({ text: undefined, effects: [] })
+    expect(owner.move(1, { x: 4, y: 0 }, p.facts)).toEqual([])
+    expect(owner.state).toEqual({ kind: 'idle' })
+
+    owner.press(mouse(), p.facts)
+    const point = textOf(owner).point
+
+    expect(owner.move(2, { x: 4, y: 0 }, p.facts)).toEqual([])
+    expect(textOf(owner).point).toEqual(point)
 
     owner.press(mouse({ target: 'outside' }), p.facts)
 
-    expect(owner.move(2, { x: 4, y: 0 }, p.facts)).toEqual({ text: undefined, effects: [] })
-    expect(owner.move(1, { x: 4, y: 0 }, p.facts)).toEqual({ text: undefined, effects: [] })
+    expect(owner.move(1, { x: 4, y: 0 }, p.facts)).toEqual([])
   })
 
   it('keeps the selection a key left once, from the first move after the key', () => {
@@ -366,7 +372,7 @@ describe('HeldPressOwner selection change and key', () => {
 
     expect(owner.selectionChange(p.facts)).toEqual([
       { kind: 'place-caret', node: NODE, cursor: 3, keepSelection: true },
-      { kind: 'visual-range', node: NODE, anchor: 1, focus: 3, remember: false },
+      { kind: 'visual-range', node: NODE, anchor: 1, focus: 3 },
       { kind: 'change-mode', mode: 'visual' },
     ])
     expect(textOf(owner).followedMode).toBe('visual')
@@ -466,7 +472,7 @@ describe('HeldPressOwner selection change and key', () => {
 
     expect(owner.keyDown('d', p.facts)).toEqual([
       { kind: 'place-caret', node: NODE, cursor: 3, keepSelection: true },
-      { kind: 'visual-range', node: NODE, anchor: 1, focus: 3, remember: true },
+      { kind: 'visual-range', node: NODE, anchor: 1, focus: 3 },
       { kind: 'change-mode', mode: 'visual' },
     ])
     expect(p.reads.filter((read) => read === 'mode')).toHaveLength(1)
@@ -526,16 +532,13 @@ describe('HeldPressOwner ends', () => {
 
     const released = owner.release({ type: 'pointerup', pointerId: 1, point: { x: 5, y: 0 } }, p.facts)
 
-    expect(released).toEqual({
-      ignored: false,
-      effects: [
-        { kind: 'select', input: 'a', anchor: 2, focus: 6 },
-        { kind: 'place-caret', node: NODE, cursor: 5, keepSelection: true },
-        { kind: 'visual-range', node: NODE, anchor: 2, focus: 5, remember: true },
-        { kind: 'change-mode', mode: 'visual' },
-        { kind: 'redraw-focused-block' },
-      ],
-    })
+    expect(released).toEqual([
+      { kind: 'select', input: 'a', anchor: 2, focus: 6 },
+      { kind: 'place-caret', node: NODE, cursor: 5, keepSelection: true },
+      { kind: 'visual-range', node: NODE, anchor: 2, focus: 5 },
+      { kind: 'change-mode', mode: 'visual' },
+      { kind: 'redraw-focused-block' },
+    ])
     expect(text.point).toEqual({ x: 5, y: 0 })
     expect(owner.state).toEqual({ kind: 'idle' })
   })
@@ -549,7 +552,7 @@ describe('HeldPressOwner ends', () => {
 
     const released = owner.release({ type: 'pointerup', pointerId: 1, point: { x: 2.5, y: 0 } }, p.facts)
 
-    expect(released.effects).toEqual([
+    expect(released).toEqual([
       { kind: 'change-mode', mode: 'normal' },
       { kind: 'place-caret', node: { ...NODE, image }, cursor: 2, keepSelection: false },
       { kind: 'redraw-focused-block' },
@@ -564,7 +567,7 @@ describe('HeldPressOwner ends', () => {
 
     const released = owner.release({ type: 'pointerup', pointerId: 1, point: { x: 2.5, y: 0 } }, p.facts)
 
-    expect(released.effects).toEqual([
+    expect(released).toEqual([
       { kind: 'end-node-visual' },
       { kind: 'place-caret', node: NODE, cursor: 2, keepSelection: false },
       { kind: 'redraw-focused-block' },
@@ -579,7 +582,7 @@ describe('HeldPressOwner ends', () => {
 
     const released = owner.release({ type: 'pointerup', pointerId: 1, point: { x: 4, y: 0 } }, p.facts)
 
-    expect(released.effects.slice(0, 2)).toEqual([
+    expect(released.slice(0, 2)).toEqual([
       { kind: 'select', input: 'a', anchor: 1, focus: 4 },
       { kind: 'place-caret', node: NODE, cursor: 3, keepSelection: true },
     ])
@@ -590,7 +593,7 @@ describe('HeldPressOwner ends', () => {
     const owner = new HeldPressOwner<Editor>()
     owner.press(mouse({ metaKey: true }), p.facts)
 
-    expect(owner.release({ type: 'pointerup', pointerId: 1, point: { x: 2, y: 0 } }, p.facts).effects).toEqual([
+    expect(owner.release({ type: 'pointerup', pointerId: 1, point: { x: 2, y: 0 } }, p.facts)).toEqual([
       { kind: 'end-node-visual' },
       { kind: 'redraw-focused-block' },
     ])
@@ -601,16 +604,14 @@ describe('HeldPressOwner ends', () => {
     const owner = new HeldPressOwner<Editor>()
     owner.press(mouse(), p.facts)
 
-    expect(owner.release({ type, pointerId: 1, point: undefined }, p.facts).effects).toEqual([
-      { kind: 'redraw-focused-block' },
-    ])
+    expect(owner.release({ type, pointerId: 1, point: undefined }, p.facts)).toEqual([{ kind: 'redraw-focused-block' }])
   })
 
   it('ends a followed Visual mode for a release without a point', () => {
     const p = page()
     const owner = followedDrag(p)
 
-    expect(owner.release({ type: 'pointerup', pointerId: 1, point: undefined }, p.facts).effects).toEqual([
+    expect(owner.release({ type: 'pointerup', pointerId: 1, point: undefined }, p.facts)).toEqual([
       { kind: 'leave-visual' },
       { kind: 'redraw-focused-block' },
     ])
@@ -621,7 +622,7 @@ describe('HeldPressOwner ends', () => {
     const owner = followedDrag(p)
     p.mode = 'insert'
 
-    expect(owner.release({ type: 'pointercancel', pointerId: 1, point: undefined }, p.facts).effects).toEqual([
+    expect(owner.release({ type: 'pointercancel', pointerId: 1, point: undefined }, p.facts)).toEqual([
       { kind: 'redraw-focused-block' },
     ])
   })
@@ -631,12 +632,11 @@ describe('HeldPressOwner ends', () => {
     const owner = new HeldPressOwner<Editor>()
     owner.press(mouse(), p.facts)
 
-    expect(owner.release({ type: 'pointerup', pointerId: 2, point: { x: 1, y: 0 } }, p.facts)).toEqual({
-      ignored: true,
-      effects: [],
-    })
+    expect(owner.release({ type: 'pointerup', pointerId: 2, point: { x: 1, y: 0 } }, p.facts)).toEqual([])
     expect(owner.state.kind).toBe('held')
-    expect(owner.release({ type: 'blur', pointerId: undefined, point: undefined }, p.facts).ignored).toBe(false)
+
+    owner.release({ type: 'blur', pointerId: undefined, point: undefined }, p.facts)
+
     expect(owner.state).toEqual({ kind: 'idle' })
   })
 
@@ -644,17 +644,14 @@ describe('HeldPressOwner ends', () => {
     const p = page()
     const owner = new HeldPressOwner<Editor>()
 
-    expect(owner.release({ type: 'pointerup', pointerId: 3, point: { x: 1, y: 0 } }, p.facts)).toEqual({
-      ignored: false,
-      effects: [],
-    })
+    expect(owner.release({ type: 'pointerup', pointerId: 3, point: { x: 1, y: 0 } }, p.facts)).toEqual([])
   })
 
   it('writes back the kept selection and redraws both blocks at the release of a keyed press', () => {
     const p = page({ selection: { anchor: 1, focus: 2 } })
     const owner = keyedWithKept(p)
 
-    expect(owner.release({ type: 'pointerup', pointerId: 1, point: { x: 5, y: 0 } }, p.facts).effects).toEqual([
+    expect(owner.release({ type: 'pointerup', pointerId: 1, point: { x: 5, y: 0 } }, p.facts)).toEqual([
       { kind: 'restore', input: 'a', anchor: 1, focus: 2 },
       { kind: 'redraw-authority-block' },
       { kind: 'redraw-focused-block' },
@@ -672,7 +669,7 @@ describe('HeldPressOwner ends', () => {
     keyed.contextMenu(p.facts)
 
     expect(keyed.state).toEqual({ kind: 'held', pointer: { id: 1, type: 'mouse' }, text: undefined })
-    expect(keyed.release({ type: 'pointerup', pointerId: 1, point: undefined }, p.facts).effects).toEqual([
+    expect(keyed.release({ type: 'pointerup', pointerId: 1, point: undefined }, p.facts)).toEqual([
       { kind: 'redraw-focused-block' },
     ])
     expect(new HeldPressOwner<Editor>().contextMenu(p.facts)).toEqual([])

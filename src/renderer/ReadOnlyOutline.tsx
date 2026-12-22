@@ -37,7 +37,6 @@ import { copyRange } from './row-caret'
 import { createViewportReveal } from './viewport-reveal'
 import { navigateReadOnlyOutline } from './read-only-outline-navigation'
 import type { DeletedNodeCommands } from './deleted-node-commands'
-import { rememberTextVisual } from './vim-command-state'
 import { pointerSelectionTransition } from './vim-caret-transition'
 import type { VimTextCommandState } from './vim-session-finish'
 
@@ -166,10 +165,6 @@ function ReadyReadOnlyOutline({
       store.selectNode(next.key, next.focus)
     const after = store.getSnapshot()
     if (after.status !== 'ready' || after.location.selectedNodeId !== next.key) return
-    if (nextMode === 'visual') {
-      const text = requireNode(after.document, next.key).node.text
-      rememberTextVisual(branches.commandState, next.key, next.anchor, next.focus, text.length > 0)
-    }
     setInput(selectOutlineText(input, after.focus.token, next, nextMode))
   }
 

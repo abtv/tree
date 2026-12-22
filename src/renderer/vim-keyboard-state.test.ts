@@ -65,7 +65,6 @@ async function fixture(selection?: NodeVisualSelection, text = 'hello', unavaila
     shiftNodeVisual: vi.fn(),
     joinNodeVisual: vi.fn(),
     shiftCurrentNode: vi.fn(),
-    restoreVisual: vi.fn(),
     verticalOperator: vi.fn(),
     repeatStructural: vi.fn(() => true),
     onFoldCommand: vi.fn(),
@@ -268,10 +267,6 @@ describe('session and command ports', () => {
 
     expect(f.deps.shiftCurrentNode).toHaveBeenCalledWith('node', 'out', 2, { start: 1, end: 3 })
 
-    f.vim.restoreVisual()
-
-    expect(f.deps.restoreVisual).toHaveBeenCalledOnce()
-
     f.vim.verticalOperator('node', 'd', 'down', 2)
 
     expect(f.deps.verticalOperator).toHaveBeenCalledWith('node', 'd', 'down', 2)
@@ -288,12 +283,11 @@ describe('session and command ports', () => {
 })
 
 describe('whole-node Visual and structural owners', () => {
-  it('enters and remembers a node range, then exits', async () => {
+  it('enters a one-node range, then exits', async () => {
     const f = await fixture()
 
     expect(f.vim.nodeVisual.enter('node')).toBe(true)
     expect(f.deps.setNodeVisualSelection).toHaveBeenCalledWith({ anchorId: 'node', focusId: 'node' })
-    expect(f.commandState.lastVisual).toEqual({ kind: 'nodes', anchorId: 'node', focusId: 'node', ids: ['node'] })
 
     f.vim.nodeVisual.exit()
 
@@ -311,17 +305,10 @@ describe('whole-node Visual and structural owners', () => {
 
   it('swaps the render-time selection only when present', async () => {
     const f = await fixture({ anchorId: 'node', focusId: 'child' })
-    f.commandState.lastVisual = { kind: 'nodes', anchorId: 'node', focusId: 'child', ids: ['node', 'child'] }
 
     f.vim.nodeVisual.swap()
 
     expect(f.deps.setNodeVisualSelection).toHaveBeenCalledWith({ anchorId: 'child', focusId: 'node' })
-    expect(f.commandState.lastVisual).toEqual({
-      kind: 'nodes',
-      anchorId: 'child',
-      focusId: 'node',
-      ids: ['node', 'child'],
-    })
 
     const absent = await fixture()
 

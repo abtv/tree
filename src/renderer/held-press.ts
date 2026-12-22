@@ -122,16 +122,12 @@ export type HeldPressEffect<E> =
       readonly cursor: number
       readonly keepSelection: boolean
     }
-  /**
-   * The character Visual range follows the press; a settled press also remembers it for `gv`, and
-   * a press that never settles leaves that memory alone.
-   */
+  /** The character Visual range follows the press. */
   | {
       readonly kind: 'visual-range'
       readonly node: PressedNode
       readonly anchor: number
       readonly focus: number
-      readonly remember: boolean
     }
   /** The Vim mode changes. */
   | { readonly kind: 'change-mode'; readonly mode: 'normal' | 'visual' }
@@ -166,18 +162,6 @@ export interface ReleaseEvent {
   readonly pointerId: number | undefined
   /** Where a mouse release happened; another release, such as a lost window, has no point. */
   readonly point: Point | undefined
-}
-
-export interface MoveResult<E> {
-  /** The held text press that this move of its own pointer updated. */
-  readonly text: TextPress<E> | undefined
-  readonly effects: readonly HeldPressEffect<E>[]
-}
-
-export interface ReleaseResult<E> {
-  /** Another pointer's release leaves the held press in place. */
-  readonly ignored: boolean
-  readonly effects: readonly HeldPressEffect<E>[]
 }
 
 const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta']
@@ -296,22 +280,22 @@ export class HeldPressOwner<E> {
    * press follows the pointer itself: the character under it can change while the native selection
    * stays the same, and a write here precedes the native extension that keeps it.
    */
-  move(pointerId: number | undefined, point: Point, facts: HeldPressFacts<E>): MoveResult<E> {
+  move(pointerId: number | undefined, point: Point, facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
     const held = this.current
-    if (held.kind === 'idle' || pointerId !== held.pointer.id) return { text: undefined, effects: NONE }
+    if (held.kind === 'idle' || pointerId !== held.pointer.id) return NONE
     if (held.kind === 'keyed') {
-      if (held.kept !== undefined) return { text: undefined, effects: NONE }
+      if (held.kept !== undefined) return NONE
       const input = facts.focusedEditor()
       if (input !== undefined && facts.isSelectionWithin(input))
         this.current = { ...held, kept: { input, text: facts.text(input), ...facts.selectionEndpoints(input) } }
-      return { text: undefined, effects: NONE }
+      return NONE
     }
     const text = held.text
-    if (text === undefined) return { text: undefined, effects: NONE }
+    if (text === undefined) return NONE
     this.mutable(text).point = point
     const effects: HeldPressEffect<E>[] = []
     if (text.pressCell !== undefined && this.holdsFocusedEditor(text, facts)) this.settle(text, false, facts, effects)
-    return { text, effects }
+    return effects
   }
 
   /**
@@ -355,10 +339,9 @@ export class HeldPressOwner<E> {
    * click ends Visual mode in Vim; a mouse release of an ordinary press settles it, and any other end
    * ends a Visual mode it followed.
    */
-  release(event: ReleaseEvent, facts: HeldPressFacts<E>): ReleaseResult<E> {
+  release(event: ReleaseEvent, facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
     const held = this.current
-    if (event.type !== 'blur' && held.kind !== 'idle' && event.pointerId !== held.pointer.id)
-      return { ignored: true, effects: NONE }
+    if (event.type !== 'blur' && held.kind !== 'idle' && event.pointerId !== held.pointer.id) return NONE
     const effects: HeldPressEffect<E>[] = []
     const text = held.kind === 'held' ? held.text : undefined
     let mode: VimMode | undefined
@@ -377,11 +360,11 @@ export class HeldPressOwner<E> {
       this.mutable(text).point = event.point
       this.settle(text, true, facts, effects, mode)
     } else this.endFollowedVisual(text, facts, effects, mode)
-    if (held.kind === 'idle') return { ignored: false, effects }
+    if (held.kind === 'idle') return effects
     this.current = { kind: 'idle' }
     if (held.kind === 'keyed') effects.push(...this.restoreKept(held.kept, facts), { kind: 'redraw-authority-block' })
     effects.push({ kind: 'redraw-focused-block' })
-    return { ignored: false, effects }
+    return effects
   }
 
   /** The listeners that saw the press are gone. */
@@ -425,7 +408,7 @@ export class HeldPressOwner<E> {
     }
     effects.push(
       { kind: 'place-caret', node, cursor: next.focus, keepSelection: true },
-      { kind: 'visual-range', node, anchor: next.anchor, focus: next.focus, remember: released },
+      { kind: 'visual-range', node, anchor: next.anchor, focus: next.focus },
       { kind: 'change-mode', mode: 'visual' },
     )
   }
@@ -476,7 +459,7 @@ export class HeldPressOwner<E> {
     }
     effects.push(
       { kind: 'place-caret', node, cursor: next.focus, keepSelection: true },
-      { kind: 'visual-range', node, anchor: next.anchor, focus: next.focus, remember: released },
+      { kind: 'visual-range', node, anchor: next.anchor, focus: next.focus },
       { kind: 'change-mode', mode: 'visual' },
     )
   }

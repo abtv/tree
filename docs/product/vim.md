@@ -49,8 +49,8 @@
 * A press and release on one character, even with a small movement within it, is a click that leaves Normal mode on that character. A drag that reaches another character selects from the pressed character to the one under the pointer, both included, in either direction. While the button is held, the end of the highlight under the pointer can lag one character behind until the release.
 * The release of such a press settles the mode. A selection leaves character Visual mode, anchored at the pressed character and active at the released one; a double- or triple-click selects a word or paragraph forward, and a `Shift`-click extends the selection to the boundary nearest the pointer. A press that leaves only a caret leaves Normal mode on the pressed character.
 * Such a press starts a new selection instead of dragging selected text, both in character Visual mode, including over a `Cmd+A` selection, and over a multi-character selection kept in Normal mode. A drag that leaves the pressed node keeps its selection within that node.
-* A held press that ends without its release, because it became a node drag (§11) or the pointer or the window was lost, leaves Normal mode, including a press that began in character Visual mode, whose old selection the press already replaced. A selection it was making does not replace the selection that `gv` restores (§20.2.25).
-* In Normal, character Visual and whole-node Visual mode, a key typed while an ordinary press on node text is held ends that press, whether it selects by dragging, double-clicking, triple-clicking or `Shift`-clicking. A modifier key alone does not. In Normal and character Visual mode the key's command acts as after a release where the pointer is: on the selection made so far, which is also the one `gv` restores (§20.2.25), or on the pressed character.
+* A held press that ends without its release, because it became a node drag (§11) or the pointer or the window was lost, leaves Normal mode, including a press that began in character Visual mode, whose old selection the press already replaced.
+* In Normal, character Visual and whole-node Visual mode, a key typed while an ordinary press on node text is held ends that press, whether it selects by dragging, double-clicking, triple-clicking or `Shift`-clicking. A modifier key alone does not. In Normal and character Visual mode the key's command acts as after a release where the pointer is: on the selection made so far or on the pressed character.
 * Until the button is released, the pointer's later movement and its release change neither the mode nor the caret or selection that the command left, including an Insert caret, and the press does not become a node drag (§11).
 * Escape ends a held press the same way and leaves the Normal caret at the keyboard position. In whole-node Visual mode, where the press follows no selection, the key's command acts in that mode, and the key leaves a caret on the character under the pointer, as the click would have. Escape leaves the Normal caret there. After a key that keeps that mode, the release no longer ends it.
 * While a pointer press is held, another pointer's press or release, such as a finger lifted from a touch screen during a mouse drag, neither ends that press nor settles its click.
@@ -298,17 +298,10 @@ Normal mode also supports:
 * When Tree has a current parent, Shift+Tab does not move a direct child of that parent, or a selected range of its direct children, outside the current location; it is a no-op that preserves the pending edit session and editor state. A deeper descendant may move out one level when it remains inside the current parent's subtree. This location boundary applies to Tab shortcuts only, not to Vim `<`.
 * Outside a node editor, Tab and Shift+Tab follow native focus traversal by default, including navigation to the status-bar controls. The structural commands in a node editor are a deliberate exception to macOS focus traversal for keyboard editing (§1).
 
-#### 20.2.25 Restoring a Selection with gv
-
-* Normal `gv` restores the most recent character-wise or whole-node Visual selection with its direction. After a Visual put it selects the incoming content, and after a shift it selects the moved range.
-* The selection is remembered by node identity, only for the latest selection and only within the running renderer session.
-* Any change that deletes or replaces a node of the remembered range, or removes a remembered character offset from the node's text, invalidates it; `gv` then does nothing and shows no error. A character offset is removed when the text no longer has a character at that offset, or becomes empty after it held text. A whole-node range whose nodes are no longer one contiguous sibling range in their original order, including because other nodes were inserted between its ends or the nodes were reordered, is invalid.
-* When the restored range is hidden by a collapsed fold or is not displayed at the current location, `gv` does nothing.
-* `gv` does nothing in a Visual mode.
-
 #### 20.2.27 Unsupported Keys, Composition and Selection Offsets
 
 * Unsupported unmodified keys do not edit text in Normal or Visual mode.
+* `gv` has no command. `v` ends the pending `g`, and no earlier selection returns.
 * Native editing commands do not change text in Normal or Visual mode. Examples are word deletion with Option+Backspace or Option+Delete and a character that Option types directly. Two cases are exceptions: a text composition, which includes a dead-key sequence such as Option+E, and Cut from a native menu. Insert mode and standard editing keep these commands.
 * Native text formatting, such as `Cmd+B` and `Cmd+I`, never changes how a node looks, with or without Vim editing.
 * In Normal mode, `s` after a pending `y`, `d`, or `c` cancels that operator without changing the text, caret, register, or dot repeat. The next key starts a new command.

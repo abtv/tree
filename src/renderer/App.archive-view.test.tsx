@@ -296,8 +296,7 @@ it.each(['Vjx', 'VjD', 'VjX', 'dj', 'jdk'])('repeats a deleted sibling range aft
 })
 
 // @requirement PRODUCT.md §20.2.23
-// @requirement PRODUCT.md §20.2.25
-it('restores reversed sibling endpoints and retains the selection through folds and Search cancellation', async () => {
+it('retains a reversed branch selection through folds and Search cancellation until Escape', async () => {
   const f = await openDeletedNodes(false, true, 2)
   await f.keys('V2jo')
   await f.press(document.activeElement as HTMLElement, 'e', { metaKey: true })
@@ -306,7 +305,7 @@ it('restores reversed sibling endpoints and retains the selection through folds 
   await f.press(document.activeElement as HTMLElement, 'Escape')
   expect(selectedRows()).toEqual([])
 
-  await f.keys('Ggv')
+  await f.keys('Vjjo')
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
   await f.press(await searchFor(f, 'Second'), 'Escape')
   await settleApp()
@@ -364,7 +363,7 @@ it.each([
 
 it.each([
   ['v2ly', 'Fir'],
-  ['llvlvgvy', 'rs'],
+  ['llvly', 'rs'],
   ['yiw', 'First'],
   ['yf ', 'First '],
   ['wY', 'match'],

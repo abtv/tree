@@ -1205,7 +1205,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
   test.describe('shared navigation reset', { tag: '@boundary' }, () => {
     for (const selection of ['character', 'whole-node'] as const) {
       test(
-        `poisons ${selection} Visual memory and registers before reset`,
+        `poisons ${selection} Visual state and registers before reset`,
         { tag: '@linux' },
         async ({ userDataDir }) => {
           seedDocument(userDataDir, {
@@ -1243,20 +1243,28 @@ test.describe('Vim editing: navigation and Visual modes', () => {
             await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('OISON')
           }
 
-          await editor.press(selection === 'character' ? 'v' : 'V')
-          await window.keyboard.press(selection === 'character' ? 'l' : 'j')
           const expectedMode = selection === 'character' ? 'VISUAL' : 'VISUAL NODE'
+          const selectedRows = window.locator('.node-row-visual-selected')
+          const select = async () => {
+            await window.keyboard.press(selection === 'character' ? 'v' : 'V')
+            await window.keyboard.press(selection === 'character' ? 'l' : 'j')
 
-          await expect(window.getByLabel('Vim mode')).toHaveText(expectedMode)
+            await expect(window.getByLabel('Vim mode')).toHaveText(expectedMode)
+            await expect(selectedRows).toHaveCount(selection === 'character' ? 0 : 2)
+          }
+          await select()
 
+          // `gv` has no command, so the ended selection stays ended.
           await window.keyboard.press('Escape')
           await window.keyboard.press('g')
           await window.keyboard.press('v')
 
-          await expect(window.getByLabel('Vim mode')).toHaveText(expectedMode)
-          if (selection === 'whole-node') {
-            await expect(window.locator('.node-row-visual-selected')).toHaveCount(2)
-          }
+          await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+          await expect(selectedRows).toHaveCount(0)
+
+          // Leave a live selection for the reset before the next test.
+          if (selection === 'whole-node') await window.keyboard.press('k')
+          await select()
         },
       )
 
@@ -1280,8 +1288,8 @@ test.describe('Vim editing: navigation and Visual modes', () => {
           await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
           await writeClipboardText(app, '')
-          for (const command of ['p', 'P', '.', 'u', 'gv']) {
-            for (const key of command) await editor.press(key)
+          for (const key of ['p', 'P', '.', 'u']) {
+            await editor.press(key)
 
             await expect(nodeTexts(window)).resolves.toEqual(['abc', 'def'])
             await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')

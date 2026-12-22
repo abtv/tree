@@ -26,7 +26,6 @@ export interface PendingVisualSelection {
   nodeId: string
   start: number
   end: number
-  endpoints?: { anchor: number; focus: number; hadText: boolean }
 }
 
 export function pendingCaretAfterModeChange<Input>(

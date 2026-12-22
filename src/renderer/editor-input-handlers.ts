@@ -45,7 +45,7 @@ function selectEditorText(
   if (vim?.mode === 'normal' && text.length > 0) {
     // In Vim, selecting everything is a Visual selection: character Visual mode over the whole text,
     // so Visual commands act on it and Escape returns to Normal mode (PRODUCT §20.2.6).
-    setVisualRange(vim.commandState, nodeId, 0, characterStart(text, text.length - 1), true)
+    setVisualRange(vim.commandState, nodeId, 0, characterStart(text, text.length - 1))
     vim.setMode('visual')
     setSelectionRange(input, 0, text.length)
     return

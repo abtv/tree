@@ -4,7 +4,7 @@ import { getSelectionRange, nodeText, setCaret } from './editor-dom'
 import { renderApp } from './test/browser-harness'
 
 // Vim movement over whole emoji (PRODUCT §4.3) through trusted keys in the real App and store: Insert arrows, Normal
-// h and l with counts, character Visual with gv, a, and d with u on a joined emoji. The renderer draws the Normal
+// h and l with counts, character Visual, a, and d with u on a joined emoji. The renderer draws the Normal
 // block as a native selection in the textarea and the rich editor, so a block, motion or Visual end that splits an
 // emoji fails the exact ranges below. vim-emoji-integrity.test.ts checks command boundaries through the handler for
 // every start. e2e/electron/emoji-caret.spec.ts keeps the return from a real attached image.
@@ -144,12 +144,7 @@ it.each([
   await expect.poll(vimMode).toBe('NORMAL')
   expect(selection()).toEqual(first)
 
-  await userEvent.keyboard('gv')
-
-  await expect.poll(vimMode).toBe('VISUAL')
-  expect(selection()).toEqual(first)
-
-  await userEvent.keyboard('{Escape}a')
+  await userEvent.keyboard('a')
 
   await expect.poll(vimMode).toBe('INSERT')
   await expect.poll(selection).toEqual({ start: first.end, end: first.end })
@@ -164,7 +159,7 @@ it.each([
 
   const joined = first.end + 1
 
-  await userEvent.keyboard('{Escape}2lv{Escape}gv')
+  await userEvent.keyboard('{Escape}2lv')
 
   await expect.poll(vimMode).toBe('VISUAL')
   await expect.poll(selection).toEqual({ start: joined, end: joined + EMOJIS[1].length })

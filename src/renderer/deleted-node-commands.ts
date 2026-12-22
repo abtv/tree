@@ -69,7 +69,6 @@ export function deletedNodeCommands(
 
   return {
     register,
-    commandState,
     range,
     repeat,
     copyText(text: string) {

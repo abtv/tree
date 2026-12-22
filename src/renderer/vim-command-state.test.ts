@@ -6,13 +6,9 @@ import {
   clearCommandAssembly,
   clearPending,
   clearVisualRange,
-  followVisualRange,
   createVimCommandState,
   recordRepeatChange,
-  rememberNodeVisual,
-  rememberTextVisual,
   setVisualRange,
-  swapNodeVisual,
   takeVimCharacter,
   visualTextRange,
   type VimCommandState,
@@ -161,30 +157,14 @@ describe('pending command input', () => {
   })
 })
 
-describe('Visual memory for gv', () => {
-  it('writes the live endpoints and the memory together and survives every clear', () => {
+describe('Visual range', () => {
+  it('writes the node and both ends together', () => {
     const state = createVimCommandState()
+    setVisualRange(state, 'a', 2, 0)
 
-    setVisualRange(state, 'a', 2, 0, true)
-
-    expect([state.visualAnchor, state.visualFocus]).toEqual([2, 0])
-    expect(state.lastVisual).toEqual({ kind: 'text', nodeId: 'a', anchor: 2, focus: 0, hadText: true })
-
-    clearVisualRange(state)
-    clearCommandAssembly(state)
-
-    expect(state.visualAnchor).toBeUndefined()
-    expect(state.lastVisual).toEqual({ kind: 'text', nodeId: 'a', anchor: 2, focus: 0, hadText: true })
-  })
-
-  it('follows a selection still being made without remembering it', () => {
-    const state = createVimCommandState()
-    setVisualRange(state, 'a', 2, 0, true)
-
-    followVisualRange(state, 'b', 1, 4)
+    setVisualRange(state, 'b', 1, 4)
 
     expect([state.visualNodeId, state.visualAnchor, state.visualFocus]).toEqual(['b', 1, 4])
-    expect(state.lastVisual).toEqual({ kind: 'text', nodeId: 'a', anchor: 2, focus: 0, hadText: true })
   })
 
   // @requirement PRODUCT.md §20.2.20
@@ -197,53 +177,13 @@ describe('Visual memory for gv', () => {
     { name: 'text that shrank', anchor: 1, focus: 9, text: 'abc', range: { start: 1, end: 3 } },
   ])('covers the characters of a $name Visual range', ({ anchor, focus, text, range }) => {
     const state = createVimCommandState()
-    setVisualRange(state, 'a', anchor, focus, true)
+    setVisualRange(state, 'a', anchor, focus)
 
     expect(visualTextRange(state, text)).toEqual(range)
   })
 
   it('covers nothing without a Visual range', () => {
     expect(visualTextRange(createVimCommandState(), 'abc')).toBeUndefined()
-  })
-
-  it('keeps only the latest selection, whatever its kind', () => {
-    const state = createVimCommandState()
-
-    setVisualRange(state, 'a', 0, 1, true)
-    rememberNodeVisual(state, 'b', 'c', ['b', 'c'])
-
-    expect(state.lastVisual).toEqual({ kind: 'nodes', anchorId: 'b', focusId: 'c', ids: ['b', 'c'] })
-
-    rememberTextVisual(state, 'a', 3, 5, true)
-
-    expect(state.lastVisual).toEqual({ kind: 'text', nodeId: 'a', anchor: 3, focus: 5, hadText: true })
-  })
-
-  it('exchanges the ends of a remembered whole-node range and leaves any other memory alone', () => {
-    const state = createVimCommandState()
-
-    swapNodeVisual(state)
-
-    expect(state.lastVisual).toBeUndefined()
-
-    rememberNodeVisual(state, 'b', 'c', ['b', 'c'])
-    swapNodeVisual(state)
-
-    expect(state.lastVisual).toEqual({ kind: 'nodes', anchorId: 'c', focusId: 'b', ids: ['b', 'c'] })
-
-    setVisualRange(state, 'a', 0, 2, true)
-    swapNodeVisual(state)
-
-    expect(state.lastVisual).toEqual({ kind: 'text', nodeId: 'a', anchor: 0, focus: 2, hadText: true })
-  })
-
-  it('remembers a text selection without making it the live Visual range', () => {
-    const state = createVimCommandState()
-
-    rememberTextVisual(state, 'a', 1, 2, true)
-
-    expect(state.visualAnchor).toBeUndefined()
-    expect(state.visualFocus).toBeUndefined()
   })
 })
 

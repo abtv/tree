@@ -1,77 +1,20 @@
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
-import { locateNode, requireNode } from '../domain/document'
-import { characterStart, moveCharacterOffset } from '../domain/text-characters'
+import { locateNode } from '../domain/document'
 import type { NodeVisualSelection, PendingVisualSelection } from './node-input-types'
-import { clearCommandAssembly, recordRepeatChange, setVisualRange, type VimCommandState } from './vim-command-state'
+import { clearCommandAssembly, recordRepeatChange, type VimCommandState } from './vim-command-state'
 import { startStructuralInsert } from './vim-session-finish'
-import { rememberIncomingNodes, rememberNodeRange, resolveVisualMemory } from './vim-visual-memory'
 import type { VimMode } from './vim-editing'
 import { registerSource, takeInsertSession, visualCommandRegister, type VimEditSessionState } from './vim-edit-session'
 
-interface RestoreVisualDeps {
-  store: EditorStore
-  commandState: VimCommandState
-  setNodeVisualSelection: (selection: NodeVisualSelection | undefined) => void
-  changeVimMode: (mode: VimMode) => void
-  syncImageCaretToFocus: () => void
-  schedulePendingVisualSelection: (selection: PendingVisualSelection) => void
-}
-
-export function restoreVisual(deps: RestoreVisualDeps): void {
-  const {
-    store,
-    commandState,
-    setNodeVisualSelection,
-    changeVimMode,
-    syncImageCaretToFocus,
-    schedulePendingVisualSelection,
-  } = deps
-  const state = store.getSnapshot()
-  const memory = commandState.lastVisual
-  if (state.status !== 'ready' || memory === undefined) return
-
-  const heading = state.location.currentParentId
-  const restore = resolveVisualMemory(
-    memory,
-    state.document,
-    heading,
-    (id) => id === heading || store.getVisibleRows().some((row) => row.node.id === id),
-  )
-  if (restore === undefined) return
-  if (restore.kind === 'nodes') {
-    setNodeVisualSelection({ anchorId: restore.anchorId, focusId: restore.focusId })
-    store.selectNode(restore.focusId, 0)
-    changeVimMode('visual-node')
-    syncImageCaretToFocus()
-    return
-  }
-  const text = requireNode(state.document, restore.nodeId).node.text
-  const anchor = characterStart(text, restore.anchor)
-  const focus = characterStart(text, restore.focus)
-  const start = Math.min(anchor, focus)
-  store.selectNode(restore.nodeId, start)
-  // The range belongs to Visual mode from its first moment, so the blur of the node being left and
-  // the projection's ownership check both see the restored range rather than none.
-  setVisualRange(commandState, restore.nodeId, anchor, focus, restore.hadText)
-  schedulePendingVisualSelection({
-    nodeId: restore.nodeId,
-    start,
-    end: moveCharacterOffset(text, Math.max(anchor, focus), 1),
-    endpoints: { anchor, focus, hadText: restore.hadText },
-  })
-  changeVimMode('visual')
-}
-
 interface MoveNodeVisualDeps {
   store: EditorStore
-  commandState: VimCommandState
   nodeVisualSelection: NodeVisualSelection | undefined
   setNodeVisualSelection: (selection: NodeVisualSelection | undefined) => void
   syncImageCaretToFocus: () => void
 }
 
 export function moveNodeVisual(deps: MoveNodeVisualDeps, direction: 'up' | 'down' | 'first' | 'last', count = 1): void {
-  const { store, commandState, nodeVisualSelection, setNodeVisualSelection, syncImageCaretToFocus } = deps
+  const { store, nodeVisualSelection, setNodeVisualSelection, syncImageCaretToFocus } = deps
   const state = store.getSnapshot()
   if (state.status !== 'ready' || nodeVisualSelection === undefined) return
   // Whole-node Visual extension stays within the focused node's actual sibling array, whatever
@@ -89,7 +32,6 @@ export function moveNodeVisual(deps: MoveNodeVisualDeps, direction: 'up' | 'down
   const target = nodes[targetIndex]
   if (target === undefined || target.id === nodeVisualSelection.focusId) return
   setNodeVisualSelection({ ...nodeVisualSelection, focusId: target.id })
-  rememberNodeRange(commandState, state.document, nodeVisualSelection.anchorId, target.id)
   store.selectNode(target.id, 0)
   syncImageCaretToFocus()
 }
@@ -132,12 +74,6 @@ export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisu
   const nextRegister = visualCommandRegister(command, result)
   if (nextRegister !== undefined) session.register = nextRegister
   if (command === 'y') void store.copyVimForest(result.nodes).catch((error: unknown) => store.reportError(error))
-  if (source !== undefined) {
-    // `gv` after a Visual put selects the incoming nodes: the copies start at the selected node.
-    const next = store.getSnapshot()
-    if (next.status === 'ready')
-      rememberIncomingNodes(commandState, next.document, next.location.selectedNodeId, source.nodes.length * repeat)
-  }
   if (command === 'c' || command === 's') {
     startStructuralInsert(store, session, { kind: 'visual', originNodeId: nodeVisualSelection.focusId, command, span })
     changeVimMode('insert')

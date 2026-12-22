@@ -506,9 +506,9 @@ it('ends character Visual after a breadcrumb click and an enter-control click', 
   await expect.poll(() => textSelection(row(1))).toEqual([1, 2])
 })
 
-// @requirement PRODUCT.md §20.2.25
+// @requirement PRODUCT.md §20.2.20
 // @requirement PRODUCT.md §20.2.27
-it('preserves backward rich-text Visual direction through idle observation and gv', async () => {
+it('preserves backward rich-text Visual direction through idle observation', async () => {
   const { container, node } = await renderApp({
     vimEnabled: true,
     document: {
@@ -519,7 +519,7 @@ it('preserves backward rich-text Visual direction through idle observation and g
     },
     location: { currentParentId: null, selectedNodeId: 'a' },
   })
-  const { row, focusedOn } = fixture(container)
+  const { row } = fixture(container)
   await vi.waitFor(() => row(1))
   row(1).focus()
   setCaret(row(1), 0)
@@ -531,14 +531,6 @@ it('preserves backward rich-text Visual direction through idle observation and g
 
   await expect.poll(selectedText).toBe('foo')
   expect(vimMode()).toBe('VISUAL')
-
-  await userEvent.keyboard('{Escape}')
-  row(2).focus()
-  await focusedOn(() => row(2))
-  await userEvent.keyboard('gv')
-
-  await focusedOn(() => row(1))
-  await expect.poll(selectedText).toBe('foo')
 
   // The anchor stayed at the right end, so moving the focus right shortens the selection.
   await userEvent.keyboard('l')

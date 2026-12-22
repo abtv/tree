@@ -207,7 +207,7 @@ describe('command interruption policy', () => {
     f.commandState.lastChange = previous
     f.commandState.pending = { count: '2', motionCount: '' }
     // Only character Visual mode owns a range.
-    if (initialMode === 'visual') setVisualRange(f.commandState, 'node', 1, 2, true)
+    if (initialMode === 'visual') setVisualRange(f.commandState, 'node', 1, 2)
     const vim: VimTextCommandState = {
       get mode() {
         return mode
@@ -243,7 +243,7 @@ describe('command interruption policy', () => {
   ] as const)('ends or keeps character Visual mode with its range for $reason', async ({ reason, keeps, block }) => {
     const f = await commandFixture('visual')
     // The range covers more than one character, so its start differs from its active end.
-    setVisualRange(f.commandState, 'node', 1, 3, true)
+    setVisualRange(f.commandState, 'node', 1, 3)
 
     prepareVimCommand(f.vim, reason, f.element)
 
@@ -251,7 +251,6 @@ describe('command interruption policy', () => {
     expect(f.vim.mode).toBe(keeps ? 'visual' : 'normal')
     expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual(keeps ? [1, 3] : [undefined, undefined])
     expect(f.commandState.pending).toBeUndefined()
-    expect(f.commandState.lastVisual).toEqual({ kind: 'text', nodeId: 'node', anchor: 1, focus: 3, hadText: true })
     // An ending draws the Normal block where the command acts, so a command that then changes
     // nothing leaves no Visual highlight behind; select-all draws its own whole-text selection.
     if (block === undefined) expect(f.applyCaretState).not.toHaveBeenCalled()

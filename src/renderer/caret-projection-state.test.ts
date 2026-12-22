@@ -215,7 +215,7 @@ describe('caret projection ownership', () => {
     owner.requestCaret({ nodeId: 'first', cursor: 0 }, 1)
     const pending = owner.pendingCaret!
     const work = owner.captureFocusWork()
-    const selection = { nodeId: 'first', start: 1, end: 4, endpoints: { anchor: 3, focus: 1, hadText: true } }
+    const selection = { nodeId: 'first', start: 1, end: 4 }
 
     owner.requestVisual(selection)
 

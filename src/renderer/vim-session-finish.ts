@@ -31,7 +31,6 @@ export interface VimTextCommandState {
   getCaretState?: VimKeyboardState['getCaretState']
   applyCaretState?: VimKeyboardState['applyCaretState']
   revealVerticalCaret?: VimKeyboardState['revealVerticalCaret']
-  restoreVisual?: VimKeyboardState['restoreVisual']
   register?: VimKeyboardState['register']
   nodeVisual?: Pick<VimKeyboardState['nodeVisual'], 'exit'>
   setMode: VimKeyboardState['setMode']

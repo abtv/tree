@@ -128,46 +128,6 @@ describe('useNodeInputBindings', () => {
     expect(f.result.current.vimTextCommandState.commandState.visualAnchor).toBeUndefined()
   })
 
-  // @requirement PRODUCT.md §20.2.25
-  it('restores a character Visual selection with gv in another node through the blur of the node left', async () => {
-    const f = await fixture({ document: { roots: [node('a', 'Alpha'), node('b', 'Beta')] } })
-    const second = f.input('b')
-    act(() => f.store.selectNode('b', 0))
-    second.focus()
-    second.setSelectionRange(1, 1)
-    f.press('v', {}, 'b')
-    f.press('l', {}, 'b')
-    f.press('Escape', {}, 'b')
-    const first = f.input('a')
-    await act(async () => {
-      first.focus()
-      f.store.selectNode('a', 0)
-    })
-
-    expect(f.result.current.vimMode).toBe('normal')
-
-    f.press('g', {}, 'a')
-    await act(async () => {
-      f.bindings('a').onKeyDown({
-        currentTarget: first,
-        key: 'v',
-        metaKey: false,
-        ctrlKey: false,
-        altKey: false,
-        preventDefault: () => undefined,
-        stopPropagation: () => undefined,
-      } as never)
-    })
-
-    expect(f.snapshot().location.selectedNodeId).toBe('b')
-    expect(f.result.current.vimMode).toBe('visual')
-    expect([second.selectionStart, second.selectionEnd]).toEqual([1, 3])
-
-    f.press('d', {}, 'b')
-
-    expect(f.node('b').text).toBe('Ba')
-  })
-
   // @requirement PRODUCT.md §20.2.6
   it('keeps character Visual mode and its range for a secondary press and ends it for a primary one', async () => {
     const f = await fixture({ document: { roots: [node('a', 'Alpha')] } })
@@ -425,12 +385,6 @@ describe('useNodeInputBindings', () => {
 
       expect(f.result.current.vimMode).toBe('normal')
       expect([input.selectionStart, input.selectionEnd]).toEqual([exitCaret, exitCaret + 1])
-
-      f.press('g')
-      f.press('v')
-
-      expect(f.result.current.vimMode).toBe('visual')
-      expect([input.selectionStart, input.selectionEnd]).toEqual(extended)
     },
   )
 
@@ -737,11 +691,6 @@ describe('useNodeInputBindings', () => {
       const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
       const input = f.input()
       input.focus()
-      // A settled selection that `gv` remembers before the press.
-      input.setSelectionRange(0, 0)
-      f.press('v')
-      f.press('l')
-      f.press('Escape')
 
       fireEvent.pointerDown(input, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 1 })
       fireEvent.pointerMove(input, { pointerType: 'mouse', pointerId: 1, clientX: 3 })
@@ -758,16 +707,7 @@ describe('useNodeInputBindings', () => {
       else fireEvent.pointerDown(document.body, { button: 0, pointerType: 'mouse', pointerId: 1 })
 
       expect(f.result.current.vimMode).toBe('normal')
-
-      // The press never settled, so `gv` still restores the selection made before it.
-      if (ending === 'node drag') act(() => f.result.current.dragFreeze.end(1))
-      else if (ending === 'new press') fireEvent.pointerUp(document.body, { button: 0, pointerId: 1 })
-      f.press('g')
-      f.press('v')
-      f.sync()
-
-      expect(f.result.current.vimMode).toBe('visual')
-      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 2])
+      expect(f.result.current.vimTextCommandState.commandState.visualAnchor).toBeUndefined()
     },
   )
 
@@ -805,14 +745,6 @@ describe('useNodeInputBindings', () => {
       // (PRODUCT.md §20.2.6, §20.2.8).
       expect(f.result.current.vimMode).toBe('normal')
       expect(input.selectionStart).toBe(3)
-
-      // `gv` still restores the selection made before the press.
-      f.press('Escape')
-      f.press('g')
-      f.press('v')
-      f.sync()
-
-      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 2])
     },
   )
 

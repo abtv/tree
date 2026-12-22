@@ -6,9 +6,8 @@ import { requireNode, type TreeNode } from '../domain/document'
 import { caretStateFor } from './caret-projection-state'
 import type { NodeVisualSelection, PendingCaret } from './node-input-types'
 import type { VimCaretState } from './vim-caret-transition'
-import { swapNodeVisual, type VimCommandState } from './vim-command-state'
+import type { VimCommandState } from './vim-command-state'
 import type { VimKeyboardState } from './vim-keyboard-types'
-import { rememberNodeRange } from './vim-visual-memory'
 import { firstNonWhitespace } from './vim-editing'
 
 interface VimKeyboardStateDeps {
@@ -33,7 +32,6 @@ interface VimKeyboardStateDeps {
   shiftNodeVisual: VimKeyboardState['nodeVisual']['shift']
   joinNodeVisual: VimKeyboardState['nodeVisual']['join']
   shiftCurrentNode: VimKeyboardState['shiftCurrentNode']
-  restoreVisual: VimKeyboardState['restoreVisual']
   verticalOperator: VimKeyboardState['verticalOperator']
   repeatStructural: VimKeyboardState['repeatStructural']
   onFoldCommand: VimKeyboardState['fold']
@@ -62,7 +60,6 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
     shiftNodeVisual,
     joinNodeVisual,
     shiftCurrentNode,
-    restoreVisual,
     verticalOperator,
     repeatStructural,
     onFoldCommand,
@@ -144,7 +141,6 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
         const state = store.getSnapshot()
         if (state.status !== 'ready' || state.location.currentParentId === nodeId) return false
         setNodeVisualSelection({ anchorId: nodeId, focusId: nodeId })
-        rememberNodeRange(commandState, state.document, nodeId, nodeId)
         return true
       },
       move: moveNodeVisual,
@@ -154,7 +150,6 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
             anchorId: nodeVisualSelection.focusId,
             focusId: nodeVisualSelection.anchorId,
           })
-          swapNodeVisual(commandState)
         }
       },
       exit: () => setNodeVisualSelection(undefined),
@@ -164,7 +159,6 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       selection: () => nodeVisualSelection,
     },
     shiftCurrentNode,
-    restoreVisual,
     verticalOperator,
     beginStructuralOpen: (position) => {
       startStructuralInsert(store, session, { kind: 'open', originNodeId: node.id, position })

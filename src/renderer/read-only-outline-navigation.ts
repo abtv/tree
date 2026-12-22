@@ -14,7 +14,6 @@ import {
   takeNodeVisualKey,
   takeVimCharacter,
 } from './vim-command-state'
-import { rememberNodeRange, resolveVisualMemory } from './vim-visual-memory'
 import { firstNonWhitespace, normalLineCursor } from './vim-editing'
 import { navigateHorizontalRows } from './vim-horizontal-navigation'
 import { FOLD_COMMANDS } from './vim-keyboard-handler'
@@ -91,7 +90,6 @@ export function navigateReadOnlyOutline({
   }
   const selectNodes = (anchorId: string, focusId: string): void => {
     if (!branches || focusId === heading) return
-    rememberNodeRange(branches.commandState, state.document, anchorId, focusId)
     vim.setMode('visual-node')
     const next = focusId === node.id ? caret : { key: focusId, anchor: 0, focus: 0 }
     place({ ...next, nodeAnchorId: anchorId })
@@ -304,19 +302,6 @@ export function navigateReadOnlyOutline({
     if (key === 'g') boundary('first')
     else if (key === 'd') visit()
     else if (key === 'J' || key === 'p' || key === 'P') onBlockedEdit()
-    else if (key === 'v' && branches) {
-      const restore = resolveVisualMemory(
-        branches.commandState.lastVisual,
-        state.document,
-        heading,
-        (id) => id === heading || store.getVisibleRows().some((row) => row.node.id === id),
-      )
-      if (restore?.kind === 'nodes') selectNodes(restore.anchorId, restore.focusId)
-      else if (restore?.kind === 'text') {
-        vim.setMode('visual')
-        place({ key: restore.nodeId, anchor: restore.anchor, focus: restore.focus })
-      }
-    }
     return
   }
   if (pending?.prefix === 'g') commands.pending = { count: pending.count, motionCount: '' }

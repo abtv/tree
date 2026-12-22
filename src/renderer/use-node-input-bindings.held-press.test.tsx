@@ -270,33 +270,6 @@ describe('useNodeInputBindings', () => {
     expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
   })
 
-  // @requirement PRODUCT.md §20.2.25
-  it.each(['y', 'Escape'])(
-    'restores with gv the selection a held drag had made when %s ended the press',
-    async (key) => {
-      const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
-      const input = f.input()
-      input.focus()
-      const pointer = { pointerType: 'mouse', pointerId: 1 }
-      fireEvent.pointerDown(input, { ...pointer, button: 0, clientX: 1.25 })
-      input.setSelectionRange(1, 1)
-      fireEvent.pointerMove(input, { ...pointer, clientX: 3.25 })
-      input.setSelectionRange(1, 3, 'forward')
-
-      fireEvent.keyDown(input, { key })
-      f.press(key)
-      fireEvent.pointerUp(input, { ...pointer, button: 0, clientX: 3.25 })
-
-      expect(f.result.current.vimMode).toBe('normal')
-
-      f.press('g')
-      f.press('v')
-
-      expect(f.result.current.vimMode).toBe('visual')
-      expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4])
-    },
-  )
-
   // @requirement PRODUCT.md §20.2.6
   it.each(['double-click', 'shift-click'])(
     'gives up a held %s for a key, whose result the later movement keeps',
@@ -1143,16 +1116,12 @@ describe('useNodeInputBindings', () => {
 
   // @requirement PRODUCT.md §20.2.6
   it.each([
-    ['its release', 'pointerUp', [2, 4]],
-    ['a cancel', 'pointerCancel', [0, 2]],
-  ] as const)('remembers the range of a double-click drag for gv only at %s', async (_end, end, restored) => {
+    ['its release', 'pointerUp', 'visual'],
+    ['a cancel', 'pointerCancel', 'normal'],
+  ] as const)('leaves the Visual mode of a held double-click drag right for %s', async (_end, end, mode) => {
     const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
     const input = f.input()
     input.focus()
-    input.setSelectionRange(0, 1)
-    f.press('v')
-    f.press('l')
-    f.press('Escape')
     const pointer = { pointerType: 'mouse', pointerId: 1, button: 0, clientX: 2 }
 
     // The held drag follows the native word selection in Visual mode before it ends.
@@ -1166,11 +1135,9 @@ describe('useNodeInputBindings', () => {
     expect(f.result.current.vimMode).toBe('visual')
 
     fireEvent[end](input, pointer)
-    f.press('Escape')
-    f.press('g')
-    f.press('v')
 
-    expect(f.result.current.vimMode).toBe('visual')
-    expect([input.selectionStart, input.selectionEnd]).toEqual(restored)
+    expect(f.result.current.vimMode).toBe(mode)
+    const { visualAnchor, visualFocus } = f.result.current.vimTextCommandState.commandState
+    expect([visualAnchor, visualFocus]).toEqual(mode === 'visual' ? [2, 3] : [undefined, undefined])
   })
 })

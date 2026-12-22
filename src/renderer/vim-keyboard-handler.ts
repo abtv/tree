@@ -39,7 +39,6 @@ import {
   clearVisualRange,
   isVimCountDigit,
   recordRepeatChange,
-  rememberTextVisual,
   setVisualRange,
   takeNodeVisualKey,
   visualTextRange,
@@ -188,7 +187,7 @@ export function handleVimKey(
     )
     if (visual) {
       const anchor = commandState.visualAnchor ?? cursor
-      setVisualRange(commandState, node.id, anchor, clamped, node.text.length > 0)
+      setVisualRange(commandState, node.id, anchor, clamped)
       setSelectionRange(input, Math.min(anchor, clamped), moveCharacterOffset(node.text, Math.max(anchor, clamped), 1))
     } else {
       syncImageCaretAtCursor(vim, node, input, clamped)
@@ -290,8 +289,6 @@ export function handleVimKey(
       putRegister(event.key, true)
     } else if (!visual && pending.operator === undefined && event.key === 'J') {
       joinNodes()
-    } else if (!visual && pending.operator === undefined && event.key === 'v') {
-      vim.restoreVisual()
     } else if (event.key === 'e') {
       if (pending.operator !== undefined && !visual) {
         applyOperatorMotion(pending.operator, 'ge', totalCount)
@@ -340,7 +337,7 @@ export function handleVimKey(
       } else if (visual) {
         const range = textMotion(node.text, motionCursor, motion, count)
         if (range !== undefined && range.end > range.start) {
-          setVisualRange(commandState, node.id, range.start, characterStart(node.text, range.end - 1), true)
+          setVisualRange(commandState, node.id, range.start, characterStart(node.text, range.end - 1))
           setSelectionRange(input, range.start, range.end)
         }
       }
@@ -489,7 +486,7 @@ export function handleVimKey(
       }
     }
   } else if (!visual && event.key === 'v') {
-    setVisualRange(commandState, node.id, cursor, cursor, node.text.length > 0)
+    setVisualRange(commandState, node.id, cursor, cursor)
     vim.setMode('visual')
     setSelectionRange(input, cursor, moveCharacterOffset(node.text, cursor, 1))
   } else if (!visual && event.key === 'V') {
@@ -543,7 +540,7 @@ export function handleVimKey(
   } else if (visual && event.key === 'o') {
     const anchor = commandState.visualAnchor ?? cursor
     const focus = commandState.visualFocus ?? cursor
-    setVisualRange(commandState, node.id, focus, anchor, node.text.length > 0)
+    setVisualRange(commandState, node.id, focus, anchor)
     setSelectionRange(input, Math.min(anchor, focus), moveCharacterOffset(node.text, Math.max(anchor, focus), 1))
   } else if (visual && (event.key === 'd' || event.key === 'y' || event.key === 'x')) {
     const hasSelection = selection.start !== selection.end
@@ -612,10 +609,8 @@ export function handleVimKey(
       if (store.replaceTextRange(node.id, selection.start, selection.end, incoming)) {
         // `p` exchanges: the removed selection becomes the register. `P` keeps the incoming one.
         if (event.key === 'p') vim.register.current = { kind: 'text', value: removed }
-        // `gv` after a Visual put selects the incoming text (T7).
-        // The last incoming character may be an emoji, so its start, not the last code unit, ends the range.
+        // The last incoming character may be an emoji, so the caret goes to its start, not its last code unit.
         const lastIncoming = selection.start + characterStart(incoming, incoming.length - 1)
-        rememberTextVisual(commandState, node.id, selection.start, lastIncoming, true)
         vim.imageTextCursor.current = undefined
         recordRepeatChange(commandState, {
           kind: 'overwrite',

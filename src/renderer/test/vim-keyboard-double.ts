@@ -101,7 +101,6 @@ export function createVimKeyboardDouble(
       selection: vi.fn(() => undefined),
     },
     shiftCurrentNode: vi.fn(),
-    restoreVisual: vi.fn(),
     verticalOperator: vi.fn(),
     beginStructuralOpen: vi.fn(),
     beginStructuralChildOpen: vi.fn(),
