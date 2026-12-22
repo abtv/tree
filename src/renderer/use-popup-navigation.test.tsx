@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePopupNavigation } from './use-popup-navigation'
 
 function Fixture({ enabled = true }: { enabled?: boolean }): React.JSX.Element {
@@ -62,6 +62,34 @@ it('moves between visible enabled actions without wrapping or activating them', 
   expect(activate).not.toHaveBeenCalled()
 })
 
+// @requirement PRODUCT.md §20.2.29
+it('moves one action at a time from the middle of three and keeps the key from other shortcuts', () => {
+  const heard = vi.fn()
+  function Actions(): React.JSX.Element {
+    usePopupNavigation(true)
+    return (
+      <section data-popup-navigation="horizontal" onKeyDown={heard}>
+        <button>First</button>
+        <button>Middle</button>
+        <button>Last</button>
+      </section>
+    )
+  }
+  render(<Actions />)
+  const middle = screen.getByText('Middle')
+  middle.focus()
+
+  fireEvent.keyDown(middle, { key: 'h' })
+
+  expect(document.activeElement).toBe(screen.getByText('First'))
+
+  middle.focus()
+  fireEvent.keyDown(middle, { key: 'l' })
+
+  expect(document.activeElement).toBe(screen.getByText('Last'))
+  expect(heard).not.toHaveBeenCalled()
+})
+
 it('respects the current preference and removes handlers on unmount', () => {
   const { rerender, unmount } = render(<Fixture enabled={false} />)
   const first = screen.getByText('First')
@@ -81,6 +109,15 @@ it('respects the current preference and removes handlers on unmount', () => {
   unmount()
 
   expect(fireEvent.keyDown(document, { key: 'h' })).toBe(true)
+})
+
+it.each([true, false])('leaves Escape in a dialog to its owner (Vim editing: %s)', (enabled) => {
+  render(<Fixture enabled={enabled} />)
+  const first = screen.getByText('First')
+  first.focus()
+
+  expect(fireEvent.keyDown(first, { key: 'Escape' })).toBe(true)
+  expect(document.activeElement).toBe(first)
 })
 
 it('leaves text, composition, modified keys and existing keyboard controls alone', () => {
@@ -107,73 +144,62 @@ it('leaves text, composition, modified keys and existing keyboard controls alone
   ]) {
     expect(fireEvent.keyDown(first, { key: 'l', ...options })).toBe(true)
   }
-  for (const key of ['Enter', 'Tab', 'Escape', 'x']) expect(fireEvent.keyDown(first, { key })).toBe(true)
+  for (const key of ['Enter', 'Tab', 'Escape', 'j', 'k', 'x']) expect(fireEvent.keyDown(first, { key })).toBe(true)
   expect(document.activeElement).toBe(first)
 })
 
-it('dismisses only the focused activity and leaves modal cancellation to its owner', () => {
-  const dismiss = vi.fn()
-  function Activity(): React.JSX.Element {
-    usePopupNavigation(true)
+// @requirement PRODUCT.md §20.2.29
+describe('activity message', () => {
+  function Activity(props: {
+    vimEnabled: boolean
+    dismiss: () => void
+    heard?: () => void
+    above?: 'menu' | 'dialog' | undefined
+  }): React.JSX.Element {
+    usePopupNavigation(props.vimEnabled)
     return (
-      <aside data-popup-navigation="horizontal">
-        <button data-popup-dismiss onClick={dismiss}>
-          OK
-        </button>
-      </aside>
+      <>
+        <aside data-popup-navigation="horizontal" onKeyDown={props.heard}>
+          <button data-popup-dismiss onClick={props.dismiss}>
+            OK
+          </button>
+        </aside>
+        {props.above === undefined ? null : (
+          <div role={props.above} aria-modal={props.above === 'dialog' ? true : undefined} />
+        )}
+      </>
     )
   }
-  render(<Activity />)
-  const ok = screen.getByText('OK')
-  ok.focus()
 
-  expect(fireEvent.keyDown(ok, { key: 'Escape' })).toBe(false)
-  expect(dismiss).toHaveBeenCalledTimes(1)
-  expect(fireEvent.keyDown(document, { key: 'Escape' })).toBe(true)
-  expect(dismiss).toHaveBeenCalledTimes(1)
-})
+  // @requirement PRODUCT.md §20.2.29
+  it.each([true, false])('dismisses only the focused activity with Escape (Vim editing: %s)', (vimEnabled) => {
+    const dismiss = vi.fn()
+    const heard = vi.fn()
+    render(<Activity vimEnabled={vimEnabled} dismiss={dismiss} heard={heard} />)
+    const ok = screen.getByText('OK')
+    ok.focus()
 
-it('focuses the first action on vertical popover opening and uses only j/k', () => {
-  const { rerender } = render(<Fixture />)
-  const first = screen.getByText('First')
-  const last = screen.getByText('Last')
-  const popup = first.parentElement!
-  popup.dataset.popupNavigation = 'vertical'
-  popup.setAttribute('popover', '')
-  // Synthetic toggle events do not open a popover. Model its open visibility so
-  // jsdom's focusability checks allow focus inside it.
-  popup.style.display = 'block'
-  screen.getByLabelText('Editor').focus()
+    expect(fireEvent.keyDown(ok, { key: 'Escape' })).toBe(false)
+    expect(dismiss).toHaveBeenCalledTimes(1)
+    // The same key must not also reach another shortcut.
+    expect(heard).not.toHaveBeenCalled()
+    expect(fireEvent.keyDown(document, { key: 'Escape' })).toBe(true)
+    expect(dismiss).toHaveBeenCalledTimes(1)
+  })
 
-  fireEvent(popup, Object.assign(new Event('toggle'), { newState: 'open' }))
+  // @requirement PRODUCT.md §20.2.29
+  it.each(['menu', 'dialog'] as const)('leaves Escape to an open %s and dismisses after it closes', (above) => {
+    const dismiss = vi.fn()
+    const { rerender } = render(<Activity vimEnabled={false} dismiss={dismiss} above={above} />)
+    const ok = screen.getByText('OK')
+    ok.focus()
 
-  expect(document.activeElement).toBe(first)
+    expect(fireEvent.keyDown(ok, { key: 'Escape' })).toBe(true)
+    expect(dismiss).not.toHaveBeenCalled()
 
-  fireEvent.keyDown(first, { key: 'k' })
+    rerender(<Activity vimEnabled={false} dismiss={dismiss} />)
+    fireEvent.keyDown(ok, { key: 'Escape' })
 
-  expect(document.activeElement).toBe(first)
-  expect(fireEvent.keyDown(first, { key: 'l' })).toBe(true)
-
-  fireEvent.keyDown(first, { key: 'j' })
-
-  expect(document.activeElement).toBe(last)
-
-  fireEvent.keyDown(last, { key: 'j' })
-
-  expect(document.activeElement).toBe(last)
-
-  fireEvent.keyDown(last, { key: 'k' })
-
-  expect(document.activeElement).toBe(first)
-
-  screen.getByLabelText('Editor').focus()
-
-  fireEvent(popup, Object.assign(new Event('toggle'), { newState: 'closed' }))
-
-  expect(document.activeElement).toBe(screen.getByLabelText('Editor'))
-
-  rerender(<Fixture enabled={false} />)
-  fireEvent(popup, Object.assign(new Event('toggle'), { newState: 'open' }))
-
-  expect(document.activeElement).toBe(screen.getByLabelText('Editor'))
+    expect(dismiss).toHaveBeenCalledOnce()
+  })
 })

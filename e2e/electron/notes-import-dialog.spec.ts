@@ -277,7 +277,7 @@ describeForEachEditingMode('desktop import confirmation input', ({ mode }) => {
 
       await expect(window.getByRole('button', { name: 'OK', exact: true })).toBeFocused()
 
-      await window.keyboard.press(editingMode === 'vim' ? 'Escape' : 'Enter')
+      await window.keyboard.press('Escape')
 
       await expect(window.getByRole('complementary', { name: 'Notes activity' })).toHaveCount(0)
       await expect(node(window, 1)).toBeFocused()

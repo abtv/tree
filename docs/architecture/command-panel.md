@@ -48,7 +48,7 @@ The panel retains one focus/selection restoration closure and one current match 
 
 #### 8.6.2 Popup Navigation
 
-`use-popup-navigation.ts` installs scoped DOM keyboard handling from `App` while its Vim preference is enabled. Explicit `data-popup-navigation` markers identify horizontal action rows in shared React components. The handler skips text input, composition and modified keys; it moves focus only among visible enabled buttons and delegates activity dismissal through the marked action. A captured popover toggle focuses the first available menu action on opening. Each dialog's own controls handle its cancellation and activation. The handler keeps no selection state and performs no document traversal, persistence writes or syncs; DOM work is bounded by the popup's controls.
+`use-popup-navigation.ts` installs scoped DOM keyboard handling from `App`: Escape in both editing modes, `h` and `l` only while Vim editing is enabled. Explicit `data-popup-navigation` markers identify horizontal action rows in shared React components. The handler skips text input, composition and modified keys; it moves focus only among visible enabled buttons and delegates activity dismissal through the marked action. Each dialog's own controls handle its cancellation and activation. The handler keeps no selection state and performs no document traversal, persistence writes or syncs; DOM work is bounded by the popup's controls.
 
 ---
 

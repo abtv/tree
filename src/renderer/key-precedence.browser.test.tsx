@@ -27,7 +27,7 @@ const LISTENERS: { module: string; registrations: number; role: Role; covers: st
   { module: 'renderer/QuitWithoutSavingPrompt.tsx', registrations: 1, role: 'owner', covers: 'the quit prompt' },
   { module: 'renderer/AttachmentPreview.tsx', registrations: 2, role: 'owner', covers: 'the image preview' },
   { module: 'renderer/use-image-preview-transform.ts', registrations: 1, role: 'owner', covers: 'preview zoom' },
-  { module: 'renderer/use-popup-navigation.ts', registrations: 1, role: 'owner', covers: 'Vim popup buttons' },
+  { module: 'renderer/use-popup-navigation.ts', registrations: 1, role: 'owner', covers: 'popup buttons' },
   { module: 'renderer/use-node-input-bindings.ts', registrations: 2, role: 'observer', covers: 'pointer state' },
   { module: 'renderer/active-line-highlight.ts', registrations: 1, role: 'observer', covers: 'the typed caret' },
   { module: 'renderer/viewport-reveal.ts', registrations: 1, role: 'observer', covers: 'a deferred reveal' },
