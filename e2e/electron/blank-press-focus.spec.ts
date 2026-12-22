@@ -152,12 +152,15 @@ test('keeps the caret through a secondary press on a button', { tag: '@input' },
   const home = window.locator('.location-root')
   const pin = window.getByRole('button', { name: 'Pin window on top' })
   const rowMenu = window.locator('[data-node-id="seeds"] .branch-more')
+  // Typing after each press leaves nothing to redo.
+  const unavailable = window.getByRole('button', { name: 'Redo (⇧⌘Z)' })
   const presses = [
     () => name.click({ button: 'right' }),
     () => name.click({ modifiers: ['Control'] }),
     () => home.click({ button: 'right' }),
     () => pin.click({ button: 'right' }),
     () => rowMenu.click({ button: 'right' }),
+    () => unavailable.click({ button: 'right', force: true }),
   ]
 
   for (const press of presses) {
@@ -177,7 +180,7 @@ test('keeps the caret through a secondary press on a button', { tag: '@input' },
 })
 
 // @requirement PRODUCT.md §20
-test('keeps the field caret through a secondary press on a panel row', { tag: '@input' }, async ({ userDataDir }) => {
+test('keeps the field caret through a secondary press inside a panel', { tag: '@input' }, async ({ userDataDir }) => {
   seedDocument(userDataDir, {
     document: { roots: [{ id: 'seeds', text: 'Order seeds', children: [] }] },
     location: { currentParentId: null, selectedNodeId: 'seeds' },
@@ -188,15 +191,17 @@ test('keeps the field caret through a secondary press on a panel row', { tag: '@
       shortcut: 'Meta+f',
       field: window.getByRole('searchbox', { name: 'Search query' }),
       row: window.getByRole('option', { name: 'Order seeds' }),
+      hints: window.locator('.node-search-footer'),
     },
     {
       shortcut: 'Meta+Shift+p',
       field: window.getByRole('combobox', { name: 'Command' }),
       row: window.getByRole('option', { name: 'Search' }).first(),
+      hints: window.locator('.action-palette footer'),
     },
   ]
 
-  for (const { shortcut, field, row } of panels) {
+  for (const { shortcut, field, row, hints } of panels) {
     await window.keyboard.press(shortcut)
     await field.fill('se')
     await field.press('ArrowLeft')
@@ -204,6 +209,11 @@ test('keeps the field caret through a secondary press on a panel row', { tag: '@
     await window.keyboard.type('Z')
 
     await expect(field).toHaveValue('sZe')
+
+    await hints.click({ button: 'right' })
+    await window.keyboard.type('Q')
+
+    await expect(field).toHaveValue('sZQe')
 
     await window.keyboard.press('Escape')
     await expect(field).toBeHidden()

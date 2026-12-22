@@ -185,6 +185,23 @@ it('treats a press that barely moves as a click on the path', async () => {
   expect(container.querySelector('.location-bar')).not.toBeNull()
 })
 
+// Chromium sends a disabled button no mousedown, so the toolbar must hold focus without it.
+// @requirement PRODUCT.md §2.2
+// @requirement PRODUCT.md §20
+it.each(['left', 'right'] as const)('keeps the caret through a %s press on an unavailable tool', async (button) => {
+  const { editor } = await mount()
+  const undo = page.getByRole('button', { name: 'Undo (⌘Z)' })
+  await expect.element(undo).toBeDisabled()
+  editor.focus()
+  await userEvent.keyboard('{Home}{ArrowRight}{ArrowRight}')
+
+  await undo.click({ button, force: true })
+  await userEvent.keyboard('Z')
+
+  expect(document.activeElement).toBe(editor)
+  expect(editor).toHaveValue('NoZte 0')
+})
+
 // @requirement PRODUCT.md §2.2
 // @requirement PRODUCT.md §20.5
 it.each([true, false])('gives the pin space to the toolbar of a compact window (vim=%s)', async (vimEnabled) => {

@@ -312,7 +312,16 @@ function Tools(
 
   return (
     <>
-      <div className="outline-tools" role="toolbar" aria-label="Note tools" onMouseDown={(e) => e.preventDefault()}>
+      <div
+        className="outline-tools"
+        role="toolbar"
+        aria-label="Note tools"
+        onPointerDown={(e) => {
+          // Chromium sends no mousedown for a disabled button but still moves focus away from the editor.
+          if (e.target instanceof Element && e.target.closest('button:disabled')) e.preventDefault()
+        }}
+        onMouseDown={(e) => e.preventDefault()}
+      >
         <span />
         {tool(<Icon name="undo" />, 'Undo (⌘Z)', () => run('undo'), !enabled.includes('undo'))}
         {tool(<Icon name="redo" />, 'Redo (⇧⌘Z)', () => run('redo'), !enabled.includes('redo'))}

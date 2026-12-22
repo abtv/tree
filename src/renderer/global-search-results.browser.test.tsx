@@ -26,6 +26,34 @@ async function openSearch() {
   return input
 }
 
+// @requirement PRODUCT.md §20
+// @requirement PRODUCT.md §20.14
+it.each(['left', 'right'] as const)('keeps typing in the query after a %s press beside the results', async (button) => {
+  await renderApp({ vimEnabled: false, document: { roots: [{ id: 'one', text: 'Alpha', children: [] }] } })
+  await startEditing(false)
+  const input = await openSearch()
+  const press = async (selector: string) => {
+    await userEvent.click(popup().element().querySelector(selector)!, { button })
+    await userEvent.keyboard('p')
+  }
+
+  await input.fill('al')
+  await expect.poll(titles).toEqual(['Alpha'])
+  await press('.node-search-position')
+
+  await expect.element(input).toHaveValue('alp')
+
+  await press('.node-search-footer')
+
+  await expect.element(input).toHaveValue('alpp')
+
+  await expect.poll(() => popup().element().querySelector('.recent-node-empty')?.textContent).toBe('No results')
+  await press('.recent-node-empty')
+
+  await expect.element(input).toHaveValue('alppp')
+  await expect.element(input).toHaveFocus()
+})
+
 // @requirement PRODUCT.md §20.14.7
 it.each([false, true])(
   'puts the caret on the first match and shows its line in a node taller than the window (Vim %s)',

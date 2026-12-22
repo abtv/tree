@@ -22,7 +22,7 @@ Over ordinary node text, the mouse pointer is an I-beam only when the node edito
 
 A primary or secondary press on an area that is not an editor, a control, a dialog or a message — the margins, the space beside and below the node text, or the location and status bars around their controls — leaves keyboard focus, caret, selection and Vim mode in the node editor that has them, as the pin toggle does (§2.2). The next key acts on the editor. Such a press still dismisses an open suggestion popup outside it (§20.12). Status and error messages stay selectable text, and scrollbars keep their native behavior.
 
-A secondary press on a button that leaves focus in the editor, such as the pin toggle, a path name or **Branch actions**, keeps the caret and selection too. On a row of Search or the command panel, it runs nothing and keeps the caret in the panel's field.
+A secondary press on a button that leaves focus in the editor, such as the pin toggle, a path name or **Branch actions**, keeps the caret and selection too. A press on an unavailable toolbar button does nothing and keeps them as well. In Search and the command panel, a press outside the field keeps the caret in the field, and a secondary press on a row runs nothing.
 
 The desktop app keeps the mouse pointer visible while typing and navigating with the keyboard, in both standard and Vim editing. This deliberately overrides automatic pointer hiding so users can locate the pointer without moving the mouse. It does not change the text caret or pointer shapes.
 

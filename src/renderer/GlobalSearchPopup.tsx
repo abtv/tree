@@ -18,6 +18,7 @@ import type { AttachmentImageCache } from '../infrastructure/renderer/attachment
 import { matchesShortcut, type ShortcutProfile } from './shortcut-profile'
 import { captureFocusRestoration, getCaret } from './editor-dom'
 import { blockingSurfaceOpen } from './blocking-surface'
+import { onClassicScrollbar } from './blank-press-focus'
 import { NOTE_SIZE_COMMAND } from './note-size'
 import {
   effectiveQuery,
@@ -630,7 +631,19 @@ export function GlobalSearchPopup({
   )
 
   return (
-    <div className="global-search-popup" role="dialog" aria-modal="true" aria-label="Search">
+    <div
+      className="global-search-popup"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Search"
+      onMouseDown={(event) => {
+        // Only the query field takes focus, so typing continues after a press on anything else.
+        const { target, clientX, clientY } = event
+        if (target === input.current) return
+        if (target instanceof Element && onClassicScrollbar(target, clientX, clientY)) return
+        event.preventDefault()
+      }}
+    >
       <div className="node-search-query-line">
         <input
           ref={input}
@@ -714,7 +727,6 @@ export function GlobalSearchPopup({
                     data-result-id={item.destination ? undefined : item.id}
                     data-search-destination={item.destination}
                     data-result-index={index}
-                    onMouseDown={(event) => event.preventDefault()}
                     style={{
                       position: 'absolute',
                       top: layout.offsetAt(index) - windowTop,
