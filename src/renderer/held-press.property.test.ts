@@ -148,6 +148,36 @@ const sequence = fc
   })
   .map((drags) => drags.flatMap(([press, givenUp, rest]) => [press, ...(givenUp === null ? [] : [givenUp]), ...rest]))
 
+/** A mouse press after a reset lost a held pen: the pen's later move must not extend the mouse's drag. */
+const pressAfterReset: Step[] = [
+  {
+    kind: 'press',
+    pointerId: 3,
+    type: 'pen',
+    isPrimary: false,
+    button: 0,
+    shiftKey: false,
+    metaKey: false,
+    target: 'a',
+    x: 0,
+  },
+  { kind: 'reset' },
+  {
+    kind: 'press',
+    pointerId: 1,
+    type: 'mouse',
+    isPrimary: true,
+    button: 0,
+    shiftKey: false,
+    metaKey: false,
+    target: 'a',
+    x: 0,
+  },
+  { kind: 'key', key: 'Escape', command: { mode: 'insert', anchor: 0, focus: 0, text: null, moveFocus: null } },
+  { kind: 'move', pointerId: 3, x: 1 },
+  { kind: 'selection-change' },
+]
+
 function factsOf(page: Page): HeldPressFacts<Editor> {
   return {
     mode: () => page.mode,
@@ -311,9 +341,10 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
             if (current.button !== 0) expect(JSON.stringify(owner.state)).toBe(snapshot)
             if (takesOver) {
               // A press that takes over proves that the earlier one ended. The native press focuses
-              // the pressed editor and places its caret.
+              // the pressed editor and places its caret. The earlier press can also be one that a reset
+              // made the owner forget, so every pointer still down has ended.
               remembered = 0
-              if (heldId !== undefined) page.down.delete(heldId)
+              page.down.clear()
               page.down.add(id)
               if (current.target !== 'outside') {
                 page.focused = current.target
@@ -468,6 +499,6 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
           expect(owner.ownsSelection(editor)).toBe(state.kind === 'held' && state.text?.input === editor)
       }
     }),
-    { numRuns: propertyRuns(1000) },
+    { numRuns: propertyRuns(1000), examples: [[pressAfterReset]] },
   )
 })
