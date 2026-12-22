@@ -4,6 +4,7 @@ import {
   type AttachmentId,
   type PersistedEditorState,
 } from '../../domain/document'
+import { EXPORT_STOPPED_MESSAGE } from './archive-messages'
 import {
   ARCHIVE_LIMITS,
   ArchiveBudget,
@@ -129,6 +130,6 @@ async function checkImage(source: NotesExportSource, bytes: Uint8Array): Promise
     return await source.isUsableImage(bytes)
   } catch {
     // The bytes were read successfully. A validator failure must stop the export.
-    throw new NotesArchiveError('The export stopped unexpectedly.')
+    throw new NotesArchiveError(EXPORT_STOPPED_MESSAGE)
   }
 }

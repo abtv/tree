@@ -166,6 +166,7 @@ async function setup(
     }),
     sendProgress: vi.fn(),
     showItemInFolder: vi.fn(),
+    reportError: vi.fn(),
     ...(options.onChoiceSettled === undefined ? {} : { onCanceledChoiceSettled: options.onChoiceSettled }),
     homeDirectory: home,
     now: () => NOW,
@@ -272,7 +273,7 @@ describe('notes archive controller: export', () => {
   })
 
   it('rejects an import-only message from an export worker and releases its snapshot', async () => {
-    const { controller, scripted, fileServices, destinations } = await setup({ worker: 'scripted' })
+    const { controller, dependencies, scripted, fileServices, destinations } = await setup({ worker: 'scripted' })
     const release = vi.spyOn(fileServices, 'releaseSnapshot')
     await controller.chooseExportDestination()
     const result = controller.startExport()
@@ -280,10 +281,11 @@ describe('notes archive controller: export', () => {
 
     worker.send({ type: 'staged' })
 
-    await expect(result).resolves.toEqual({
-      ok: false,
-      message: 'The notes could not be read: Unexpected archive worker message: staged.',
-    })
+    await expect(result).resolves.toEqual({ ok: false, message: 'The export stopped unexpectedly.' })
+    expect(dependencies.reportError).toHaveBeenCalledExactlyOnceWith(
+      'Notes export stopped',
+      new Error('Unexpected archive worker message: staged.'),
+    )
     expect(worker.terminated).toBe(true)
     expect(release).toHaveBeenCalledOnce()
     expect(await readdir(destinations)).toEqual([])
@@ -391,17 +393,20 @@ describe('notes archive controller: export', () => {
     expect(second).toHaveBeenCalledOnce()
   })
 
+  // @requirement PRODUCT.md §24.3
   it('releases its snapshot if creating the worker fails', async () => {
     const { controller, dependencies, userData } = await setup()
+    const failure = new Error('thread unavailable')
     dependencies.startWorker.mockImplementationOnce(() => {
-      throw new Error('thread unavailable')
+      throw failure
     })
     await controller.chooseExportDestination()
 
     await expect(controller.startExport()).resolves.toEqual({
       ok: false,
-      message: 'The notes could not be read: thread unavailable',
+      message: 'The export stopped unexpectedly.',
     })
+    expect(dependencies.reportError).toHaveBeenCalledExactlyOnceWith('Notes export stopped', failure)
     expect(await readdir(join(userData, '.notes-export'))).toEqual([])
     expect(controller.isIdle!()).toBe(true)
   })
@@ -415,6 +420,8 @@ describe('notes archive controller: export', () => {
     const result = await controller.startExport()
 
     expect(result).toEqual({ ok: false, message: 'The notes could not be read: disk full' })
+    // The message already names the cause.
+    expect(dependencies.reportError).not.toHaveBeenCalled()
     expect(dependencies.startWorker).not.toHaveBeenCalled()
     expect(releaseSnapshot).not.toHaveBeenCalled()
     expect(controller.isIdle!()).toBe(true)
@@ -537,23 +544,29 @@ describe('notes archive controller: export', () => {
     expect(await readdir(destinations)).toEqual([])
   })
 
+  // Only this controller sees the cause of a crash, and the fixed message leaves it out, so it is logged.
+  // @requirement PRODUCT.md §24.3
   it('reports worker failures and removes the temporary file', async () => {
-    for (const [fail, message] of [
+    const crash = new Error('boom')
+    for (const [fail, message, logged] of [
       [
         (worker: ScriptedWorker) => worker.send({ type: 'error', message: 'Your notes are too large.' }),
         'Your notes are too large.',
+        undefined,
       ],
       [
         (worker: ScriptedWorker) => worker.send({ type: 'error', message: 'The export stopped unexpectedly.' }),
         'The export stopped unexpectedly.',
+        undefined,
       ],
-      [(worker: ScriptedWorker) => worker.emit('error', new Error('boom')), 'The notes could not be read: boom'],
+      [(worker: ScriptedWorker) => worker.emit('error', crash), 'The export stopped unexpectedly.', crash],
       [
         (worker: ScriptedWorker) => worker.emit('exit', 1),
-        'The notes could not be read: The notes archive worker stopped unexpectedly.',
+        'The export stopped unexpectedly.',
+        new Error('The notes archive worker stopped unexpectedly.'),
       ],
     ] as const) {
-      const { controller, destinations, scripted, userData } = await setup({ worker: 'scripted' })
+      const { controller, dependencies, destinations, scripted, userData } = await setup({ worker: 'scripted' })
 
       await controller.chooseExportDestination()
       const result = controller.startExport()
@@ -565,6 +578,9 @@ describe('notes archive controller: export', () => {
       fail(worker)
 
       await expect(result).resolves.toEqual({ ok: false, message })
+      expect(dependencies.reportError.mock.calls).toEqual(
+        logged === undefined ? [] : [['Notes export stopped', logged]],
+      )
       expect(await readdir(destinations)).toEqual([])
       expect(await readdir(join(userData, '.notes-export'))).toEqual([])
       expect(controller.isIdle!()).toBe(true)

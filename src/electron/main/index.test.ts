@@ -1264,6 +1264,16 @@ describe('desktop entry wiring', () => {
     expect(worker).toBe(mocks.archiveWorker.mock.instances[0])
   })
 
+  it('logs the cause of a stopped notes export', async () => {
+    await setup()
+    const archive = mocks.createArchive.mock.lastCall![0] as NotesArchiveControllerDependencies
+    const cause = new Error('thread unavailable')
+
+    archive.reportError('Notes export stopped', cause)
+
+    expect(mocks.report).toHaveBeenCalledExactlyOnceWith('Notes export stopped', cause)
+  })
+
   it('routes a context menu through the sender window and preserves its result', async () => {
     const f = await setup()
     const request = {

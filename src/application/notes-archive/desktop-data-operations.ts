@@ -10,6 +10,7 @@ import type {
 } from '../../shared/ipc'
 import {
   EXPORT_RESULT_DISMISS_MILLISECONDS,
+  EXPORT_STOPPED_MESSAGE,
   REPLACING_NOTES_TEXT,
   exportProgressText,
   exportResultText,
@@ -206,7 +207,7 @@ export class DesktopDataOperations {
     const epoch = ++this.epoch
     const current = () => this.lifecycle !== 'disposed' && this.epoch === epoch
     this.publish({ phase: 'choosing', direction: 'export' })
-    let failure = 'The export stopped unexpectedly.'
+    let failure = EXPORT_STOPPED_MESSAGE
     try {
       const choice = await this.api.chooseNotesExportDestination()
       if (!current()) return

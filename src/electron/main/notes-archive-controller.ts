@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { open, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import {
+  EXPORT_STOPPED_MESSAGE,
   archiveFileName,
   archiveNotSavedMessage,
   exportFailureMessage,
@@ -68,6 +69,8 @@ export interface NotesArchiveControllerDependencies {
   startWorker(task: ArchiveWorkerTask): ArchiveWorkerHandle
   sendProgress(progress: NotesArchiveProgress): void
   showItemInFolder(path: string): void
+  /** Logs a failure whose message to the user names no cause. */
+  reportError(context: string, error: unknown): void
   readonly homeDirectory: string
   readonly now?: () => Date
   onCanceledChoiceSettled?(): void
@@ -254,6 +257,12 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
     return finished
   }
 
+  /** The worker could not start, or ended without reporting a result (PRODUCT §24.3). */
+  const exportStopped = (cause: unknown): NotesExportResult => {
+    dependencies.reportError('Notes export stopped', cause)
+    return { ok: false, message: EXPORT_STOPPED_MESSAGE }
+  }
+
   const cancel = async (): Promise<void> => {
     // The sheet stays open and owns the choice slot until it responds, but its result is obsolete.
     const choosing = state.kind === 'choosing' ? state : undefined
@@ -314,7 +323,11 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
         let unpin: () => void = ignore
         let stopped: () => Promise<void> = async () => undefined
         try {
-          snapshot = await fileServices.snapshotDocuments()
+          try {
+            snapshot = await fileServices.snapshotDocuments()
+          } catch (error) {
+            return { ok: false, message: exportFailureMessage(error) }
+          }
           if (isCanceled()) return CANCELED
           const run = supervise<{ written: NotesExportResult } | { failed: string }>(
             dependencies.startWorker({
@@ -346,7 +359,7 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
           stopped = run.stopped
           const outcome = await run.outcome
           if (isCanceled()) return CANCELED
-          if ('crash' in outcome) return { ok: false, message: exportFailureMessage(outcome.crash) }
+          if ('crash' in outcome) return exportStopped(outcome.crash)
           if ('failed' in outcome.value) return { ok: false, message: outcome.value.failed }
           // Past this point the archive is complete, so a later cancel no longer removes it.
           try {
@@ -358,7 +371,7 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
           await syncDirectory(directory).catch(ignore)
           return outcome.value.written
         } catch (error) {
-          return { ok: false, message: exportFailureMessage(error) }
+          return exportStopped(error)
         } finally {
           // A terminated worker may still finish a file operation, so cleanup waits until it stopped.
           await stopped()

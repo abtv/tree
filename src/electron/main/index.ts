@@ -531,6 +531,7 @@ bootstrapApplication({
         rendererState.send(ipcEvents.notesProgress, progress)
       },
       showItemInFolder: (path) => shell.showItemInFolder(path),
+      reportError: reportMainProcessError,
       homeDirectory: app.getPath('home'),
       onCanceledChoiceSettled: () => {
         if (appUpdates?.isReady()) rebuildApplicationMenu()

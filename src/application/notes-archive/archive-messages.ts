@@ -10,6 +10,9 @@ export function exportFailureMessage(error: unknown): string {
   return `The notes could not be read: ${reason(error)}`
 }
 
+/** An export that could not start or ended without naming a reason (PRODUCT §24.3). */
+export const EXPORT_STOPPED_MESSAGE = 'The export stopped unexpectedly.'
+
 /** A desktop export that could not write its file, as opposed to reading the notes (PRODUCT §25.2). */
 export const archiveNotSavedMessage = (error: unknown) => `The archive could not be saved: ${reason(error)}`
 
