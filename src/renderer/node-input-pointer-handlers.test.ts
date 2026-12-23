@@ -652,10 +652,16 @@ describe('context menu', () => {
   })
 
   // @requirement PRODUCT.md §13.2
-  it.each(['plain', 'rich'])(
-    'targets the press outside the standard %s selection before offering Copy',
-    async (kind) => {
-      const f = await fixture()
+  // @requirement PRODUCT.md §20.2.6
+  it.each([
+    { editing: 'standard', kind: 'plain' },
+    { editing: 'standard', kind: 'rich' },
+    { editing: 'Vim Insert', kind: 'plain' },
+    { editing: 'Vim Insert', kind: 'rich' },
+  ])(
+    'targets the press outside the $editing selection of a $kind editor before offering Copy',
+    async ({ editing, kind }) => {
+      const f = await fixture({ mode: 'insert' })
       const showEditorContextMenu = vi.fn(async () => null)
       window.treeApi = { showEditorContextMenu } as never
       const input = kind === 'plain' ? textarea('hello') : richInput('hello')
@@ -665,7 +671,7 @@ describe('context menu', () => {
       setSelectionRange(input, 1, 3)
       if (kind === 'plain') input.blur()
       const endSession = vi.spyOn(f.store, 'endTextSession')
-      const handlers = createPointerHandlers({ ...f.deps, standardActions: true }, f.node())
+      const handlers = createPointerHandlers({ ...f.deps, standardActions: editing === 'standard' }, f.node())
       const event = { ...(menuEvent(input) as MouseEvent<HTMLElement>), button: 2 }
       let offset = 2
       Object.defineProperty(document, 'caretPositionFromPoint', {

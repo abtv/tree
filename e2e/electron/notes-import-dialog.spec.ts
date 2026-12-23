@@ -205,6 +205,13 @@ describeForEachEditingMode('desktop import confirmation input', ({ mode }) => {
 
       await clickApplicationMenuItem(app, 'File', 'Import Notes…')
       const dialog = window.getByRole('dialog')
+      // Chromium wraps Tab from the last button through the browser process. Until focus lands on the first
+      // button the page has none, and an Enter sent in that gap reaches no control.
+      const activateExport = async (): Promise<void> => {
+        await window.keyboard.press('Tab')
+        await expect(dialog.getByRole('button', { name: 'Export Current Notes First' })).toBeFocused()
+        await window.keyboard.press('Enter')
+      }
 
       await app.evaluate(({ dialog }) => {
         dialog.showSaveDialog = (async () => ({ canceled: true, filePath: '' })) as typeof dialog.showSaveDialog
@@ -212,8 +219,7 @@ describeForEachEditingMode('desktop import confirmation input', ({ mode }) => {
 
       await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
 
-      await window.keyboard.press('Tab')
-      await window.keyboard.press('Enter')
+      await activateExport()
 
       await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
 
@@ -226,8 +232,7 @@ describeForEachEditingMode('desktop import confirmation input', ({ mode }) => {
         },
         join(userDataDir, 'missing-folder', 'Export.zip'),
       )
-      await window.keyboard.press('Tab')
-      await window.keyboard.press('Enter')
+      await activateExport()
 
       await expect(dialog).toContainText('Export failed.')
       await expect(dialog.getByRole('status')).toBeInViewport({ ratio: 1 })
@@ -242,8 +247,7 @@ describeForEachEditingMode('desktop import confirmation input', ({ mode }) => {
 
       await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
 
-      await window.keyboard.press('Tab')
-      await window.keyboard.press('Enter')
+      await activateExport()
 
       await expect(dialog).toContainText('Exported “Export.zip”.')
       expect(readFileSync(destination).byteLength).toBeGreaterThan(100)

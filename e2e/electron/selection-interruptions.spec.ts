@@ -70,7 +70,10 @@ test(
         const style = getComputedStyle(element, '::after')
         return { content: style.content, top: style.top, height: style.height }
       })
-    await setCursor(editor, 9)
+    // Move with keys: Normal mode redraws its own caret on a focus return, not one placed by script.
+    await expect(editor).toBeFocused()
+    await window.keyboard.press('w')
+    await window.keyboard.press('e')
     const activeBand = { content: '""', top: '20px', height: '20px' }
     await expect.poll(() => band(row)).toEqual(activeBand)
 
@@ -221,7 +224,10 @@ test(
       })
       await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(true)
     }
-    await setCursor(plain, 6)
+    // Every caret that must survive a return is moved with keys, as in the test above.
+    await expect(plain).toBeFocused()
+    await window.keyboard.press('w')
+    await expect(plain).toHaveJSProperty('selectionStart', 6)
     // The substituted control must not run focus handlers before the editor gets focus back.
     await window.getByRole('button', { name: 'Top level' }).evaluate((button) => {
       const probe = globalThis as typeof globalThis & { topLevelFocusEvents?: number }
@@ -244,7 +250,10 @@ test(
 
     await window.keyboard.press('u')
     await window.keyboard.press('j')
-    await setCursor(rich, 9)
+    await expect(rich).toBeFocused()
+    await window.keyboard.press('0')
+    await window.keyboard.press('w')
+    await window.keyboard.press('e')
     await window.keyboard.press('v')
     await window.keyboard.press('h')
 
@@ -261,7 +270,8 @@ test(
     await expect(rich).toHaveText('alpha\nb https://example.com')
     await expect(plain).toHaveValue('alpha beta')
 
-    await setCursor(rich, 0)
+    await window.keyboard.press('k')
+    await window.keyboard.press('0')
     await window.keyboard.press('/')
     const query = window.getByRole('searchbox', { name: 'Search query' })
     await expect(query).toBeFocused()

@@ -174,7 +174,12 @@ test.describe('editable node context menu (mode-independent)', { tag: '@boundary
         await editor.evaluate((element) => (element as HTMLTextAreaElement).setSelectionRange(0, 1))
         await writeClipboardText(app, 'P')
         await chooseEditorMenuItem(app, command)
-        await editor.click({ button: 'right' })
+        // Open the menu on the selected Z. A menu opened outside the selection moves the caret there instead.
+        const selected = await editor.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return { x: parseFloat(style.paddingLeft) + 3, y: parseFloat(style.paddingTop) + 10 }
+        })
+        await editor.click({ button: 'right', position: selected })
 
         await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
         await expect(editor).toHaveValue(command === 'Cut' ? 'BC' : command === 'Paste' ? 'PZBC' : 'ZBC')

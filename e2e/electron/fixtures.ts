@@ -1022,6 +1022,10 @@ export function nodeTexts(window: Page): Promise<string[]> {
     )
 }
 
+/**
+ * Moves only the native caret; the application's own Normal caret does not follow. Normal mode redraws its
+ * own caret when focus returns, so place the caret with keys before a test leaves the editor or the window.
+ */
 export async function setCursor(input: ReturnType<Page['locator']>, position: number): Promise<void> {
   await input.evaluate((element, cursor) => {
     if (element instanceof HTMLTextAreaElement) {
