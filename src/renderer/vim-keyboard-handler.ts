@@ -161,11 +161,10 @@ export function handleVimKey(
   // can still be settling after a pointer drag or a re-render (PRODUCT §20.2.20).
   const selection = (visual ? visualTextRange(commandState, node.text) : undefined) ?? getSelectionRange(input)
   const motionCursor = visual ? (commandState.visualFocus ?? cursor) : cursor
-  const move = (target: number, allowAttachment = false): void => {
-    const maximum =
-      allowAttachment && !visual && node.attachment !== undefined
-        ? node.text.length
-        : characterStart(node.text, node.text.length)
+  // The image follows the text, so a Visual motion that cannot go further keeps its active end there.
+  const visualOnImage = visual && node.attachment !== undefined && motionCursor === node.text.length
+  const move = (target: number): void => {
+    const maximum = characterStart(node.text, node.text.length)
     // A motion never leaves the caret on the line break of a nonempty line.
     const clamped = normalLineCursor(
       node.text,
@@ -194,8 +193,11 @@ export function handleVimKey(
     applyTextChange(store, node, input, cursor, vim, { kind: operatorChangeKind(operator), motion })
   }
   const moveBy = (motion: string): void => {
+    if (visualOnImage && ['l', 'w', 'W', 'e', 'E', '$'].includes(motion)) return
     const range = textMotion(node.text, motionCursor, motion)
-    if (range !== undefined) move(range.target)
+    // `T` next to its character does not move.
+    if (range === undefined || (visualOnImage && motion.startsWith('T') && range.target === motionCursor)) return
+    move(range.target)
   }
 
   if (event.key === 'Escape') {
@@ -445,7 +447,7 @@ export function handleVimKey(
     } finally {
       measured.dispose()
     }
-    move(target)
+    if (!visualOnImage || target !== motionCursor) move(target)
     // `move` keeps the active end off a line break, and the desired column belongs to that end.
     target = commandState.visualFocus ?? target
     commandState.verticalGoal = { nodeId: node.id, cursor: target, left, viewportWidth, focusToken, text: node.text }

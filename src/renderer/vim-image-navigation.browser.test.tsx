@@ -54,6 +54,14 @@ function textCaret(editor: HTMLElement, start: number, end?: number) {
   if (end !== undefined) expect(editor).toHaveProperty('selectionEnd', end)
 }
 
+function textCaretRange(editor: HTMLElement, start: number, end: number) {
+  expect(document.activeElement).toBe(editor)
+  expect([(editor as HTMLTextAreaElement).selectionStart, (editor as HTMLTextAreaElement).selectionEnd]).toEqual([
+    start,
+    end,
+  ])
+}
+
 function imageCaret(editor: HTMLElement) {
   expect(document.activeElement).toBe(editor)
   expect(editor).toHaveClass('node-input-image-caret')
@@ -616,6 +624,69 @@ it.each(['c', 's'])('leaves the caret on the last typed character after repeatin
   await expect.poll(() => (document.activeElement as HTMLTextAreaElement).value).toBe('new')
   expect(document.activeElement).not.toBe(field('c'))
   textCaret(document.activeElement as HTMLElement, 2, 3)
+})
+
+// @requirement PRODUCT.md §20.2.20
+it.each(['l', 'w', 'W', 'e', 'E', '$', 'j', 'J', 'k', 'K'])(
+  'selects no text when Visual %s starts on the image of a one-line node',
+  async (motion) => {
+    const input = await mount([picture('picture', 'ab'), plain('next', 'next')])
+    await userEvent.keyboard('$l')
+    imageCaret(input)
+
+    await userEvent.keyboard('v' + motion)
+
+    expect(mode()).toBe('VISUAL')
+    textCaretRange(input, 2, 2)
+
+    await userEvent.keyboard('d')
+
+    expect(input).toHaveValue('ab')
+    imageCaret(input)
+  },
+)
+
+// @requirement PRODUCT.md §20.2.20
+it.each(['h', 'b', '0', '^'])('extends Visual %s from the image back over the text', async (motion) => {
+  const input = await mount([picture('picture', 'ab')])
+  await userEvent.keyboard('$l')
+
+  await userEvent.keyboard('v' + motion)
+
+  textCaretRange(input, motion === 'h' ? 1 : 0, 2)
+})
+
+// @requirement PRODUCT.md §20.2.20
+it.each(['h', '0', '^'])('extends Visual %s from an image after a final line break', async (motion) => {
+  const input = await mount([picture('picture', 'ab\n')])
+  await userEvent.keyboard('jj')
+  imageCaret(input)
+
+  await userEvent.keyboard('v' + motion)
+
+  textCaretRange(input, 1, 3)
+})
+
+// @requirement PRODUCT.md §20.2.20
+it('keeps the image end of a Visual range after o and T, and leaves the image upward in a longer text', async () => {
+  const input = await mount([picture('picture', 'one\ntwo')])
+  await userEvent.keyboard('jj')
+  imageCaret(input)
+
+  await userEvent.keyboard('vbolwe$jTo')
+
+  textCaretRange(input, 4, 7)
+
+  await userEvent.keyboard('{Escape}')
+  imageCaret(input)
+  await userEvent.keyboard('vjTo')
+
+  textCaretRange(input, 7, 7)
+
+  await userEvent.keyboard('k')
+
+  expect((input as HTMLTextAreaElement).selectionStart).toBeLessThan(4)
+  expect((input as HTMLTextAreaElement).selectionEnd).toBe(7)
 })
 
 it('replays gp onto an image and a Visual shift without losing the image caret', async () => {

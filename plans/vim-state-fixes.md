@@ -42,7 +42,7 @@ Every task is defect-first: its regression test fails on the unchanged code. The
 
 On 2026-12-23 the Product Owner accepted F1–F9 as delivered in `16955d5a`, `b8640fde` and `648626a2`.
 
-Exact next task: R4 of the remainder.
+Exact next task: R5 of the remainder.
 
 ## Remainder
 
@@ -51,7 +51,7 @@ The audit and the reviews also found smaller defects outside groups 1–7. On 20
 * R1. Done, together with `Cmd` and unmapped `Ctrl` combinations, which kept the command in the same way. In Archive `Option` with `Down`, `End`, `Enter` or `Backspace` keeps an unfinished command, so `d`, `Option+Down`, `d` cuts the branch. F6 covers only node editors. Start at `src/renderer/read-only-outline-navigation.ts`.
 * R2. Done. `.` omits the text typed after Visual `c` or `s` on an empty node or an image, and after `V…c` it puts the caret at the start of the text.
 * R3. Done. A click on a disclosure chevron keeps an unfinished command, while `Cmd+E` drops it.
-* R4. `v` on an image followed by `l`, `w`, `e` or `$` selects the last letter.
+* R4. Done, together with `W`, `E` and the vertical motions of a one-line node, which failed in the same way. `v` on an image followed by `l`, `w`, `e` or `$` selects the last letter.
 * R5. A `Shift` drag that begins on another node leaves a selection in Normal mode.
 * R6. `Option+Tab` moves the focus out of the editor.
 * R7. `Home`, `End` or `PageUp` followed by an arrow within about 100 ms leaves the selected node outside the viewport, also without Vim editing.

@@ -278,7 +278,8 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
         for (const [keys, endpoint] of [
           ['0ll', 2],
           ['0o0llo', 0],
-          ['$h', 2],
+          // `$` stays on the image, so `h` reaches the last letter.
+          ['$h', 3],
         ] as const) {
           await editor.press('j')
           await editor.press('v')
