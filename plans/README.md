@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Vim state fixes](vim-state-fixes.md) | Awaiting owner acceptance | None. The owner checks the result by hand |
+| [Vim state fixes](vim-state-fixes.md) | Deferred | F1–F9 are accepted. Start R1 of the remainder only after the owner asks to continue |
 | [Faster local checks and Electron CI](test-speed.md) | Deferred | No execution authorized. Start W1 only after explicit owner activation |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.

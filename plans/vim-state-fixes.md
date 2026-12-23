@@ -1,6 +1,6 @@
 # Vim state fixes
 
-Status: Awaiting owner acceptance
+Status: Deferred. F1–F9 are accepted; the remainder waits until the owner asks to continue
 
 ## Objective
 
@@ -40,21 +40,25 @@ Every task is defect-first: its regression test fails on the unchanged code. The
 | F8 | 6 | The Normal caret is always on a character or the image and is drawn | `use-node-input-bindings.ts`, `vim-session-finish.ts`, `node-input-pointer-handlers.ts` | The first `x` after each reported sequence deletes the character under the caret | Done |
 | F9 | 7 | Structural Insert is one undo step with its command. High Risk if the store history changes | `src/application/editor-store.ts` or its text session owner | One `u` restores the document before `o`, `O`, `cj`, `ck` and `V…c` | Done. The store history is unchanged |
 
-Exact next task: none. The owner checks the result by hand and accepts it or reports what fails.
+On 2026-12-23 the Product Owner accepted F1–F9 as delivered in `16955d5a`, `b8640fde` and `648626a2`.
+
+Exact next task: R1 of the remainder, only after the owner asks to continue.
 
 ## Remainder
 
-The audit and the reviews also confirmed smaller defects outside groups 1–7. They are not part of this approval and stay listed here until the owner decides or a standing rule covers them:
+The audit and the reviews also found smaller defects outside groups 1–7. On 2026-12-23 the Product Owner wanted to continue with them later and will ask for it. The agent proposed separate validated local commits on `main` without pushing, in this order, and a last commit that retires this plan:
 
-* `.` omits the text typed after Visual `c` or `s` on an empty node or an image, and after `V…c` it puts the caret at the start of the text.
-* A click on a disclosure chevron keeps an unfinished command, while `Cmd+E` drops it.
-* `v` on an image followed by `l`, `w`, `e` or `$` selects the last letter.
-* A `Shift` drag that begins on another node leaves a selection in Normal mode.
-* `Option+Tab` moves the focus out of the editor.
-* `Home`, `End` or `PageUp` followed by an arrow within about 100 ms leaves the selected node outside the viewport, also without Vim editing.
-* In Archive `Option` with `Down`, `End`, `Enter` or `Backspace` keeps an unfinished command, so `d`, `Option+Down`, `d` cuts the branch. F6 covers only node editors.
-* Switching Vim Editing from the menu while Search is open brings back the selection of the old mode when Search closes. This was found by reading the code and has not been reproduced.
+* R1. In Archive `Option` with `Down`, `End`, `Enter` or `Backspace` keeps an unfinished command, so `d`, `Option+Down`, `d` cuts the branch. F6 covers only node editors. Start at `src/renderer/read-only-outline-navigation.ts`.
+* R2. `.` omits the text typed after Visual `c` or `s` on an empty node or an image, and after `V…c` it puts the caret at the start of the text.
+* R3. A click on a disclosure chevron keeps an unfinished command, while `Cmd+E` drops it.
+* R4. `v` on an image followed by `l`, `w`, `e` or `$` selects the last letter.
+* R5. A `Shift` drag that begins on another node leaves a selection in Normal mode.
+* R6. `Option+Tab` moves the focus out of the editor.
+* R7. `Home`, `End` or `PageUp` followed by an arrow within about 100 ms leaves the selected node outside the viewport, also without Vim editing.
+* R8. Switching Vim Editing from the menu while Search is open brings back the selection of the old mode when Search closes. This was found by reading the code and has not been reproduced. Start at `captureFocusRestoration` in `src/renderer/editor-dom.ts` and reproduce it first.
+
+Every task is defect-first and Moderate, like F1–F9.
 
 ## Owner involvement
 
-Working tasks: 9, so closure needs explicit final acceptance. Expected rounds: one, with a real mouse and keyboard in `npm run dev`: a slow click followed by typing, `V` followed by a click on another node, a secondary click on another node, `Option+E` with a letter over a Visual selection, and `o` with text followed by `u`. The native menu and a physical dead key cannot be automated here.
+The owner's check of F1–F9 is done. The remainder has eight tasks, so its closure needs explicit final acceptance too.
