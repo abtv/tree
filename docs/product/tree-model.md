@@ -198,7 +198,7 @@ Expansion choices belong to a view. Tree has one root view and one view for each
 * Commands that act on the tree — sibling creation, deletion, yank and put, and whole-node Visual ranges — use the focused node's actual sibling level and operate on a sibling subtree as one unit.
 * Dragging moves a node's whole subtree between visible rows at the level selected by the pointer; it may change the node's parent.
 * The Vim fold commands in §20.2 operate on the selected node's own fold and on the folds within the current location.
-* `Cmd+E` toggles the selected node's own fold, exactly as `za` does, in every Vim mode and in the same way whether or not Vim mode is enabled: it does nothing on a node without children and on the editable current-parent heading, never moves the caret, and keeps the current Vim mode and any Visual selection (§20.2.6). Like the other `Cmd` commands it discards an unfinished Vim command.
+* `Cmd+E` toggles the selected node's own fold, exactly as `za` does, in every Vim mode and in the same way whether or not Vim mode is enabled: it does nothing on a node without children and on the editable current-parent heading, never moves the caret, and keeps the current Vim mode and any Visual selection (§20.2.6). Like the other `Cmd` commands it discards an unfinished Vim command, and so does a click on a disclosure chevron.
 
 Expansion is view state, not a document edit. It creates no undo entry and never saves by itself.
 

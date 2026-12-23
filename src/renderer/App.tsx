@@ -361,9 +361,11 @@ export function App({
       if (hidesSelection && document.activeElement instanceof HTMLElement) document.activeElement.blur()
       // A hidden selection takes its Visual range with it: the selected node is an end of a whole-node range.
       if (hidesSelection) leaveVisualModes()
+      // The click discards an unfinished command as `Cmd+E` does (`docs/PRODUCT.md` §2.4).
+      prepareVimCommand(vimTextCommandState, 'command')
       store.toggleExpansion(node.id)
     },
-    [store, leaveVisualModes],
+    [store, leaveVisualModes, vimTextCommandState],
   )
   const navigateToAncestor = useCallback(
     (parentId: string | null): void => {

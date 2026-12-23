@@ -127,6 +127,32 @@ it('ends whole-node Visual mode when an ancestor collapses and hides its anchor 
 })
 
 // @requirement PRODUCT.md §2.4
+// @requirement PRODUCT.md §20.2.6
+it.each([
+  { mode: 'NORMAL', enter: '', start: 'd', probe: 'd1' },
+  { mode: 'VISUAL', enter: 'vl', start: 'f', probe: 'oo' },
+  { mode: 'VISUAL NODE', enter: 'V', start: 'g', probe: 'g1' },
+])('cancels an unfinished $mode command on a chevron click and keeps the mode', async (press) => {
+  const { row, button, texts, focusedOn, snapshot } = await renderNested(true, nested, 'b')
+  await focusedOn(2)
+  await expect.poll(vimMode).toBe('NORMAL')
+  await userEvent.keyboard('0' + press.enter)
+  await expect.poll(vimMode).toBe(press.mode)
+  const documentBefore = snapshot().document
+  const selection = [row(2).selectionStart, row(2).selectionEnd]
+
+  await userEvent.keyboard(press.start)
+  await userEvent.click(button('Expand node 1'))
+  await expect.poll(texts).toEqual(['Alpha', 'Alpha child one', 'Alpha child two', 'Bravo'])
+  await userEvent.keyboard(press.probe)
+
+  await focusedOn(4)
+  expect(vimMode()).toBe(press.mode)
+  expect([row(4).selectionStart, row(4).selectionEnd]).toEqual(selection)
+  expect(snapshot().document).toBe(documentBefore)
+})
+
+// @requirement PRODUCT.md §2.4
 // @requirement PRODUCT.md §4.3
 it('moves through expanded rows with the arrow keys and crosses an expanded branch boundary', async () => {
   const { row, button, focusedOn } = await renderNested(false)
