@@ -382,6 +382,34 @@ for (const rich of [false, true]) {
     expect(selectedText(editor)).toBe('e')
   })
 
+  // @requirement PRODUCT.md §11
+  it(`leaves the Normal block on the ${kind} character under a click held past the node-drag hold`, async () => {
+    const { editor, at } = await mountText()
+
+    // The right half of e still belongs to e. Escape cancels the drag that the hold began.
+    for (const cancels of [false, true]) {
+      await userEvent.keyboard('0')
+
+      await drag(at(7, 0.8), at(7, 0.8), 4, 1, async (pointer) => {
+        vi.advanceTimersByTime(HOLD_ACTIVATION_MS)
+        await expect.poll(() => document.querySelector('.node-row-dragging'), { interval: 10 }).not.toBeNull()
+
+        if (cancels) await pointer.key('Escape')
+      })
+
+      await expect.poll(() => selectedText(editor), { interval: 10 }).toBe('e')
+      expect(mode()).toBe('NORMAL')
+      expect(editor).toHaveFocus()
+      expect(blockStart(editor)).toBe(7)
+    }
+
+    await userEvent.keyboard('x')
+
+    await expect
+      .poll(() => (editor instanceof HTMLTextAreaElement ? editor.value : editor.textContent), { interval: 10 })
+      .toBe(content('alpha bta gamma'))
+  })
+
   it(`leaves a caret under the pointer when a key gives up a ${kind} press held in whole-node Visual mode`, async () => {
     const { editor, at } = await mountText()
     await userEvent.keyboard('V')

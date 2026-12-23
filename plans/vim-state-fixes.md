@@ -28,8 +28,8 @@ Every task is defect-first: its regression test fails on the unchanged code. The
 
 | ID | Group | Outcome | Expected production files in `src/renderer/` | Acceptance evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| F1 | 1 | A slow click leaves one caret, on the character under the pointer | `use-node-input-bindings.ts` | After a press of 250 ms typed `XY` stays `XY`, with and without Vim editing; `Escape` during the hold leaves a visible Normal caret | In progress |
-| F2 | 2 | Whole-node Visual mode and its range end together | `use-node-input-bindings.ts` | After every event in the mode the focus is on the active end and the range is highlighted, otherwise the mode is Normal | Planned |
+| F1 | 1 | A slow click leaves one caret, on the character under the pointer | `use-node-input-bindings.ts` | After a press of 250 ms typed `XY` stays `XY`, with and without Vim editing; `Escape` during the hold leaves a visible Normal caret | Done |
+| F2 | 2 | Whole-node Visual mode and its range end together | `use-node-input-bindings.ts` | After every event in the mode the focus is on the active end and the range is highlighted, otherwise the mode is Normal | In progress |
 | F3 | 2 | Remove the hand-written range clearings that F2 makes redundant; no behavior change | `App.tsx`, `application-commands.ts`, `use-node-input-bindings.ts`, `vim-keyboard-handler.ts`, `vim-node-visual-commands.ts`, `vim-session-finish.ts` | One writer clears both ranges; behavior tests pass unchanged | Planned |
 | F4 | 3 | A composition or a focus change that replaces the character Visual selection ends the mode | `use-node-input-bindings.ts`, `node-input-text-handlers.ts` | After a composition over a selection `d` does not delete unselected text | Planned |
 | F5 | 3 | A context menu acts on the node it opens on, equally for a secondary and a `Ctrl` click | `node-input-pointer-handlers.ts` | Select All on node c from a selection in node a selects c, and `d` leaves a unchanged | Planned |
@@ -38,7 +38,7 @@ Every task is defect-first: its regression test fails on the unchanged code. The
 | F8 | 6 | The Normal caret is always on a character or the image and is drawn | `use-node-input-bindings.ts`, `vim-session-finish.ts`, `node-input-pointer-handlers.ts` | The first `x` after each reported sequence deletes the character under the caret | Planned |
 | F9 | 7 | Structural Insert is one undo step with its command. High Risk if the store history changes | `src/application/editor-store.ts` or its text session owner | One `u` restores the document before `o`, `O`, `cj`, `ck` and `V…c` | Planned |
 
-Exact next task: F1.
+Exact next task: F2.
 
 ## Remainder
 

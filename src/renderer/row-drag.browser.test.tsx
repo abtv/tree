@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { center, hold, path } from './test/drag-pointer'
-import { setCaret } from './editor-dom'
+import { getCaret, getSelectionRange, nodeText, setCaret } from './editor-dom'
 import { editorAt, renderApp } from './test/browser-harness'
 
 // The hold and intermediate positions use real Chromium hit testing and pointer capture.
@@ -158,6 +158,65 @@ it.each([false, true])('selects linked characters with the mouse (Vim %s)', asyn
   expect(link).not.toHaveClass('link-selected')
 })
 
+// @requirement PRODUCT.md §11
+it.each([false, true])('types at the caret of a click held past the drag hold (Vim Insert %s)', async (vimEnabled) => {
+  await mountRows(vimEnabled)
+  if (vimEnabled) await userEvent.keyboard('i')
+  const input = editor('b')
+
+  await hold(input, 24)
+  const caret = input.selectionStart
+  await userEvent.pointer('[/MouseLeft]')
+
+  await expect.poll(() => document.activeElement).toBe(input)
+  expect(caret).toBeGreaterThan(0)
+  expect([input.selectionStart, input.selectionEnd]).toEqual([caret, caret])
+
+  await userEvent.keyboard('XY')
+
+  await expect.poll(() => input.value).toBe('Bravo'.slice(0, caret) + 'XY' + 'Bravo'.slice(caret))
+  expect(input.selectionStart).toBe(caret + 2)
+
+  await userEvent.keyboard('{Backspace}{Backspace}')
+
+  await expect.poll(() => input.value).toBe('Bravo')
+  expect(input.selectionStart).toBe(caret)
+})
+
+// Chromium moves the caret for a press inside a selection only at the release, which the drag takes over.
+it.each([
+  { vimEnabled: false, kind: 'plain' },
+  { vimEnabled: false, kind: 'rich' },
+  { vimEnabled: true, kind: 'plain' },
+  { vimEnabled: true, kind: 'rich' },
+])(
+  'types at the pointer after a click held past the drag hold inside a $kind selection (Vim Insert $vimEnabled)',
+  async ({ vimEnabled, kind }) => {
+    const text = 'Bravo site'
+    const links = kind === 'rich' ? { links: [{ start: 6, end: 10, url: 'https://example.com' }] } : {}
+    const { container } = await renderApp({
+      vimEnabled,
+      document: { roots: [{ id: 'b', text, children: [], ...links }] },
+      location: { currentParentId: null, selectedNodeId: 'b' },
+    })
+    const input = await editorAt(container, 1)
+    await expect.poll(() => document.activeElement).toBe(input)
+    if (vimEnabled) await userEvent.keyboard('i')
+    await userEvent.pointer({ coords: center(input, 24), keys: '[MouseLeft]' })
+    const caret = getCaret(input)
+    expect(caret).toBeGreaterThan(0)
+    await userEvent.keyboard('{Meta>}a{/Meta}')
+    expect(getSelectionRange(input)).toEqual({ start: 0, end: text.length })
+
+    await hold(input, 24)
+    await userEvent.pointer('[/MouseLeft]')
+    await userEvent.keyboard('XY')
+
+    await expect.poll(() => nodeText(input)).toBe(text.slice(0, caret) + 'XY' + text.slice(caret))
+    expect(getCaret(input)).toBe(caret + 2)
+  },
+)
+
 it('selects a source dragged from its unfocused gutter and starts its caret', async () => {
   const { container } = await renderApp({
     vimEnabled: false,
@@ -212,7 +271,8 @@ it.each([false, true])(
 
     await expect.poll(() => document.activeElement).toBe(source)
     expect(mode()).toBe(vimEnabled ? 'NORMAL' : undefined)
-    expect(selection(source)).toEqual(frozen)
+    // Normal mode draws its block on the character of the restored caret.
+    await expect.poll(() => selection(source)).toEqual([frozen[0], frozen[0]! + Number(vimEnabled)])
     expect(order()).toEqual(['A', 'B', 'C', 'D'])
   },
 )

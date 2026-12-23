@@ -521,12 +521,13 @@ describe('App breadcrumb move matrix', () => {
             input().setSelectionRange(0, 0)
           })
           fireEvent.select(input())
+          // The press is on the first character, where the caret already is.
           fireEvent.pointerDown(input(), {
             pointerId: 1,
             button: 0,
             isPrimary: true,
             pointerType: 'mouse',
-            clientX: 100,
+            clientX: 0,
             clientY: 60,
           })
           act(() => vi.advanceTimersByTime(HOLD_ACTIVATION_MS))
@@ -711,12 +712,14 @@ describe('App drag editing-state matrix', () => {
           ],
         }
 
+        // The press is on the character where the caret already is.
+        const frozenCursor = edited ? 3 : 2
         fireEvent.pointerDown(input(), {
           pointerId: 1,
           button: 0,
           isPrimary: true,
           pointerType: 'mouse',
-          clientX: 100,
+          clientX: frozenCursor,
           clientY: 60,
         })
         fireEvent.mouseDown(input(), { button: 0 })
@@ -724,13 +727,12 @@ describe('App drag editing-state matrix', () => {
 
         expect(document.body).toHaveClass('node-drag-active')
         expect(input()).not.toHaveFocus()
-
-        const frozenCursor = edited ? 3 : 2
-
         expect(input().selectionStart).toBe(frozenCursor)
 
         const point =
-          route === 'breadcrumb' ? { clientX: 60, clientY: 12 } : { clientX: 100, clientY: route === 'row' ? 84 : 100 }
+          route === 'breadcrumb'
+            ? { clientX: 60, clientY: 12 }
+            : { clientX: frozenCursor, clientY: route === 'row' ? 84 : 100 }
         // Toolbar events deliberately originate outside the list, exercising the fallback listener.
         const releaseTarget =
           route === 'breadcrumb' ? document.querySelector('.location-segment[data-breadcrumb-id="r"]')! : input()

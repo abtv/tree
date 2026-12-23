@@ -5,11 +5,13 @@ import { requireNode, type LinkRange, type TreeNode } from '../domain/document'
 import type { NodeVisualSelection, PendingCaret, PendingVisualSelection } from './node-input-types'
 import {
   collapseSelectionToAnchor,
+  contextMenuCaret,
   hasMultiCharacterSelection,
   nodeText,
   getCaret,
   getPointerSelectionEndpoints,
   getSelectionEndpoints,
+  getSelectionRange,
   hasAttachmentCharacter,
   isCollapsedSelection,
   setCaret,
@@ -277,6 +279,9 @@ export function useNodeInputBindings({
       )
       input.focus({ preventScroll: true })
       setCaret(input, freeze.caret.cursor)
+      // Only a commit applies the request. Without one of its own the restoration would wait for the
+      // next edit, then move the caret back behind the text typed since the release.
+      requestProjectionCommit()
     },
     [clearFrozenPointerListener, store],
   )
@@ -343,11 +348,30 @@ export function useNodeInputBindings({
         return
       }
       caretProjection.current.invalidateCaret()
+      const press = heldPress.current.state
+      const text = press.kind === 'held' && press.text?.input === input ? press.text : undefined
+      // Chromium moves the caret for a press inside a selection only at the release, so until then the
+      // selection does not tell where the click lands.
+      const selected = getSelectionRange(input)
+      const pressedOffset =
+        caretProjection.current.mode === 'insert' &&
+        text !== undefined &&
+        !text.extending &&
+        selected.start !== selected.end
+          ? contextMenuCaret(input, text.point.x, text.point.y, undefined)
+          : undefined
       collapseSelectionToAnchor(input)
-      frozenCaret.current = freezeCaret(nodeId, pointerId, {
-        ...caretProjection.current.authority.caret,
-        cursor: getCaret(input),
-      })
+      // A press that names a character captures the caret its click would leave (PRODUCT §20.2.6); the
+      // native caret is only the boundary nearest the pointer.
+      const pressed = text?.pressCell === undefined ? undefined : heldPressFacts.node(input)
+      const { caret } = caretProjection.current.authority
+      frozenCaret.current = freezeCaret(
+        nodeId,
+        pointerId,
+        text?.pressCell === undefined || pressed === undefined
+          ? { ...caret, cursor: pressedOffset ?? getCaret(input) }
+          : pointerCaretTransition(caret, text.pressCell, pressed.text.length, pressed.image),
+      )
       const listener = (event: PointerEvent): void => {
         if (event.pointerId === pointerId) releaseFrozenCaret(pointerId)
       }
@@ -752,8 +776,9 @@ export function useNodeInputBindings({
             state.status === 'ready' ? state.focus?.token : undefined,
           )
           setImageCaretNodeId(pending.restoredCaret.imageActive ? pending.nodeId : undefined)
-          if (vimMode === 'normal') setNormalCaret(input, pending.cursor)
-          else setCaret(input, pending.cursor)
+          // A new press can end a drag whose release was lost; it then owns the selection until its release.
+          if (vimMode !== 'normal') setCaret(input, pending.cursor)
+          else if (!heldPress.current.ownsSelection(input)) setNormalCaret(input, pending.cursor)
         } else if (pending.retainedSelection !== undefined) {
           const { anchor, focus: selectionFocus } = pending.retainedSelection
           setSelectionRange(input, anchor, selectionFocus)

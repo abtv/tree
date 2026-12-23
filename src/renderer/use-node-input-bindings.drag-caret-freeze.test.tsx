@@ -93,8 +93,69 @@ describe('drag caret freeze', () => {
 
     act(() => f.result.current.dragFreeze.end(7))
 
+    // The release needs no other commit to draw the Normal block at the captured caret.
     expect(document.activeElement).toBe(input)
-    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 1])
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 2])
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('restores the caret on the character under the press, not at the boundary nearest the pointer', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'hello')] } })
+    const input = f.input()
+    input.focus()
+
+    // The right half of `l` places the native caret after it.
+    fireEvent.pointerDown(input, { button: 0, pointerType: 'mouse', pointerId: 7, clientX: 2.75 })
+    input.setSelectionRange(3, 3)
+    act(() => f.result.current.dragFreeze.begin('node', 7))
+    fireEvent.pointerUp(input, { button: 0, pointerType: 'mouse', pointerId: 7, clientX: 2.75 })
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 3])
+
+    f.press('x')
+
+    expect(f.node('node').text).toBe('helo')
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('draws no block under a new press that ends a drag whose release was lost', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'hello')] } })
+    const input = f.input()
+    input.focus()
+    fireEvent.pointerDown(input, { button: 0, pointerType: 'mouse', pointerId: 7, clientX: 2.75 })
+    act(() => f.result.current.dragFreeze.begin('node', 7))
+    fireEvent.blur(window)
+
+    // The list ends the lost drag from its own handler of the new press.
+    fireEvent.pointerDown(input, { button: 0, pointerType: 'mouse', pointerId: 7, clientX: 2.75 })
+    act(() => f.result.current.dragFreeze.end())
+
+    // A block here would make Chromium drag its text instead of selecting from the press.
+    expect(document.activeElement).toBe(input)
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2])
+
+    fireEvent.pointerUp(input, { button: 0, pointerType: 'mouse', pointerId: 7, clientX: 2.75 })
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 3])
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  it('restores the native caret of a press in Insert mode', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'hello')] }, mode: 'insert' })
+    const input = f.input()
+    input.focus()
+
+    fireEvent.pointerDown(input, { button: 0, pointerType: 'mouse', pointerId: 7, clientX: 2.75 })
+    input.setSelectionRange(3, 3)
+    act(() => f.result.current.dragFreeze.begin('node', 7))
+    act(() => f.result.current.dragFreeze.end(7))
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
+    input.setSelectionRange(4, 4)
+    f.rerender()
+
+    // The restoration is over, so a later commit leaves a newer caret alone.
+    expect([input.selectionStart, input.selectionEnd]).toEqual([4, 4])
   })
 
   it('ignores other pointers and restores exactly once for its own pointer', async () => {
@@ -216,7 +277,7 @@ describe('drag caret freeze', () => {
     expect(document.activeElement).toBe(input)
   })
 
-  it('restores a collapsed caret in a contenteditable input', async () => {
+  it('restores the Normal block in a contenteditable input', async () => {
     const f = await fixture(),
       input = document.createElement('div')
     input.contentEditable = 'true'
@@ -240,7 +301,7 @@ describe('drag caret freeze', () => {
     act(() => f.result.current.dragFreeze.end(7))
 
     expect(document.activeElement).toBe(input)
-    expect(selection.isCollapsed).toBe(true)
+    expect(selection.toString()).toBe('e')
     expect(selection.anchorOffset).toBe(1)
   })
 
