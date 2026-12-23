@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { cdp, userEvent } from 'vitest/browser'
-import { center, hold, path } from './test/drag-pointer'
+import { center, characterPoint, hold, path } from './test/drag-pointer'
 import type { TreeNode } from '../domain/document'
 import { nodeText } from './editor-dom'
 import { HOLD_ACTIVATION_MS } from './node-drag'
@@ -25,63 +25,6 @@ function blockStart(editor: HTMLElement) {
   prefix.selectNodeContents(editor)
   prefix.setEnd(selection.startContainer, selection.startOffset)
   return prefix.toString().length
-}
-
-/**
- * Measure the pointer target independently of the hit test without moving the selection.
- * A textarea needs a mirror. Inheriting body kerning can move a word to the wrong line.
- */
-function characterPoint(element: HTMLElement) {
-  let measured = element
-  let mirror: HTMLElement | undefined
-  if (element instanceof HTMLTextAreaElement) {
-    mirror = document.createElement('div')
-    const style = getComputedStyle(element)
-    for (const property of [
-      'font-family',
-      'font-size',
-      'font-weight',
-      'font-style',
-      'font-kerning',
-      'text-rendering',
-      'line-height',
-      'letter-spacing',
-      'padding',
-      'border',
-      'box-sizing',
-      'word-break',
-      'overflow-wrap',
-      'tab-size',
-    ])
-      mirror.style.setProperty(property, style.getPropertyValue(property))
-    const bounds = element.getBoundingClientRect()
-    Object.assign(mirror.style, {
-      position: 'fixed',
-      visibility: 'hidden',
-      whiteSpace: 'pre-wrap',
-      width: `${bounds.width}px`,
-      left: `${bounds.left}px`,
-      top: `${bounds.top - element.scrollTop}px`,
-    })
-    mirror.textContent = element.value
-    document.body.append(mirror)
-    measured = mirror
-  }
-  const boxes: DOMRect[] = []
-  const walker = document.createTreeWalker(measured, NodeFilter.SHOW_TEXT)
-  for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
-    for (let index = 0; index < (text.textContent?.length ?? 0); index += 1) {
-      const range = document.createRange()
-      range.setStart(text, index)
-      range.setEnd(text, index + 1)
-      boxes.push(range.getBoundingClientRect())
-    }
-  }
-  mirror?.remove()
-  return (offset: number, fraction = 0.2) => {
-    const box = boxes[offset]!
-    return { x: box.left + box.width * fraction, y: box.top + box.height / 2 }
-  }
 }
 
 type Point = { x: number; y: number }
@@ -173,6 +116,18 @@ async function openMenu({ x, y }: Point, press: 'secondary' | 'Ctrl', command: '
     clickCount: 1,
   }
   await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...event })
+  // The desktop harness uses Apple shortcuts. Only macOS sends contextmenu for Ctrl+primary.
+  if (press === 'Ctrl' && !navigator.platform.startsWith('Mac')) {
+    document.elementFromPoint(x, y)!.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        ctrlKey: true,
+        clientX: x,
+        clientY: y,
+      }),
+    )
+  }
   if (readingMs > 0) await showEditorContextMenu.mock.results[0]!.value
   await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...event })
   await expect.poll(() => showEditorContextMenu, { interval: 10 }).toHaveBeenCalledOnce()
@@ -573,13 +528,13 @@ for (const rich of [false, true]) {
   it.each(['secondary', 'Ctrl'] as const)(
     `leaves the caret under a %s click on a ${kind} node during a composition elsewhere`,
     async (press) => {
-      const { container } = await mount(sample, note('second', content('delta epsilon')))
+      const { editor, container } = await mount(sample, note('second', content('delta epsilon')))
       const second = await editorAt(container, 2)
-      const at = characterPoint(second)
       await userEvent.keyboard('wve')
       await cdp().send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 })
+      await expect.poll(() => nodeText(editor)).toBe('alpha ´ gamma')
 
-      await openMenu(at(6, 0.8), press, null)
+      await openMenu(characterPoint(second)(6, 0.8), press, null)
 
       await expect.poll(() => selectedText(second), { interval: 10 }).toBe('e')
       expect(second).toHaveFocus()

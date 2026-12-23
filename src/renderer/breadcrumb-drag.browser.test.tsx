@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { editorAt, renderApp } from './test/browser-harness'
-import { center, hold, path } from './test/drag-pointer'
+import { center, characterPoint, hold, path } from './test/drag-pointer'
 
 // @requirement PRODUCT.md §2.2
 // @requirement PRODUCT.md §10
@@ -55,9 +55,9 @@ it.each([
   'appends to a breadcrumb and restores the correct level on undo (Vim $vim, root $root, expanded $expanded)',
   async ({ vim, root, expanded }) => {
     const snapshot = await mount(vim, expanded)
-    const from = await hold(source(), vim ? 24 : 8)
-    const frozen = source().selectionStart
-    if (vim) expect(frozen).toBeGreaterThan(0)
+    // Normal restores the pressed character, even when the native caret is past it.
+    const from = await hold(source(), vim ? characterPoint(source())(1, 0.8) : 8)
+    const frozen = vim ? 1 : source().selectionStart
     const destination = root ? undefined : 'Ancestor'
 
     await userEvent.pointer(path(from, point(root ? '.location-root' : '.location-segment[data-breadcrumb-id="r"]'), 5))
@@ -118,8 +118,8 @@ it.each([false, true])(
     })
     await editorAt(container, 1)
     expect(source()).toHaveAttribute('contenteditable', 'true')
-    const from = await hold(source(), 24)
-    const [start] = richOffsets()
+    const from = await hold(source(), vim ? characterPoint(source())(1, 0.8) : 24)
+    const start = vim ? 1 : richOffsets()[0]
     expect(start).toBeGreaterThan(0)
 
     await userEvent.pointer([...path(from, point('.location-root'), 5), '[/MouseLeft]'])

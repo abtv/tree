@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { center, hold, path } from './test/drag-pointer'
+import { center, characterPoint, hold, path } from './test/drag-pointer'
 import { getCaret, getSelectionRange, nodeText, setCaret } from './editor-dom'
 import { editorAt, renderApp } from './test/browser-harness'
 
@@ -72,9 +72,8 @@ it.each([false, true])('opens the receiving fold and undoes and redoes the move 
   await mountRows(vimEnabled)
   if (!vimEnabled) await userEvent.click(document.querySelector('[aria-label="Expand node 1"]')!)
 
-  const from = await hold(editor('b'), vimEnabled ? 24 : 8)
-  const frozen = editor('b').selectionStart
-  if (vimEnabled) expect(frozen).toBeGreaterThan(0)
+  const from = await hold(editor('b'), vimEnabled ? characterPoint(editor('b'))(1, 0.8) : 8)
+  const frozen = vimEnabled ? 1 : editor('b').selectionStart
   await userEvent.pointer(path(from, center(row('a'), 30), 5))
 
   expect(row('a')).toHaveClass('node-row-drop-on')
