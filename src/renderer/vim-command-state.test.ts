@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VimFindCommand, VimPendingCommand, VimRepeatChange } from './vim-keyboard-types'
 import {
-  appendVimCount,
   beginVimCharacter,
   clearCommandAssembly,
   clearPending,
@@ -9,14 +8,15 @@ import {
   createVimCommandState,
   recordRepeatChange,
   setVisualRange,
+  takeNodeVisualKey,
   takeVimCharacter,
   visualTextRange,
   type VimCommandState,
 } from './vim-command-state'
 
-const pending: VimPendingCommand = { count: '2', operator: 'd', motionCount: '' }
+const pending: VimPendingCommand = { operator: 'd' }
 const find: VimFindCommand = { kind: 'f', character: 'x' }
-const change: VimRepeatChange = { kind: 'delete', motion: 'w', count: 1 }
+const change: VimRepeatChange = { kind: 'delete', motion: 'w' }
 
 function populatedState(): VimCommandState {
   const state = createVimCommandState()
@@ -29,7 +29,7 @@ function populatedState(): VimCommandState {
 }
 
 describe('createVimCommandState', () => {
-  it('keeps the desired vertical column through count assembly but clears it for a new command context', () => {
+  it('keeps the desired vertical column while a command is assembled but clears it for a new command context', () => {
     const state = populatedState()
     const goal = { nodeId: 'a', cursor: 2, left: 100, viewportWidth: 640, focusToken: 1, text: 'abc' }
     state.verticalGoal = goal
@@ -56,67 +56,30 @@ describe('createVimCommandState', () => {
 })
 
 describe('pending command input', () => {
-  it.each<VimPendingCommand>([{ count: '2', motionCount: '', prefix: 'g' }])(
-    'keeps an unresolved prefix available to its adapter (%j)',
-    (pending) => {
-      const state = populatedState()
-      state.pending = pending
+  it('keeps an unresolved prefix available to its adapter', () => {
+    const state = populatedState()
+    const pending: VimPendingCommand = { prefix: 'g' }
+    state.pending = pending
 
-      const accepted = beginVimCharacter(state, 'f', 'normal')
+    const accepted = beginVimCharacter(state, 'f', 'normal')
 
-      expect(accepted).toBe(false)
-      expect(state.pending).toBe(pending)
-      expect(takeVimCharacter(state, 'x')).toBeUndefined()
-      expect(state.lastFind).toBe(find)
-    },
-  )
+    expect(accepted).toBe(false)
+    expect(state.pending).toBe(pending)
+    expect(takeVimCharacter(state, 'x')).toBeUndefined()
+    expect(state.lastFind).toBe(find)
+  })
 
-  it.each(['0', 'g', 'ArrowLeft', 'F1', 'F12', '1️⃣'])(
-    'leaves a non-count key available to the command adapter (%s)',
-    (key) => {
-      const state = createVimCommandState()
-
-      expect(appendVimCount(state, key, 'editor')).toBe(false)
-      expect(appendVimCount(state, key, 'read-only-row')).toBe(false)
-      expect(state.pending).toBeUndefined()
-    },
-  )
-
-  it.each(['editor', 'read-only-row'] as const)(
-    'accumulates command and operator counts independently (%s)',
-    (surface) => {
-      const state = createVimCommandState()
-      state.lastChange = change
-      state.lastFind = find
-
-      appendVimCount(state, '2', surface)
-      appendVimCount(state, '0', surface)
-      state.pending = { count: state.pending!.count, motionCount: '', operator: 'd' }
-      appendVimCount(state, '3', surface)
-      appendVimCount(state, '0', surface)
-      beginVimCharacter(state, 'f', 'normal')
-      const result = takeVimCharacter(state, 'g')
-
-      expect(result).toEqual({ kind: 'find', count: 20, totalCount: 600, motion: 'fg', operator: 'd' })
-      expect(state.pending).toBeUndefined()
-      expect(state.lastFind).toEqual({ kind: 'f', character: 'g' })
-      expect(state.lastChange).toBe(change)
-    },
-  )
-
-  it.each(['editor', 'read-only-row'] as const)('keeps each surface’s zero and prefix rules (%s)', (surface) => {
+  // @requirement PRODUCT.md §20.2.10
+  it.each(['0', '2', '9'])('assembles nothing from the digit %s in whole-node Visual mode', (key) => {
     const state = createVimCommandState()
-    state.pending = { count: '', motionCount: '2', operator: 'd' }
 
-    expect(appendVimCount(state, '0', surface)).toBe(surface === 'editor')
-    expect(state.pending.motionCount).toBe(surface === 'editor' ? '20' : '2')
+    expect(takeNodeVisualKey(state, key)).toEqual({ prefixed: false })
+    expect(state.pending).toBeUndefined()
 
-    state.pending = { count: '2', motionCount: '', prefix: 'g' }
-    appendVimCount(state, '3', surface)
+    takeNodeVisualKey(state, 'g')
 
-    expect(state.pending).toEqual(
-      surface === 'editor' ? { count: '23', motionCount: '', prefix: 'g' } : { count: '23', motionCount: '' },
-    )
+    expect(takeNodeVisualKey(state, key)).toEqual({ prefixed: true })
+    expect(state.pending).toBeUndefined()
   })
 
   it.each(['0', '2', 'g', 'd', '<', 'r'])('treats an awaited command-shaped character as data (%s)', (key) => {
@@ -125,7 +88,7 @@ describe('pending command input', () => {
     beginVimCharacter(state, 'F', 'normal')
     const result = takeVimCharacter(state, key)
 
-    expect(result).toEqual({ kind: 'find', count: 2, totalCount: 2, motion: `F${key}`, operator: 'd' })
+    expect(result).toEqual({ kind: 'find', motion: `F${key}`, operator: 'd' })
     expect(takeVimCharacter(state, key)).toBeUndefined()
     expect(state.lastFind).toEqual({ kind: 'F', character: key })
     expect(state.lastChange).toBe(change)
@@ -152,7 +115,7 @@ describe('pending command input', () => {
 
     beginVimCharacter(state, 'r', 'normal')
 
-    expect(takeVimCharacter(state, '0')).toEqual({ kind: 'replace', count: 2, character: '0' })
+    expect(takeVimCharacter(state, '0')).toEqual({ kind: 'replace', character: '0' })
     expect(state.lastFind).toBe(find)
   })
 })
@@ -206,7 +169,7 @@ describe('recordRepeatChange', () => {
   it('stores the latest descriptor by reference', () => {
     const state = createVimCommandState()
     const first: VimRepeatChange = { kind: 'paste', after: true, text: 'one' }
-    const second: VimRepeatChange = { kind: 'case', mode: 'toggle', count: 2 }
+    const second: VimRepeatChange = { kind: 'case', mode: 'toggle' }
 
     recordRepeatChange(state, first)
 

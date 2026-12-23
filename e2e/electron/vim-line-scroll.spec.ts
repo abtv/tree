@@ -132,15 +132,12 @@ for (const rich of [false, true]) {
       expect(previous.id).toBe('n0')
       expect(previous.offset).toBe(0)
 
-      await window.keyboard.press('8')
-      await window.keyboard.press('0')
-      await window.keyboard.press('0')
-      await window.keyboard.press('j')
-      const counted = await caretGeometry(window, 'next-frame')
+      await window.keyboard.type('JJJJJJJJ')
+      const jumped = await caretGeometry(window, 'next-frame')
 
-      expect(counted.id).not.toBe('n0')
-      expect(counted.top).toBeGreaterThanOrEqual(24)
-      expect(counted.bottom).toBeGreaterThanOrEqual(24)
+      expect(jumped.id).not.toBe('n0')
+      expect(jumped.top).toBeGreaterThanOrEqual(24)
+      expect(jumped.bottom).toBeGreaterThanOrEqual(24)
 
       await setMainWindowContentSize(app, { width: 600, height: 460 })
 

@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createEditorStoreDouble } from './test/editor-store-double'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { clearVisualRange, createVimCommandState, setVisualRange } from './vim-command-state'
 import { beginInsertSession, createVimEditSessionState } from './vim-edit-session'
 import {
   finishInsertSession,
   prepareVimCommand,
+  startStructuralInsert,
   switchVimEditing,
   type VimTextCommandState,
 } from './vim-session-finish'
@@ -55,7 +57,7 @@ describe('structural and plain Insert completion', () => {
     const f = await fixture()
     const target = input('created')
     const other = input('neighbor')
-    const previous = { kind: 'delete' as const, motion: 'l', count: 1 }
+    const previous = { kind: 'delete' as const, motion: 'l' }
     f.commandState.lastChange = previous
     beginInsertSession(f.session, {
       nodeId: 'node',
@@ -101,7 +103,7 @@ describe('structural and plain Insert completion', () => {
     async ({ completed, matching, text, rich, records }) => {
       const f = await fixture()
       const element = input(text, rich)
-      const previous = { kind: 'delete' as const, motion: 'l', count: 1 }
+      const previous = { kind: 'delete' as const, motion: 'l' }
       f.commandState.lastChange = previous
 
       beginInsertSession(f.session, {
@@ -112,9 +114,8 @@ describe('structural and plain Insert completion', () => {
       })
       const deps = { ...f.deps, getInput: () => (matching ? element : undefined) }
 
-      const copies = finishInsertSession(deps, element, completed ? 'escape' : undefined)
+      finishInsertSession(deps, element, completed ? 'escape' : undefined)
 
-      expect(copies).toBeUndefined()
       expect(f.session.insert).toBeUndefined()
       if (records)
         expect(f.commandState.lastChange).toEqual({
@@ -135,65 +136,31 @@ describe('structural and plain Insert completion', () => {
   )
 })
 
-describe('counted Insert copies', () => {
-  // @requirement PRODUCT.md §20.2.10
-  it.each([false, true])('adds the typed text count - 1 more times at the caret (rich: %s)', (rich) => {
-    const session = createVimEditSessionState()
-    beginInsertSession(session, {
-      nodeId: 'node',
-      baseline: 'ab',
-      position: 1,
-      change: { kind: 'insert', entry: 'i', count: 3 },
-    })
-    const element = input('axyb', rich)
-    if (element instanceof HTMLTextAreaElement) element.setSelectionRange(3, 3)
+it('starts no structural recording while the notes are loading', () => {
+  const session = createVimEditSessionState()
+  const store = createEditorStoreDouble({ snapshot: { status: 'loading' } })
 
-    const deps = { session, commandState: createVimCommandState(), getInput: () => element }
+  startStructuralInsert(store, session, { kind: 'open', originNodeId: 'node', position: 'after' })
 
-    const copies = finishInsertSession(deps, element, 'escape')
+  expect(session.insert).toBeUndefined()
+})
 
-    expect(copies?.nodeId).toBe('node')
-    expect(copies?.text).toBe('xyxy')
-    if (!rich) expect(copies?.position).toBe(3)
-    expect(deps.commandState.lastChange).toMatchObject({ kind: 'insert', count: 3, insertedText: 'xy' })
-    expect(finishInsertSession(deps, element, 'escape')).toBeUndefined()
+it('discards the dot capture if another editor receives Escape', () => {
+  const session = createVimEditSessionState()
+  beginInsertSession(session, {
+    nodeId: 'removed',
+    baseline: '',
+    position: 0,
+    change: { kind: 'insert', entry: 'i' },
   })
+  const commandState = createVimCommandState()
+  const previous = { kind: 'delete', motion: 'l' } as const
+  commandState.lastChange = previous
 
-  it('discards both dot capture and counted copies if another editor receives Escape', () => {
-    const session = createVimEditSessionState()
-    beginInsertSession(session, {
-      nodeId: 'removed',
-      baseline: '',
-      position: 0,
-      change: { kind: 'insert', entry: 'i', count: 3 },
-    })
-    const commandState = createVimCommandState()
-    const previous = { kind: 'delete', motion: 'l', count: 1 } as const
-    commandState.lastChange = previous
+  finishInsertSession({ session, commandState, getInput: () => undefined }, input('ABC'), 'escape')
 
-    const copies = finishInsertSession({ session, commandState, getInput: () => undefined }, input('ABC'), 'escape')
-
-    expect(copies).toBeUndefined()
-    expect(session.insert).toBeUndefined()
-    expect(commandState.lastChange).toBe(previous)
-  })
-
-  it.each([
-    ['no session', undefined, 'abc'],
-    ['a change session', { kind: 'change', motion: 'w', count: 3 } as const, 'abc'],
-    ['an uncounted Insert', { kind: 'insert', entry: 'i' } as const, 'abc'],
-    ['a counted Insert that inserted nothing', { kind: 'insert', entry: 'i', count: 2 } as const, 'ab'],
-    ['an excessive count', { kind: 'insert', entry: 'i', count: Number.MAX_SAFE_INTEGER } as const, 'abc'],
-    ['a deletion only', { kind: 'insert', entry: 'i', count: 3 } as const, 'a'],
-  ])('adds nothing for %s', (_name, change, text) => {
-    const session = createVimEditSessionState()
-    if (change !== undefined) beginInsertSession(session, { nodeId: 'node', baseline: 'ab', position: 1, change })
-
-    const element = input(text)
-    const deps = { session, commandState: createVimCommandState(), getInput: () => element }
-
-    expect(finishInsertSession(deps, element, 'escape')).toBeUndefined()
-  })
+  expect(session.insert).toBeUndefined()
+  expect(commandState.lastChange).toBe(previous)
 })
 
 describe('command interruption policy', () => {
@@ -203,9 +170,9 @@ describe('command interruption policy', () => {
     element.setSelectionRange(1, 3)
     let mode = initialMode
     let nodeVisual = true
-    const previous = { kind: 'delete' as const, motion: 'l', count: 1 }
+    const previous = { kind: 'delete' as const, motion: 'l' }
     f.commandState.lastChange = previous
-    f.commandState.pending = { count: '2', motionCount: '' }
+    f.commandState.pending = { operator: 'd' }
     // Only character Visual mode owns a range.
     if (initialMode === 'visual') setVisualRange(f.commandState, 'node', 1, 2)
     const vim: VimTextCommandState = {

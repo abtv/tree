@@ -307,19 +307,14 @@ export async function applyCommand(
       const siblings = locateNode(state.document, state.location.selectedNodeId)?.siblings ?? []
       if (siblings.length > 0) {
         const anchor = siblings[action.b % siblings.length]!
-        store.shiftNodeVisual(
-          action.a % 2 === 0 ? 'in' : 'out',
-          anchor.id,
-          state.location.selectedNodeId,
-          1 + (action.text.length % 3),
-        )
+        store.shiftNodeVisual(action.a % 2 === 0 ? 'in' : 'out', anchor.id, state.location.selectedNodeId)
       }
       break
     }
     case 'join': {
-      // Either Normal `gJ` over a count of following siblings, or a Visual range ending at the selection.
+      // Either Normal `gJ` with the next sibling, or a Visual range ending at the selection.
       const siblings = locateNode(state.document, state.location.selectedNodeId)?.siblings ?? []
-      if (action.a % 2 === 0) store.joinNodes({ count: 1 + (action.b % 4) })
+      if (action.a % 2 === 0) store.joinNodes()
       else if (siblings.length > 0)
         store.joinNodes({ anchorId: siblings[action.b % siblings.length]!.id, focusId: state.location.selectedNodeId })
       break

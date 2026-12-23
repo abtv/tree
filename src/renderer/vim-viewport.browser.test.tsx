@@ -196,7 +196,7 @@ for (const { expanded, key } of [
 
 it('H and L choose rows clear of the edge context and do not scroll', async () => {
   const { geometry } = await mountNested()
-  await userEvent.keyboard('30j')
+  await userEvent.keyboard('{Shift>}JJJ{/Shift}')
   await expect.poll(() => geometry().scrollTop).toBeGreaterThan(0)
   const resting = geometry()
 
@@ -252,7 +252,7 @@ it('chooses Archive H and L destinations outside the edge context without scroll
 
 it('a click on a fully visible row near the edge does not move the content', async () => {
   const { geometry, viewport } = await mountNested()
-  await userEvent.keyboard('70j')
+  await userEvent.keyboard('{Shift>}JJJJJJJ{/Shift}')
   await painted()
   await expect.poll(() => geometry().scrollTop).toBeGreaterThan(0)
 

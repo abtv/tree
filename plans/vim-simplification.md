@@ -1,6 +1,6 @@
 # Remove rarely used Vim features
 
-Status: In progress
+Status: Awaiting owner acceptance
 
 ## Objective
 
@@ -27,9 +27,9 @@ Tool: Claude Code. Execution budget: 3 tasks. Recovery budget: 2 fix cycles per 
 | --- | --- | --- | --- | --- | --- | --- |
 | V1 | Remove Replace mode | None | `src/renderer/vim-edit-session.ts`, `vim-session-finish.ts`, `vim-keyboard-*.ts`, `vim-editing.ts`, `vim-text-commands.ts`, `editor-input-handlers.ts`, `node-input-*-handlers.ts`, `use-node-input-bindings.ts`, `NodeInput.tsx`, styles, `src/application/editor-store.ts`, their tests, affected E2E, smoke and perf specs, owning documents | High Risk: quit, export and clipboard paths lose a pending edit | `R` changes nothing in Normal; quit, export, update and clipboard specs pass; no Replace state remains | Done |
 | V2 | Remove `gv` | V1 | `src/renderer/vim-visual-memory.ts`, `vim-command-state.ts`, `vim-node-visual-commands.ts`, `vim-keyboard-*.ts`, `read-only-outline-navigation.ts`, `ReadOnlyOutline.tsx`, `held-press.ts` (also its result fields that only tests read since V1), `use-node-input-bindings.ts`, their tests, owning documents | Moderate | `gv` changes nothing in notes and Archive; Visual entry, exit and pointer selection are unchanged | Done |
-| V3 | Remove counts | V2 | `src/domain/vim-repeat-limits.ts`, `src/renderer/vim-command-state.ts`, `vim-keyboard-*.ts`, `vim-text-commands.ts`, `vim-editing.ts`, `vim-structural-repeat.ts`, `vim-node-visual-commands.ts`, `vim-viewport-motion.ts`, `vim-key-aliases.ts`, `read-only-outline-navigation.ts`, `row-text-keys.ts`, `deleted-node-commands.ts`, `src/application/editor-store.ts`, their tests, owning documents | High Risk: shared command state and structural edits | Digits change nothing and do not alter the next command; `J`, `K`, `V` ranges and `.` are unchanged | In progress |
+| V3 | Remove counts | V2 | `src/domain/vim-repeat-limits.ts`, `src/renderer/vim-command-state.ts`, `vim-keyboard-*.ts`, `vim-text-commands.ts`, `vim-editing.ts`, `vim-structural-repeat.ts`, `vim-node-visual-commands.ts`, `vim-viewport-motion.ts`, `vim-key-aliases.ts`, `read-only-outline-navigation.ts`, `row-text-keys.ts`, `deleted-node-commands.ts`, `src/application/editor-store.ts`, their tests, owning documents | High Risk: shared command state and structural edits | Digits change nothing and do not alter the next command; `J`, `K`, `V` ranges and `.` are unchanged | Done |
 
-Exact next task: V3.
+Exact next task: the owner's real-keyboard check and final acceptance.
 
 ## Owner involvement
 

@@ -227,7 +227,7 @@ test(
 // every assertion observes the new write.
 // @requirement PRODUCT.md §20.2.22
 test(
-  'exports yanks and dd by node content, keeps the clipboard for empty and multi-node ranges and clamps counts',
+  'exports yanks and dd by node content and keeps the clipboard for empty nodes and deleted ranges',
   {
     tag: ['@boundary', '@native-clipboard'],
   },
@@ -237,7 +237,7 @@ test(
     const drainRendererWork = () =>
       window.evaluate(() => (globalThis.window as unknown as { treeApi: TreeApi }).treeApi.getVimEnabled())
 
-    // Empty single-node yanks keep the old clipboard; counted yy exports a forest and clamps at the boundary.
+    // Empty single-node yanks keep the old clipboard; a whole-node Visual yank exports a forest.
     await writeClipboardTextAndHtml(app, 'keep', '<b>keep</b>')
     await node(window, 2).focus()
 
@@ -252,9 +252,7 @@ test(
 
     await node(window, 1).focus()
 
-    await window.keyboard.press('3')
-    await window.keyboard.press('y')
-    await window.keyboard.press('y')
+    await window.keyboard.type('Vjjy')
 
     await expect
       .poll(() => content(app))
@@ -262,17 +260,13 @@ test(
 
     await node(window, 4).focus()
 
-    await window.keyboard.press('2')
     await window.keyboard.press('y')
     await window.keyboard.press('y')
 
     await expect.poll(() => content(app)).toMatchObject({ text: 'Last', html: false, image: null })
 
     // A reverse whole-node Visual yank keeps blank lines and indented descendants.
-    await window.keyboard.press('V')
-    await window.keyboard.press('3')
-    await window.keyboard.press('k')
-    await window.keyboard.press('y')
+    await window.keyboard.type('Vkkky')
 
     await expect
       .poll(() => content(app))
@@ -381,7 +375,7 @@ test(
 
     await expect.poll(() => content(app)).toMatchObject({ text: '', image: { size: { width: 1, height: 1 } } })
 
-    // dd keeps the clipboard for an empty node and a counted multiple-node range and exports a clamped single node.
+    // Deletion keeps the clipboard for an empty node and a multiple-node range; dd exports a single node.
     await writeClipboardTextAndHtml(app, 'keep', '<b>keep</b>')
     await node(window, 3).focus()
 
@@ -389,15 +383,12 @@ test(
     await window.keyboard.press('d')
     await node(window, 1).focus()
 
-    await window.keyboard.press('3')
-    await window.keyboard.press('d')
-    await window.keyboard.press('d')
+    await window.keyboard.type('Vjjd')
     await drainRendererWork()
 
     expect(await content(app)).toMatchObject({ text: 'keep', html: true, image: null })
     await expect.poll(() => nodeTexts(window)).toEqual(['Last'])
 
-    await window.keyboard.press('2')
     await window.keyboard.press('d')
     await window.keyboard.press('d')
 

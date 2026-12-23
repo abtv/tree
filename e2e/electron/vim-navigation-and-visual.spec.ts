@@ -148,7 +148,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
   })
 
   test(
-    'replays shifts and joins with exact sibling spans and stops counted dot on failure',
+    'replays shifts and joins with exact sibling spans and rejects a dot that cannot apply',
     {
       tag: ['@boundary', '@render'],
     },
@@ -180,8 +180,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
 
       await node(window, 2).focus()
 
-      await window.keyboard.press('3')
-      await window.keyboard.press('.')
+      await window.keyboard.type('..')
 
       await expect.poll(() => outline(window)).toEqual(['A', '  B', '  C', 'D'])
       await expect(node(window, 2)).toBeFocused()
@@ -192,17 +191,16 @@ test.describe('Vim editing: navigation and Visual modes', () => {
 
       await expect.poll(() => outline(window)).toEqual(['A', 'B', 'C', 'D'])
 
-      // The original join clamps to three siblings. Dot requires all three, rather than a partial join.
+      // The original join covers three siblings. Dot requires all three, rather than a partial join.
       await node(window, 2).focus()
 
-      await window.keyboard.press('9')
-      await window.keyboard.press('g')
+      await pressShifted(window, 'V')
+      await window.keyboard.type('jjg')
       await pressShifted(window, 'J')
       await window.keyboard.press('u')
       await node(window, 1).focus()
 
-      await window.keyboard.press('3')
-      await window.keyboard.press('.')
+      await window.keyboard.type('..')
 
       await expect.poll(() => outline(window)).toEqual(['ABC', 'D'])
       await expect(node(window, 1)).toBeFocused()
@@ -1037,7 +1035,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       expect(scrolledBy).toBeGreaterThan(0)
 
       // Walking back up scrolls the same way at the top edge: the row lands one row height below it.
-      await window.keyboard.type('30j')
+      await window.keyboard.type('JJJ')
       await window.keyboard.press('Control+u')
       const before = (await focusedRow()).scrollTop
       for (let step = 0; step < rowsPerScreen * 2; step += 1) {
@@ -1094,9 +1092,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       await window.keyboard.press('$')
       await window.keyboard.press('v')
       await window.keyboard.press('h')
-      await window.keyboard.type('999999999999p')
 
-      await expect(editor).toHaveValue('abCd')
       await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
       await expect(editor).toHaveJSProperty('selectionStart', 2)
       await expect(editor).toHaveJSProperty('selectionEnd', 4)

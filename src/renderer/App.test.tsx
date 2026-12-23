@@ -607,7 +607,7 @@ describe('line number editing states', () => {
       if (mode === 'insert') fireEvent.keyDown(input, { key: 'i' })
       if (mode === 'visual') fireEvent.keyDown(input, { key: 'v' })
       if (mode === 'visual-node') fireEvent.keyDown(input, { key: 'V' })
-      if (mode === 'normal') fireEvent.keyDown(input, { key: '2' })
+      if (mode === 'normal') fireEvent.keyDown(input, { key: 'd' })
       const before = [input.selectionStart, input.selectionEnd]
       const snapshot = store.getSnapshot()
       const className = document.querySelector('main.tree-app')!.className
@@ -625,7 +625,7 @@ describe('line number editing states', () => {
       if (mode === 'normal') {
         fireEvent.keyDown(input, { key: 'l' })
 
-        expect(input.selectionStart).toBe(2)
+        expect(input).toHaveValue('bcdef')
       }
     },
   )

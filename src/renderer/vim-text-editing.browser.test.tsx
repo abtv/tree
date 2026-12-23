@@ -13,7 +13,7 @@ function editorLabelled(container: HTMLElement, label: string): HTMLElement {
 
 // @requirement PRODUCT.md §20.2.10
 // @requirement PRODUCT.md §20.2.19
-it('keeps one typed edit when its count is too large and rejects oversized dot counts', async () => {
+it('types and repeats one edit when digits come before Insert and dot', async () => {
   const { container } = await renderApp({
     vimEnabled: true,
     document: { roots: [{ id: 'first', text: 'abc', children: [] }] },
@@ -22,20 +22,16 @@ it('keeps one typed edit when its count is too large and rejects oversized dot c
   const editor = () => editorLabelled(container, 'Node 1')
   const text = () => nodeText(editor())
   const rows = () => Array.from(container.querySelectorAll<HTMLElement>('.node-row .node-input'), nodeText)
-  // This count used to throw during string allocation even with one typed character.
-  const oversized = '999999999999'
   await vi.waitFor(editor)
   editor().focus()
   setCaret(editor(), 0)
 
-  await userEvent.keyboard(oversized + 'iX{Escape}')
+  await userEvent.keyboard('12iX{Escape}')
 
   await expect.poll(text).toBe('Xabc')
   expect(vimMode()).toBe('NORMAL')
 
-  await userEvent.keyboard(oversized + '.')
-  expect(text()).toBe('Xabc')
-  await userEvent.keyboard('.')
+  await userEvent.keyboard('34.')
   await expect.poll(text).toBe('XXabc')
   await userEvent.keyboard('u')
   await expect.poll(text).toBe('Xabc')
@@ -45,12 +41,10 @@ it('keeps one typed edit when its count is too large and rejects oversized dot c
   await userEvent.keyboard('o{Escape}')
   await expect.poll(rows).toEqual(['abc', ''])
 
-  await userEvent.keyboard('101.')
+  await userEvent.keyboard('56.')
 
-  expect(rows()).toEqual(['abc', ''])
-  expect(document.activeElement).toBe(editorLabelled(container, 'Node 2'))
-  await userEvent.keyboard('.')
   await expect.poll(rows).toEqual(['abc', '', ''])
+  expect(document.activeElement).toBe(editorLabelled(container, 'Node 3'))
 })
 
 // @requirement PRODUCT.md §20.2.16

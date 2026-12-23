@@ -60,7 +60,7 @@ describe('toggleSelectedFold', () => {
   it('toggles the selected Tree node and clears an unfinished command without leaving its mode', () => {
     const store = createEditorStoreDouble({ snapshot: treeSnapshot })
     const vim = vimSession('insert')
-    vim.commandState.pending = { count: '2', motionCount: '' }
+    vim.commandState.pending = { operator: 'd' }
 
     toggleSelectedFold(store, vim)
 

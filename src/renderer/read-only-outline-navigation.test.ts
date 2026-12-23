@@ -76,10 +76,11 @@ function shortMiddleLine() {
 it('clamps Normal gj to the final character before a line break and restores its column', () => {
   const { press, place } = shortMiddleLine()
 
-  for (const key of '4lgj') press(key)
+  for (const key of 'llllgj') press(key)
 
   expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 7, focus: 7 }, 'normal')
-  for (const key of '1gj') press(key)
+  // An ignored digit keeps the column too.
+  for (const key of '5gj') press(key)
   expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 13, focus: 13 }, 'normal')
   for (const key of 'gkgk') press(key)
   expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 4, focus: 4 }, 'normal')
@@ -88,21 +89,21 @@ it('clamps Normal gj to the final character before a line break and restores its
 // @requirement PRODUCT.md §20.2.20
 it.each([
   ['j', 8],
-  ['9j', 13],
-  ['2jk', 8],
+  ['J', 13],
+  ['jjk', 8],
 ])('moves the Visual end by exactly the lines of %s and stops at the last one', (keys, focus) => {
   const { press, place } = shortMiddleLine()
 
-  for (const key of '4lv' + keys) press(key)
+  for (const key of 'llllv' + keys) press(key)
 
   expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 4, focus }, 'visual')
 })
 
 // @requirement PRODUCT.md §20.2.20
-it.each(['jj', '2j', 'jgj', '2gj', 'gj1j'])('keeps the Visual column across a short line with %s', (keys) => {
+it.each(['jj', 'J', 'jgj', 'gjgj', 'gjj', 'j5j'])('keeps the Visual column across a short line with %s', (keys) => {
   const { press, place } = shortMiddleLine()
 
-  for (const key of '4lv' + keys) press(key)
+  for (const key of 'llllv' + keys) press(key)
 
   expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 4, focus: 13 }, 'visual')
 })
@@ -110,18 +111,18 @@ it.each(['jj', '2j', 'jgj', '2gj', 'gj1j'])('keeps the Visual column across a sh
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §22.1
 describe('Archive navigation work per command', () => {
-  it('handles counts and local text motions without reading the visible list', () => {
+  it('handles digits and local text motions without reading the visible list', () => {
     const { store, press, place } = outline(1_000, 'abc')
     const rows = vi.spyOn(store, 'getVisibleRows')
 
     press('2')
     press('l')
 
-    expect(place).toHaveBeenCalledWith({ key: '0', anchor: 2, focus: 2 }, 'normal')
+    expect(place).toHaveBeenCalledWith({ key: '0', anchor: 1, focus: 1 }, 'normal')
     expect(rows).not.toHaveBeenCalled()
   })
 
-  it('crosses many rows with one initial lookup and constant work per subsequent row', () => {
+  it('crosses to the next row with one lookup and constant work after it', () => {
     const { store, press, place } = outline(1_000, 'x')
     let reads = 0
     let visits = 0
@@ -143,15 +144,15 @@ describe('Archive navigation work per command', () => {
     })
     const visible = vi.spyOn(store, 'getVisibleRows').mockReturnValue(rows)
 
-    for (const key of '900l') press(key)
+    press('l')
 
-    expect(place).toHaveBeenCalledWith({ key: '900', anchor: 0, focus: 0 }, 'normal')
+    expect(place).toHaveBeenCalledWith({ key: '1', anchor: 0, focus: 0 }, 'normal')
     expect(visible).toHaveBeenCalledOnce()
-    expect(visits).toBeLessThanOrEqual(901)
-    expect(reads).toBeLessThanOrEqual(rows.length + 900)
+    expect(visits).toBeLessThanOrEqual(2)
+    expect(reads).toBeLessThanOrEqual(rows.length + 1)
   })
 
-  it('keeps at most one mounted row measurement during a counted vertical motion', () => {
+  it('keeps at most one mounted row measurement during a ten-line vertical motion', () => {
     const { press, place } = outline(100, 'abc')
     let active = 0
     let peak = 0
@@ -165,9 +166,9 @@ describe('Archive navigation work per command', () => {
       }
     })
 
-    for (const key of '50j') press(key)
+    press('J')
 
-    expect(place).toHaveBeenLastCalledWith({ key: '50', anchor: 0, focus: 0 }, 'normal')
+    expect(place).toHaveBeenLastCalledWith({ key: '10', anchor: 0, focus: 0 }, 'normal')
     expect(peak).toBe(1)
     expect(active).toBe(0)
   })
@@ -307,42 +308,67 @@ describe('Archive row motions', () => {
     expect(f.at()).toEqual(['r1', 0, 'normal'])
     f.type('J')
     expect(f.at()).toEqual(['r11', 0, 'normal'])
-    f.type('2k')
+    f.type('kk')
     expect(f.at()).toEqual(['r9', 0, 'normal'])
     f.press('ArrowUp')
     expect(f.at()).toEqual(['r8', 0, 'normal'])
-    f.type('2JK')
+    f.type('JJK')
     expect(f.at()).toEqual(['r14', 0, 'normal'])
   })
 
-  it('goes to counted rows and to both edges, and lands on the first visible character', async () => {
+  it('goes to both edges and lands on the first visible character', async () => {
     const f = await archive({ trash: [row('a', ' alpha'), row('b'), row('c', '  gamma')] })
 
     f.type('G')
     expect(f.at()).toEqual(['c', 2, 'normal'])
     f.type('gg')
     expect(f.at()).toEqual(['a', 1, 'normal'])
-    f.type('2G')
-    expect(f.at()).toEqual(['b', 0, 'normal'])
-    f.type('9G')
-    expect(f.at()).toEqual(['c', 2, 'normal'])
-    f.type('2gg')
-    expect(f.at()).toEqual(['b', 0, 'normal'])
   })
 
-  it('counts the rows inside a branch from the first child and returns to its heading', async () => {
+  // @requirement PRODUCT.md §20.2.10
+  it.each([
+    ['5j', ['r1', 0, 'normal']],
+    ['3J', ['r10', 0, 'normal']],
+    ['2G', ['r11', 0, 'normal']],
+    ['jj2gg', ['r0', 0, 'normal']],
+    ['3', ['r0', 0, 'normal']],
+    ['l20', ['r0', 0, 'normal']],
+    ['v5l', ['r0', [0, 1], 'visual']],
+  ] as const)('gives the digits in %s no command', async (keys, at) => {
+    const f = await archive({ trash: numbered(12) })
+
+    f.type(keys)
+
+    expect(f.at()).toEqual(at)
+    expect(f.pending()).toBeUndefined()
+    expect(f.blocked).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.2.10
+  it.each(['d2d', 'y2y', 'd3j', 'g2g'])('cancels the unfinished command of %s at its digit', async (keys) => {
+    const f = await archive({ trash: numbered(12) })
+    f.type(keys.slice(0, 2))
+
+    expect(f.pending()).toBeUndefined()
+
+    f.press('ArrowDown')
+
+    expect(f.at()).toEqual(['r1', 0, 'normal'])
+    expect(f.yanked()).toBeUndefined()
+    expect(f.archived()).toHaveLength(12)
+  })
+
+  it('goes to both edges inside a branch and returns to its heading', async () => {
     const f = await archive({ trash: [row('parent', 'parent', [row('one'), row('two')])], inside: 'parent' })
 
     f.type('G')
     expect(f.at()).toEqual(['two', 0, 'normal'])
-    f.type('1G')
-    expect(f.at()).toEqual(['one', 0, 'normal'])
     f.type('gg')
     expect(f.at()).toEqual(['parent', 0, 'normal'])
-    f.type('G')
-    expect(f.at()).toEqual(['two', 0, 'normal'])
+    f.type('j')
+    expect(f.at()).toEqual(['one', 0, 'normal'])
 
-    f.type('ggj2dd$')
+    f.type('dddd$')
     expect(f.at()).toEqual(['parent', 5, 'normal'])
     f.type('G')
     expect(f.at()).toEqual(['parent', 0, 'normal'])
@@ -374,7 +400,7 @@ describe('Archive row motions', () => {
       ],
     })
 
-    f.type('2l')
+    f.type('ll')
     expect(f.at()).toEqual(['a', 2, 'normal'])
     f.type('l')
     expect(f.at()).toEqual(['a', 'image', 'normal'])
@@ -399,7 +425,7 @@ describe('Archive row motions', () => {
     })
     const f = await archive({ trash: [{ ...row('a', 'abc'), attachment: image }, row('b', 'abcdef')], measured: true })
 
-    f.type('2lj')
+    f.type('llj')
     expect(f.at()).toEqual(['a', 'image', 'normal'])
     f.type('j')
     expect(f.at()).toEqual(['b', 0, 'normal'])
@@ -467,10 +493,9 @@ describe('Archive row motions', () => {
     expect(f.at()).toEqual(['r2', 0, 'normal'])
     f.type('H')
     expect(f.at()).toEqual(['r0', 0, 'normal'])
-    f.type('2H')
-    expect(f.at()).toEqual(['r1', 0, 'normal'])
-    expect(f.kept.mock.calls.flat()).toEqual([true, true, true, true])
+    expect(f.kept.mock.calls.flat()).toEqual([true, true, true])
 
+    f.type('j')
     f.kept.mockClear()
     f.press('PageDown')
     expect(f.at()).toEqual(['r3', 0, 'normal'])
@@ -490,7 +515,7 @@ describe('Archive row motions', () => {
   it('drops a view command that follows a pending one or holds Shift', async () => {
     const f = await archive({ trash: [row('a', 'a', [row('child')])], inside: 'a' })
 
-    for (const start of ['2', 'd', 'g']) {
+    for (const start of ['d', 'g']) {
       f.type(start)
       expect(f.press('o', { ctrlKey: true })).toBe(true)
       expect(f.pending()).toBeUndefined()
@@ -510,7 +535,7 @@ describe('Archive vertical column', () => {
   it('forgets the column after a command that leaves the caret in place', () => {
     const { press, place } = shortMiddleLine()
 
-    for (const key of '4lgj0gj') press(key)
+    for (const key of 'llllgj0gj') press(key)
 
     expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 9, focus: 9 }, 'normal')
   })
@@ -518,7 +543,7 @@ describe('Archive vertical column', () => {
   it('measures the column again when the window width changes', () => {
     const { press, place, viewport } = shortMiddleLine()
 
-    for (const key of '4lgj') press(key)
+    for (const key of 'llllgj') press(key)
     Object.defineProperty(viewport, 'clientWidth', { value: 300 })
     for (const key of 'gj') press(key)
 
@@ -540,14 +565,14 @@ describe('Archive vertical column', () => {
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.2.23
 describe('Archive branch selection', () => {
-  it('extends the range by counts, ten rows and edges, and swaps its ends', async () => {
+  it('extends the range by one row, ten rows and edges, and swaps its ends', async () => {
     const f = await archive({ trash: numbered(25) })
 
-    f.type('2jV')
+    f.type('jjV')
     expect(f.at()).toEqual(['r2', 0, 'visual-node'])
     f.type('J')
     expect(f.nodeRange()).toEqual(['r2', 'r12'])
-    f.type('K2j')
+    f.type('Kjj')
     expect(f.nodeRange()).toEqual(['r2', 'r4'])
     f.type('o')
     expect(f.nodeRange()).toEqual(['r4', 'r2'])
@@ -564,15 +589,15 @@ describe('Archive branch selection', () => {
     f.type('V')
     expect(f.at()).toEqual(['r24', 0, 'normal'])
 
-    // A count typed before V belongs to no motion.
-    f.type('gg3Vj')
+    // A digit belongs to no command, before V or inside the selection.
+    f.type('gg3V5j')
     expect(f.nodeRange()).toEqual(['r0', 'r1'])
   })
 
   it.each(['V', 'y'])('keeps the image under the caret when %s ends the selection', async (key) => {
     const f = await archive({ trash: [{ ...row('a', 'abc'), attachment: image }, row('b')] })
 
-    f.type('3lV' + key)
+    f.type('lllV' + key)
 
     expect(f.at()).toEqual(['a', 'image', 'normal'])
   })
@@ -649,16 +674,12 @@ describe('Archive operators', () => {
 
   it.each([
     ['yw', 'one ', 0],
-    ['2yw', 'one two', 0],
-    ['y2w', 'one two', 0],
     ['$yb', 'tw', 14],
-    ['$h2y2b', 'two-three t', 4],
     ['Y', 'one two-three two', 0],
     ['wyiw', 'two', 4],
     ['wlyiw', 'two', 4],
     ['$yge', 'e two', 12],
     ['yft', 'one t', 0],
-    ['y2ft', 'one two-t', 0],
     ['ft0y;', 'one t', 0],
     ['ft$y,', 'tw', 14],
   ])('copies text with %s and leaves the caret at its start', async (keys, value, cursor) => {
@@ -684,26 +705,24 @@ describe('Archive operators', () => {
     expect(f.blocked).not.toHaveBeenCalled()
   })
 
-  it('stops a yanked word at the end of its line and drops the count of Y', async () => {
+  it('stops a yanked word at the end of its line', async () => {
     const f = await archive({ trash: [row('a', 'one\ntwo'), row('b')] })
 
     f.type('yw')
     expect(f.yanked()).toBe('one')
-    f.type('2Yl')
-    expect(f.at()).toEqual(['a', 1, 'normal'])
   })
 
   it('copies no text from the image, and copies or cuts that image with the branch', async () => {
     const pictures = ['a', 'b', 'c'].map((id) => ({ ...row(id, 'abc'), attachment: image }))
     const f = await archive({ trash: pictures })
-    f.type('3l')
+    f.type('lll')
     expect(f.at()).toEqual(['a', 'image', 'normal'])
 
     f.type('y0')
     expect(f.yanked()).toBeUndefined()
 
     const copied = vi.spyOn(f.notes.store, 'copyVimContent')
-    f.type('yydd3l.')
+    f.type('yyddlll.')
     expect(copied.mock.calls.map(([content]) => content)).toEqual([
       { kind: 'image', attachmentId: 'photo' },
       { kind: 'image', attachmentId: 'photo' },
@@ -729,12 +748,10 @@ describe('Archive operators', () => {
   it.each([
     ['yj', ['a', 'b'], 4],
     ['jyk', ['a', 'b'], 4],
-    ['y2j', ['a', 'b', 'c'], 4],
-    ['2yy', ['a', 'b'], 4],
+    ['yy', ['a'], 4],
     ['dj', ['a', 'b'], 2],
-    ['d2j', ['a', 'b', 'c'], 1],
     ['jdk', ['a', 'b'], 2],
-    ['3dd', ['a', 'b', 'c'], 1],
+    ['dd', ['a'], 3],
   ])('applies %s to whole siblings', async (keys, ids, left) => {
     const f = await words()
 
@@ -824,10 +841,10 @@ describe('Archive operators', () => {
     expect(f.blocked).toHaveBeenCalledOnce()
   })
 
-  it('ignores a counted repeat of nothing and explains a change that it cannot repeat', async () => {
+  it('ignores a repeat of nothing and explains a change that it cannot repeat', async () => {
     const f = await words()
 
-    f.type('3.')
+    f.type('.')
     expect(f.blocked).not.toHaveBeenCalled()
     f.shared.commandState.lastChange = { kind: 'structural-join', span: 2 }
     f.type('.')
@@ -835,7 +852,7 @@ describe('Archive operators', () => {
     f.shared.commandState.lastChange = { kind: 'structural-delete', span: 1 }
     f.type('3.')
 
-    expect(f.archived()).toEqual(['d'])
+    expect(f.archived()).toEqual(['b', 'c', 'd'])
   })
 
   it('has no branch or text commands without branch access', async () => {
@@ -855,19 +872,19 @@ describe('Archive operators', () => {
 describe('Archive shortcuts with modifiers', () => {
   const primary = { metaKey: true }
 
-  it('leaves neutral, composing, Tab and Option keys to the browser and keeps a pending count', async () => {
+  it('leaves neutral, composing, Tab and Option keys to the browser and keeps a pending prefix', async () => {
     const f = await archive()
-    f.type('2')
+    f.type('jjg')
 
     expect(f.press('Shift')).toBe(false)
     expect(f.press('Tab')).toBe(false)
     expect(f.press('j', { nativeEvent: { isComposing: true } as unknown as KeyboardEvent['nativeEvent'] })).toBe(false)
     expect(f.press('j', { altKey: true })).toBe(false)
     expect(f.press('j', { altKey: true, metaKey: true })).toBe(false)
-    expect(f.pending()?.count).toBe('2')
+    expect(f.pending()).toEqual({ prefix: 'g' })
 
-    expect(f.press('j')).toBe(true)
-    expect(f.at()).toEqual(['r2', 0, 'normal'])
+    expect(f.press('g')).toBe(true)
+    expect(f.at()).toEqual(['r0', 0, 'normal'])
   })
 
   it('ignores keys before the outline loads', () => {

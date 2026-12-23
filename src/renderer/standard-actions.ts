@@ -5,7 +5,7 @@ import { outlineCommands, type OutlineCommand } from '../shared/ipc'
 import type { VimTextCommandState } from './vim-session-finish'
 import { cutRegister } from './vim-edit-session'
 import { cutDeletedNodes, copyDeletedNodes } from './vim-structural-repeat'
-import { yankSiblingRange } from './vim-keyboard-handler'
+import { yankBranch } from './vim-keyboard-handler'
 import { recordRepeatChange } from './vim-command-state'
 import { executeEditorContextMenuCommand } from './editor-input-handlers'
 import { getCaret, getSelectionRange } from './editor-dom'
@@ -164,7 +164,7 @@ export function runStandardAction(
   const image = !node.text && !!node.attachment
   const register = session.register
   if (command === 'copyBranch' && register) {
-    yankSiblingRange(view, node, 1, register, { clipboard: store, imageCaret: image })
+    yankBranch(store, node, register, image)
     feedback('Branch copied')
     return
   }

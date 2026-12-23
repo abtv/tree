@@ -8,7 +8,6 @@ import {
   hasMultiCharacterSelection,
   isSelectionWithin,
   nodeTextLength,
-  setEditableText,
   getCaret,
   getSelectionRange,
   isCollapsedSelection,
@@ -242,25 +241,6 @@ describe('editor DOM adapters', () => {
       selection.removeAllRanges()
       editable.remove()
     }
-  })
-
-  it('writes editable text to textarea values and contenteditable text', () => {
-    const textarea = document.createElement('textarea')
-    textarea.textContent = 'default'
-
-    setEditableText(textarea, 'updated')
-
-    expect(textarea.value).toBe('updated')
-    expect(textarea.textContent).toBe('default')
-
-    const editable = document.createElement('div')
-    editable.contentEditable = 'true'
-    editable.innerHTML = '<b>original</b>'
-
-    setEditableText(editable, 'updated')
-
-    expect(editable.textContent).toBe('updated')
-    expect(editable.children).toHaveLength(0)
   })
 
   it('renders escaped text and editable links', () => {

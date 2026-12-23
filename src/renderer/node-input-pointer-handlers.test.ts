@@ -119,7 +119,7 @@ describe('blur', () => {
     f.commandState.visualNodeId = 'node'
     f.commandState.visualAnchor = 3
     f.commandState.visualFocus = 1
-    f.commandState.pending = { count: '2', motionCount: '' }
+    f.commandState.pending = { operator: 'd' }
 
     f.handlers().onBlur({ relatedTarget: destination ? document.createElement('button') : null } as never)
 
@@ -139,7 +139,7 @@ describe('blur', () => {
       f.commandState.visualNodeId = 'node'
       f.commandState.visualAnchor = 3
       f.commandState.visualFocus = 1
-      f.commandState.pending = { count: '2', motionCount: '' }
+      f.commandState.pending = { operator: 'd' }
 
       f.handlers().onBlur({ relatedTarget: destination } as never)
 
@@ -199,7 +199,7 @@ describe('blur', () => {
     const input = textarea('hello')
 
     f.inputs.set('node', input)
-    f.commandState.pending = { count: '2', motionCount: '' }
+    f.commandState.pending = { operator: 'd' }
     const endTextSession = vi.spyOn(f.store, 'endTextSession')
 
     f.handlers().onBlur()
@@ -259,7 +259,7 @@ describe('mouse down', () => {
 
     f.inputs.set('node', input)
     input.classList.add('select-all')
-    f.commandState.pending = { count: '', motionCount: '' }
+    f.commandState.pending = { operator: 'd' }
     const endTextSession = vi.spyOn(f.store, 'endTextSession')
     const event = mouse(input)
 

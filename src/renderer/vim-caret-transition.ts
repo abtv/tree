@@ -169,11 +169,11 @@ export function editCaretTransition(
   return sameNodeImageTransition(state, 'enter', textLength, rawCursor)
 }
 
-/** A same-node Normal-mode transition; no DOM or store state is read here. */
+/** A same-node Normal-mode move over `graphemes` characters; no DOM or store state is read here. */
 export function horizontalCaretTransition(
   state: VimCaretState,
   direction: 'left' | 'right',
-  count: number,
+  graphemes: number,
   text: string,
   hasAttachment: boolean,
 ): VimCaretState {
@@ -182,12 +182,12 @@ export function horizontalCaretTransition(
     // Mutation triage: any action other than `'enter'` is the exit form, so replacing `'exit'` is a no-op.
     const exited = sameNodeImageTransition(state, 'exit', textLength)
     return {
-      cursor: moveCharacterCursor(exited.cursor, 'left', text, false, count - 1),
+      cursor: moveCharacterCursor(exited.cursor, 'left', text, false, graphemes - 1),
       imageActive: false,
     }
   }
 
-  const cursor = moveCharacterCursor(state.cursor, direction, text, hasAttachment, count)
+  const cursor = moveCharacterCursor(state.cursor, direction, text, hasAttachment, graphemes)
   const imageActive = hasAttachment && cursor === textLength
   if (!imageActive) return { cursor, imageActive: false }
   if (state.imageActive) return { cursor, imageActive: true, imageTextReturnCursor: state.imageTextReturnCursor }
@@ -197,6 +197,6 @@ export function horizontalCaretTransition(
     state,
     'enter',
     textLength,
-    direction === 'right' ? imageTextReturnCursor(state.cursor, count, text) : undefined,
+    direction === 'right' ? imageTextReturnCursor(state.cursor, graphemes, text) : undefined,
   )
 }

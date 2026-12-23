@@ -58,7 +58,7 @@ describe.each([false, true])('wrapped lines (rich %s)', (rich) => {
 
     await expect.poll(selected).toBe(text.slice(4, 5))
 
-    await userEvent.keyboard('2j')
+    await userEvent.keyboard('jj')
 
     expect(selected().length).toBeGreaterThan(secondLine - 3)
 
@@ -70,7 +70,7 @@ describe.each([false, true])('wrapped lines (rich %s)', (rich) => {
 
     await expect.poll(() => caretOffset(first)).toBe(secondLine)
 
-    await userEvent.keyboard('v9{Shift>}J{/Shift}')
+    await userEvent.keyboard('v{Shift>}JJJJJJ{/Shift}')
     const clamped = selected()
     await userEvent.keyboard('j')
 
@@ -78,7 +78,7 @@ describe.each([false, true])('wrapped lines (rich %s)', (rich) => {
     expect(selected()).toBe(clamped)
     await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0)
 
-    await userEvent.keyboard('9{Shift>}K{/Shift}')
+    await userEvent.keyboard('{Shift>}KKKKKK{/Shift}')
     const top = selected()
     await userEvent.keyboard('k')
 
@@ -149,16 +149,17 @@ describe.each([false, true])('wrapped lines (rich %s)', (rich) => {
     await expect.poll(offset).toBe(10)
 
     setCaret(first, 0)
-    await userEvent.keyboard('2j')
+    await userEvent.keyboard('jj')
 
     expect(document.activeElement).toBe(first)
     expect(offset()).toBeGreaterThan(secondLine)
 
-    await userEvent.keyboard('2k')
+    await userEvent.keyboard('kk')
 
     await expect.poll(offset).toBe(0)
 
-    await userEvent.keyboard('99j')
+    // The node wraps into fewer lines than this, and the next node is the last one.
+    await userEvent.keyboard('j'.repeat(9))
 
     expect(document.activeElement).toBe(next)
 
@@ -219,14 +220,20 @@ it('counts wrapped lines in unmounted destinations with the same offsets as moun
   await page.viewport(680, 640)
   const roots = Array.from({ length: 600 }, (_, index) => ({
     id: `n${index}`,
-    text: index === 100 ? 'A wrapped destination with synthetic words. '.repeat(12) : `Row ${index}`,
+    text: index === 100 ? 'A wrapped destination with synthetic words. '.repeat(20) : `Row ${index}`,
     children: [],
   }))
-  const { container } = await renderApp({ vimEnabled: true, document: { roots } })
-  const first = await editorAt(container, 1)
-  first.focus()
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots },
+    location: { currentParentId: null, selectedNodeId: 'n95' },
+  })
   const row = (number: number) => container.querySelector<HTMLElement>(`[aria-label="Node ${number}"]`)
-  expect(row(101)).toBeNull()
+  await expect.poll(() => document.activeElement?.getAttribute('aria-label')).toBe('Node 96')
+  // Scrolling away unmounts the rows around the active one, which stays mounted.
+  container.querySelector<HTMLElement>('.scroll-viewport')!.scrollTop = 0
+  await expect.poll(() => row(101)).toBeNull()
+  expect(document.activeElement).toBe(row(96))
 
   let live = 0
   let peak = 0
@@ -241,17 +248,18 @@ it('counts wrapped lines in unmounted destinations with the same offsets as moun
   observer.observe(document.querySelector('.node-list')!, { childList: true, subtree: true })
 
   try {
-    await userEvent.keyboard('101j')
+    // Five steps reach the wrapped row and five more go down its lines.
+    await userEvent.keyboard('{Shift>}J{/Shift}')
 
     await expect.poll(() => document.activeElement).toBe(row(101))
     expect({ live, peak }).toEqual({ live: 0, peak: 1 })
   } finally {
     observer.disconnect()
   }
-  const secondLine = caretOffset(row(101)!)
-  expect(secondLine).toBeGreaterThan(0)
+  const sixthLine = caretOffset(row(101)!)
+  expect(sixthLine).toBeGreaterThan(0)
 
-  await userEvent.keyboard('k')
+  await userEvent.keyboard('kkkkk')
 
   await expect.poll(() => caretOffset(row(101)!)).toBe(0)
 
@@ -259,10 +267,10 @@ it('counts wrapped lines in unmounted destinations with the same offsets as moun
 
   expect(document.activeElement).toBe(row(100))
 
-  await userEvent.keyboard('2j')
+  await userEvent.keyboard('jjjjjj')
 
   expect(document.activeElement).toBe(row(101))
-  await expect.poll(() => caretOffset(row(101)!)).toBe(secondLine)
+  await expect.poll(() => caretOffset(row(101)!)).toBe(sixthLine)
   expect(container.querySelector('.node-list [aria-hidden="true"].node-row')).toBeNull()
 })
 
@@ -295,7 +303,7 @@ it('walks the current-parent heading before moving to its first child and back',
 
   await expect.poll(() => caretOffset(heading)).toBe(0)
 
-  await userEvent.keyboard('99j')
+  await userEvent.keyboard('j'.repeat(9))
 
   expect(document.activeElement).toBe(await editorAt(container, 2))
 

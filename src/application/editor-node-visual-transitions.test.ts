@@ -50,7 +50,7 @@ describe('whole-node Visual transitions', () => {
     }
     const at = { currentParentId: 'heading', selectedNodeId: 'heading' }
 
-    expect(nodeVisualShiftTransition(input, at, 'in', 'heading', 'heading', 1, 0)).toEqual({ kind: 'none' })
+    expect(nodeVisualShiftTransition(input, at, 'in', 'heading', 'heading', 0)).toEqual({ kind: 'none' })
     expect(nodeVisualJoinTransition(input, at, 'heading', 'heading')).toEqual({ kind: 'none' })
   })
 
@@ -60,7 +60,7 @@ describe('whole-node Visual transitions', () => {
     }
     const at = { currentParentId: 'parent', selectedNodeId: 'b' }
 
-    const result = nodeVisualShiftTransition(input, at, 'in', 'b', 'b', 1, 0, true)
+    const result = nodeVisualShiftTransition(input, at, 'in', 'b', 'b', 0, true)
 
     expect(result.kind).toBe('shifted')
     if (result.kind !== 'shifted') throw new Error('Expected shift')
@@ -146,27 +146,27 @@ describe('whole-node Visual transitions', () => {
     const input: Document = { roots: [{ id: 'parent', text: '', children: [{ id: 'a', text: 'A', children: [] }] }] }
     const at = { currentParentId: 'parent', selectedNodeId: 'a' }
 
-    const moved = nodeVisualShiftTransition(input, at, 'out', 'a', 'a', 1, 1)
+    const moved = nodeVisualShiftTransition(input, at, 'out', 'a', 'a', 1)
 
     expect(moved.kind).toBe('shifted')
     if (moved.kind !== 'shifted') throw new Error('Expected shift')
     expect(moved.transition.location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
     expect(moved.transition.focus).toEqual({ nodeId: 'a', cursor: 1 })
-    expect(nodeVisualShiftTransition(input, at, 'out', 'a', 'a', 1, 1, true)).toEqual({ kind: 'none' })
+    expect(nodeVisualShiftTransition(input, at, 'out', 'a', 'a', 1, true)).toEqual({ kind: 'none' })
   })
 
   it('returns a no-op for stale join and shift endpoints and for a forward join on the final sibling', () => {
     const input: Document = { roots: [{ id: 'a', text: 'A', children: [] }] }
 
-    expect(forwardJoinTransition(input, location, 'a', 2)).toEqual({ kind: 'none' })
+    expect(forwardJoinTransition(input, location, 'a')).toEqual({ kind: 'none' })
     expect(nodeVisualJoinTransition(input, location, 'a', 'a')).toEqual({ kind: 'none' })
-    expect(forwardJoinTransition(input, location, 'missing', 2)).toEqual({ kind: 'none' })
+    expect(forwardJoinTransition(input, location, 'missing')).toEqual({ kind: 'none' })
     for (const [anchor, focus] of [
       ['missing', 'a'],
       ['a', 'missing'],
     ] as const) {
       expect(nodeVisualJoinTransition(input, location, anchor, focus)).toEqual({ kind: 'none' })
-      expect(nodeVisualShiftTransition(input, location, 'in', anchor, focus, 1, 0)).toEqual({ kind: 'none' })
+      expect(nodeVisualShiftTransition(input, location, 'in', anchor, focus, 0)).toEqual({ kind: 'none' })
     }
   })
 
@@ -187,7 +187,6 @@ describe('whole-node Visual transitions', () => {
       'after',
       { nodes: [{ id: 'source', text: '', children: [] }], sourceIds: [] },
       () => `new-${++nextId}`,
-      3,
     )
 
     expect(result).toEqual({ kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR })
@@ -265,28 +264,7 @@ describe('whole-node Visual transitions', () => {
     expect(accepted.focus).toEqual({ nodeId: 'new-1', cursor: 0 })
   })
 
-  it('rejects a counted over-depth forest put before consuming any ID', () => {
-    let node: TreeNode = { id: `n${MAX_DOCUMENT_DEPTH - 1}`, text: '', children: [] }
-    for (let index = MAX_DOCUMENT_DEPTH - 2; index >= 0; index -= 1)
-      node = { id: `n${index}`, text: '', children: [node] }
-    const deepestId = `n${MAX_DOCUMENT_DEPTH - 1}`
-    let nextId = 0
-
-    expect(
-      pasteNodeForestTransition(
-        { roots: [node] },
-        { currentParentId: deepestId, selectedNodeId: deepestId },
-        deepestId,
-        'after',
-        { nodes: [{ id: 's', text: '', children: [{ id: 's1', text: '', children: [] }] }], sourceIds: ['s'] },
-        () => `new-${++nextId}`,
-        3,
-      ),
-    ).toEqual({ kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR })
-    expect(nextId).toBe(0)
-  })
-
-  it('inserts every counted copy with a distinct fresh ID in forest order', () => {
+  it('inserts every node of a forest with a distinct fresh ID in forest order', () => {
     const document: Document = { roots: [{ id: 'a', text: 'A', children: [] }] }
     let nextId = 0
     const transition = pasteNodeForestTransition(
@@ -302,21 +280,14 @@ describe('whole-node Visual transitions', () => {
         sourceIds: [],
       },
       () => `new-${++nextId}`,
-      2,
     )
     if (!('document' in transition)) throw new Error('Expected an accepted transition.')
 
-    expect(transition.document.roots.map((node) => `${node.id}:${node.text}`)).toEqual([
-      'new-1:X',
-      'new-2:Y',
-      'new-3:X',
-      'new-4:Y',
-      'a:A',
-    ])
+    expect(transition.document.roots.map((node) => `${node.id}:${node.text}`)).toEqual(['new-1:X', 'new-2:Y', 'a:A'])
     expect(transition.location.selectedNodeId).toBe('new-1')
   })
 
-  it('selects the node after the inserted forest, or the last copy when none follows', () => {
+  it('selects the node after the inserted forest, or its last node when none follows', () => {
     const document: Document = {
       roots: [
         { id: 'a', text: 'A', children: [] },
@@ -330,7 +301,7 @@ describe('whole-node Visual transitions', () => {
       ],
       sourceIds: [],
     }
-    const run = (nodeId: string, position: 'before' | 'after', repeat: number) => {
+    const run = (nodeId: string, position: 'before' | 'after') => {
       let nextId = 0
       const transition = pasteNodeForestTransition(
         document,
@@ -339,20 +310,19 @@ describe('whole-node Visual transitions', () => {
         position,
         forest,
         () => `new-${++nextId}`,
-        repeat,
         true,
       )
       if (!('document' in transition)) throw new Error('Expected an accepted transition.')
       return transition
     }
 
-    // After `a`, `b` follows the forest; after `b`, nothing does, so the last copy is selected.
-    expect(run('a', 'after', 1).location.selectedNodeId).toBe('b')
-    expect(run('b', 'after', 2).location.selectedNodeId).toBe('new-4')
-    expect(run('b', 'after', 2).focus).toEqual({ nodeId: 'new-4', cursor: 0 })
+    // After `a`, `b` follows the forest; after `b`, nothing does, so its last node is selected.
+    expect(run('a', 'after').location.selectedNodeId).toBe('b')
+    expect(run('b', 'after').location.selectedNodeId).toBe('new-2')
+    expect(run('b', 'after').focus).toEqual({ nodeId: 'new-2', cursor: 0 })
     // Before `b`, the target itself follows the forest.
-    expect(run('b', 'before', 3).location.selectedNodeId).toBe('b')
-    expect(run('a', 'before', 1).document.roots.map((node) => node.id)).toEqual(['new-1', 'new-2', 'a', 'b'])
+    expect(run('b', 'before').location.selectedNodeId).toBe('b')
+    expect(run('a', 'before').document.roots.map((node) => node.id)).toEqual(['new-1', 'new-2', 'a', 'b'])
   })
 
   it('creates fresh forest IDs and preserves attachments', () => {
@@ -660,7 +630,7 @@ describe('whole-node Visual transitions', () => {
       }
     })
 
-    it('replaces the range with every counted copy of the forest and returns the removed range', () => {
+    it('replaces the range with every node of the forest and returns the removed range', () => {
       const two = {
         nodes: [
           { id: 's1', text: 'S1', children: [{ id: 's1c', text: 'C', children: [] }] },
@@ -669,16 +639,14 @@ describe('whole-node Visual transitions', () => {
         sourceIds: ['s1', 's2'],
       }
       for (const command of ['p', 'P'] as const) {
-        const result = nodeVisualTransition(siblings(), location, command, 'c', 'b', two, '', true, counter(), 2)
+        const result = nodeVisualTransition(siblings(), location, command, 'c', 'b', two, '', true, counter())
         if (result.kind !== 'changed') throw new Error(`Expected a change, received ${result.kind}.`)
 
-        // Fresh IDs for every copy and descendant, in whole-forest order, with the range gone.
+        // Fresh IDs for every node and descendant, in forest order, with the range gone.
         expect(result.transition.document.roots.map((node) => `${node.id}:${node.text}`)).toEqual([
           'a:A',
           'new-1:S1',
           'new-3:S2',
-          'new-4:S1',
-          'new-6:S2',
           'd:D',
         ])
         expect(result.transition.document.roots[1]?.children[0]?.id).toBe('new-2')
@@ -686,50 +654,6 @@ describe('whole-node Visual transitions', () => {
         expect(result.register.sourceIds).toEqual(['b', 'c'])
         expect(result.register.nodes.map((node) => node.text)).toEqual(['B', 'C'])
       }
-    })
-
-    it('rejects a counted put into a source descendant or past the depth limit without consuming IDs', () => {
-      let nextId = 0
-      const createId = (): string => `new-${++nextId}`
-      const document: Document = {
-        roots: [{ id: 'a', text: 'A', children: [{ id: 'child', text: 'C', children: [] }] }],
-      }
-
-      expect(
-        nodeVisualTransition(
-          document,
-          { currentParentId: 'a', selectedNodeId: 'child' },
-          'p',
-          'child',
-          'child',
-          { nodes: document.roots, sourceIds: ['a'] },
-          '',
-          true,
-          createId,
-          3,
-        ),
-      ).toEqual({ kind: 'rejected', message: 'Cannot paste a node into one of its descendants.' })
-
-      let deep: TreeNode = { id: `n${MAX_DOCUMENT_DEPTH - 1}`, text: '', children: [] }
-      for (let index = MAX_DOCUMENT_DEPTH - 2; index >= 0; index -= 1)
-        deep = { id: `n${index}`, text: '', children: [deep] }
-      const deepestId = `n${MAX_DOCUMENT_DEPTH - 1}`
-
-      expect(
-        nodeVisualTransition(
-          { roots: [deep] },
-          { currentParentId: deepestId, selectedNodeId: deepestId },
-          'P',
-          deepestId,
-          deepestId,
-          { nodes: [{ id: 's', text: '', children: [{ id: 's1', text: '', children: [] }] }], sourceIds: ['s'] },
-          '',
-          true,
-          createId,
-          3,
-        ),
-      ).toEqual({ kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR })
-      expect(nextId).toBe(0)
     })
 
     it('changes case of a subtree, keeping IDs, attachments and children, and omits empty links', () => {

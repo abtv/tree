@@ -2,7 +2,6 @@ import fc from 'fast-check'
 import { expect, it } from 'vitest'
 import type { VimFindCommand, VimPendingCommand, VimRepeatChange } from './vim-keyboard-types'
 import {
-  appendVimCount,
   beginVimCharacter,
   clearCommandAssembly,
   clearPending,
@@ -14,37 +13,22 @@ import {
 
 const characterKey = fc.integer({ min: 0x20, max: 0x7e }).map((code) => String.fromCharCode(code))
 
-it('preserves counted find meaning and consumes each sequence once across both surfaces', () => {
+it('treats every awaited character as find data and consumes each sequence once', () => {
   fc.assert(
-    fc.property(
-      fc.integer({ min: 1, max: 999 }),
-      fc.integer({ min: 1, max: 999 }),
-      fc.constantFrom('f', 'F', 't', 'T'),
-      characterKey,
-      fc.constantFrom('editor' as const, 'read-only-row' as const),
-      (count, motionCount, command, character, surface) => {
-        const state = createVimCommandState()
-        const remembered = { kind: 'delete' as const, motion: 'w', count: 1 }
-        state.lastChange = remembered
+    fc.property(fc.constantFrom('f', 'F', 't', 'T'), characterKey, (command, character) => {
+      const state = createVimCommandState()
+      const remembered = { kind: 'delete' as const, motion: 'w' }
+      state.lastChange = remembered
 
-        for (const digit of String(count)) appendVimCount(state, digit, surface)
-        state.pending = { count: state.pending!.count, motionCount: '', operator: 'd' }
-        for (const digit of String(motionCount)) appendVimCount(state, digit, surface)
-        beginVimCharacter(state, command, 'normal')
-        const completed = takeVimCharacter(state, character)
+      state.pending = { operator: 'd' }
+      beginVimCharacter(state, command, 'operator')
+      const completed = takeVimCharacter(state, character)
 
-        expect(completed).toEqual({
-          kind: 'find',
-          count,
-          totalCount: count * motionCount,
-          motion: command + character,
-          operator: 'd',
-        })
-        expect(takeVimCharacter(state, character)).toBeUndefined()
-        expect(state.lastChange).toBe(remembered)
-        expect(state.lastFind).toEqual({ kind: command, character })
-      },
-    ),
+      expect(completed).toEqual({ kind: 'find', motion: command + character, operator: 'd' })
+      expect(takeVimCharacter(state, character)).toBeUndefined()
+      expect(state.lastChange).toBe(remembered)
+      expect(state.lastFind).toEqual({ kind: command, character })
+    }),
   )
 })
 
@@ -59,20 +43,16 @@ type WriteOp =
   | { slot: 'clearVisualRange' }
   | { slot: 'clearCommandAssembly' }
 
-const commandCounts = { count: fc.string({ maxLength: 3 }), motionCount: fc.string({ maxLength: 3 }) }
 const operator = fc.constantFrom('d' as const, 'y' as const, 'c' as const, 'u' as const, 'U' as const, '~' as const)
 const pendingArbitrary: fc.Arbitrary<VimPendingCommand | undefined> = fc.option(
   fc.oneof(
-    fc.record(commandCounts),
-    fc.record({ ...commandCounts, operator }),
-    fc.record({ ...commandCounts, prefix: fc.constantFrom('g' as const, 'i' as const, 'a' as const, 'z' as const) }),
-    fc.record({ ...commandCounts, operator, prefix: fc.constantFrom('g' as const, 'i' as const, 'a' as const) }),
+    fc.record({ operator }),
+    fc.record({ prefix: fc.constantFrom('g' as const, 'i' as const, 'a' as const, 'z' as const) }),
+    fc.record({ operator, prefix: fc.constantFrom('g' as const, 'i' as const, 'a' as const) }),
     fc.record({
-      ...commandCounts,
       awaiting: fc.constantFrom('f' as const, 'F' as const, 't' as const, 'T' as const, 'r' as const),
     }),
     fc.record({
-      ...commandCounts,
       operator,
       awaiting: fc.constantFrom('f' as const, 'F' as const, 't' as const, 'T' as const),
     }),
@@ -83,7 +63,7 @@ const repeatChangeArbitrary: fc.Arbitrary<VimRepeatChange> = fc.oneof(
   fc.record({
     kind: fc.constant('delete' as const),
     motion: fc.constantFrom('w', 'x', '$', 'ge'),
-    count: fc.integer({ min: 1, max: 9 }),
+    characters: fc.integer({ min: 1, max: 9 }),
   }),
   fc.record({ kind: fc.constant('overwrite' as const), text: fc.string({ maxLength: 10 }), replaced: fc.nat(10) }),
 )

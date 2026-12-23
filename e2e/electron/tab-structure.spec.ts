@@ -26,7 +26,7 @@ const imageBytes = Buffer.from(
 
 // The Tab state matrix, the root and zoom boundaries and deeper outdents live in src/renderer/App.structure.test.tsx.
 // Electron keeps the trusted Tab key with its native focus traversal suppressed: standard editing, Insert
-// with Escape and Cmd+Z history, counted Insert, and an image caret on real attachment files.
+// with Escape and Cmd+Z history, an Insert session, and an image caret on real attachment files.
 // @requirement PRODUCT.md §20.2.24
 describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
   const states = mode === 'vim' ? (['insert'] as const) : (['standard'] as const)
@@ -265,13 +265,13 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
   if (mode === 'vim') {
     // @requirement PRODUCT.md §20.2.19
     // A real Tab must keep focus in the same editor after typing, through Escape and the subsequent undo.
-    test('ends counted Insert on a Tab shift', { tag: '@input' }, async ({ userDataDir }, testInfo) => {
+    test('ends the Insert session on a Tab shift', { tag: '@input' }, async ({ userDataDir }, testInfo) => {
       seedSiblings(userDataDir)
       const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
       const row = window.locator('.node-row[data-node-id="b"]')
       const input = row.locator('.node-input')
       await input.focus()
-      await window.keyboard.type('03iX')
+      await window.keyboard.type('0iX')
 
       await window.keyboard.press('Tab')
 

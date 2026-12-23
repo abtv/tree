@@ -92,7 +92,7 @@ export function createViewportReveal() {
     // another character under a stationary pointer and turns a click into a selection.
     if (deferringForTextPress()) return
     const element = intent.element()
-    // A counted motion can end outside the mounted window. Retain its intent until React mounts it.
+    // A long motion such as `J` or `G` can end outside the mounted window. Retain its intent until React mounts it.
     if (element === undefined) return
     if (!element.isConnected) return cancel()
     const row = intent.rowIfFits === undefined ? undefined : (element.closest(intent.rowIfFits) ?? element)

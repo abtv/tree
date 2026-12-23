@@ -8,13 +8,7 @@ const heading = node('up', [node('one'), node('two')])
 const [one, two] = heading.children as [TreeNode, TreeNode]
 const hidden = node('other')
 
-function move(
-  from: TreeNode,
-  cursor: number,
-  direction: 'left' | 'right',
-  count = 1,
-  currentParentId: string | null = 'up',
-) {
+function move(from: TreeNode, cursor: number, direction: 'left' | 'right', currentParentId: string | null = 'up') {
   const store = createEditorStoreDouble({
     snapshot: {
       status: 'ready',
@@ -27,7 +21,6 @@ function move(
     node: from,
     caret: { cursor, imageActive: false },
     direction,
-    count,
   })
   return [result.node.id, result.caret.cursor]
 }
@@ -37,8 +30,6 @@ describe('h and l between displayed rows', () => {
   it('places the heading before the first row', () => {
     expect(move(heading, 1, 'right')).toEqual(['one', 0])
     expect(move(one, 0, 'left')).toEqual(['up', 1])
-    expect(move(heading, 0, 'right', 8)).toEqual(['two', 2])
-    expect(move(two, 2, 'left', 7)).toEqual(['up', 0])
   })
 
   it('moves between rows without passing through the heading', () => {
@@ -49,7 +40,7 @@ describe('h and l between displayed rows', () => {
   it('stops at both ends of the displayed list', () => {
     expect(move(heading, 0, 'left')).toEqual(['up', 0])
     expect(move(two, 2, 'right')).toEqual(['two', 2])
-    expect(move(heading, 0, 'left', 1, null)).toEqual(['up', 0])
+    expect(move(heading, 0, 'left', null)).toEqual(['up', 0])
   })
 
   it('stays on a row that the list does not show', () => {
@@ -59,8 +50,10 @@ describe('h and l between displayed rows', () => {
 
   it('moves only inside the row while the store is unavailable', () => {
     const store = createEditorStoreDouble()
-    const from = { node: one, caret: { cursor: 1, imageActive: false }, direction: 'right' } as const
+    const step = (cursor: number) =>
+      navigateHorizontalRows({ store, node: one, caret: { cursor, imageActive: false }, direction: 'right' })
 
-    expect(navigateHorizontalRows({ store, ...from, count: 9 })).toMatchObject({ node: one, caret: { cursor: 2 } })
+    expect(step(1)).toMatchObject({ node: one, caret: { cursor: 2 } })
+    expect(step(2)).toMatchObject({ node: one, caret: { cursor: 2 } })
   })
 })

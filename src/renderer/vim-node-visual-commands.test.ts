@@ -47,31 +47,22 @@ describe('whole-node Visual movement', () => {
     ['down', 99, 'c'],
     ['first', 1, 'a'],
     ['last', 1, 'c'],
-  ] as const)('extends %s within actual siblings and preserves the anchor', async (direction, count, focusId) => {
+  ] as const)('extends %s within actual siblings and preserves the anchor', async (direction, steps, focusId) => {
     const deps = await setup()
 
-    moveNodeVisual({ ...deps, nodeVisualSelection: { anchorId: 'c', focusId: 'b' } }, direction, count)
+    moveNodeVisual({ ...deps, nodeVisualSelection: { anchorId: 'c', focusId: 'b' } }, direction, steps)
 
     expect(deps.setNodeVisualSelection).toHaveBeenCalledWith({ anchorId: 'c', focusId })
     expect(deps.snapshot().location.selectedNodeId).toBe(focusId)
     expect(deps.syncImageCaretToFocus).toHaveBeenCalledOnce()
   })
 
-  it('uses the default one-node count', async () => {
+  it('moves by one node by default', async () => {
     const deps = await setup()
 
     moveNodeVisual({ ...deps, nodeVisualSelection: { anchorId: 'a', focusId: 'a' } }, 'down')
 
     expect(deps.setNodeVisualSelection).toHaveBeenCalledWith({ anchorId: 'a', focusId: 'b' })
-  })
-
-  it('ignores a movement count that cannot resolve a sibling', async () => {
-    const deps = await setup()
-
-    moveNodeVisual({ ...deps, nodeVisualSelection: { anchorId: 'a', focusId: 'b' } }, 'down', Number.NaN)
-
-    expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
-    expect(deps.syncImageCaretToFocus).not.toHaveBeenCalled()
   })
 
   // @requirement PRODUCT.md §20.2.23
@@ -82,7 +73,7 @@ describe('whole-node Visual movement', () => {
     ['down', 1, 'c', 'a'],
     ['down', 99, 'c', 'a'],
     ['last', 1, 'c', 'a'],
-  ] as const)('preserves the range and focus when %s/%s clamps at %s', async (direction, count, focusId, anchorId) => {
+  ] as const)('preserves the range and focus when %s/%s clamps at %s', async (direction, steps, focusId, anchorId) => {
     const deps = await setup()
 
     deps.store.selectNode(focusId, 2)
@@ -90,7 +81,7 @@ describe('whole-node Visual movement', () => {
     const publish = vi.fn()
     const unsubscribe = deps.store.subscribe(publish)
 
-    moveNodeVisual({ ...deps, nodeVisualSelection: { anchorId, focusId } }, direction, count)
+    moveNodeVisual({ ...deps, nodeVisualSelection: { anchorId, focusId } }, direction, steps)
 
     expect(deps.snapshot()).toBe(before)
     expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
@@ -146,7 +137,7 @@ describe('whole-node Visual mutations', () => {
       applyNodeVisual: () => undefined,
     })
 
-    verticalOperator({ ...deps, store: failure }, 'b', 'd', 'down', 1)
+    verticalOperator({ ...deps, store: failure }, 'b', 'd', 'down')
 
     expect(deps.session.register).toEqual({ kind: 'empty' })
     expect(deps.commandState.lastChange).toBeUndefined()
@@ -176,7 +167,7 @@ describe('whole-node Visual mutations', () => {
     deps.setNodeVisualSelection.mockClear()
     const register = deps.session.register
     const copy = vi.spyOn(deps.store, 'copyVimForest')
-    deps.commandState.pending = { count: '2', motionCount: '', prefix: 'g' }
+    deps.commandState.pending = { prefix: 'g' }
 
     commandNodeVisual(deps, command)
 
@@ -190,19 +181,18 @@ describe('whole-node Visual mutations', () => {
     else expect(deps.session.register.kind).toBe('nodes')
   })
 
-  it.each(['p', 'P'] as const)('puts a counted forest with %s', async (command) => {
+  it.each(['p', 'P'] as const)('puts a forest over the range with %s', async (command) => {
     const deps = await setup()
     const source = { nodes: [node('incoming')], sourceIds: ['incoming'] }
     const register = { kind: 'nodes' as const, value: source }
     deps.session.register = register
 
-    commandNodeVisual(deps, command, 2)
+    commandNodeVisual(deps, command)
     const roots = deps.snapshot().document.roots
 
-    expect(roots.map((root) => root.text)).toEqual(['a', 'incoming', 'incoming'])
-    expect(new Set(roots.map((root) => root.id)).size).toBe(3)
+    expect(roots.map((root) => root.text)).toEqual(['a', 'incoming'])
     expect(roots[1]?.id).not.toBe('incoming')
-    expect(deps.commandState.lastChange).toEqual({ kind: 'structural-visual', command, span: 2, source, repeat: 2 })
+    expect(deps.commandState.lastChange).toEqual({ kind: 'structural-visual', command, span: 2, source })
     if (command === 'P') expect(deps.session.register).toBe(register)
     else expect(deps.session.register).toMatchObject({ kind: 'nodes', value: { sourceIds: ['b', 'c'] } })
   })
@@ -231,7 +221,7 @@ describe('whole-node Visual mutations', () => {
     const copy = vi.spyOn(deps.store, 'copyVimForest')
     const report = vi.spyOn(deps.store, 'reportError')
 
-    verticalOperator(deps, 'a', 'y', 'down', 1)
+    verticalOperator(deps, 'a', 'y', 'down')
     await Promise.resolve()
 
     expect(copy).toHaveBeenCalledWith(document.roots.slice(0, 2))
@@ -239,14 +229,14 @@ describe('whole-node Visual mutations', () => {
     expect(deps.snapshot().document).toBe(document)
 
     copy.mockRejectedValue(error)
-    verticalOperator(deps, 'b', 'y', 'up', 1)
+    verticalOperator(deps, 'b', 'y', 'up')
     await Promise.resolve()
 
     expect(report).toHaveBeenCalledWith(error)
     expect(deps.session.register).toMatchObject({ kind: 'nodes', value: { sourceIds: ['a', 'b'] } })
 
     copy.mockClear()
-    verticalOperator(deps, 'a', 'd', 'down', 1)
+    verticalOperator(deps, 'a', 'd', 'down')
 
     expect(copy).not.toHaveBeenCalled()
   })
@@ -271,7 +261,7 @@ describe('whole-node Visual mutations', () => {
     const document = deps.snapshot().document
 
     commandNodeVisual(deps, 'd')
-    shiftNodeVisual(deps, 'in', 1)
+    shiftNodeVisual(deps, 'in')
     joinNodeVisual(deps)
 
     expect(deps.snapshot().document).toBe(document)
@@ -284,8 +274,8 @@ describe('whole-node Visual mutations', () => {
     const deps = { ...(await setup()), store: createEditorStoreDouble({ snapshot: { status: 'loading' } }) }
 
     commandNodeVisual(deps, 'd')
-    verticalOperator(deps, 'a', 'd', 'down', 1)
-    shiftNodeVisual(deps, 'in', 1)
+    verticalOperator(deps, 'a', 'd', 'down')
+    shiftNodeVisual(deps, 'in')
     joinNodeVisual(deps)
 
     expect(deps.changeVimMode).not.toHaveBeenCalled()
@@ -296,11 +286,11 @@ describe('whole-node Visual mutations', () => {
     const deps = await setup()
     deps.nodeVisualSelection = { anchorId: 'c', focusId: 'b' }
 
-    shiftNodeVisual(deps, 'in', 1)
+    shiftNodeVisual(deps, 'in')
 
     expect(deps.snapshot().document.roots.map((root) => root.id)).toEqual(['a'])
     expect(deps.snapshot().document.roots[0]?.children.map((child) => child.id)).toEqual(['child', 'b', 'c'])
-    expect(deps.commandState.lastChange).toEqual({ kind: 'structural-shift', direction: 'in', span: 2, count: 1 })
+    expect(deps.commandState.lastChange).toEqual({ kind: 'structural-shift', direction: 'in', span: 2 })
     expect(deps.nodeVisualSelection).toEqual({ anchorId: 'c', focusId: 'b' })
     expect(deps.changeVimMode).not.toHaveBeenCalled()
     expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
@@ -320,13 +310,13 @@ describe('whole-node Visual mutations', () => {
     const range = await inside()
     const single = await inside()
 
-    shiftNodeVisual(range, 'out', 1, true)
-    shiftCurrentNode(single, 'one', 'out', 1, { start: 0, end: 0 }, 0, true)
+    shiftNodeVisual(range, 'out', true)
+    shiftCurrentNode(single, 'one', 'out', { start: 0, end: 0 }, 0, true)
     for (const deps of [range, single])
       expect(deps.snapshot().document.roots.map((root) => root.id)).toEqual(['parent'])
 
-    shiftNodeVisual(range, 'out', 1)
-    shiftCurrentNode(single, 'one', 'out', 1, { start: 0, end: 0 })
+    shiftNodeVisual(range, 'out')
+    shiftCurrentNode(single, 'one', 'out', { start: 0, end: 0 })
     for (const deps of [range, single])
       expect(deps.snapshot().document.roots.map((root) => root.id)).toEqual(['parent', 'one'])
   })
@@ -334,7 +324,7 @@ describe('whole-node Visual mutations', () => {
   it('preserves repeat and selection after a rejected shift', async () => {
     const deps = await setup()
 
-    shiftNodeVisual(deps, 'out', 1)
+    shiftNodeVisual(deps, 'out')
 
     expect(deps.commandState.lastChange).toBeUndefined()
     expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
@@ -343,7 +333,7 @@ describe('whole-node Visual mutations', () => {
   it('joins a reversed span and ends Visual', async () => {
     const deps = await setup()
     deps.nodeVisualSelection = { anchorId: 'c', focusId: 'b' }
-    deps.commandState.pending = { count: '', motionCount: '', prefix: 'g' }
+    deps.commandState.pending = { prefix: 'g' }
 
     joinNodeVisual(deps)
 
@@ -367,11 +357,11 @@ describe('whole-node Visual mutations', () => {
   })
 
   it.each(['d', 'y', 'c'] as const)(
-    'clamps upward %s to actual siblings and records its owner state',
+    'takes the previous sibling with upward %s and records its owner state',
     async (operator) => {
       const deps = await setup()
 
-      verticalOperator(deps, 'b', operator, 'up', 99)
+      verticalOperator(deps, 'b', operator, 'up')
 
       expect(deps.session.register).toMatchObject({ kind: 'nodes', value: { sourceIds: ['a', 'b'] } })
       if (operator === 'c') {
@@ -392,24 +382,23 @@ describe('whole-node Visual mutations', () => {
   it('clamps downward deletion to the final actual sibling', async () => {
     const deps = await setup()
 
-    verticalOperator(deps, 'b', 'd', 'down', 99)
+    verticalOperator(deps, 'c', 'd', 'down')
 
-    expect(deps.snapshot().document.roots.map((root) => root.id)).toEqual(['a'])
-    expect(deps.commandState.lastChange).toMatchObject({ span: 2 })
+    expect(deps.snapshot().document.roots.map((root) => root.id)).toEqual(['a', 'b'])
+    expect(deps.commandState.lastChange).toMatchObject({ span: 1 })
   })
 
-  it('ignores missing nodes, heading and invalid vertical counts', async () => {
+  it('ignores missing nodes and the heading', async () => {
     const deps = await setup()
 
-    verticalOperator(deps, 'missing', 'd', 'down', 1)
-    verticalOperator(deps, 'a', 'd', 'down', Number.NaN)
+    verticalOperator(deps, 'missing', 'd', 'down')
     const real = await createRealStoreHarness({
       document: { roots: [node('parent', [node('child')])] },
       location: { currentParentId: 'parent', selectedNodeId: 'parent' },
       clock: { setTimeout: () => 0, clearTimeout: () => undefined },
     })
 
-    verticalOperator({ ...deps, store: real.store }, 'parent', 'd', 'down', 1)
+    verticalOperator({ ...deps, store: real.store }, 'parent', 'd', 'down')
 
     expect(deps.commandState.lastChange).toBeUndefined()
     expect(deps.changeVimMode).not.toHaveBeenCalled()
@@ -418,16 +407,16 @@ describe('whole-node Visual mutations', () => {
   it('restores character selection only after a successful current-node shift', async () => {
     const deps = await setup()
 
-    shiftCurrentNode(deps, 'b', 'out', 1, { start: 1, end: 3 })
+    shiftCurrentNode(deps, 'b', 'out', { start: 1, end: 3 })
 
     expect(deps.schedulePendingVisualSelection).not.toHaveBeenCalled()
 
     deps.schedulePendingVisualSelection.mockImplementation(() => {
-      expect(deps.commandState.lastChange).toEqual({ kind: 'structural-shift', direction: 'in', span: 1, count: 1 })
+      expect(deps.commandState.lastChange).toEqual({ kind: 'structural-shift', direction: 'in', span: 1 })
       expect(deps.snapshot().document.roots[0]?.children.map((child) => child.id)).toContain('b')
     })
 
-    shiftCurrentNode(deps, 'b', 'in', 1, { start: 1, end: 3 })
+    shiftCurrentNode(deps, 'b', 'in', { start: 1, end: 3 })
 
     expect(deps.schedulePendingVisualSelection).toHaveBeenCalledWith({ nodeId: 'b', start: 1, end: 3 })
   })

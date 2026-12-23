@@ -308,11 +308,6 @@ export function hasMultiCharacterSelection(input: HTMLElement): boolean {
   )
 }
 
-export function setEditableText(input: HTMLElement, text: string): void {
-  if (input instanceof HTMLTextAreaElement) input.value = text
-  else input.textContent = text
-}
-
 export function richTextHtml(node: TreeNode, marks: readonly CaretMark[] = []): string {
   const links = node.links ?? []
   const parts: string[] = []

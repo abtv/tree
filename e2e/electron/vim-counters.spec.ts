@@ -3,7 +3,7 @@ import { expect, launchTree, node, seedDocument, setCursor, test } from './fixtu
 
 // macOS text fields bind Ctrl+A and Ctrl+X natively, so the counters must keep that default out in the plain and
 // the rich editor. Both variants share one launch; src/domain/vim-number.test.ts and editor-input-handlers.test.ts
-// own the number formats, counts, repeat and history rules.
+// own the number formats, repeat and history rules.
 // @requirement PRODUCT.md §20.2.10
 test(
   'changes numbers through real keys in plain and rich editors',
@@ -27,28 +27,27 @@ test(
     await plain.focus()
     await setCursor(plain, 0)
 
-    await window.keyboard.press('5')
     await window.keyboard.press('Control+a')
 
-    await expect(plain).toHaveValue('Count 014')
+    await expect(plain).toHaveValue('Count 010')
     await expect(plain).toHaveJSProperty('selectionStart', 8)
     await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
     await window.keyboard.press('.')
-    await expect(plain).toHaveValue('Count 019')
+    await expect(plain).toHaveValue('Count 011')
     await window.keyboard.press('Control+x')
-    await expect(plain).toHaveValue('Count 018')
+    await expect(plain).toHaveValue('Count 010')
     await window.keyboard.press('u')
-    await expect(plain).toHaveValue('Count 019')
+    await expect(plain).toHaveValue('Count 011')
     await window.keyboard.press('u')
-    await expect(plain).toHaveValue('Count 014')
+    await expect(plain).toHaveValue('Count 010')
     await window.keyboard.press('Control+r')
-    await expect(plain).toHaveValue('Count 019')
+    await expect(plain).toHaveValue('Count 011')
 
     await window.keyboard.press('$')
     await window.keyboard.press('l')
     await window.keyboard.press('Control+a')
-    await expect(plain).toHaveValue('Count 020')
+    await expect(plain).toHaveValue('Count 012')
 
     const rich = window.locator('[data-node-id="counter"] .node-input')
     await rich.click()

@@ -1,10 +1,9 @@
-import { canRepeatVimText } from '../domain/vim-repeat-limits'
-import { canRepeatStructuralChange, copyDeletedNodes } from './vim-structural-repeat'
+import { copyDeletedNodes } from './vim-structural-repeat'
 import { cutRegister, forestRegister } from './vim-edit-session'
 import type { KeyboardEvent } from 'react'
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
 import { vimSelectionClipboardContent, vimYankClipboardContent } from '../application/vim-clipboard-content'
-import { caseEdits, linkAtPosition, locateNode, type TreeNode } from '../domain/document'
+import { caseEdits, linkAtPosition, type TreeNode } from '../domain/document'
 import {
   getCaret,
   getSelectionRange,
@@ -20,7 +19,6 @@ import {
   isTextMotion,
   isTextObjectKey,
   normalEditCursor,
-  parseCount,
   repeatedFindMotion,
   textMotion,
 } from './vim-text-commands'
@@ -32,12 +30,11 @@ import type {
   VimTextChange,
 } from './vim-keyboard-types'
 import {
-  appendVimCount,
   beginVimCharacter,
   clearCommandAssembly,
   clearPending,
   clearVisualRange,
-  isVimCountDigit,
+  discardUnfinishedCommand,
   recordRepeatChange,
   setVisualRange,
   takeNodeVisualKey,
@@ -48,7 +45,7 @@ import { editCaretTransition } from './vim-caret-transition'
 import { navigateNormalRows } from './vim-vertical-navigation'
 import { navigateHorizontalRows } from './vim-horizontal-navigation'
 import { normalLineCursor } from './vim-editing'
-import { isNeutralKeydown } from './vim-key-aliases'
+import { isIgnoredDigit, isNeutralKeydown } from './vim-key-aliases'
 import type { ShortcutProfile } from './shortcut-profile'
 import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
 
@@ -92,7 +89,7 @@ function syncImageCaretAtCursor(
   )
 }
 
-/** Ctrl counters accept a bare count, but never complete an operator or awaited character. */
+/** `Ctrl+A` and `Ctrl+X` never complete an operator or awaited character. */
 export function handleVimNumberKey(
   event: KeyboardEvent<HTMLElement>,
   store: EditorStore,
@@ -101,13 +98,11 @@ export function handleVimNumberKey(
 ): void {
   event.preventDefault()
   const state = vim.commandState
-  const pending = state.pending
-  clearPending(state)
   state.verticalGoal = undefined
-  if (pending?.operator !== undefined || pending?.prefix !== undefined || pending?.awaiting !== undefined) return
+  if (discardUnfinishedCommand(state)) return
   applyTextChange(store, node, event.currentTarget, getCaret(event.currentTarget), vim, {
     kind: 'number',
-    amount: parseCount(pending?.count ?? '') * (event.key.toLowerCase() === 'a' ? 1 : -1),
+    amount: event.key.toLowerCase() === 'a' ? 1 : -1,
   })
 }
 
@@ -126,35 +121,30 @@ export function handleVimKey(
     return true
   }
   const assembly = commandState.pending
-  const countDigit = isVimCountDigit(event.key, assembly?.count ?? '')
   const normalArrow = vim.mode === 'normal' && (event.key === 'ArrowDown' || event.key === 'ArrowUp')
   // Keep the desired column while assembling gj/gk. Only an actual j/k continues a pending g.
-  const startsG =
-    event.key === 'g' &&
-    assembly?.prefix === undefined &&
-    assembly?.operator === undefined &&
-    assembly?.awaiting === undefined
+  const startsG = event.key === 'g' && assembly === undefined
   const keepsVerticalGoal =
     assembly?.prefix === 'g'
       ? assembly.operator === undefined && (event.key === 'j' || event.key === 'k')
-      : startsG || ['j', 'k', 'J', 'K'].includes(event.key) || normalArrow || countDigit
-  if (!keepsVerticalGoal) commandState.verticalGoal = undefined
+      : startsG || ['j', 'k', 'J', 'K'].includes(event.key) || normalArrow
+  if (!keepsVerticalGoal && !isIgnoredDigit(event.key)) commandState.verticalGoal = undefined
   if (vim.mode === 'visual-node') {
     event.preventDefault()
     const input = takeNodeVisualKey(commandState, event.key)
     if (input === undefined) return true
 
-    const { prefixed, count } = input
+    const { prefixed } = input
     if (event.key === 'Escape' || event.key === 'V') {
       vim.nodeVisual.exit()
       vim.setMode('normal')
       vim.syncImageCaretToFocus()
     } else if (event.key === '>' || event.key === '<') {
-      if (!prefixed) vim.nodeVisual.shift(event.key === '>' ? 'in' : 'out', count)
+      if (!prefixed) vim.nodeVisual.shift(event.key === '>' ? 'in' : 'out')
     } else if (event.key === 'j' || event.key === 'k') {
-      vim.nodeVisual.move(event.key === 'j' ? 'down' : 'up', count)
+      vim.nodeVisual.move(event.key === 'j' ? 'down' : 'up')
     } else if (event.key === 'J' || event.key === 'K') {
-      if (!prefixed) vim.nodeVisual.move(event.key === 'J' ? 'down' : 'up', count * 10)
+      if (!prefixed) vim.nodeVisual.move(event.key === 'J' ? 'down' : 'up', 10)
       else if (event.key === 'J') vim.nodeVisual.join()
     } else if (event.key === 'G') vim.nodeVisual.move('last')
     else if (event.key === 'g') vim.nodeVisual.move('first')
@@ -162,9 +152,7 @@ export function handleVimKey(
     else if ('ydxcspPuU~DXYCSR'.includes(event.key) && event.key.length === 1) {
       // As in Vim's linewise Visual mode, `D` and `X` delete, `Y` yanks, and `C`, `S` and `R` change.
       const command = (NODE_VISUAL_ALIASES[event.key] ?? event.key) as NodeVisualCommand
-      if (command === 'p' || command === 'P') {
-        if (!prefixed) vim.nodeVisual.command(command, count)
-      } else vim.nodeVisual.command(command)
+      if (!prefixed || (command !== 'p' && command !== 'P')) vim.nodeVisual.command(command)
     }
     return true
   }
@@ -200,25 +188,16 @@ export function handleVimKey(
   const operatorChangeKind = (operator: 'd' | 'y' | 'c'): 'delete' | 'yank' | 'change' =>
     operator === 'd' ? 'delete' : operator === 'c' ? 'change' : 'yank'
   /** Finish a `d`, `y`, `c`, `gu`, `gU`, or `g~` operator once its motion is known. */
-  const applyOperatorMotion = (
-    operator: NonNullable<VimPendingCommand['operator']>,
-    motion: string,
-    motionTotal: number,
-  ): void => {
+  const applyOperatorMotion = (operator: NonNullable<VimPendingCommand['operator']>, motion: string): void => {
     if (operator === 'u' || operator === 'U' || operator === '~') {
-      applyTextChange(store, node, input, cursor, vim, {
-        kind: 'case',
-        mode: CASE_OPERATOR_MODES[operator],
-        motion,
-        count: motionTotal,
-      })
+      applyTextChange(store, node, input, cursor, vim, { kind: 'case', mode: CASE_OPERATOR_MODES[operator], motion })
       return
     }
-    applyTextChange(store, node, input, cursor, vim, {
-      kind: operatorChangeKind(operator),
-      motion,
-      count: motionTotal,
-    })
+    applyTextChange(store, node, input, cursor, vim, { kind: operatorChangeKind(operator), motion })
+  }
+  const moveBy = (motion: string): void => {
+    const range = textMotion(node.text, motionCursor, motion)
+    if (range !== undefined) move(range.target)
   }
 
   if (event.key === 'Escape') {
@@ -228,21 +207,14 @@ export function handleVimKey(
     syncImageCaretAtCursor(vim, node, input, exitCursor)
     return handled()
   }
-  const pending = commandState.pending ?? { count: '', motionCount: '' }
-  const count = parseCount(pending.count)
-  const motionCount = parseCount(pending.motionCount)
-  const totalCount = count * motionCount
+  const pending = commandState.pending
 
   const character = takeVimCharacter(commandState, event.key)
   if (character !== undefined) {
     if (character.kind === 'replace' && !visual) applyTextChange(store, node, input, cursor, vim, character)
     else if (character.kind === 'find') {
-      if (character.operator !== undefined && !visual)
-        applyOperatorMotion(character.operator, character.motion, character.totalCount)
-      else {
-        const range = textMotion(node.text, motionCursor, character.motion, character.count)
-        if (range !== undefined) move(range.target)
-      }
+      if (character.operator !== undefined && !visual) applyOperatorMotion(character.operator, character.motion)
+      else moveBy(character.motion)
     }
     return handled()
   }
@@ -254,88 +226,78 @@ export function handleVimKey(
     const register = vim.register.current
     const position = key === 'p' ? 'after' : 'before'
     if (register.kind === 'nodes') {
-      if (store.pasteNodeForest(node.id, position, register.value, count, past))
+      if (store.pasteNodeForest(node.id, position, register.value, past))
         recordRepeatChange(commandState, {
           kind: 'structural-forest-put',
           position,
           source: register.value,
           ...(past ? { past } : {}),
-          ...(count > 1 ? { repeat: count } : {}),
         })
     } else if (register.kind === 'text' && register.value !== '') {
       applyTextChange(store, node, input, cursor, vim, {
         kind: 'paste',
         after: key === 'p',
         text: register.value,
-        ...(count > 1 ? { count } : {}),
         ...(past ? { past } : {}),
       })
     }
   }
 
-  /** Normal `gJ`: join this node with the following siblings; a count joins that many. */
+  /** Normal `gJ`: join this node with the next sibling. */
   const joinNodes = (): void => {
-    // The store clamps the count at the last sibling; the dot repeat replays the span it joined.
-    const span = store.joinNodes({ count })
+    const span = store.joinNodes()
     if (span > 0) {
       recordRepeatChange(commandState, { kind: 'structural-join', span })
       vim.syncImageCaretToFocus()
     }
   }
 
-  if (pending.prefix === 'g') {
+  if (pending?.prefix === 'g') {
     clearPending(commandState)
     if (!visual && pending.operator === undefined && (event.key === 'p' || event.key === 'P')) {
       putRegister(event.key, true)
     } else if (!visual && pending.operator === undefined && event.key === 'J') {
       joinNodes()
     } else if (event.key === 'e') {
-      if (pending.operator !== undefined && !visual) {
-        applyOperatorMotion(pending.operator, 'ge', totalCount)
-      } else {
-        const range = textMotion(node.text, motionCursor, 'ge', count)
-        if (range !== undefined) move(range.target)
-      }
+      if (pending.operator !== undefined && !visual) applyOperatorMotion(pending.operator, 'ge')
+      else moveBy('ge')
     } else if (
       !visual &&
       pending.operator === undefined &&
       (event.key === 'u' || event.key === 'U' || event.key === '~')
     ) {
-      // `gu`, `gU`, and `g~` wait for a motion; a count typed before the `g` stays with the operator.
-      commandState.pending = { count: pending.count, motionCount: '', operator: event.key }
+      // `gu`, `gU`, and `g~` wait for a motion.
+      commandState.pending = { operator: event.key }
     } else if (!visual && pending.operator === undefined && event.key === 'g') {
-      // As in Vim, `{count}gg` goes to the counted row like `{count}G`.
-      if (pending.count === '') vim.moveBoundary('parent')
-      else vim.moveBoundary('last', count)
+      vim.moveBoundary('parent')
     } else if (
       pending.operator === undefined &&
       (event.key === 'j' || event.key === 'k' || (visual && ['u', 'U', '~'].includes(event.key)))
     ) {
       // Reuse the display-line motions and the direct Visual case commands.
-      commandState.pending = { count: pending.count, motionCount: '' }
       return handleVimKey(event, store, node, vim, shortcuts)
-    } else if (!visual && pending.operator === undefined && pending.count === '' && event.key === 'd') {
+    } else if (!visual && pending.operator === undefined && event.key === 'd') {
       store.enter(cursor)
       vim.syncImageCaretToFocus()
     }
     return handled()
   }
 
-  if (pending.prefix === 'z') {
+  if (pending?.prefix === 'z') {
     clearPending(commandState)
     const fold = FOLD_COMMANDS[event.key]
     if (fold !== undefined) vim.fold(fold, node.id)
     return handled()
   }
 
-  if (pending.prefix === 'i' || pending.prefix === 'a') {
+  if (pending?.prefix === 'i' || pending?.prefix === 'a') {
     clearPending(commandState)
     if (isTextObjectKey(event.key)) {
       const motion = pending.prefix + event.key
       if (pending.operator !== undefined && !visual) {
-        applyOperatorMotion(pending.operator, motion, totalCount)
+        applyOperatorMotion(pending.operator, motion)
       } else if (visual) {
-        const range = textMotion(node.text, motionCursor, motion, count)
+        const range = textMotion(node.text, motionCursor, motion)
         if (range !== undefined && range.end > range.start) {
           setVisualRange(commandState, node.id, range.start, characterStart(node.text, range.end - 1))
           setSelectionRange(input, range.start, range.end)
@@ -345,22 +307,17 @@ export function handleVimKey(
     return handled()
   }
 
-  if (appendVimCount(commandState, event.key, 'editor')) return handled()
-
-  if (pending.operator !== undefined) {
-    if (event.key === pending.operator && pending.motionCount === '') {
+  if (pending?.operator !== undefined) {
+    if (event.key === pending.operator) {
       clearPending(commandState)
-      if (pending.operator === 'u' || pending.operator === 'U' || pending.operator === '~') {
-        // `guu`, `gUU`, and `g~~` act on the caret's line and, with a count, the following lines.
-        applyOperatorMotion(pending.operator, 'all', parseCount(pending.count))
-      } else if (pending.operator === 'd') {
+      if (pending.operator === 'd') {
         const imageCaret = vim.getCaretState(
           node.id,
           cursor,
           input.classList.contains('node-input-image-caret'),
         ).imageActive
-        // One undoable command for the whole range; the register changes only after it succeeded.
-        const removed = store.deleteSiblingRange(parseCount(pending.count))
+        // The register changes only after the deletion succeeded.
+        const removed = store.deleteSiblingRange(1)
         if (removed !== undefined) {
           vim.register.current = cutRegister(removed)
           recordRepeatChange(commandState, { kind: 'structural-delete', span: removed.length })
@@ -372,38 +329,22 @@ export function handleVimKey(
           cursor,
           input.classList.contains('node-input-image-caret'),
         ).imageActive
-        yankSiblingRange(store, node, parseCount(pending.count), vim.register, { imageCaret })
-      } else
-        applyTextChange(store, node, input, cursor, vim, {
-          kind: 'change',
-          motion: 'all',
-          count: parseCount(pending.count),
-        })
+        yankBranch(store, node, vim.register, imageCaret)
+      } else {
+        // `cc`, `guu`, `gUU`, and `g~~` act on the caret's line.
+        applyOperatorMotion(pending.operator, 'all')
+      }
       return handled()
     }
     if (beginVimCharacter(commandState, event.key, 'operator')) return handled()
-    if (event.key === 'g') {
-      commandState.pending = {
-        count: pending.count,
-        motionCount: pending.motionCount,
-        operator: pending.operator,
-        prefix: 'g',
-      }
-      return handled()
-    }
-    if (event.key === 'i' || event.key === 'a') {
-      commandState.pending = {
-        count: pending.count,
-        motionCount: pending.motionCount,
-        operator: pending.operator,
-        prefix: event.key,
-      }
+    if (event.key === 'g' || event.key === 'i' || event.key === 'a') {
+      commandState.pending = { operator: pending.operator, prefix: event.key }
       return handled()
     }
     if (event.key === ';' || event.key === ',') {
       const motion = repeatedFindMotion(commandState.lastFind, event.key === ',')
       clearPending(commandState)
-      if (motion !== undefined) applyOperatorMotion(pending.operator, motion, totalCount)
+      if (motion !== undefined) applyOperatorMotion(pending.operator, motion)
       return handled()
     }
     clearPending(commandState)
@@ -411,12 +352,12 @@ export function handleVimKey(
       (event.key === 'j' || event.key === 'k') &&
       (pending.operator === 'd' || pending.operator === 'y' || pending.operator === 'c')
     ) {
-      vim.verticalOperator(node.id, pending.operator, event.key === 'j' ? 'down' : 'up', totalCount)
+      vim.verticalOperator(node.id, pending.operator, event.key === 'j' ? 'down' : 'up')
       return handled()
     }
     if (isTextMotion(event.key)) {
       if (node.attachment !== undefined && cursor === node.text.length) return handled()
-      applyOperatorMotion(pending.operator, event.key, totalCount)
+      applyOperatorMotion(pending.operator, event.key)
     }
     return handled()
   }
@@ -425,47 +366,32 @@ export function handleVimKey(
   if (event.key === ';' || event.key === ',') {
     clearPending(commandState)
     const motion = repeatedFindMotion(commandState.lastFind, event.key === ',')
-    if (motion !== undefined) {
-      const range = textMotion(node.text, motionCursor, motion, count)
-      if (range !== undefined) move(range.target)
-    }
+    if (motion !== undefined) moveBy(motion)
     return handled()
   }
   if (!visual && (event.key === 'd' || event.key === 'y' || event.key === 'c')) {
-    commandState.pending = { count: pending.count, motionCount: pending.motionCount, operator: event.key }
+    commandState.pending = { operator: event.key }
     return handled()
   }
   if (visual && (event.key === 'i' || event.key === 'a')) {
-    commandState.pending = { count: pending.count, motionCount: pending.motionCount, prefix: event.key }
+    commandState.pending = { prefix: event.key }
     return handled()
   }
-  clearPending(commandState)
 
   if (!visual && (event.key === 'h' || event.key === 'l')) {
     const caret = vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret'))
     const direction = event.key === 'h' ? 'left' : 'right'
-    const next = navigateHorizontalRows({ store, node, caret, direction, count })
+    const next = navigateHorizontalRows({ store, node, caret, direction })
     const crossed = next.node.id !== node.id
     if (crossed) store.selectNode(next.node.id, next.caret.cursor)
     vim.applyCaretState(next.node.id, next.caret, crossed)
-  } else if (isTextMotion(event.key)) {
-    const range = textMotion(node.text, motionCursor, event.key, count)
-    if (range !== undefined) move(range.target)
-  } else if (!visual && (event.key === 'i' || event.key === 'a' || event.key === 'I' || event.key === 'A')) {
-    // A count repeats the typed text when Escape completes the session (`3ia<Esc>` inserts `aaa`).
+  } else if (isTextMotion(event.key)) moveBy(event.key)
+  else if (!visual && (event.key === 'i' || event.key === 'a' || event.key === 'I' || event.key === 'A')) {
     const entry = event.key
-    vim.beginInsert(node.id, node.text, insertPosition(node.text, cursor, entry), {
-      kind: 'insert',
-      entry,
-      ...(count > 1 ? { count } : {}),
-    })
+    vim.beginInsert(node.id, node.text, insertPosition(node.text, cursor, entry), { kind: 'insert', entry })
     vim.setMode('insert')
     setCaret(input, insertPosition(node.text, cursor, entry))
   } else if (!visual && (event.key === 'o' || event.key === 'O')) {
-    if (pending.count !== '') {
-      clearPending(commandState)
-      return handled()
-    }
     const state = store.getSnapshot()
     const headingSelected =
       state.status === 'ready' &&
@@ -512,7 +438,7 @@ export function handleVimKey(
         : measured.position(motionCursor).left
     let target = motionCursor
     try {
-      const steps = count * (event.key === 'J' || event.key === 'K' ? 10 : 1)
+      const steps = event.key === 'J' || event.key === 'K' ? 10 : 1
       for (let step = 0; step < steps; step += 1) {
         const next = visualLineCursor(node.text, measured.position, target, direction, left)
         if (next === undefined) break
@@ -532,7 +458,7 @@ export function handleVimKey(
       node,
       cursor,
       direction,
-      count: count * (event.key === 'J' || event.key === 'K' ? 10 : 1),
+      count: event.key === 'J' || event.key === 'K' ? 10 : 1,
       vim,
     })
   } else if (visual && event.key === 'v') {
@@ -562,7 +488,7 @@ export function handleVimKey(
       recordRepeatChange(commandState, {
         kind: 'delete',
         motion: 'x',
-        count: characterCount(node.text, selection.start, selection.end),
+        characters: characterCount(node.text, selection.start, selection.end),
       })
     }
     leaveVisual(
@@ -581,7 +507,7 @@ export function handleVimKey(
       vim.beginInsert(node.id, nextText, selection.start, {
         kind: 'change',
         motion: 'x',
-        count: characterCount(node.text, selection.start, selection.end),
+        characters: characterCount(node.text, selection.start, selection.end),
       })
       vim.scheduleCaret(input, selection.start)
     } else if (store.isPersistenceLocked()) {
@@ -601,9 +527,7 @@ export function handleVimKey(
   } else if (visual && (event.key === 'p' || event.key === 'P')) {
     const register = vim.register.current
     if (register.kind === 'text' && register.value !== '' && selection.start !== selection.end) {
-      if (!canRepeatVimText(register.value, count)) return handled()
-      // A count repeats the incoming value once, before the replacement (`docs/PRODUCT.md` §20.2.20).
-      const incoming = register.value.repeat(count)
+      const incoming = register.value
       const removed = node.text.slice(selection.start, selection.end)
       // A rejected edit (persistence lock) leaves the register, the mode, and the selection alone.
       if (store.replaceTextRange(node.id, selection.start, selection.end, incoming)) {
@@ -628,102 +552,53 @@ export function handleVimKey(
     }
   } else if (visual && (event.key === '>' || event.key === '<')) {
     // Moves the whole current subtree; the character selection stays selected afterwards.
-    vim.shiftCurrentNode(node.id, event.key === '>' ? 'in' : 'out', count, selection, cursor)
+    vim.shiftCurrentNode(node.id, event.key === '>' ? 'in' : 'out', selection, cursor)
   } else if (!visual && event.key === 'x') {
     // `x` is `dl`: it deletes characters up to the end of the caret's line, never its line break.
-    applyTextChange(store, node, input, cursor, vim, { kind: 'delete', motion: 'l', count })
+    applyTextChange(store, node, input, cursor, vim, { kind: 'delete', motion: 'l' })
   } else if (!visual && event.key === 'X') {
-    applyTextChange(store, node, input, cursor, vim, { kind: 'delete', motion: 'X', count })
+    applyTextChange(store, node, input, cursor, vim, { kind: 'delete', motion: 'X' })
   } else if (!visual && event.key === 's') {
-    applyTextChange(store, node, input, cursor, vim, { kind: 'substitute', count })
+    applyTextChange(store, node, input, cursor, vim, { kind: 'substitute' })
   } else if (!visual && (event.key === 'D' || event.key === 'C')) {
-    // `D` and `C` are `d$` and `c$`, so a count reaches the end of a following line.
-    applyTextChange(store, node, input, cursor, vim, {
-      kind: event.key === 'D' ? 'delete' : 'change',
-      motion: '$',
-      count,
-    })
+    // `D` and `C` are `d$` and `c$`.
+    applyTextChange(store, node, input, cursor, vim, { kind: event.key === 'D' ? 'delete' : 'change', motion: '$' })
   } else if (!visual && event.key === 'Y') {
     // `Y` is `y$`: it has the same no-op on an image caret and never replaces the repeatable change.
     if (node.attachment === undefined || cursor !== node.text.length)
-      applyTextChange(store, node, input, cursor, vim, { kind: 'yank', motion: '$', count })
+      applyTextChange(store, node, input, cursor, vim, { kind: 'yank', motion: '$' })
   } else if (!visual && event.key === 'S') {
-    // `S` is `cc`: it clears the caret's line and, with a count, the following lines.
-    applyTextChange(store, node, input, cursor, vim, { kind: 'change', motion: 'all', count })
+    // `S` is `cc`: it clears the caret's line.
+    applyTextChange(store, node, input, cursor, vim, { kind: 'change', motion: 'all' })
   } else if (!visual && event.key === '~') {
-    applyTextChange(store, node, input, cursor, vim, { kind: 'case', mode: 'toggle', count })
+    applyTextChange(store, node, input, cursor, vim, { kind: 'case', mode: 'toggle' })
   } else if (!visual && (event.key === 'p' || event.key === 'P')) {
     putRegister(event.key, false)
   } else if (!visual && event.key === '.') {
     const last = commandState.lastChange
-    if (last !== undefined) {
-      if (last.kind === 'number') {
-        const amount = pending.count === '' ? last.amount : Math.sign(last.amount) * count
-        const change: VimTextChange = { kind: 'number', amount }
-        if (applyTextChange(store, node, input, cursor, vim, change, true) !== undefined)
-          recordRepeatChange(commandState, change)
-        return handled()
-      }
-      if (last.kind.startsWith('structural-')) {
-        const structural = last as VimStructuralChange
-        if (count > 1 && !canRepeatStructuralChange(structural, count)) return handled()
-        // Only the first repetition starts from this keydown's caret; each later one starts where
-        // the previous one left it.
-        const imageCaret = vim.getCaretState(
-          node.id,
-          cursor,
-          input.classList.contains('node-input-image-caret'),
-        ).imageActive
-        for (let index = 0; index < count; index += 1) {
-          if (!vim.repeatStructural(structural, cursor, index === 0 ? imageCaret : undefined)) break
-        }
-        return handled()
-      }
-      // As in Vim, a count before `.` replaces the count of a counted text change instead of
-      // repeating the change (`3x` then `2.` deletes two characters), and later dots keep it.
-      const recounted = pending.count === '' ? undefined : withRepeatCount(last as VimTextChange, count)
-      if (recounted !== undefined) {
-        if (applyTextChange(store, node, input, cursor, vim, recounted, true) !== undefined)
-          recordRepeatChange(commandState, recounted)
-        return handled()
-      }
+    if (last?.kind.startsWith('structural-') === true) {
+      const imageCaret = vim.getCaretState(
+        node.id,
+        cursor,
+        input.classList.contains('node-input-image-caret'),
+      ).imageActive
+      vim.repeatStructural(last as VimStructuralChange, cursor, imageCaret)
+    } else if (last !== undefined) {
       // A completed Insert-session change (insert/change/substitute) replays at the current caret in
       // whatever node is current, including another one (PRODUCT §20.2.19). Whether the session was
       // recorded at all is decided when it finishes, so no origin-node guard belongs here.
-      let text = node.text
-      let position = cursor
-      if (last.kind === 'overwrite' && !canRepeatVimText(last.text, count)) return handled()
-      for (let index = 0; index < count; index += 1) {
-        const result = applyTextChange(store, { ...node, text }, input, position, vim, last as VimTextChange, true)
-        if (result === undefined) break
-        text = result.text
-        position = result.cursor
-      }
+      applyTextChange(store, node, input, cursor, vim, last as VimTextChange, true)
     }
-  } else if (event.key === 'g') {
-    commandState.pending = { count: pending.count, motionCount: '', prefix: 'g' }
-  } else if (!visual && event.key === 'z') {
-    // A count before a fold command is discarded: Vim's fold keys take no count, and keeping the
-    // digits pending would let the following key be read as a command continuation.
-    commandState.pending = { count: pending.count, motionCount: '', prefix: 'z' }
+  } else if (event.key === 'g' || (!visual && event.key === 'z')) {
+    commandState.pending = { prefix: event.key }
   } else if (!visual && event.key === 'G') {
-    if (pending.count === '') vim.moveBoundary('last')
-    else vim.moveBoundary('last', count)
+    vim.moveBoundary('last')
   } else if (!visual && event.key === 'u') {
-    if (pending.count !== '') {
-      clearPending(commandState)
-      return handled()
-    }
     store.undo()
     vim.syncImageCaretToFocus()
   } else if (!visual && (event.key === 'H' || event.key === 'M' || event.key === 'L')) {
-    // `3H` and `3L` count rows from the top and bottom of the viewport; `M` takes no count, as in Vim.
-    vim.moveViewport(node.id, event.key === 'H' ? 'top' : event.key === 'M' ? 'middle' : 'bottom', cursor, count)
+    vim.moveViewport(node.id, event.key === 'H' ? 'top' : event.key === 'M' ? 'middle' : 'bottom', cursor)
   } else if (!visual && event.key === 'Enter') {
-    if (pending.count !== '') {
-      clearPending(commandState)
-      return handled()
-    }
     if (node.attachment !== undefined && cursor === node.text.length) {
       vim.setImageCaret(node.id, true)
       vim.openAttachment(node.attachment.id)
@@ -735,43 +610,22 @@ export function handleVimKey(
   return handled()
 }
 
-/**
- * The change `.` replays when a count precedes it: the same command with that count, so `3.` after
- * `cc` changes three lines. A character Visual put has no count of its own and returns undefined, so
- * it repeats the given number of times instead.
- */
-function withRepeatCount(change: VimTextChange, count: number): VimTextChange | undefined {
-  if (change.kind === 'number' || change.kind === 'overwrite') return undefined
-  return { ...change, count }
-}
-
-/** The whole characters in `[start, end)`, the count the character motion `x` replays. */
+/** The whole characters in `[start, end)`, which the character motion `x` replays. */
 function characterCount(text: string, start: number, end: number): number {
   return characterBoundaries(text.slice(start, end)).length - 1
 }
 
-/** Archive supplies the rows from its outline and publishes through the notes store. */
-export function yankSiblingRange(
-  source: EditorStore,
+/** `yy` in notes and Archive, which publishes an archived node through the notes store. */
+export function yankBranch(
+  store: EditorStore,
   node: TreeNode,
-  count: number,
   register: VimKeyboardState['register'],
-  options: { clipboard?: EditorStore; imageCaret?: boolean },
+  imageCaret: boolean,
 ): void {
-  let selected: readonly TreeNode[] = [node]
-  if (count > 1) {
-    const state = source.getSnapshot()
-    if (state.status !== 'ready') return
-    const located = locateNode(state.document, node.id)
-    if (!located) return
-    selected = located.siblings.slice(located.index, located.index + count)
-  }
-
-  const { clipboard = source, imageCaret = node.text === '' && node.attachment !== undefined } = options
-  register.current = forestRegister(selected)
-  void clipboard
-    .copyVimContent(vimYankClipboardContent(selected, imageCaret))
-    .catch((error: unknown) => clipboard.reportError(error))
+  register.current = forestRegister([node])
+  void store
+    .copyVimContent(vimYankClipboardContent([node], imageCaret))
+    .catch((error: unknown) => store.reportError(error))
 }
 
 function applyTextChange(
@@ -782,9 +636,9 @@ function applyTextChange(
   vim: VimKeyboardState,
   change: VimTextChange,
   replay = false,
-): { text: string; cursor: number } | undefined {
+): void {
   const result = calculateTextChange(node.text, cursor, change, replay, node.links ?? [])
-  if (result === undefined) return undefined
+  if (result === undefined) return
   if (result.kind === 'yank') {
     if (result.registerText !== undefined) {
       vim.register.current = { kind: 'text', value: result.registerText }
@@ -795,7 +649,7 @@ function applyTextChange(
     }
     // Vim leaves the caret on the first yanked character, so `yiw` and `yb` move it back.
     if (result.start !== cursor) syncImageCaretAtCursor(vim, node, input, result.start)
-    return undefined
+    return
   }
   // A change that enters Insert shares its undo step with the text typed there, as in Vim.
   const startsTyping = !replay && (change.kind === 'change' || change.kind === 'substitute')
@@ -804,19 +658,19 @@ function applyTextChange(
     // Disjoint edits share one undo step and retain links between their ranges.
     if (result.edits !== undefined) {
       const kind = change.kind === 'case' ? 'together' : 'replay'
-      if (!store.replaceTextRanges(node.id, result.edits, kind)) return undefined
+      if (!store.replaceTextRanges(node.id, result.edits, kind)) return
     } else {
       const applied = startsTyping
         ? store.replaceTextRange(node.id, result.start, result.end, result.inserted, true)
         : store.replaceTextRange(node.id, result.start, result.end, result.inserted)
-      if (!applied) return undefined
+      if (!applied) return
     }
     vim.imageTextCursor.current = undefined
   } else if (store.isPersistenceLocked()) {
-    return undefined
+    return
   }
   if (result.registerText !== undefined) vim.register.current = { kind: 'text', value: result.registerText }
-  if (replay && !changesText) return undefined
+  if (replay && !changesText) return
   if (startsTyping) {
     vim.beginInsert(node.id, result.nextText, result.start, change)
     vim.setMode('insert')
@@ -834,10 +688,6 @@ function applyTextChange(
     // An unchanged text produces no store update and no render to consume deferred work.
     vim.applyCaretState(node.id, next, false, changesText ? 'after-edit' : 'immediate')
     if (!replay && changesText) recordRepeatChange(vim.commandState, change)
-  }
-  return {
-    text: result.nextText,
-    cursor: normalEditCursor(result.nextCursor, result.nextText.length, node.attachment !== undefined),
   }
 }
 
@@ -874,7 +724,7 @@ function applyVisualCase(
       kind: 'case',
       mode,
       motion: 'x',
-      count: characterCount(node.text, selection.start, selection.end),
+      characters: characterCount(node.text, selection.start, selection.end),
     })
   // Vim leaves the cursor at the start of the operated range for a Visual-mode operator,
   // independent of the selection direction and of any length change from the case transform.

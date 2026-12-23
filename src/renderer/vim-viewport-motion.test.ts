@@ -48,18 +48,6 @@ describe('viewport motion target', () => {
     expect(viewportMotionTarget(rows, viewport, 'b', motion)).toBe(target)
   })
 
-  it.each<[VimViewportMotion, number, string]>([
-    ['top', 2, 'b'],
-    ['top', 99, 'd'],
-    ['bottom', 2, 'c'],
-    ['bottom', 99, 'a'],
-    ['middle', 99, 'b'],
-    ['half-down', 99, 'd'],
-    ['half-up', 99, 'a'],
-  ])('preserves %s count %i and its edge clamp', (motion, count, target) => {
-    expect(viewportMotionTarget(rows, viewport, 'b', motion, count)).toBe(target)
-  })
-
   it.each<[VimViewportMotion, string]>([
     ['top', 'a'],
     ['middle', 'a'],
@@ -133,7 +121,7 @@ describe('viewport motion target', () => {
     ]
 
     expect(viewportMotionTarget(missingIdRows, viewport, 'c', 'top')).toBeUndefined()
-    expect(viewportMotionTarget(missingIdRows, viewport, 'c', 'top', 2)).toBe('b')
+    expect(viewportMotionTarget(missingIdRows, viewport, 'c', 'middle')).toBe('b')
   })
 })
 
@@ -311,21 +299,6 @@ describe('viewport selection dispatch', () => {
     moveViewportSelection({ store, syncImageCaretToFocus: vi.fn() }, 'a', 'half-down', 0)
 
     expect(store.selectNode).toHaveBeenLastCalledWith('c', 0)
-  })
-
-  it('passes the count through to the target selector', () => {
-    mountRows(rows)
-    const store = createEditorStoreDouble({
-      snapshot: {
-        status: 'ready',
-        document: { roots: [{ id: 'b', text: 'bravo', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'b' },
-      },
-    })
-
-    moveViewportSelection({ store, syncImageCaretToFocus: vi.fn() }, 'a', 'top', 9, 2)
-
-    expect(store.selectNode).toHaveBeenCalledExactlyOnceWith('b', 0)
   })
 
   it.each(['loading', 'error'] as const)('preserves the cursor when the store is %s', (status) => {

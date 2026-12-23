@@ -226,11 +226,11 @@ it('moves through expanded rows on j and k, including entering and leaving branc
   }
 
   await userEvent.click(row(1))
-  await userEvent.keyboard('2j')
+  await userEvent.keyboard('jj')
 
   await focusedOn(3)
 
-  await userEvent.keyboard('2k')
+  await userEvent.keyboard('kk')
 
   await focusedOn(1)
 })
@@ -252,7 +252,7 @@ it('keeps gg on the first displayed root while G reaches the last visible row', 
   await focusedOn(4)
   expect(row(4).value).toBe('Bravo')
 
-  await userEvent.keyboard('3gg')
+  await userEvent.keyboard('k')
 
   await focusedOn(3)
 
@@ -445,7 +445,7 @@ it.each([false, true])(
     await userEvent.click(button('Expand node 2'))
     row(4).focus()
     if (vim) {
-      await userEvent.keyboard('{Escape}3i')
+      await userEvent.keyboard('{Escape}i')
       expect(vimMode()).toBe('INSERT')
     }
 
@@ -460,7 +460,7 @@ it.each([false, true])(
 
     expect(row(3).value).toBe('Last child!')
     if (vim) {
-      // The unmounted field's pending count must not reach the replacement editor.
+      // The unmounted field's Insert session must not reach the replacement editor.
       await userEvent.keyboard('{Escape}')
 
       expect(vimMode()).toBe('NORMAL')
@@ -719,7 +719,7 @@ it('keeps whole-node Visual, dd, and yy scoped to actual siblings across an expa
   expect(vimMode()).toBe('NORMAL')
 
   await userEvent.click(row(1))
-  await userEvent.keyboard('2yy')
+  await userEvent.keyboard('yj')
   await userEvent.click(row(6))
   await userEvent.keyboard('p')
 
@@ -729,7 +729,7 @@ it('keeps whole-node Visual, dd, and yy scoped to actual siblings across an expa
   expect(copy.children[0]!.children[0]!.text).toBe('Alpha grandchild')
 
   await userEvent.click(row(1))
-  await userEvent.keyboard('2dd')
+  await userEvent.keyboard('dj')
 
   expect(texts()).toEqual(['Charlie', 'Alpha', 'Bravo'])
   expect(snapshot().document.roots[1]?.id).toBe(copy.id)

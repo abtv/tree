@@ -11,19 +11,26 @@ const node = (id: string, text: string, image = false): TreeNode => ({
   ...(image ? { attachment: { id: `image-${id}`, mimeType: 'image/png' as const } } : {}),
 })
 
-function navigate(nodes: TreeNode[], index: number, cursor: number, direction: 'left' | 'right', count: number) {
-  return horizontalNavigation({
+/** The caret after `presses` presses of `h` or `l`. */
+function navigate(nodes: TreeNode[], index: number, cursor: number, direction: 'left' | 'right', presses: number) {
+  let position: ReturnType<typeof horizontalNavigation<TreeNode>> = {
     node: nodes[index]!,
     caret: { cursor, imageActive: nodes[index]!.attachment !== undefined && cursor === nodes[index]!.text.length },
-    direction,
-    count,
-    adjacent: (current) => nodes[nodes.indexOf(current) + (direction === 'right' ? 1 : -1)],
-  })
+  }
+  for (let press = 0; press < presses; press += 1) {
+    const { node } = position
+    position = horizontalNavigation({
+      ...position,
+      direction,
+      adjacent: () => nodes[nodes.indexOf(node) + (direction === 'right' ? 1 : -1)],
+    })
+  }
+  return position
 }
 
 // @requirement PRODUCT.md §4.3
 // @requirement PRODUCT.md §20.2.9
-describe('counted horizontal navigation', () => {
+describe('horizontal navigation', () => {
   it('crosses at the final and first grapheme without spending a step on text end', () => {
     const nodes = [node('a', 'a👩🏽‍🚀'), node('b', '🇫🇷z')]
 
@@ -44,9 +51,8 @@ describe('counted horizontal navigation', () => {
 
     const result = horizontalNavigation({
       node: nodes[1]!,
-      caret: { cursor: 3, imageActive: true, imageTextReturnCursor: 0 },
+      caret: { cursor: 0, imageActive: false, imageTextReturnCursor: 0 },
       direction: 'left',
-      count: 2,
       adjacent: () => nodes[0],
     })
 
@@ -54,36 +60,38 @@ describe('counted horizontal navigation', () => {
     expect(navigate(nodes, 1, 0, 'left', 2)).toEqual({ node: nodes[0], caret: { cursor: 2, imageActive: false } })
   })
 
-  it('preserves an image return position when clamped and restores it before consuming remaining h steps', () => {
+  it('preserves an image return position when clamped and restores it with h', () => {
     const current = node('a', 'abcd', true)
     const caret = { cursor: 4, imageActive: true, imageTextReturnCursor: 1 }
 
-    expect(
-      horizontalNavigation({ node: current, caret, direction: 'right', count: 99, adjacent: () => undefined }).caret,
-    ).toEqual(caret)
-    expect(
-      horizontalNavigation({ node: current, caret, direction: 'left', count: 2, adjacent: () => undefined }).caret,
-    ).toEqual({ cursor: 0, imageActive: false })
+    expect(horizontalNavigation({ node: current, caret, direction: 'right', adjacent: () => undefined }).caret).toEqual(
+      caret,
+    )
+    expect(horizontalNavigation({ node: current, caret, direction: 'left', adjacent: () => undefined }).caret).toEqual({
+      cursor: 1,
+      imageActive: false,
+    })
   })
 
-  it('batches text steps and stops huge counts at the outer boundary', () => {
-    const current = node('a', 'x'.repeat(100_000), true)
+  it('asks for the adjacent row only at a node boundary', () => {
+    const current = node('a', 'xyz')
     const adjacent = vi.fn(() => undefined)
+    const step = (cursor: number) =>
+      horizontalNavigation({ node: current, caret: { cursor, imageActive: false }, direction: 'right', adjacent })
 
-    const result = horizontalNavigation({
-      node: current,
-      caret: { cursor: 0, imageActive: false },
-      direction: 'right',
-      count: Number.MAX_SAFE_INTEGER,
-      adjacent,
-    })
+    expect(step(1).caret.cursor).toBe(2)
+    expect(adjacent).not.toHaveBeenCalled()
+    expect(step(2).caret.cursor).toBe(2)
+    expect(adjacent).toHaveBeenCalledOnce()
+  })
 
-    expect(result.caret).toEqual({
-      cursor: current.text.length,
-      imageActive: true,
-      imageTextReturnCursor: current.text.length - 1,
-    })
-    expect(adjacent).toHaveBeenCalledTimes(1)
+  it('crosses a line break with one press and enters an image after an empty last line', () => {
+    const lines = [node('a', 'ab\ncd')]
+    const image = [node('b', 'ab\n', true)]
+
+    expect(navigate(lines, 0, 1, 'right', 1).caret).toEqual({ cursor: 3, imageActive: false })
+    expect(navigate(lines, 0, 3, 'left', 1).caret).toEqual({ cursor: 1, imageActive: false })
+    expect(navigate(image, 0, 1, 'right', 1).caret).toMatchObject({ cursor: 3, imageActive: true })
   })
 
   it('matches a flattened visible-character model in both directions', () => {

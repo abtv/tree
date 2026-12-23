@@ -92,7 +92,7 @@ function handler(store: EditorStore, node: TreeNode, composing = false) {
       setSelectAllNodeId,
       onPreviewAttachment,
       shiftFocusedNode: (direction, selection) =>
-        store.shiftNodeVisual(direction, node.id, node.id, 1, selection.start, true),
+        store.shiftNodeVisual(direction, node.id, node.id, selection.start, true),
     }),
   }
 }
@@ -119,7 +119,7 @@ function vimHandler(
     setSelectAllNodeId: vi.fn(),
     onPreviewAttachment,
     shiftFocusedNode: (direction, selection) =>
-      store.shiftNodeVisual(direction, node.id, node.id, 1, selection.start, true),
+      store.shiftNodeVisual(direction, node.id, node.id, selection.start, true),
     vim,
   })
   return {
@@ -161,7 +161,7 @@ async function textFixture(node: TreeNode, mode: VimKeyboardState['mode'] = 'nor
       setSelectAllNodeId: vi.fn(),
       onPreviewAttachment: vi.fn(),
       shiftFocusedNode: (direction, selection) =>
-        harness.store.shiftNodeVisual(direction, harness.node().id, harness.node().id, 1, selection.start),
+        harness.store.shiftNodeVisual(direction, harness.node().id, harness.node().id, selection.start),
       vim: keyboard.vim,
     })
     const event = keyEvent(input, key, options)
@@ -215,7 +215,7 @@ describe('Vim text commands rejected by the persistence lock', () => {
   }
 
   // @requirement PRODUCT.md §20.2.19
-  it.each(['x', 'cw', 'rz', 'gUw', '2.', 'o', 'O'])('leaves Normal edit %s unapplied', async (keys) => {
+  it.each(['x', 'cw', 'rz', 'gUw', '.', 'o', 'O'])('leaves Normal edit %s unapplied', async (keys) => {
     const f = await lockedTextFixture()
     const prior = editState(f)
     f.caretRequests.length = 0
@@ -251,7 +251,7 @@ describe('Vim text commands rejected by the persistence lock', () => {
 
   // @requirement PRODUCT.md §16.2
   it.each([
-    ['2ra', ' aa', 7, []],
+    ['ra', ' aa', 7, []],
     ['s', '\n\nend', 7, []],
     ['U', ' ABC', 7, ['v', 'l']],
   ])('keeps mode, selection and caret for a disabled no-op (%s)', async (keys, suffix, cursor, preparation) => {
@@ -281,30 +281,25 @@ describe('Vim text commands rejected by the persistence lock', () => {
 })
 
 // @requirement PRODUCT.md §20.2.19
-it('stops counted Visual put replay at the first rejected repetition', async () => {
+it('leaves text, caret and repeat unchanged when a Visual put replay is rejected', async () => {
   const f = await textFixture({ id: 'node', text: 'abc', children: [] })
   const previous = { kind: 'overwrite', text: 'XY', replaced: 1 } as const
   f.commandState.lastChange = previous
   f.input.setSelectionRange(0, 0)
-  const apply = f.store.replaceTextRange.bind(f.store)
-  const replace = vi.spyOn(f.store, 'replaceTextRange').mockImplementationOnce(apply).mockReturnValueOnce(false)
+  const replace = vi.spyOn(f.store, 'replaceTextRange').mockReturnValueOnce(false)
 
-  f.press('3', '.')
+  f.press('.')
 
-  expect(replace).toHaveBeenCalledTimes(2)
-  expect(f.node().text).toBe('XYbc')
-  expect(f.commandState.lastChange).toBe(previous)
-  expect(f.caretRequests).toEqual([1])
-
-  f.store.undo()
-
+  expect(replace).toHaveBeenCalledOnce()
   expect(f.node().text).toBe('abc')
+  expect(f.commandState.lastChange).toBe(previous)
+  expect(f.caretRequests).toEqual([])
 })
 
 // @requirement PRODUCT.md §20.2.19
 it('copies the replaced word to the register when a completed change repeats with identical text', async () => {
   const f = await textFixture({ id: 'node', text: 'bar bar', children: [] })
-  const prior = { kind: 'change', motion: 'w', count: 1, insertedText: 'bar' } as const
+  const prior = { kind: 'change', motion: 'w', insertedText: 'bar' } as const
   f.commandState.lastChange = prior
   f.vim.register.current = { kind: 'text', value: 'foo' }
   f.input.setSelectionRange(4, 4)
@@ -372,15 +367,85 @@ it('keeps the existing Visual range when the inner block is empty', async () => 
 })
 
 // @requirement PRODUCT.md §20.2.16
-it('treats a zero after an operator as a motion despite the command count', async () => {
+it('treats a zero as the line-start motion alone, after a digit and after an operator', async () => {
   const f = await textFixture({ id: 'node', text: 'abc def', children: [] })
   f.input.setSelectionRange(4, 4)
 
-  f.press('2', 'd', '0')
+  f.press('d', '0')
 
   expect(f.node().text).toBe('def')
   expect(f.vim.register.current).toEqual({ kind: 'text', value: 'abc ' })
   expect(f.commandState.pending).toBeUndefined()
+
+  f.input.setSelectionRange(2, 2)
+  f.press('1', '0')
+
+  expect(f.input.selectionStart).toBe(0)
+})
+
+// @requirement PRODUCT.md §20.2.10
+it.each(['1', '2', '3', '4', '5', '6', '7', '8', '9'])(
+  'gives the digit %s no command in Normal mode',
+  async (digit) => {
+    const roots = ['node', 'second', 'third'].map((id): TreeNode => ({ id, text: 'abcdef', children: [] }))
+    const f = await textFixture(roots[0]!, 'normal', { document: { roots } })
+    f.input.setSelectionRange(1, 1)
+    const { document } = f.snapshot()
+
+    const [event] = f.press(digit)
+
+    expect(event!.preventDefault).toHaveBeenCalledOnce()
+    expect(f.snapshot().document).toBe(document)
+    expect(f.input.selectionStart).toBe(1)
+    expect(f.commandState.pending).toBeUndefined()
+
+    // The next command runs once, as if the digit had not been typed.
+    f.press('x')
+    expect(f.node().text).toBe('acdef')
+    f.press(digit, '.')
+    expect(f.node().text).toBe('adef')
+    f.press(digit, 'j')
+    expect(f.snapshot().location.selectedNodeId).toBe('second')
+  },
+)
+
+// @requirement PRODUCT.md §20.2.10
+it.each(['d3w', 'c2w', 'y2y', 'd2d', 'g2g', 'z3R', 'd2iw'])(
+  'cancels the unfinished command of %s at its digit',
+  async (keys) => {
+    const nodes = ['a', 'b'].map((id): TreeNode => ({ id, text: 'one two three', children: [] }))
+    const f = await textFixture(nodes[0]!, 'normal', { document: { roots: nodes } })
+    f.input.setSelectionRange(0, 0)
+    const { document } = f.snapshot()
+
+    f.press(...keys.slice(0, 2))
+
+    expect(f.commandState.pending).toBeUndefined()
+    expect(f.vim.mode).toBe('normal')
+    expect(f.snapshot().document).toBe(document)
+    expect(f.vim.register.current).toEqual({ kind: 'empty' })
+
+    f.press('w')
+
+    expect(f.input.selectionStart).toBe(4)
+    expect(f.snapshot().document).toBe(document)
+  },
+)
+
+// @requirement PRODUCT.md §20.2.20
+it('gives digits no command in character Visual mode', async () => {
+  const f = await textFixture({ id: 'node', text: 'one two three', children: [] })
+  f.input.setSelectionRange(0, 0)
+
+  f.press('v', '3', 'l')
+  expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual([0, 1])
+
+  f.press('i', '2', 'w')
+  expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual([0, 4])
+  expect(f.commandState.pending).toBeUndefined()
+
+  f.press('9', 'd')
+  expect(f.node().text).toBe('wo three')
 })
 
 // @requirement PRODUCT.md §20.2.11
@@ -396,7 +461,7 @@ it.each(['b', 'B'])('does not enter Insert when c%s cannot move back', async (mo
 })
 
 // @requirement PRODUCT.md §20.2.20
-it('keeps the Visual anchor and desired column across short lines, counts and reversed endpoints', async () => {
+it('keeps the Visual anchor and desired column across short lines and reversed endpoints', async () => {
   const f = await textFixture({ id: 'node', text: 'abcdefghijklmnopqr', children: [] })
   vi.spyOn(f.input, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 60))
   const dispose = vi.fn()
@@ -419,7 +484,7 @@ it('keeps the Visual anchor and desired column across short lines, counts and re
     expect(f.commandState.visualFocus).toBe(15)
     expect(f.input.value.slice(f.input.selectionStart, f.input.selectionEnd)).toBe('fghijklmnop')
 
-    f.press('2', 'k')
+    f.press('k', 'k')
 
     expect(f.commandState.visualFocus).toBe(5)
 
@@ -427,10 +492,10 @@ it('keeps the Visual anchor and desired column across short lines, counts and re
 
     expect(f.commandState.visualFocus).toBe(5)
     expect(f.commandState.visualAnchor).toBe(5)
-    expect(dispose).toHaveBeenCalledTimes(4)
+    expect(dispose).toHaveBeenCalledTimes(5)
     expect(f.node().text).toBe('abcdefghijklmnopqr')
 
-    f.press('2', 'g', 'j')
+    f.press('g', 'j', 'g', 'j')
 
     expect(f.commandState.visualAnchor).toBe(5)
     expect(f.commandState.visualFocus).toBe(15)
@@ -458,7 +523,7 @@ it.each(['', 'abc'])('clamps Visual vertical selection within single-line text %
   })
   try {
     f.input.setSelectionRange(0, 0)
-    f.press('v', '9', 'J', '9', 'K')
+    f.press('v', 'J', 'K')
 
     expect(f.commandState.visualAnchor).toBe(0)
     expect(f.commandState.visualFocus).toBe(0)
@@ -480,7 +545,7 @@ it('moves the character Visual end by ten display lines with J and K and reveals
   })
   try {
     f.input.setSelectionRange(0, 0)
-    f.press('v', '2', 'J')
+    f.press('v', 'J', 'J')
     expect(f.commandState.visualFocus).toBe(20)
     expect(f.vim.revealVerticalCaret).toHaveBeenLastCalledWith({ nodeId: 'node', cursor: 20 })
 
@@ -516,7 +581,7 @@ it('keeps the desired column across a short line with gk', async () => {
 it.each([
   ['g', true],
   ['2', true],
-  ['20', true],
+  ['d2', false],
   ['J', true],
   ['K', true],
   ['gJ', false],
@@ -556,7 +621,6 @@ it.each([
 it.each([
   ['f-d;', 'ac-d'],
   ['f-;d,', 'a-c-d'],
-  ['f-d2;', 'ad'],
   ['d;', 'a-b-c-d'],
 ])('applies an operator over a repeated character find with %s', async (keys, expected) => {
   const f = await textFixture({ id: 'node', text: 'a-b-c-d', children: [] })
@@ -565,16 +629,6 @@ it.each([
   f.press(...keys)
 
   expect(f.node().text).toBe(expected)
-  expect(f.commandState.pending).toBeUndefined()
-})
-
-it('spends a count on a repeated character find', async () => {
-  const f = await textFixture({ id: 'node', text: 'a-b-c-d', children: [] })
-  f.input.setSelectionRange(0, 0)
-
-  f.press(...'f-2;')
-
-  expect(f.input.selectionStart).toBe(5)
   expect(f.commandState.pending).toBeUndefined()
 })
 
@@ -723,7 +777,11 @@ it('starts Insert where character Visual c removed the text and records the repl
 
   f.press('v', 'l', 'c')
 
-  expect(f.vim.beginInsert).toHaveBeenCalledExactlyOnceWith('node', 'ad', 1, { kind: 'change', motion: 'x', count: 2 })
+  expect(f.vim.beginInsert).toHaveBeenCalledExactlyOnceWith('node', 'ad', 1, {
+    kind: 'change',
+    motion: 'x',
+    characters: 2,
+  })
   expect(f.caretRequests).toEqual([1])
 })
 
@@ -746,28 +804,29 @@ it('records toggled case for repeat', async () => {
 
   f.press('v', 'l', '~')
   expect(f.node().text).toBe('ABcd')
-  expect(f.commandState.lastChange).toEqual({ kind: 'case', mode: 'toggle', motion: 'x', count: 2 })
+  expect(f.commandState.lastChange).toEqual({ kind: 'case', mode: 'toggle', motion: 'x', characters: 2 })
 
   f.press('~')
-  expect(f.commandState.lastChange).toEqual({ kind: 'case', mode: 'toggle', count: 1 })
+  expect(f.commandState.lastChange).toEqual({ kind: 'case', mode: 'toggle' })
 })
 
 // @requirement PRODUCT.md §20.2.19
-it('replays a counted change in Normal mode with its typed text', async () => {
+it('replays a change in Normal mode with its typed text', async () => {
   const f = await textFixture({ id: 'node', text: 'one two six', children: [] })
-  f.commandState.lastChange = { kind: 'change', motion: 'w', count: 1, insertedText: 'X' }
+  const change = { kind: 'change', motion: 'w', insertedText: 'X' } as const
+  f.commandState.lastChange = change
   f.input.setSelectionRange(0, 0)
 
-  f.press('2', '.')
+  f.press('.')
 
-  expect(f.node().text).toBe('X six')
+  expect(f.node().text).toBe('X two six')
   expect(f.vim.mode).toBe('normal')
   expect(f.vim.beginInsert).not.toHaveBeenCalled()
-  expect(f.commandState.lastChange).toMatchObject({ kind: 'change', count: 2 })
+  expect(f.commandState.lastChange).toBe(change)
 })
 
 // @requirement PRODUCT.md §20.2.19
-it('starts only the first repetition of a structural change from the image caret', async () => {
+it.each([true, false])('repeats a structural change once with the image caret state %s', async (imageCaret) => {
   const f = await textFixture({
     id: 'node',
     text: 'one',
@@ -776,15 +835,13 @@ it('starts only the first repetition of a structural change from the image caret
   })
   const change = { kind: 'structural-delete', span: 1 } as const
   f.commandState.lastChange = change
-  f.vim.setImageCaret('node', true)
-  f.input.setSelectionRange(3, 3)
+  f.vim.setImageCaret('node', imageCaret)
+  const cursor = imageCaret ? 3 : 1
+  f.input.setSelectionRange(cursor, cursor)
 
-  f.press('2', '.')
+  f.press('.')
 
-  expect(vi.mocked(f.vim.repeatStructural).mock.calls).toEqual([
-    [change, 3, true],
-    [change, 3, undefined],
-  ])
+  expect(vi.mocked(f.vim.repeatStructural).mock.calls).toEqual([[change, cursor, imageCaret]])
 })
 
 // @requirement PRODUCT.md §20.2.27
@@ -802,31 +859,32 @@ it('keeps unsupported and dead keys from the browser without opening the link un
 })
 
 // @requirement PRODUCT.md §20.2.10
-it('increments and decrements numbers with counts, dot repeat and separate history entries', async () => {
-  const f = await textFixture({ id: 'node', text: 'count 009', children: [] })
+it('increments and decrements numbers with dot repeat and separate history entries', async () => {
+  const f = await textFixture({ id: 'node', text: 'item 009', children: [] })
   f.input.setSelectionRange(0, 0)
 
-  f.press('2')
+  // A digit before the counter is not its amount.
+  f.press('5')
   f.dispatch('a', { ctrlKey: true })
 
-  expect(f.node().text).toBe('count 011')
-  expect(f.input.selectionStart).toBe(8)
+  expect(f.node().text).toBe('item 010')
+  expect(f.input.selectionStart).toBe(7)
   expect(f.vim.register.current).toEqual({ kind: 'empty' })
 
   f.dispatch('.')
-  expect(f.node().text).toBe('count 013')
+  expect(f.node().text).toBe('item 011')
 
   f.dispatch('x', { ctrlKey: true })
-  expect(f.node().text).toBe('count 012')
+  expect(f.node().text).toBe('item 010')
 
   f.dispatch('u')
-  expect(f.node().text).toBe('count 013')
+  expect(f.node().text).toBe('item 011')
   f.dispatch('u')
-  expect(f.node().text).toBe('count 011')
+  expect(f.node().text).toBe('item 010')
   f.dispatch('u')
-  expect(f.node().text).toBe('count 009')
+  expect(f.node().text).toBe('item 009')
   f.dispatch('r', { ctrlKey: true })
-  expect(f.node().text).toBe('count 011')
+  expect(f.node().text).toBe('item 010')
 })
 
 it('uses hexadecimal prefix case after a digit-only result and dot repeat', async () => {
@@ -839,22 +897,6 @@ it('uses hexadecimal prefix case after a digit-only result and dot repeat', asyn
   expect(f.node().text).toBe('0x0ff')
   f.dispatch('.')
   expect(f.node().text).toBe('0x0fe')
-})
-
-it('replaces a counter count with a count before dot as one undoable change', async () => {
-  const f = await textFixture({ id: 'node', text: '10', children: [] })
-  f.input.setSelectionRange(0, 0)
-  f.press('5')
-  f.dispatch('x', { ctrlKey: true })
-  expect(f.node().text).toBe('5')
-
-  f.press('2', '.')
-  expect(f.node().text).toBe('3')
-  f.dispatch('u')
-  expect(f.node().text).toBe('5')
-  f.input.setSelectionRange(0, 0)
-  f.dispatch('.')
-  expect(f.node().text).toBe('3')
 })
 
 it('leaves caret and repeat unchanged when a number edit is rejected', async () => {
@@ -967,16 +1009,13 @@ describe('editor keyboard handler', () => {
   })
 
   // @requirement PRODUCT.md §20.2.17
-  it.each([
-    ['2', 'y', 'i', 'Shift', 'W'],
-    ['y', '2', 'i', 'Shift', 'W'],
-  ])('uses the same counted WORD range for operator and motion prefixes (%j)', async (...keys) => {
+  it('yanks an inner WORD and returns to its first character', async () => {
     const { node, input, press, vim } = await textFixture({ id: 'node', text: 'one.two  three', children: [] })
     input.setSelectionRange(1, 1)
 
-    press(...keys)
+    press('y', 'i', 'Shift', 'W')
 
-    expect(vim.register.current).toEqual({ kind: 'text', value: 'one.two  ' })
+    expect(vim.register.current).toEqual({ kind: 'text', value: 'one.two' })
     expect(node().text).toBe('one.two  three')
     expect(vim.mode).toBe('normal')
     expect(input.selectionStart).toBe(0)
@@ -984,14 +1023,14 @@ describe('editor keyboard handler', () => {
 
   // @requirement PRODUCT.md §20.2.17
   // @requirement PRODUCT.md §20.2.19
-  it('deletes and repeats a counted inner word range as one undoable change', async () => {
+  it('deletes and repeats an inner word range as one undoable change', async () => {
     const { node, input, press, store, vim } = await textFixture({ id: 'node', text: 'one ...', children: [] })
     input.setSelectionRange(1, 1)
 
-    press('d', '2', 'i', 'w')
+    press('d', 'i', 'w')
 
-    expect(node().text).toBe('...')
-    expect(vim.register.current).toEqual({ kind: 'text', value: 'one ' })
+    expect(node().text).toBe(' ...')
+    expect(vim.register.current).toEqual({ kind: 'text', value: 'one' })
     expect(vim.mode).toBe('normal')
     expect(input.selectionStart).toBe(0)
 
@@ -1000,7 +1039,7 @@ describe('editor keyboard handler', () => {
     input.setSelectionRange(1, 1)
     press('.')
 
-    expect(node().text).toBe('...')
+    expect(node().text).toBe(' ...')
 
     store.undo()
 
@@ -1008,38 +1047,38 @@ describe('editor keyboard handler', () => {
   })
 
   // @requirement PRODUCT.md §20.2.17
-  it('changes around words from whitespace and selects counted WORDs in character Visual mode', async () => {
+  it('changes around a word from whitespace and selects a WORD in character Visual mode', async () => {
     const change = await textFixture({ id: 'node', text: 'one  two  three', children: [] })
     change.input.setSelectionRange(3, 3)
 
-    change.press('c', '2', 'a', 'w')
+    change.press('c', 'a', 'w')
 
-    expect(change.node().text).toBe('one')
-    expect(change.vim.register.current).toEqual({ kind: 'text', value: '  two  three' })
+    expect(change.node().text).toBe('one  three')
+    expect(change.vim.register.current).toEqual({ kind: 'text', value: '  two' })
     expect(change.vim.mode).toBe('insert')
 
     const visual = await textFixture({ id: 'node', text: 'one.two  three', children: [] })
     visual.input.setSelectionRange(1, 1)
 
-    visual.press('v', '2', 'i', 'Shift', 'W')
+    visual.press('v', 'i', 'Shift', 'W')
 
     expect(visual.vim.mode).toBe('visual')
     expect(visual.input.selectionStart).toBe(0)
-    expect(visual.input.selectionEnd).toBe(9)
+    expect(visual.input.selectionEnd).toBe(7)
     expect(visual.vim.commandState.visualAnchor).toBe(0)
-    expect(visual.vim.commandState.visualFocus).toBe(8)
+    expect(visual.vim.commandState.visualFocus).toBe(6)
   })
 
   // @requirement PRODUCT.md §20.2.17
-  it('keeps text, register and caret when the requested word count is unavailable', async () => {
-    const { node, input, press, vim } = await textFixture({ id: 'node', text: 'one two', children: [] })
+  it('keeps text, register and caret when no word follows the whitespace of an around object', async () => {
+    const { node, input, press, vim } = await textFixture({ id: 'node', text: 'one  ', children: [] })
     const register = { kind: 'text' as const, value: 'kept' }
     vim.register.current = register
     input.setSelectionRange(4, 4)
 
-    press('d', '2', 'i', 'w')
+    press('d', 'a', 'w')
 
-    expect(node().text).toBe('one two')
+    expect(node().text).toBe('one  ')
     expect(vim.register.current).toBe(register)
     expect(vim.mode).toBe('normal')
     expect(input.selectionStart).toBe(4)
@@ -1075,7 +1114,7 @@ describe('editor keyboard handler', () => {
     handle(keyEvent(input, 'j'))
     handle(keyEvent(input, 'd'))
 
-    expect(move).toHaveBeenCalledWith('down', 1)
+    expect(move).toHaveBeenCalledExactlyOnceWith('down')
     expect(command).toHaveBeenCalledWith('d')
   })
 
@@ -1141,7 +1180,8 @@ describe('editor keyboard handler', () => {
     ])
   })
 
-  it('routes whole-node Visual > and < with a count, and discards a count or prefix for anything else', () => {
+  // @requirement PRODUCT.md §20.2.23
+  it('routes whole-node Visual > and < once, gives digits no command and discards a prefix', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     input.value = 'node'
@@ -1174,21 +1214,11 @@ describe('editor keyboard handler', () => {
     press('>')
     press('0')
     press('<')
-    // A lone `0` is not a count digit, but `10` is.
-    press('1')
-    press('0')
-    press('<')
 
-    expect(shift.mock.calls).toEqual([
-      ['in', 1],
-      ['out', 1],
-      ['in', 12],
-      ['out', 1],
-      ['out', 10],
-    ])
+    expect(shift.mock.calls).toEqual([['in'], ['out'], ['in'], ['out']])
     expect(vim.commandState.pending).toBeUndefined()
 
-    // A count does not reach another command, and `g` cancels `>` instead of leaving a stale prefix.
+    // `g` cancels `>` instead of leaving a stale prefix.
     shift.mockClear()
 
     press('3')
@@ -1197,9 +1227,8 @@ describe('editor keyboard handler', () => {
     press('g')
     press('>')
 
-    // `j` and `k` carry the count; `>` after `3j` sees no leftover count.
-    expect(move.mock.calls).toEqual([['down', 3]])
-    expect(shift.mock.calls).toEqual([['in', 1]])
+    expect(move.mock.calls).toEqual([['down']])
+    expect(shift.mock.calls).toEqual([['in']])
     expect(vim.commandState.pending).toBeUndefined()
 
     move.mockClear()
@@ -1208,13 +1237,10 @@ describe('editor keyboard handler', () => {
     press('g')
     press('j')
 
-    expect(move.mock.calls).toEqual([
-      ['up', 1],
-      ['down', 1],
-    ])
+    expect(move.mock.calls).toEqual([['up'], ['down']])
   })
 
-  it('routes d, y, and c with j or k to the vertical operator with the multiplied count', () => {
+  it('routes d, y, and c with j or k to the vertical operator', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     input.value = 'node'
@@ -1224,14 +1250,12 @@ describe('editor keyboard handler', () => {
     }
 
     press('d', 'j', 'y', 'k', 'c', 'j')
-    press('2', 'd', '3', 'j')
-    press('d', '2', 'k')
 
-    expect(vim.verticalOperator).toHaveBeenNthCalledWith(1, 'node', 'd', 'down', 1)
-    expect(vim.verticalOperator).toHaveBeenNthCalledWith(2, 'node', 'y', 'up', 1)
-    expect(vim.verticalOperator).toHaveBeenNthCalledWith(3, 'node', 'c', 'down', 1)
-    expect(vim.verticalOperator).toHaveBeenNthCalledWith(4, 'node', 'd', 'down', 6)
-    expect(vim.verticalOperator).toHaveBeenNthCalledWith(5, 'node', 'd', 'up', 2)
+    expect(vi.mocked(vim.verticalOperator).mock.calls).toEqual([
+      ['node', 'd', 'down'],
+      ['node', 'y', 'up'],
+      ['node', 'c', 'down'],
+    ])
     expect(vim.commandState.pending).toBeUndefined()
 
     // An unsupported `s` cancels the operator, so the next `j` is not an operator motion.
@@ -1243,22 +1267,19 @@ describe('editor keyboard handler', () => {
   })
 
   // @requirement PRODUCT.md §20.2.23
-  it('moves a whole-node Visual range with gj and gk like j and k, keeping the count typed before g', () => {
+  it('moves a whole-node Visual range with gj and gk like j and k', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     input.value = 'node'
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'node', children: [] }, 'visual-node')
 
-    for (const key of ['g', 'j', '2', 'g', 'k']) handle(keyEvent(input, key))
+    for (const key of ['g', 'j', 'g', 'k']) handle(keyEvent(input, key))
 
-    expect(vi.mocked(vim.nodeVisual.move).mock.calls).toEqual([
-      ['down', 1],
-      ['up', 2],
-    ])
+    expect(vi.mocked(vim.nodeVisual.move).mock.calls).toEqual([['down'], ['up']])
     expect(vim.commandState.pending).toBeUndefined()
   })
 
-  it('routes whole-node Visual J and K as counted motions and keeps gJ as joining', () => {
+  it('routes whole-node Visual J and K as ten-node motions and keeps gJ as joining', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     input.value = 'node'
@@ -1267,14 +1288,12 @@ describe('editor keyboard handler', () => {
       for (const key of keys) handle(keyEvent(input, key))
     }
 
-    press('J', 'K', 'g', 'Shift', 'J', '3', 'Shift', 'J', '2', 'Shift', 'K', 'g', 'Shift', 'K')
+    press('J', 'K', 'g', 'Shift', 'J', 'g', 'Shift', 'K')
 
     expect(vi.mocked(vim.nodeVisual.join).mock.calls).toEqual([[]])
     expect(vi.mocked(vim.nodeVisual.move).mock.calls).toEqual([
       ['down', 10],
       ['up', 10],
-      ['down', 30],
-      ['up', 20],
     ])
     expect(vim.commandState.pending).toBeUndefined()
 
@@ -1307,8 +1326,10 @@ describe('editor keyboard handler', () => {
     handle(keyEvent(input, '2'))
     handle(keyEvent(input, '<'))
 
-    expect(vim.shiftCurrentNode).toHaveBeenNthCalledWith(1, 'node', 'in', 1, { start: 0, end: 3 }, 0)
-    expect(vim.shiftCurrentNode).toHaveBeenNthCalledWith(2, 'node', 'out', 2, { start: 0, end: 3 }, 0)
+    expect(vi.mocked(vim.shiftCurrentNode).mock.calls).toEqual([
+      ['node', 'in', { start: 0, end: 3 }, 0],
+      ['node', 'out', { start: 0, end: 3 }, 0],
+    ])
     expect(vim.mode).toBe('visual')
     expect(vim.commandState.visualAnchor).toBe(0)
     expect(vim.commandState.visualFocus).toBe(2)
@@ -1346,7 +1367,7 @@ describe('editor keyboard handler', () => {
       input.value = 'Bravo'
       input.setSelectionRange(1, 3)
       const { handle, vim } = vimHandler(store, { id: 'node', text: 'Bravo', children: [] }, mode)
-      if (mode === 'normal') vim.commandState.pending = { count: '2', motionCount: '' }
+      if (mode === 'normal') vim.commandState.pending = { operator: 'd' }
       if (mode === 'visual') {
         vim.commandState.visualAnchor = 1
         vim.commandState.visualFocus = 2
@@ -1361,8 +1382,8 @@ describe('editor keyboard handler', () => {
 
       expect(indent.preventDefault).toHaveBeenCalledOnce()
       expect(outdent.preventDefault).toHaveBeenCalledOnce()
-      expect(vim.shiftCurrentNode).toHaveBeenNthCalledWith(1, 'node', 'in', 1, { start: 1, end: 3 }, 1, true)
-      expect(vim.shiftCurrentNode).toHaveBeenNthCalledWith(2, 'node', 'out', 1, { start: 1, end: 3 }, 1, true)
+      expect(vim.shiftCurrentNode).toHaveBeenNthCalledWith(1, 'node', 'in', { start: 1, end: 3 }, 1, true)
+      expect(vim.shiftCurrentNode).toHaveBeenNthCalledWith(2, 'node', 'out', { start: 1, end: 3 }, 1, true)
       expect(vim.mode).toBe(mode)
       expect(vim.commandState.pending).toBeUndefined()
       if (mode === 'insert') expect(vim.finishInsert).not.toHaveBeenCalled()
@@ -1373,11 +1394,10 @@ describe('editor keyboard handler', () => {
     },
   )
 
-  it.each(['ArrowRight', 'z', 'o', 'G', 'p'])('consumes the whole-node Visual count and g on %s', (key) => {
+  it.each(['ArrowRight', 'z', 'o', 'G', 'p'])('consumes the whole-node Visual g prefix on %s', (key) => {
     const input = document.createElement('textarea')
     const { handle, vim } = vimHandler(createStore(), { id: 'node', text: '', children: [] }, 'visual-node')
 
-    handle(keyEvent(input, '2'))
     handle(keyEvent(input, 'g'))
     if (key === 'G') handle(keyEvent(input, 'Shift'))
     handle(keyEvent(input, key))
@@ -1386,7 +1406,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'j'))
 
-    expect(vim.nodeVisual.move).toHaveBeenLastCalledWith('down', 1)
+    expect(vim.nodeVisual.move).toHaveBeenLastCalledWith('down')
   })
 
   it('shifts the whole-node Visual range with Tab while retaining its range mode', () => {
@@ -1399,7 +1419,7 @@ describe('editor keyboard handler', () => {
     handle(event)
 
     expect(event.preventDefault).toHaveBeenCalledOnce()
-    expect(vim.nodeVisual.shift).toHaveBeenCalledWith('in', 1, true)
+    expect(vim.nodeVisual.shift).toHaveBeenCalledWith('in', true)
     expect(vim.shiftCurrentNode).not.toHaveBeenCalled()
     expect(vim.mode).toBe('visual-node')
   })
@@ -1410,7 +1430,7 @@ describe('editor keyboard handler', () => {
     const input = document.createElement('textarea')
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'node', children: [] }, 'visual-node')
     vim.nodeVisual.selection = vi.fn(() => ({ anchorId: 'a', focusId: 'b' }))
-    vim.commandState.pending = { count: '', motionCount: '', prefix: 'g' }
+    vim.commandState.pending = { prefix: 'g' }
 
     const event = keyEvent(input, 'Tab', { shiftKey: true })
 
@@ -1428,7 +1448,7 @@ describe('editor keyboard handler', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'node', children: [] }, 'normal')
-    vim.commandState.pending = { count: '3', motionCount: '' }
+    vim.commandState.pending = { operator: 'd' }
     const event = keyEvent(input, 'Tab', { ctrlKey: true, shiftKey })
 
     handle(event)
@@ -1596,12 +1616,12 @@ describe('editor keyboard handler', () => {
     expect(vim.imageTextCursor.current).toBe(1)
   })
 
-  it('applies a navigation count before the next command', async () => {
+  it('moves over two nodes before the next command', async () => {
     const roots = ['node', 'second', 'third'].map((id) => ({ id, text: 'abcd', children: [] }))
     const { snapshot, input, press } = await textFixture(roots[0]!, 'normal', { document: { roots } })
     input.setSelectionRange(0, 0)
 
-    press('2', 'j')
+    press('j', 'j')
 
     expect(snapshot().location.selectedNodeId).toBe('third')
     expect(snapshot().focus).toMatchObject({ nodeId: 'third', cursor: 0 })
@@ -1677,7 +1697,7 @@ describe('editor keyboard handler', () => {
     expectImageCaret(caretNodeId, caret, 'parent', false)
   })
 
-  it('applies the remaining h count after restoring the text position from an image', () => {
+  it('moves on with a second h after restoring the text position from an image', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     input.value = 'abcd'
@@ -1693,7 +1713,8 @@ describe('editor keyboard handler', () => {
 
     vim.applyCaretState('node', { cursor: 4, imageActive: true, imageTextReturnCursor: 1 })
 
-    handle(keyEvent(input, '2'))
+    handle(keyEvent(input, 'h'))
+    expect(input.selectionStart).toBe(1)
     handle(keyEvent(input, 'h'))
 
     expect(input.selectionStart).toBe(0)
@@ -1880,7 +1901,7 @@ describe('editor keyboard handler', () => {
       children: [],
     })
 
-    for (const key of ['h', 'l', '2', 'h', '2', 'l']) {
+    for (const key of ['h', 'l', '2', 'h']) {
       handle(keyEvent(input, key))
 
       expect(input.selectionStart).toBe(0)
@@ -1944,15 +1965,15 @@ describe('editor keyboard handler', () => {
     expect(snapshot().document.roots).toEqual([parent])
   })
 
-  it('uses counts and text operators without deleting the node', async () => {
+  it('uses text operators without deleting the node', async () => {
     const { node, input, press, vim } = await textFixture({ id: 'node', text: 'one two three', children: [] })
     input.setSelectionRange(0, 0)
 
-    press('2', 'd', 'w')
+    press('d', 'w')
 
-    expect(node()).toEqual({ id: 'node', text: 'three', children: [] })
-    expect(vim.register.current).toEqual({ kind: 'text', value: 'one two ' })
-    expect(vim.commandState.lastChange).toEqual({ kind: 'delete', motion: 'w', count: 2 })
+    expect(node()).toEqual({ id: 'node', text: 'two three', children: [] })
+    expect(vim.register.current).toEqual({ kind: 'text', value: 'one ' })
+    expect(vim.commandState.lastChange).toEqual({ kind: 'delete', motion: 'w' })
   })
 
   it('changes the current word and enters Insert mode with a text baseline', async () => {
@@ -1963,7 +1984,7 @@ describe('editor keyboard handler', () => {
 
     expect(node().text).toBe(' two')
     expect(vim.register.current).toEqual({ kind: 'text', value: 'one' })
-    expect(vim.beginInsert).toHaveBeenCalledWith('node', ' two', 0, { kind: 'change', motion: 'w', count: 1 })
+    expect(vim.beginInsert).toHaveBeenCalledWith('node', ' two', 0, { kind: 'change', motion: 'w' })
     expect(vim.mode).toBe('insert')
   })
 
@@ -1986,21 +2007,21 @@ describe('editor keyboard handler', () => {
     expect(node()).toEqual(original)
   })
 
-  it('finds characters and replaces a counted run', async () => {
-    const { node, input, press, store } = await textFixture({ id: 'node', text: 'a.b.c', children: [] })
+  it('finds and replaces a character, and treats an awaited digit as data', async () => {
+    const { node, input, press, store } = await textFixture({ id: 'node', text: 'a.2.c', children: [] })
     input.setSelectionRange(0, 0)
 
-    press('2', 'f', '.')
+    press('f', '2')
 
-    expect(input.selectionStart).toBe(3)
+    expect(input.selectionStart).toBe(2)
 
-    press('2', 'r', 'X')
+    press('r', '7')
 
-    expect(node().text).toBe('a.bXX')
+    expect(node().text).toBe('a.7.c')
 
     store.undo()
 
-    expect(node().text).toBe('a.b.c')
+    expect(node().text).toBe('a.2.c')
   })
 
   it('handles backward and until searches and keeps failed searches stationary', () => {
@@ -2040,7 +2061,6 @@ describe('editor keyboard handler', () => {
     expect(second.vim.beginInsert).toHaveBeenCalledWith('node', 'bc', 0, {
       kind: 'change',
       motion: 'h',
-      count: 1,
     })
 
     const third = await textFixture({ id: 'node', text: 'aXb', children: [] })
@@ -2061,17 +2081,6 @@ describe('editor keyboard handler', () => {
     expect(vim.register.current).toEqual({ kind: 'text', value: 'def' })
   })
 
-  it('bounds a very large motion count by reaching the end of a short node', () => {
-    const store = createStore()
-    const input = document.createElement('textarea')
-    input.value = 'one two'
-    input.setSelectionRange(0, 0)
-    const { handle } = vimHandler(store, { id: 'node', text: input.value, children: [] })
-    for (const key of '999999999w') handle(keyEvent(input, key))
-
-    expect(input.selectionStart).toBe(6)
-  })
-
   it('repeats the last text edit at the current caret without replacing it on yank', async () => {
     const { node, input, press, store, vim } = await textFixture({ id: 'node', text: 'one two three', children: [] })
     input.setSelectionRange(0, 0)
@@ -2090,7 +2099,7 @@ describe('editor keyboard handler', () => {
     store.undo()
 
     expect(node().text).toBe('two three')
-    expect(vim.commandState.lastChange).toEqual({ kind: 'delete', motion: 'w', count: 1 })
+    expect(vim.commandState.lastChange).toEqual({ kind: 'delete', motion: 'w' })
   })
 
   it('enters Insert mode at the end of the node with A', () => {
@@ -2223,7 +2232,7 @@ describe('editor keyboard handler', () => {
     expect(snapshot().document).toEqual(original)
   })
 
-  it('applies counts to node motions and G', async () => {
+  it('moves by nodes to the current parent, and G ignores a digit before it', async () => {
     const children = Array.from({ length: 12 }, (_, index) => ({
       id: index === 0 ? 'node' : `node-${index}`,
       text: 'text',
@@ -2235,21 +2244,21 @@ describe('editor keyboard handler', () => {
     })
     input.setSelectionRange(0, 0)
 
-    press('3', 'j')
+    press('j', 'j', 'j')
 
     expect(snapshot().location.selectedNodeId).toBe('node-3')
 
-    press('5', 'k')
+    press('k', 'k', 'k', 'k', 'k')
 
     expect(snapshot().location.selectedNodeId).toBe('parent')
     expect(snapshot().focus).toMatchObject({ nodeId: 'parent', cursor: 0 })
 
-    press('1', '0', 'G')
+    press('4', 'G')
 
-    expect(vim.moveBoundary).toHaveBeenLastCalledWith('last', 10)
+    expect(vim.moveBoundary).toHaveBeenCalledExactlyOnceWith('last')
   })
 
-  it('yanks, deletes, and puts counted sibling subtrees', async () => {
+  it('yanks, deletes, and puts a range of sibling subtrees', async () => {
     const treeDocument = {
       roots: [
         {
@@ -2269,43 +2278,33 @@ describe('editor keyboard handler', () => {
     const node: TreeNode = treeDocument.roots[0]!.children[0]!
     const { store, snapshot, press, vim } = await textFixture(node, 'normal', options)
 
-    press('2', 'y', 'y')
+    const second = treeDocument.roots[0]!.children[1]!
+    vim.register.current = { kind: 'nodes', value: { nodes: [node, second], sourceIds: ['first', 'second'] } }
 
-    expect(vim.register.current).toEqual({
-      kind: 'nodes',
-      value: { nodes: [node, treeDocument.roots[0]!.children[1]], sourceIds: ['first', 'second'] },
-    })
-
-    expect(snapshot().document).toEqual(treeDocument)
-
-    press('3', 'p')
+    press('p')
     const children = snapshot().document.roots[0]!.children
 
-    expect(children.map(({ text }) => text)).toEqual([
-      'First',
-      'First',
-      'Second',
-      'First',
-      'Second',
-      'First',
-      'Second',
-      'Second',
-    ])
-    expect(new Set(children.map(({ id }) => id)).size).toBe(8)
+    expect(children.map(({ text }) => text)).toEqual(['First', 'First', 'Second', 'Second'])
+    expect(new Set(children.map(({ id }) => id)).size).toBe(4)
 
-    // A counted put is one undoable command (PRODUCT §20.2.16).
+    // A put of several nodes is one undoable command (PRODUCT §20.2.16).
     store.undo()
 
     expect(snapshot().document).toEqual(treeDocument)
 
+    store.selectNode('first', 0)
+    press('y', 'y')
+
+    expect(vim.register.current).toEqual({ kind: 'nodes', value: { nodes: [node], sourceIds: ['first'] } })
+    expect(snapshot().document).toEqual(treeDocument)
+
     const deletion = await textFixture(node, 'normal', options)
 
-    deletion.press('3', 'd', 'd')
+    deletion.press('d', 'd')
 
-    expect(deletion.snapshot().document.roots).toEqual([{ id: 'root', text: 'Root', children: [] }])
-    expect(deletion.vim.register.current.kind).toBe('nodes')
+    expect(deletion.snapshot().document.roots).toEqual([{ id: 'root', text: 'Root', children: [second] }])
+    expect(deletion.vim.register.current).toMatchObject({ kind: 'nodes', value: { sourceIds: ['first'] } })
 
-    // A counted deletion is one undoable command.
     deletion.store.undo()
 
     expect(deletion.snapshot().document).toEqual(treeDocument)
@@ -2376,21 +2375,7 @@ describe('editor keyboard handler', () => {
     expect(f.input.selectionEnd).toBe(1)
   })
 
-  it('keeps the clipboard on empty and multi-node dd but exports a clamped single deletion', async () => {
-    const first: TreeNode = { id: 'first', text: 'first', children: [] }
-    const last: TreeNode = { id: 'last', text: 'last', children: [] }
-    const multiple = await textFixture(first, 'normal', { document: { roots: [first, last] } })
-
-    multiple.press('2', 'd', 'd')
-
-    expect(multiple.clipboard.content).toBeUndefined()
-
-    const clamped = await textFixture(last)
-
-    clamped.press('2', 'd', 'd')
-
-    expect(clamped.clipboard.content).toEqual({ kind: 'text', text: 'last' })
-
+  it('keeps the clipboard on dd of an empty node', async () => {
     const empty = await textFixture({ id: 'empty', text: '', children: [] })
 
     empty.press('d', 'd')
@@ -2510,19 +2495,14 @@ describe('editor keyboard handler', () => {
     expect(f.caret()).toEqual(before)
   })
 
-  it('copies counted sibling text with yy and copies a clamped single node', async () => {
+  it('copies only the current node with yy', async () => {
     const first: TreeNode = { id: 'first', text: 'first', children: [] }
     const last: TreeNode = { id: 'last', text: 'last', children: [] }
     const f = await textFixture(first, 'normal', { document: { roots: [first, last] } })
 
-    f.press('2', 'y', 'y')
+    f.press('y', 'y')
 
-    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'first\nlast' })
-
-    f.store.selectNode('last', 0)
-    f.press('2', 'y', 'y')
-
-    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'last' })
+    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'first' })
   })
 
   it('keeps local yy available and reports an external copy failure', async () => {
@@ -2636,7 +2616,7 @@ describe('editor keyboard handler', () => {
       expect(snapshot().document.roots[1]!.children).toHaveLength(2)
     })
 
-    it('puts a counted forest as first children and gp leaves the selection on the old first child', async () => {
+    it('puts a forest as first children and gp leaves the selection on the old first child', async () => {
       const { store, snapshot, press, vim } = await textFixture(parent())
 
       store.applyFold('open', 'parent')
@@ -2651,10 +2631,10 @@ describe('editor keyboard handler', () => {
         },
       }
 
-      press('2', 'g', 'p')
+      press('g', 'p')
       const children = snapshot().document.roots[0]!.children
 
-      expect(children.map(({ text }) => text)).toEqual(['S1', 'S2', 'S1', 'S2', 'one', 'two'])
+      expect(children.map(({ text }) => text)).toEqual(['S1', 'S2', 'one', 'two'])
       expect(snapshot().location.selectedNodeId).toBe('c1')
     })
 
@@ -2722,7 +2702,7 @@ describe('editor keyboard handler', () => {
       const input = document.createElement('textarea')
       input.value = 'text'
       const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, mode)
-      vim.commandState.pending = { count: '', motionCount: '', operator: 'd' }
+      vim.commandState.pending = { operator: 'd' }
 
       const event = keyEvent(input, 'w', { ctrlKey: true })
 
@@ -2796,32 +2776,13 @@ describe('editor keyboard handler', () => {
 
     for (const event of events) handle(event)
 
-    expect(vim.moveViewport).toHaveBeenNthCalledWith(1, 'node', 'top', 4, 1)
-    expect(vim.moveViewport).toHaveBeenNthCalledWith(2, 'node', 'middle', 4, 1)
-    expect(vim.moveViewport).toHaveBeenNthCalledWith(3, 'node', 'bottom', 4, 1)
+    expect(vim.moveViewport).toHaveBeenNthCalledWith(1, 'node', 'top', 4)
+    expect(vim.moveViewport).toHaveBeenNthCalledWith(2, 'node', 'middle', 4)
+    expect(vim.moveViewport).toHaveBeenNthCalledWith(3, 'node', 'bottom', 4)
     expect(vim.moveViewport).toHaveBeenNthCalledWith(4, 'node', 'half-down', 4)
     expect(vim.moveViewport).toHaveBeenNthCalledWith(5, 'node', 'half-up', 4)
     // macOS binds Ctrl+D to a forward delete in text fields, so every motion must keep the native default out.
     for (const event of events) expect(event.preventDefault, event.key).toHaveBeenCalledOnce()
-  })
-
-  it('passes a pending count to H, M, and L instead of discarding it', () => {
-    for (const [key, motion] of [
-      ['H', 'top'],
-      ['M', 'middle'],
-      ['L', 'bottom'],
-    ] as const) {
-      const store = createStore()
-      const input = document.createElement('textarea')
-      input.value = 'text'
-      const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] })
-      vim.commandState.pending = { count: '3', motionCount: '' }
-
-      handle(keyEvent(input, key))
-
-      expect(vim.moveViewport, key).toHaveBeenCalledWith('node', motion, 4, 3)
-      expect(vim.commandState.pending, key).toBeUndefined()
-    }
   })
 
   it('undoes with u and redoes with Ctrl+r in Normal mode', async () => {
@@ -2846,12 +2807,11 @@ describe('editor keyboard handler', () => {
   // followed by u correctly made no change.
   it('discards an unfinished Normal-mode command instead of undoing or redoing', () => {
     const unfinished: VimPendingCommand[] = [
-      { count: '3', motionCount: '' },
-      { count: '', motionCount: '', operator: 'd' },
-      { count: '', motionCount: '', prefix: 'g' },
-      { count: '', motionCount: '', prefix: 'z' },
-      { count: '', motionCount: '', awaiting: 'r' },
-      { count: '', motionCount: '', awaiting: 'f' },
+      { operator: 'd' },
+      { prefix: 'g' },
+      { prefix: 'z' },
+      { awaiting: 'r' },
+      { awaiting: 'f' },
     ]
 
     for (const pending of unfinished) {
@@ -2879,7 +2839,7 @@ describe('editor keyboard handler', () => {
     const input = document.createElement('textarea')
     input.value = 'text'
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] })
-    vim.commandState.pending = { count: '', motionCount: '', operator: 'd' }
+    vim.commandState.pending = { operator: 'd' }
 
     handle(keyEvent(input, 'o', { ctrlKey: true }))
 
@@ -2887,13 +2847,13 @@ describe('editor keyboard handler', () => {
     expect(vim.commandState.pending).toBeUndefined()
   })
 
-  it('discards a pending count instead of moving by half a page with Ctrl+d and Ctrl+u', () => {
+  it('discards a pending operator instead of moving by half a page with Ctrl+d and Ctrl+u', () => {
     for (const key of ['d', 'u'] as const) {
       const store = createStore()
       const input = document.createElement('textarea')
       input.value = 'text'
       const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] })
-      vim.commandState.pending = { count: '3', motionCount: '' }
+      vim.commandState.pending = { operator: 'd' }
 
       handle(keyEvent(input, key, { ctrlKey: true }))
 
@@ -2936,7 +2896,7 @@ describe('editor keyboard handler', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, mode)
-    vim.commandState.pending = { count: '2', motionCount: '', prefix: 'g' }
+    vim.commandState.pending = { prefix: 'g' }
     const pending = vim.commandState.pending
 
     handle(keyEvent(input, 'p', { metaKey: true }))
@@ -3000,7 +2960,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'g'))
 
-    expect(vim.commandState.pending).toEqual({ count: '', motionCount: '', prefix: 'g' })
+    expect(vim.commandState.pending).toEqual({ prefix: 'g' })
 
     handle(keyEvent(input, 'Escape'))
 
@@ -3054,7 +3014,7 @@ describe('editor keyboard handler', () => {
     input.value = 'text'
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'visual')
     setVisualRange(vim.commandState, 'node', 0, 1)
-    vim.commandState.pending = { count: '', motionCount: '', prefix: 'i' }
+    vim.commandState.pending = { prefix: 'i' }
 
     handle(keyEvent(input, key, options))
 
@@ -3279,7 +3239,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'g'))
 
-    expect(vim.commandState.pending).toEqual({ count: '', motionCount: '', prefix: 'g' })
+    expect(vim.commandState.pending).toEqual({ prefix: 'g' })
 
     handle(keyEvent(input, '.', { metaKey: true }))
 
@@ -3295,7 +3255,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'z'))
 
-    expect(vim.commandState.pending).toEqual({ count: '', motionCount: '', prefix: 'z' })
+    expect(vim.commandState.pending).toEqual({ prefix: 'z' })
 
     handle(keyEvent(input, '.', { metaKey: true }))
 
@@ -3338,7 +3298,7 @@ describe('editor keyboard handler', () => {
     expect(store.replaceTextRange).not.toHaveBeenCalled()
   })
 
-  it('discards a pending count and runs the fold command once', () => {
+  it('runs the fold command once after a digit', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     input.value = 'text'
@@ -3416,7 +3376,7 @@ describe('editor keyboard handler', () => {
     // A physical keyboard fires Shift's own keydown before the capital key that follows it.
     handle(keyEvent(input, 'Shift', { shiftKey: true }))
 
-    expect(vim.commandState.pending).toEqual({ count: '', motionCount: '', prefix: 'z' })
+    expect(vim.commandState.pending).toEqual({ prefix: 'z' })
 
     handle(keyEvent(input, 'O'))
 
@@ -3448,7 +3408,7 @@ describe('editor keyboard handler', () => {
     handle(keyEvent(input, 'z'))
     handle(keyEvent(input, key, options))
 
-    expect(vim.commandState.pending).toEqual({ count: '', motionCount: '', prefix: 'z' })
+    expect(vim.commandState.pending).toEqual({ prefix: 'z' })
 
     handle(keyEvent(input, 'c'))
 
@@ -3476,7 +3436,7 @@ describe('editor keyboard handler', () => {
       handle(keyEvent(input, 'z'))
       handle(keyEvent(input, imeKey))
 
-      expect(commandState.pending).toEqual({ count: '', motionCount: '', prefix: 'z' })
+      expect(commandState.pending).toEqual({ prefix: 'z' })
 
       // `compositionstart` then clears the unfinished command — the same production `clearPending`
       // call `node-input-text-handlers.ts` makes — and the composed keydown is ignored because the
@@ -3533,7 +3493,7 @@ describe('editor keyboard handler', () => {
 
     // The composition keydown must not complete `dw`; `compositionstart` clears the unfinished
     // command itself, so it stays available for that path.
-    expect(commandState.pending).toEqual({ count: '', motionCount: '', operator: 'd' })
+    expect(commandState.pending).toEqual({ operator: 'd' })
     expect(store.replaceTextRange).not.toHaveBeenCalled()
   })
 
@@ -3589,7 +3549,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'z'))
 
-    expect(commandState.pending).toEqual({ count: '', motionCount: '', prefix: 'z' })
+    expect(commandState.pending).toEqual({ prefix: 'z' })
 
     const repeat = keyEvent(input, 'z', { repeat: true })
 
@@ -3616,7 +3576,7 @@ describe('editor keyboard handler', () => {
 
     press('r')
 
-    expect(commandState.pending).toEqual({ count: '', motionCount: '', awaiting: 'r' })
+    expect(commandState.pending).toEqual({ awaiting: 'r' })
 
     const repeat = dispatch('r', { repeat: true })
 
@@ -3642,7 +3602,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'g'))
 
-    expect(commandState.pending).toEqual({ count: '', motionCount: '', prefix: 'g' })
+    expect(commandState.pending).toEqual({ prefix: 'g' })
 
     const repeat = keyEvent(input, 'g', { repeat: true })
 
@@ -3674,7 +3634,7 @@ describe('editor keyboard handler', () => {
 
     press('d')
 
-    expect(commandState.pending).toEqual({ count: '', motionCount: '', operator: 'd' })
+    expect(commandState.pending).toEqual({ operator: 'd' })
 
     const repeat = dispatch('d', { repeat: true })
 
@@ -3720,7 +3680,7 @@ describe('editor keyboard handler', () => {
       join: vi.fn(),
       selection: vi.fn(() => undefined),
     }
-    vim.commandState.pending = { count: '', motionCount: '', prefix: 'g' }
+    vim.commandState.pending = { prefix: 'g' }
     vim.commandState.visualAnchor = 0
     vim.commandState.visualFocus = 1
 
@@ -3752,7 +3712,7 @@ describe('editor keyboard handler', () => {
     input.value = example.text
     const { handle, vim } = vimHandler(store, { id: 'node', text: example.text, children: [] }, example.mode)
     if (example.mode === 'visual') setVisualRange(vim.commandState, 'node', 0, 2)
-    vim.commandState.pending = { count: '', motionCount: '', prefix: 'i' }
+    vim.commandState.pending = { prefix: 'i' }
 
     handle(keyEvent(input, 'a', { metaKey: true }))
 
@@ -3808,7 +3768,7 @@ describe('editor keyboard handler', () => {
     input.setSelectionRange(0, 2)
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'visual')
     setVisualRange(vim.commandState, 'node', 0, 1)
-    vim.commandState.pending = { count: '', motionCount: '', prefix: 'i' }
+    vim.commandState.pending = { prefix: 'i' }
 
     handle(keyEvent(input, 'v', { metaKey: true }))
 
@@ -3835,7 +3795,7 @@ describe('editor keyboard handler', () => {
       join: vi.fn(),
       selection: vi.fn(() => undefined),
     }
-    const pending = { count: '', motionCount: '', prefix: 'g' as const }
+    const pending = { prefix: 'g' as const }
     vim.commandState.pending = pending
 
     handle(keyEvent(input, 'v', { metaKey: true }))
@@ -3905,7 +3865,7 @@ describe('editor keyboard handler', () => {
     input.value = 'text'
     input.setSelectionRange(0, 0)
     const { vim } = vimHandler(store, { id: 'node', text: 'text', children: [] })
-    vim.commandState.pending = { count: '', motionCount: '', prefix: 'g' }
+    vim.commandState.pending = { prefix: 'g' }
 
     executeEditorContextMenuCommand(
       'paste',
@@ -4041,15 +4001,14 @@ describe('editor keyboard handler', () => {
     expect(node().text).toBe('abXXYYcd')
     expect(caretRequests).toEqual([4, 5])
 
-    // A count repeats the text; the caret still follows all of it.
     input.setSelectionRange(0, 0)
 
     press('g', 'P')
-    press('2', 'g', 'p')
+    press('g', 'p')
 
-    expect(node().text).toBe('XYaXYXYbXXYYcd')
-    // The insertion point was after `a` (index 3), and four characters went in.
-    expect(caretRequests.at(-1)).toBe(7)
+    expect(node().text).toBe('XYaXYbXXYYcd')
+    // The insertion point was after `a` (index 3), and two characters went in.
+    expect(caretRequests.at(-1)).toBe(5)
     expect(vim.mode).toBe('normal')
 
     store.undo()
@@ -4143,7 +4102,7 @@ describe('editor keyboard handler', () => {
     expect(snapshot().location.selectedNodeId).toBe('first')
 
     store.undo()
-    // A counted forest put after the last sibling selects the last inserted copy.
+    // A forest put after the last sibling selects the last inserted node.
     vim.register.current = {
       kind: 'nodes',
       value: {
@@ -4156,11 +4115,11 @@ describe('editor keyboard handler', () => {
     }
 
     store.selectNode('second', 0)
-    press('2', 'g', 'p')
+    press('g', 'p')
     const children = snapshot().document.roots[0]!.children
 
-    expect(children.map(({ text }) => text)).toEqual(['First', 'Second', 'X', 'Y', 'X', 'Y'])
-    expect(snapshot().location.selectedNodeId).toBe(children[5]!.id)
+    expect(children.map(({ text }) => text)).toEqual(['First', 'Second', 'X', 'Y'])
+    expect(snapshot().location.selectedNodeId).toBe(children[3]!.id)
 
     store.undo()
 
@@ -4198,50 +4157,47 @@ describe('editor keyboard handler', () => {
   })
 
   describe('fast vertical motions', () => {
-    it.each(['J', 'K'])(
-      'matches counted lowercase navigation for %s across text, images and boundaries',
-      async (key) => {
-        const roots: TreeNode[] = Array.from({ length: 26 }, (_, index) => ({
-          id: `n${index}`,
-          text: index % 5 === 0 ? '' : 'long enough text',
-          children: [],
-          ...(index % 3 === 0 ? { attachment: { id: `image${index}`, mimeType: 'image/png' as const } } : {}),
-        }))
-        for (const start of [0, 12, 25]) {
-          for (const count of [1, 2]) {
-            for (const cursor of [0, 4, roots[start]!.text.length]) {
-              const options = { document: { roots }, location: { currentParentId: null, selectedNodeId: `n${start}` } }
-              const fast = await textFixture(roots[start]!, 'normal', options)
-              const slow = await textFixture(roots[start]!, 'normal', options)
-              for (const f of [fast, slow]) {
-                f.input.setSelectionRange(cursor, cursor)
-                f.vim.commandState.lastChange = { kind: 'delete', motion: 'w', count: 1 }
-                f.vim.register.current = { kind: 'text', value: 'kept' }
-              }
-
-              fast.press(String(count), key)
-              slow.press(...String(count * 10), key.toLowerCase())
-
-              expect(fast.snapshot().location).toEqual(slow.snapshot().location)
-              expect(fast.snapshot().focus).toEqual(slow.snapshot().focus)
-              expect(fast.caret()).toEqual(slow.caret())
-              expect(fast.snapshot().document.roots).toEqual(roots)
-              expect(fast.vim.commandState.lastChange).toEqual({ kind: 'delete', motion: 'w', count: 1 })
-              expect(fast.vim.commandState.pending).toBeUndefined()
-              expect(fast.vim.register.current).toEqual({ kind: 'text', value: 'kept' })
-              expect(fast.vim.mode).toBe('normal')
+    it.each(['J', 'K'])('matches ten lowercase motions for %s across text, images and boundaries', async (key) => {
+      const roots: TreeNode[] = Array.from({ length: 26 }, (_, index) => ({
+        id: `n${index}`,
+        text: index % 5 === 0 ? '' : 'long enough text',
+        children: [],
+        ...(index % 3 === 0 ? { attachment: { id: `image${index}`, mimeType: 'image/png' as const } } : {}),
+      }))
+      for (const start of [0, 12, 25]) {
+        for (const presses of [1, 2]) {
+          for (const cursor of [0, 4, roots[start]!.text.length]) {
+            const options = { document: { roots }, location: { currentParentId: null, selectedNodeId: `n${start}` } }
+            const fast = await textFixture(roots[start]!, 'normal', options)
+            const slow = await textFixture(roots[start]!, 'normal', options)
+            for (const f of [fast, slow]) {
+              f.input.setSelectionRange(cursor, cursor)
+              f.vim.commandState.lastChange = { kind: 'delete', motion: 'w' }
+              f.vim.register.current = { kind: 'text', value: 'kept' }
             }
+
+            fast.press(...key.repeat(presses))
+            slow.press(...key.toLowerCase().repeat(presses * 10))
+
+            expect(fast.snapshot().location).toEqual(slow.snapshot().location)
+            expect(fast.snapshot().focus).toEqual(slow.snapshot().focus)
+            expect(fast.caret()).toEqual(slow.caret())
+            expect(fast.snapshot().document.roots).toEqual(roots)
+            expect(fast.vim.commandState.lastChange).toEqual({ kind: 'delete', motion: 'w' })
+            expect(fast.vim.commandState.pending).toBeUndefined()
+            expect(fast.vim.register.current).toEqual({ kind: 'text', value: 'kept' })
+            expect(fast.vim.mode).toBe('normal')
           }
         }
-      },
-    )
+      }
+    })
 
     it.each(['J', 'K'])('preserves character Visual selection and treats awaited %s as text', async (key) => {
       const n = { id: 'node', text: 'aJbKc', children: [] }
       const visual = await textFixture(n, 'visual')
       visual.input.setSelectionRange(1, 4)
 
-      visual.press('2', key)
+      visual.press(key)
 
       expect([visual.input.selectionStart, visual.input.selectionEnd]).toEqual([1, 4])
       expect(visual.vim.mode).toBe('visual')
@@ -4308,40 +4264,15 @@ describe('editor keyboard handler', () => {
       expect(vim.syncImageCaretToFocus).toHaveBeenCalled()
     })
 
-    it('keeps the texts unchanged for gJ and applies a count', async () => {
-      const gj = await fixture('a')
+    it('joins two nodes even after a digit', async () => {
+      const f = await fixture('a')
 
-      gj.press('g', 'J')
+      f.press('3', 'g', 'J')
 
-      expect(gj.snapshot().document.roots.map((root) => root.text)).toEqual(['alpha    beta', 'gamma'])
-
-      const counted = await fixture('a')
-
-      counted.press('3', 'g', 'J')
-
-      expect(counted.snapshot().document.roots.map((root) => root.text)).toEqual(['alpha    betagamma'])
-
-      const gCounted = await fixture('a')
-
-      gCounted.press('3', 'g', 'J')
-
-      expect(gCounted.snapshot().document.roots.map((root) => root.text)).toEqual(['alpha    betagamma'])
-
-      // `1gJ` still joins two nodes, and a count past the end clamps at the last sibling.
-      const one = await fixture('a')
-
-      one.press('1', 'g', 'J')
-
-      expect(one.snapshot().document.roots.map((root) => root.text)).toEqual(['alpha    beta', 'gamma'])
-
-      const clamped = await fixture('b')
-
-      clamped.press('9', 'g', 'J')
-
-      expect(clamped.snapshot().document.roots.map((root) => root.text)).toEqual(['alpha  ', '  betagamma'])
+      expect(f.snapshot().document.roots.map((root) => root.text)).toEqual(['alpha    beta', 'gamma'])
     })
 
-    it('does nothing on the last sibling or the current-parent heading, and discards the pending count', async () => {
+    it('does nothing on the last sibling or the current-parent heading, and discards the pending prefix', async () => {
       const last = await fixture('c')
       const before = last.snapshot().document
 
@@ -4361,7 +4292,7 @@ describe('editor keyboard handler', () => {
 
     it('is not a continuation of an operator and records only a successful join', async () => {
       const { press, snapshot, vim } = await fixture('a')
-      const saved = { kind: 'delete', motion: 'w', count: 1 } as const
+      const saved = { kind: 'delete', motion: 'w' } as const
       vim.commandState.lastChange = saved
 
       press('d', 'J')
@@ -4381,7 +4312,7 @@ describe('editor keyboard handler', () => {
     // @requirement PRODUCT.md §20.2.27
     it.each(['gv', 'dgv'])('gives %s no command after a Visual selection has ended', async (keys) => {
       const { input, press, vim, node } = await textFixture({ id: 'node', text: 'abc', children: [] })
-      const saved = { kind: 'delete', motion: 'w', count: 1 } as const
+      const saved = { kind: 'delete', motion: 'w' } as const
       vim.commandState.lastChange = saved
       input.setSelectionRange(0, 0)
       press('v', 'l', 'Escape')
@@ -4535,11 +4466,11 @@ describe('editor keyboard handler', () => {
   })
 
   it.each([
-    { keys: ['2', 'X'], cursor: 3, text: 'aD', register: 'Bc' },
-    { keys: ['3', '~'], cursor: 0, text: 'AbCD', register: 'xy' },
-    { keys: ['3', 'p'], cursor: 1, text: 'aBxyxyxycD', register: 'xy' },
+    { keys: ['X'], cursor: 3, text: 'aBD', register: 'c' },
+    { keys: ['~'], cursor: 0, text: 'ABcD', register: 'xy' },
+    { keys: ['p'], cursor: 1, text: 'aBxycD', register: 'xy' },
     { keys: ['P'], cursor: 1, text: 'axyBcD', register: 'xy' },
-  ])('applies counted text edit $keys as one undoable change', async ({ keys, cursor, text, register }) => {
+  ])('applies text edit $keys as one undoable change', async ({ keys, cursor, text, register }) => {
     const fixture = await textFixture({ id: 'node', text: 'aBcD', children: [] })
     fixture.vim.register.current = { kind: 'text', value: 'xy' }
     fixture.input.setSelectionRange(cursor, cursor)
@@ -4608,27 +4539,6 @@ describe('editor keyboard handler', () => {
     expect(fixture.node().text).toBe('AbCd')
   })
 
-  it.each([
-    { key: 'p', register: 'bC' },
-    { key: 'P', register: 'ZZ' },
-  ])('repeats the incoming text for a counted character Visual $key as one edit', async ({ key, register }) => {
-    const fixture = await textFixture({ id: 'node', text: 'AbCd', children: [] }, 'visual')
-    fixture.vim.register.current = { kind: 'text', value: 'ZZ' }
-    fixture.vim.commandState.visualAnchor = 1
-    fixture.vim.commandState.visualFocus = 2
-    fixture.input.setSelectionRange(1, 3)
-
-    fixture.press('3', key)
-
-    expect(fixture.node().text).toBe('AZZZZZZd')
-    expect(fixture.vim.mode).toBe('normal')
-    expect(fixture.vim.register.current).toEqual({ kind: 'text', value: register })
-
-    fixture.store.undo()
-
-    expect(fixture.node().text).toBe('AbCd')
-  })
-
   it('keeps register, mode, and selection when a character Visual put is rejected', async () => {
     const fixture = await textFixture({ id: 'node', text: 'AbCd', children: [] }, 'visual')
     fixture.vim.register.current = { kind: 'text', value: 'ZZ' }
@@ -4660,7 +4570,7 @@ describe('editor keyboard handler', () => {
     }
   })
 
-  it('routes a count to whole-node Visual p and P only', () => {
+  it('routes whole-node Visual commands once and gives digits no command', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     input.value = 'node'
@@ -4678,7 +4588,7 @@ describe('editor keyboard handler', () => {
     }
     for (const key of ['3', 'p', '2', 'P', '4', 'd', 'p']) handle(keyEvent(input, key))
 
-    expect(command.mock.calls).toEqual([['p', 3], ['P', 2], ['d'], ['p', 1]])
+    expect(command.mock.calls).toEqual([['p'], ['P'], ['d'], ['p']])
   })
 
   it('leaves the caret at the start of a character-wise Visual case range', async () => {
@@ -4742,9 +4652,6 @@ describe('editor keyboard handler', () => {
   it.each([
     { keys: ['g', 'u', 'w'], cursor: 0, text: 'foo BAR baz', expected: 'foo BAR baz', caret: 0 },
     { keys: ['g', 'U', 'w'], cursor: 0, text: 'foo bar baz', expected: 'FOO bar baz', caret: 0 },
-    { keys: ['g', 'U', '2', 'w'], cursor: 0, text: 'foo bar baz', expected: 'FOO BAR baz', caret: 0 },
-    { keys: ['2', 'g', 'U', 'w'], cursor: 0, text: 'foo bar baz', expected: 'FOO BAR baz', caret: 0 },
-    { keys: ['2', 'g', 'U', '2', 'w'], cursor: 0, text: 'a b c d e', expected: 'A B C D e', caret: 0 },
     { keys: ['g', 'u', 'w'], cursor: 4, text: 'FOO BAR BAZ', expected: 'FOO bar BAZ', caret: 4 },
     { keys: ['g', '~', '$'], cursor: 4, text: 'foo bAr', expected: 'foo BaR', caret: 4 },
     { keys: ['g', 'U', 'b'], cursor: 4, text: 'foo bar', expected: 'FOO bar', caret: 0 },
@@ -4755,7 +4662,6 @@ describe('editor keyboard handler', () => {
     { keys: ['g', 'U', 'U'], cursor: 3, text: 'foo bar', expected: 'FOO BAR', caret: 0 },
     { keys: ['g', 'u', 'u'], cursor: 3, text: 'Foo BAR', expected: 'foo bar', caret: 0 },
     { keys: ['g', '~', '~'], cursor: 3, text: 'Foo bAR', expected: 'fOO Bar', caret: 0 },
-    { keys: ['3', 'g', 'U', 'U'], cursor: 0, text: 'foo bar', expected: 'FOO BAR', caret: 0 },
     // `ß` uppercases to two characters: the range grows, the node keeps its other text.
     { keys: ['g', 'U', 'w'], cursor: 0, text: 'straße x', expected: 'STRASSE x', caret: 0 },
   ])('applies $keys to $text as one undoable case change', async ({ keys, cursor, text, expected, caret }) => {
@@ -4920,34 +4826,21 @@ describe('editor keyboard handler', () => {
     expect(fixture.node().text).toBe('oo bar')
     expect(fixture.vim.commandState.lastChange).toBe(last)
     expect(fixture.vim.mode).toBe('normal')
-
-    fixture.input.setSelectionRange(4, 4)
-
-    // As in Vim, `2Y` (`y2$`) fails on the last line, so a single-line node keeps the register.
-    fixture.press('2', 'Y')
-
-    expect(fixture.vim.register.current).toEqual({ kind: 'text', value: 'bar' })
   })
 
   // @requirement PRODUCT.md §20.2.9
   it.each([
     ['ArrowLeft moves like h', ['ArrowLeft'], 4, 'foo bar', 3],
-    ['ArrowRight moves like l, with a count', ['2', 'ArrowRight'], 1, 'foo bar', 3],
-    ['Home moves like 0 and ignores a count', ['3', 'Home'], 5, 'foo bar', 0],
+    ['ArrowRight moves like l', ['ArrowRight'], 1, 'foo bar', 2],
+    ['Home moves like 0', ['Home'], 5, 'foo bar', 0],
     ['End moves like $', ['End'], 1, 'foo bar', 6],
     ['Backspace moves like h', ['Backspace'], 4, 'foo bar', 3],
     ['Delete deletes like x', ['Delete'], 0, 'oo bar', 0],
-    ['Delete removes the last count digit', ['2', '1', 'Delete', 'x'], 0, 'o bar', 0],
+    ['Delete deletes like x after a digit too', ['2', 'Delete'], 0, 'oo bar', 0],
     ['d with ArrowLeft deletes like dh', ['d', 'ArrowLeft'], 4, 'foobar', 3],
     ['d with End deletes like d$', ['d', 'End'], 3, 'foo', 2],
     ['f followed by an arrow cancels the find', ['f', 'ArrowLeft', 'x'], 0, 'oo bar', 0],
-    [
-      'g followed by Delete cancels the prefix instead of removing a count digit',
-      ['2', 'g', 'Delete', 'e'],
-      4,
-      'foo bar',
-      6,
-    ],
+    ['g followed by Delete cancels the prefix', ['g', 'Delete', 'e'], 4, 'foo bar', 6],
   ] as const)('%s in Normal mode', async (_name, keys, cursor, text, caret) => {
     const fixture = await textFixture({ id: 'node', text: 'foo bar', children: [] })
     fixture.input.setSelectionRange(cursor, cursor)
@@ -4961,11 +4854,10 @@ describe('editor keyboard handler', () => {
 
   // @requirement PRODUCT.md §20.2.19
   it.each([
-    ['3x then 2. deletes two characters, and . keeps the new count', 'abcdefgh', ['3', 'x', '2', '.', '.'], 'h'],
-    ['2dw then 3. deletes three words', 'a b c d e f g', ['2', 'd', 'w', '3', '.'], 'f g'],
-    ['2~ then 3. toggles three characters', 'abcdef', ['2', '~', '3', '.'], 'ABCDEf'],
-    ['3. after an uncounted x deletes three characters', 'abcdef', ['x', '3', '.'], 'ef'],
-  ] as const)('%s', async (_name, text, keys, expected) => {
+    ['x', 'abcdef', ['x', '3', '.'], 'cdef'],
+    ['dw', 'a b c d', ['d', 'w', '3', '.'], 'c d'],
+    ['~', 'abcdef', ['~', '3', '.'], 'ABcdef'],
+  ] as const)('repeats %s once with dot after a digit', async (_name, text, keys, expected) => {
     const fixture = await textFixture({ id: 'node', text, children: [] })
     fixture.input.setSelectionRange(0, 0)
 
@@ -4974,98 +4866,14 @@ describe('editor keyboard handler', () => {
     expect(fixture.node().text).toBe(expected)
   })
 
-  // @requirement PRODUCT.md §20.2.19
-  it('replaces the count of a counted text put with the count before dot', async () => {
-    const fixture = await textFixture({ id: 'node', text: 'a', children: [] })
-    fixture.vim.register.current = { kind: 'text', value: 'x' }
-    fixture.input.setSelectionRange(0, 0)
-
-    fixture.press('3', 'p')
-
-    expect(fixture.node().text).toBe('axxx')
-
-    fixture.input.setSelectionRange(0, 0)
-    fixture.press('2', '.')
-
-    expect(fixture.node().text).toBe('axxxxx')
-  })
-
-  // @requirement PRODUCT.md §20.2.16
-  it.each(['p', 'P', 'gp', 'gP', 'vp', 'vP', '.'])('rejects an oversized text put (%s)', async (keys) => {
-    const f = await textFixture({ id: 'node', text: 'abc', children: [] })
-    const register = { kind: 'text', value: 'a'.repeat(256) } as const
-    const last = { kind: 'paste', after: true, text: register.value } as const
-    f.vim.register.current = register
-    f.commandState.lastChange = last
-    f.input.setSelectionRange(1, 1)
-    if (keys.startsWith('v')) f.press('v', 'l')
-    const mode = f.vim.mode
-    const selection = [f.input.selectionStart, f.input.selectionEnd]
-    const write = vi.spyOn(f.store, 'replaceTextRange').mockReturnValue(false)
-
-    f.press(...'4097', ...keys.replace('v', ''))
-
-    expect(write).not.toHaveBeenCalled()
-    expect(f.vim.mode).toBe(mode)
-    expect([f.input.selectionStart, f.input.selectionEnd]).toEqual(selection)
-    expect(f.vim.register.current).toBe(register)
-    expect(f.commandState.lastChange).toBe(last)
-    expect(f.commandState.pending).toBeUndefined()
-  })
-
-  // @requirement PRODUCT.md §20.2.19
-  it('rejects the full counted dot before the first repeated Visual or node put', async () => {
-    const f = await textFixture({ id: 'node', text: 'abc', children: [] })
-    const write = vi.spyOn(f.store, 'replaceTextRange').mockReturnValue(false)
-    const repeat = vi.spyOn(f.vim, 'repeatStructural').mockReturnValue(false)
-    const source = { nodes: [f.node()], sourceIds: [] }
-
-    for (const last of [
-      { kind: 'overwrite', replaced: 1, text: 'x'.repeat(256) },
-      { kind: 'structural-forest-put', source, position: 'after', repeat: 3 },
-      { kind: 'structural-visual', source, command: 'P', span: 1, repeat: 3 },
-    ] as const) {
-      f.commandState.lastChange = last
-
-      f.press(...'4097', '.')
-
-      expect(f.commandState.lastChange).toBe(last)
-      expect(f.commandState.pending).toBeUndefined()
-    }
-    expect(write).not.toHaveBeenCalled()
-    expect(repeat).not.toHaveBeenCalled()
-  })
-
-  // @requirement PRODUCT.md §20.2.19
-  it('rejects an oversized structural repeat before the first operation', async () => {
-    const f = await textFixture({ id: 'node', text: 'abc', children: [] })
-    const last = { kind: 'structural-open', position: 'after', text: '' } as const
-    const repeat = vi.spyOn(f.vim, 'repeatStructural').mockReturnValue(true)
-    const before = f.store.getSnapshot()
-    f.commandState.lastChange = last
-
-    f.press('1', '0', '1', '.')
-
-    expect(repeat).not.toHaveBeenCalled()
-    expect(f.store.getSnapshot()).toBe(before)
-    expect(f.commandState.lastChange).toBe(last)
-    expect(f.commandState.pending).toBeUndefined()
-
-    f.press('1', '0', '0', '.')
-
-    expect(repeat).toHaveBeenCalledTimes(100)
-  })
-
   // @requirement PRODUCT.md §20.2.9
-  it('selects the counted row with {count}gg like {count}G, and the current parent with gg', async () => {
+  it('selects the current parent with gg after a digit too', async () => {
     const fixture = await textFixture({ id: 'node', text: 'foo', children: [] })
     const moveBoundary = vi.spyOn(fixture.vim, 'moveBoundary').mockImplementation(() => undefined)
 
     fixture.press('3', 'g', 'g')
-    fixture.press('g', 'g')
 
-    expect(moveBoundary).toHaveBeenNthCalledWith(1, 'last', 3)
-    expect(moveBoundary).toHaveBeenNthCalledWith(2, 'parent')
+    expect(moveBoundary).toHaveBeenCalledExactlyOnceWith('parent')
     expect(fixture.vim.commandState.pending).toBeUndefined()
   })
 
@@ -5074,7 +4882,7 @@ describe('editor keyboard handler', () => {
     const fixture = await textFixture({ id: 'node', text: 'foo', children: [] })
     const reveal = vi.spyOn(fixture.vim, 'revealVerticalCaret')
 
-    fixture.press('2', 'g', key)
+    fixture.press('g', key)
 
     expect(reveal).toHaveBeenCalledOnce()
     expect(fixture.vim.commandState.pending).toBeUndefined()
@@ -5117,7 +4925,7 @@ describe('editor keyboard handler', () => {
   it.each(['y', 'd', 'c'])('cancels %ss without changing text, caret, register or dot', async (operator) => {
     const f = await textFixture({ id: 'node', text: '"one" two', children: [] })
     f.input.setSelectionRange(2, 2)
-    const previousChange = { kind: 'delete', motion: 'l', count: 1 } as const
+    const previousChange = { kind: 'delete', motion: 'l' } as const
     f.commandState.lastChange = previousChange
     const previousRegister = { kind: 'text', value: 'kept' } as const
     f.vim.register.current = previousRegister
@@ -5388,12 +5196,12 @@ describe('editor keyboard handler', () => {
       const { handle, vim } = vimHandler(store, { id: 'node', text: 'node', children: [] }, mode)
       const shift = mode === 'visual-node' ? vim.nodeVisual.shift : vim.shiftCurrentNode
 
-      vim.commandState.pending = { count: '2', motionCount: '' }
+      vim.commandState.pending = { operator: 'd' }
       handle(keyEvent(input, 'Tab', { shiftKey: true }))
       expect(vim.commandState.pending).toBeUndefined()
       expect(shift).not.toHaveBeenCalled()
 
-      vim.commandState.pending = { count: '2', motionCount: '' }
+      vim.commandState.pending = { operator: 'd' }
       handle(keyEvent(input, 'Tab'))
       expect(vim.commandState.pending).toBeUndefined()
       expect(shift).toHaveBeenCalledOnce()
@@ -5410,21 +5218,6 @@ describe('editor keyboard handler', () => {
 
     expect(vim.mode).toBe('normal')
     expect(store.endTextSession).toHaveBeenCalledOnce()
-  })
-
-  // @requirement PRODUCT.md §20.2.10
-  it('inserts the counted copies after the typed text and rests on their last character', async () => {
-    const f = await textFixture({ id: 'node', text: 'abcd', children: [] }, 'insert')
-    vi.mocked(f.vim.finishInsert).mockReturnValueOnce({ nodeId: 'node', position: 2, text: 'XX' })
-    const show = vi.spyOn(editorDom, 'setEditableText')
-    f.input.setSelectionRange(2, 2)
-
-    f.press('Escape')
-
-    expect(f.node().text).toBe('abXXcd')
-    expect(show).toHaveBeenCalledExactlyOnceWith(f.input, 'abXXcd')
-    expect(f.input.selectionStart).toBe(3)
-    show.mockRestore()
   })
 
   // @requirement PRODUCT.md §20.2.4
@@ -5819,10 +5612,7 @@ describe('editor keyboard handler', () => {
     }
     const { handle, onPreviewAttachment, caret, caretNodeId } = vimHandler(store, node)
 
-    handle(keyEvent(input, '3'))
-    handle(keyEvent(input, 'l'))
-    handle(keyEvent(input, 'l'))
-    handle(keyEvent(input, 'l'))
+    for (const key of 'lllll') handle(keyEvent(input, key))
 
     expect(input.selectionStart).toBe(6)
     expect(input.selectionEnd).toBe(6)
@@ -5947,7 +5737,7 @@ describe('editor keyboard handler', () => {
     expectImageCaret(second.caretNodeId, second.caret, 'previous', false)
   })
 
-  it('restores a valid text character after an oversized counted l enters an image', () => {
+  it('restores the last text character after repeated l enters an image', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     input.value = 'abcd'
@@ -5965,8 +5755,7 @@ describe('editor keyboard handler', () => {
       children: [],
     })
 
-    handle(keyEvent(input, '9'))
-    handle(keyEvent(input, 'l'))
+    for (const key of 'lll') handle(keyEvent(input, key))
 
     expect(input.selectionStart).toBe(4)
     expect(vim.imageTextCursor.current).toBe(3)
@@ -6106,7 +5895,7 @@ describe('editor keyboard handler', () => {
     open.mockRestore()
   })
 
-  it('discards a pending count and does not open the link on Enter', () => {
+  it('discards a pending operator and does not open the link on Enter', () => {
     const store = createStore()
     const url = 'https://example.test'
     const text = `A${url}B`
@@ -6116,7 +5905,7 @@ describe('editor keyboard handler', () => {
     input.setSelectionRange(1, 1)
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
     const { handle, vim } = vimHandler(store, { id: 'node', text, links, children: [] })
-    vim.commandState.pending = { count: '3', motionCount: '' }
+    vim.commandState.pending = { operator: 'd' }
 
     handle(keyEvent(input, 'Enter'))
 

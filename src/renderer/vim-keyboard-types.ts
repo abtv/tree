@@ -9,15 +9,15 @@ export type VimTextChange =
   | {
       kind: 'delete' | 'change' | 'yank'
       motion: string
-      count: number
+      /** Set with the motion `x` of a character Visual change: the characters its dot repeat covers. */
+      characters?: number
       insertedText?: string
       insertOffset?: number
       deleteCount?: number
     }
-  | { kind: 'replace'; count: number; character: string }
+  | { kind: 'replace'; character: string }
   | {
       kind: 'substitute'
-      count: number
       insertedText?: string
       insertOffset?: number
       deleteCount?: number
@@ -25,8 +25,6 @@ export type VimTextChange =
   | {
       kind: 'insert'
       entry: 'i' | 'a' | 'I' | 'A'
-      /** A counted `3i` inserts the typed text that many times. */
-      count?: number
       insertedText?: string
       insertOffset?: number
       deleteCount?: number
@@ -34,9 +32,7 @@ export type VimTextChange =
   | {
       kind: 'paste'
       after: boolean
-      /** The register text, inserted `count` times. */
       text: string
-      count?: number
       /** Set for `gp` and `gP`: the caret goes to the character after the inserted text. */
       past?: boolean
     }
@@ -45,9 +41,10 @@ export type VimTextChange =
   | {
       kind: 'case'
       mode: 'toggle' | 'lower' | 'upper'
-      count: number
       /** Set for `gu`, `gU`, and `g~`: the in-node motion or text object that selects the range. */
       motion?: string
+      /** Set with the motion `x` of a character Visual change: the characters its dot repeat covers. */
+      characters?: number
     }
 
 export type VimStructuralChange =
@@ -56,11 +53,10 @@ export type VimStructuralChange =
       kind: 'structural-forest-put'
       position: 'before' | 'after'
       source: NodeForest
-      /** Set for `gp` and `gP`: the node after the inserted copies is selected. */
+      /** Set for `gp` and `gP`: the node after the inserted nodes is selected. */
       past?: boolean
-      repeat?: number
     }
-  | { kind: 'structural-shift'; direction: 'in' | 'out'; span: number; count: number }
+  | { kind: 'structural-shift'; direction: 'in' | 'out'; span: number }
   | { kind: 'structural-join'; span: number }
   | { kind: 'structural-open'; position: 'before' | 'after'; text: string }
   | { kind: 'structural-child-open'; text: string }
@@ -70,8 +66,6 @@ export type VimStructuralChange =
       span: number
       source?: NodeForest
       text?: string
-      /** Copies of `source` a counted Visual put inserted; absent means one. */
-      repeat?: number
     }
 
 export type VimRepeatChange = VimTextChange | VimStructuralChange
@@ -81,19 +75,8 @@ export interface VimFindCommand {
   character: string
 }
 
-interface VimCommandCounts {
-  count: string
-  motionCount: string
-}
-
 /** `u`, `U`, and `~` are the case operators `gu`, `gU`, and `g~`. */
 type VimPendingOperator = 'd' | 'y' | 'c' | 'u' | 'U' | '~'
-
-type VimCountPending = {
-  operator?: never
-  prefix?: never
-  awaiting?: never
-}
 
 type VimOperatorPending = {
   operator: VimPendingOperator
@@ -114,20 +97,13 @@ type VimCharacterPending = {
 }
 
 /** Existing payload fields discriminate local assembly variants; undefined pending means idle. */
-export type VimPendingCommand = VimCommandCounts &
-  (VimCountPending | VimOperatorPending | VimPrefixPending | VimCharacterPending)
+export type VimPendingCommand = VimOperatorPending | VimPrefixPending | VimCharacterPending
 
 /**
  * The fold transitions the `z` keys request (`docs/PRODUCT.md` §20.2.15). The per-node commands act
  * on the selected node's own fold; the `-all` forms act on every fold in the current location.
  */
 export type VimFoldCommand = NodeFoldCommand | 'close-all' | 'open-all'
-
-export interface VimInsertCopies {
-  nodeId: string
-  position: number
-  text: string
-}
 
 export interface VimKeyboardState {
   mode: VimMode
@@ -136,10 +112,10 @@ export interface VimKeyboardState {
   commandState: VimCommandState
   beginInsert: (nodeId: string, baseline: string, position: number, change: VimTextChange) => void
   /**
-   * Only Escape records the completed edit for dot and returns any remaining counted copies.
-   * Interruptions discard both plain and structural recording and keep the previous change.
+   * Only Escape records the completed edit for dot. Interruptions discard both plain and structural
+   * recording and keep the previous change.
    */
-  finishInsert: (input: HTMLElement, completion?: 'escape') => VimInsertCopies | undefined
+  finishInsert: (input: HTMLElement, completion?: 'escape') => void
   imageTextCursor: { current: number | undefined }
   getCaretState: (nodeId: string, cursor: number, imageActive: boolean) => VimCaretState
   /** Publish the complete Normal intent and project it through the hook's registered input. */
@@ -149,9 +125,9 @@ export interface VimKeyboardState {
     fromFocus?: boolean,
     timing?: 'immediate' | 'after-edit' | 'preserve-selection',
   ) => void
-  moveBoundary: (boundary: 'last' | 'parent', count?: number) => void
-  moveViewport: (nodeId: string, motion: VimViewportMotion, cursor: number, count?: number) => void
-  /** Reveal the final vertical destination after all counted caret or Visual endpoint transitions. */
+  moveBoundary: (boundary: 'last' | 'parent') => void
+  moveViewport: (nodeId: string, motion: VimViewportMotion, cursor: number) => void
+  /** Reveal the final vertical destination after every caret or Visual endpoint step of a motion. */
   revealVerticalCaret: (visual?: { nodeId: string; cursor: number }) => void
   syncImageCaretToFocus: () => void
   setMode: (mode: VimMode) => void
@@ -160,12 +136,13 @@ export interface VimKeyboardState {
   scheduleCaret: (input: HTMLElement, cursor: number) => void
   nodeVisual: {
     enter: (nodeId: string) => boolean
-    move: (direction: 'up' | 'down' | 'first' | 'last', count?: number) => void
+    /** `steps` is ten for `J` and `K`. */
+    move: (direction: 'up' | 'down' | 'first' | 'last', steps?: number) => void
     swap: () => void
     exit: () => void
-    command: (command: NodeVisualCommand, count?: number) => void
-    /** `>` (`in`) or `<` (`out`) over the selected sibling range, `count` levels. */
-    shift: (direction: 'in' | 'out', count: number, confineOutdentToCurrentParent?: boolean) => void
+    command: (command: NodeVisualCommand) => void
+    /** `>` (`in`) or `<` (`out`) over the selected sibling range. */
+    shift: (direction: 'in' | 'out', confineOutdentToCurrentParent?: boolean) => void
     /** `gJ` over the selected sibling range; leaves whole-node Visual mode on success. */
     join: () => void
     /** The selected whole-node range, for application commands such as `Cmd+Enter` that act on all of it. */
@@ -178,23 +155,19 @@ export interface VimKeyboardState {
   shiftCurrentNode: (
     nodeId: string,
     direction: 'in' | 'out',
-    count: number,
     selection: { start: number; end: number },
     cursor?: number,
     confineOutdentToCurrentParent?: boolean,
   ) => void
   /**
-   * `dj`, `dk`, `yj`, `yk`, `cj`, and `ck` (`docs/PRODUCT.md` §20.2.11): the node and the `count`
-   * sibling subtrees beyond it in `direction`, clamped at the first and last sibling.
+   * `dj`, `dk`, `yj`, `yk`, `cj`, and `ck` (`docs/PRODUCT.md` §20.2.11): the node and the next
+   * sibling subtree in `direction`, clamped at the first and last sibling.
    */
-  verticalOperator: (nodeId: string, operator: 'd' | 'y' | 'c', direction: 'down' | 'up', count: number) => void
+  verticalOperator: (nodeId: string, operator: 'd' | 'y' | 'c', direction: 'down' | 'up') => void
   beginStructuralOpen: (position: 'before' | 'after') => void
   beginStructuralChildOpen: () => void
-  /**
-   * Returns false at the first failed iteration, so counted dot cannot skip a failure. `imageCaret`
-   * is the caret the first iteration starts from; a later iteration omits it.
-   */
-  repeatStructural: (change: VimStructuralChange, cursor: number, imageCaret?: boolean) => boolean
+  /** `imageCaret` is whether the repeat starts with the caret on the selected node's image. */
+  repeatStructural: (change: VimStructuralChange, cursor: number, imageCaret: boolean) => void
   fold: (command: VimFoldCommand, nodeId: string) => void
 }
 

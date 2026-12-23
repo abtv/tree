@@ -212,15 +212,14 @@ describe('editor command transitions', () => {
     expect(moveSelectionTransition(document, location, rows, 'up', 4, 99)).toEqual({ nodeId: 'root', cursor: 4 })
   })
 
-  it('resolves the heading, top-level root and counted visible rows', () => {
+  it('resolves the heading, top-level root and last visible row', () => {
     const rows = rowsFor(document, { currentParentId: 'root' })
     const rootRows = rowsFor(document, { currentParentId: null })
 
     expect(moveSelectionBoundaryTransition('root', rows, 'parent')).toBe('root')
     expect(moveSelectionBoundaryTransition(null, rootRows, 'parent')).toBe('root')
     expect(moveSelectionBoundaryTransition('root', rows, 'last')).toBe('second')
-    expect(moveSelectionBoundaryTransition(null, rootRows, 'last', 1)).toBe('root')
-    expect(moveSelectionBoundaryTransition(null, rootRows, 'last', 2)).toBe('other-root')
+    expect(moveSelectionBoundaryTransition(null, rootRows, 'last')).toBe('other-root')
   })
 
   // @requirement PRODUCT.md §2.2
@@ -996,11 +995,12 @@ describe('editor command transitions', () => {
       const location = { currentParentId: 'parent' }
       const collapsedRows = rowsFor(nested, location)
       const expandedRows = rowsFor(nested, location, ['child1'])
+      const lastBranch = { ...nested, roots: [{ ...nested.roots[0]!, children: [nested.roots[0]!.children[0]!] }] }
 
       expect(moveSelectionBoundaryTransition('parent', collapsedRows, 'parent')).toBe('parent')
       expect(moveSelectionBoundaryTransition('parent', collapsedRows, 'last')).toBe('child2')
       expect(moveSelectionBoundaryTransition('parent', expandedRows, 'last')).toBe('child2')
-      expect(moveSelectionBoundaryTransition('parent', expandedRows, 'last', 2)).toBe('grand')
+      expect(moveSelectionBoundaryTransition('parent', rowsFor(lastBranch, location, ['child1']), 'last')).toBe('grand')
     })
 
     it('crosses an expanded branch boundary with the left and right transitions', () => {

@@ -46,31 +46,19 @@ export function pasteNodeForestTransition(
   position: 'before' | 'after',
   source: NodeForest,
   createId: () => NodeId,
-  repeat = 1,
   selectAfter = false,
 ): StructuralTransition | RejectedTransition {
   if (nodeId === location.currentParentId && position === 'after') {
     const located = requireNode(document, nodeId)
     const firstChild = located.node.children[0]
     if (firstChild !== undefined) {
-      return pasteNodeForestTransition(
-        document,
-        location,
-        firstChild.id,
-        'before',
-        source,
-        createId,
-        repeat,
-        selectAfter,
-      )
+      return pasteNodeForestTransition(document, location, firstChild.id, 'before', source, createId, selectAfter)
     }
     // An empty heading has no sibling target; validate child depth before allocating IDs.
     if (source.nodes.some((node) => located.ancestors.length + 1 + subtreeHeight(node) > MAX_DOCUMENT_DEPTH)) {
       return { kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR }
     }
-    const copies = Array.from({ length: repeat }, () =>
-      source.nodes.map((node) => cloneNodeWithNewIds(node, createId)),
-    ).flat()
+    const copies = source.nodes.map((node) => cloneNodeWithNewIds(node, createId))
     const selectedId = (selectAfter ? copies[copies.length - 1]! : copies[0]!).id
     return {
       document: replaceSiblingRange(document, nodeId, 1, [{ ...located.node, children: copies }]),
@@ -81,10 +69,7 @@ export function pasteNodeForestTransition(
   if (wouldExceedMaximumDepth(document, nodeId, source.nodes)) {
     return { kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR }
   }
-  // `repeat` whole copies, each with fresh IDs, inserted by one document change (T1).
-  const copies = Array.from({ length: repeat }, () =>
-    source.nodes.map((node) => cloneNodeWithNewIds(node, createId)),
-  ).flat()
+  const copies = source.nodes.map((node) => cloneNodeWithNewIds(node, createId))
   const located = requireNode(document, nodeId)
   const target = located.node
   const replacements = position === 'before' ? copies : [target, ...copies]
@@ -138,9 +123,8 @@ export type NodeVisualShiftTransition =
 
 /**
  * `>` and `<` over the sibling range between `anchorId` and `focusId` (a single node for character
- * Visual mode): `count` successive one-level moves that either all happen or leave the document
- * alone (`docs/PRODUCT.md` §20.2.23). The selected node and caret offset stay as they are; only the
- * displayed location changes, and only when `out` takes the range above it.
+ * Visual mode) move it one level (`docs/PRODUCT.md` §20.2.23). The selected node and caret offset
+ * stay as they are; only the displayed location changes, and only when `out` takes the range above it.
  */
 export function nodeVisualShiftTransition(
   document: Document,
@@ -148,7 +132,6 @@ export function nodeVisualShiftTransition(
   direction: 'in' | 'out',
   anchorId: NodeId,
   focusId: NodeId,
-  count: number,
   cursor: number,
   confineOutdentToCurrentParent = false,
 ): NodeVisualShiftTransition {
@@ -160,26 +143,22 @@ export function nodeVisualShiftTransition(
   const start = Math.min(anchorLocated.index, focusIndex)
   const span = Math.abs(anchorLocated.index - focusIndex) + 1
   const firstId = anchorLocated.siblings[start]!.id
-  let next = document
+  if (
+    direction === 'out' &&
+    confineOutdentToCurrentParent &&
+    nodeVisualShiftIsAtCurrentParentBoundary(document, location, anchorId, focusId)
+  )
+    return { kind: 'none' }
   const expandIds: NodeId[] = []
-  for (let level = 0; level < count; level += 1) {
-    if (
-      direction === 'out' &&
-      confineOutdentToCurrentParent &&
-      nodeVisualShiftIsAtCurrentParentBoundary(next, location, anchorId, focusId)
-    )
-      return { kind: 'none' }
-    if (direction === 'in') {
-      const current = requireNode(next, firstId)
-      const destination = current.siblings[current.index - 1]
-      if (destination === undefined) return { kind: 'none' }
-      expandIds.push(destination.id)
-    }
-    const result = shiftSiblingRange(next, firstId, span, direction)
-    if (result.kind === 'impossible') return { kind: 'none' }
-    if (result.kind === 'too-deep') return { kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR }
-    next = result.document
+  if (direction === 'in') {
+    const destination = anchorLocated.siblings[start - 1]
+    if (destination === undefined) return { kind: 'none' }
+    expandIds.push(destination.id)
   }
+  const result = shiftSiblingRange(document, firstId, span, direction)
+  if (result.kind === 'impossible') return { kind: 'none' }
+  if (result.kind === 'too-deep') return { kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR }
+  const next = result.document
   // `<` can take the range out of the displayed location; the location then becomes the range's new
   // parent so the selection stays a descendant of the current parent.
   const currentParentId = currentParentAfterMove(next, location, location.selectedNodeId, firstId)
@@ -216,21 +195,14 @@ function joinTransition(document: Document, location: Location, firstId: NodeId,
 }
 
 /**
- * Normal `gJ`: joins the selected node with the `count - 1` siblings after it, at least one,
- * clamped at the last sibling. A node with no following sibling and the current-parent heading
- * change nothing (`docs/PRODUCT.md` §20.2.14).
+ * Normal `gJ`: joins the selected node with the next sibling. A node with no following sibling and
+ * the current-parent heading change nothing (`docs/PRODUCT.md` §20.2.14).
  */
-export function forwardJoinTransition(
-  document: Document,
-  location: Location,
-  nodeId: NodeId,
-  count: number,
-): NodeJoinTransition {
+export function forwardJoinTransition(document: Document, location: Location, nodeId: NodeId): NodeJoinTransition {
   if (nodeId === location.currentParentId) return { kind: 'none' }
   const located = locateNode(document, nodeId)
-  if (located === undefined) return { kind: 'none' }
-  const span = Math.min(Math.max(2, count), located.siblings.length - located.index)
-  return joinTransition(document, location, nodeId, span)
+  if (located === undefined || located.index + 1 >= located.siblings.length) return { kind: 'none' }
+  return joinTransition(document, location, nodeId, 2)
 }
 
 /** Whole-node Visual `gJ`: joins the sibling range between `anchorId` and `focusId`. */
@@ -270,7 +242,6 @@ export function nodeVisualTransition(
   insertedText: string,
   canMutate: boolean,
   createId: () => NodeId,
-  repeat = 1,
 ): NodeVisualTransition {
   // A whole-node Visual range only ever spans one real sibling array (`moveNodeVisual` only moves
   // within it), so the anchor's actual siblings resolve both endpoints, whatever depth they are
@@ -307,10 +278,7 @@ export function nodeVisualTransition(
   let replacements: readonly TreeNode[] = []
   if (command === 'c' || command === 's') replacements = [{ id: createId(), text: insertedText, children: [] }]
   else if (command === 'p' || command === 'P')
-    // `repeat` whole copies of the incoming forest, each with fresh IDs, replace the range at once.
-    replacements = Array.from({ length: repeat }, () =>
-      source!.nodes.map((node) => cloneNodeWithNewIds(node, createId)),
-    ).flat()
+    replacements = source!.nodes.map((node) => cloneNodeWithNewIds(node, createId))
   else if (command === 'u' || command === 'U' || command === '~') {
     // `~` toggles each character's case, as Vim's linewise Visual `~` does.
     const mode = command === 'u' ? 'lower' : command === 'U' ? 'upper' : 'toggle'

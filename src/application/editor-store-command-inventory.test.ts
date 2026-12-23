@@ -6,8 +6,6 @@ import generatorSource from './test/editor-store-arbitraries.ts?raw'
 
 // These omissions describe the current generator's scope, not claimed property coverage.
 const exclusions: Record<string, string> = {
-  insertInTextSession:
-    'A text insertion through the same editContent path as typing; editor-store.test.ts covers its shared undo step.',
   initialSearchResults: 'Read-only starred projection has focused ordering and exclusion tests.',
   starTarget: 'Read-only active node guard covered by star command tests.',
   reindexAllImages: 'Hidden recognition has focused deduplication, scale, failure and history coverage.',
@@ -47,7 +45,7 @@ const exclusions: Record<string, string> = {
   createChild: 'Explicit structural opening is covered by Vim properties; this generator uses split.',
   createSiblingWithText: 'Structural repeat with supplied text is covered by Vim tests; not generated here.',
   createChildWithText: 'Structural repeat with supplied text is covered by Vim tests; not generated here.',
-  deleteSiblingRange: 'Counted subtree deletion needs generated sibling spans; covered by dedicated store tests.',
+  deleteSiblingRange: 'Sibling range deletion needs generated sibling spans; covered by dedicated store tests.',
   deleteFromTrash: 'Requires a separate Archive outline; covered by the editor-store-archive-view tests.',
   showDeletedNodes: 'Projects an archive only in the separate read-only outline.',
   pasteNodeForest: 'Node-register paste needs generated forest/register state; clipboard paste is generated instead.',

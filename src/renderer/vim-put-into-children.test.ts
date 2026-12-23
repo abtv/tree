@@ -137,16 +137,16 @@ describe('p on a node with children, repeated with .', () => {
     }
   })
 
-  it('repeats a counted put as counted first children with fresh identities', async () => {
+  it('repeats a put as a first child with fresh identities', async () => {
     const f = await harness([parent(), { id: 'other', text: 'other', children: [] }])
     try {
       f.select('other')
       f.press('y', 'y')
       f.select('parent')
       f.press('z', 'o')
-      f.press('2', 'p')
+      f.press('p')
 
-      expect(f.texts('parent')).toEqual(['other', 'other', 'one', 'two'])
+      expect(f.texts('parent')).toEqual(['other', 'one', 'two'])
 
       f.select('parent')
       f.press('.')
@@ -154,8 +154,8 @@ describe('p on a node with children, repeated with .', () => {
       if (state.status !== 'ready') throw new Error('Editor did not load')
       const ids = state.document.roots[0]!.children.map((child) => child.id)
 
-      expect(ids).toHaveLength(6)
-      expect(new Set(ids).size).toBe(6)
+      expect(ids).toHaveLength(4)
+      expect(new Set(ids).size).toBe(4)
     } finally {
       f.dispose()
     }

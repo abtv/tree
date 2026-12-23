@@ -13,7 +13,7 @@ import {
 } from './vim-edit-session'
 import type { VimMode } from './vim-editing'
 import type { NodeVisualSelection } from './node-input-types'
-import type { VimInsertCopies, VimKeyboardState } from './vim-keyboard-types'
+import type { VimKeyboardState } from './vim-keyboard-types'
 
 type Authority = { nodeId?: string; caret: VimCaretState }
 type ApplyCaretState = (
@@ -185,8 +185,7 @@ export function startStructuralInsert(
 }
 
 /**
- * Consume the recording once. Escape uses the same validated text change for dot and the
- * remaining copies of a counted Insert. A removed input can miss its blur entirely.
+ * Consume the recording once; Escape records it for dot. A removed input can miss its blur entirely.
  */
 export function finishInsertSession(
   deps: {
@@ -196,7 +195,7 @@ export function finishInsertSession(
   },
   input: HTMLElement,
   completion?: 'escape',
-): VimInsertCopies | undefined {
+): void {
   const { commandState, getInput } = deps
   const session = takeInsertSession(deps.session)
   if (completion !== 'escape' || session === undefined || getInput(session.nodeId) !== input) return
@@ -207,12 +206,7 @@ export function finishInsertSession(
     return
   }
   const change = insertRepeatChange(session, finalText)
-  if (change === undefined) return
-  recordRepeatChange(commandState, change)
-
-  // insertRepeatChange has already bounded the count against the typed text.
-  if (change.kind !== 'insert' || !change.insertedText || change.count === undefined || change.count <= 1) return
-  return { nodeId: session.nodeId, position: getCaret(input), text: change.insertedText.repeat(change.count - 1) }
+  if (change !== undefined) recordRepeatChange(commandState, change)
 }
 
 export function switchVimEditing(

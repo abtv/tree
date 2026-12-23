@@ -6,7 +6,6 @@ import {
   isTextMotion,
   isTextObjectKey,
   normalEditCursor,
-  parseCount,
   repeatedFindMotion,
   textMotion,
 } from './vim-text-commands'
@@ -14,56 +13,43 @@ import {
 describe('Vim text command calculations', () => {
   // @requirement PRODUCT.md §4.3
   it('keeps horizontal motion and operator ranges on whole emoji boundaries', () => {
-    expect(textMotion('A👩‍💻Z', 1, 'l', 1)).toEqual({ target: 6, start: 1, end: 6 })
-    expect(textMotion('A👩‍💻Z', 6, 'h', 1)).toEqual({ target: 1, start: 1, end: 6 })
+    expect(textMotion('A👩‍💻Z', 1, 'l')).toEqual({ target: 6, start: 1, end: 6 })
+    expect(textMotion('A👩‍💻Z', 6, 'h')).toEqual({ target: 1, start: 1, end: 6 })
   })
 
   // @requirement PRODUCT.md §4.3
   it.each([
     ['x on a joined emoji', 1, 'x', 1, { target: 1, start: 1, end: 6 }],
-    ['x with a count across an emoji', 0, 'x', 2, { target: 0, start: 0, end: 6 }],
+    ['a two-character Visual repeat across an emoji', 0, 'x', 2, { target: 0, start: 0, end: 6 }],
     ['X after a joined emoji', 6, 'X', 1, { target: 1, start: 1, end: 6 }],
-    ['X with a count across an emoji', 7, 'X', 2, { target: 1, start: 1, end: 7 }],
-  ] as const)('deletes whole characters with %s', (_case, cursor, motion, count, expected) => {
-    expect(textMotion('A👩‍💻Zb', cursor, motion, count)).toEqual(expected)
+  ] as const)('deletes whole characters with %s', (_case, cursor, motion, characters, expected) => {
+    expect(textMotion('A👩‍💻Zb', cursor, motion, characters)).toEqual(expected)
   })
 
   // @requirement PRODUCT.md §4.3
   it.each([
-    ['r', { kind: 'replace', character: 'z', count: 1 }, 1, 'azb', 1],
-    ['2r', { kind: 'replace', character: 'z', count: 2 }, 1, 'azz', 2],
-    ['s', { kind: 'substitute', count: 1, insertedText: 'z' }, 1, 'azb', 1],
-    ['~', { kind: 'case', mode: 'toggle', count: 2 }, 1, 'a👩‍💻B', 7],
+    ['r', { kind: 'replace', character: 'z' }, 1, 'azb', 1],
+    ['s', { kind: 'substitute', insertedText: 'z' }, 1, 'azb', 1],
+    ['~', { kind: 'case', mode: 'toggle' }, 1, 'a👩‍💻b', 6],
+    ['a Visual ~ repeat', { kind: 'case', mode: 'toggle', motion: 'x', characters: 2 }, 1, 'a👩‍💻B', 1],
     ['p', { kind: 'paste', text: 'z', after: true }, 1, 'a👩‍💻zb', 6],
     ['a Visual put repeat', { kind: 'overwrite', text: 'z', replaced: 1 }, 1, 'azb', 1],
   ] as const)('keeps a joined emoji whole for %s', (_name, change, cursor, nextText, nextCursor) => {
     expect(calculateTextChange('a👩‍💻b', cursor, change)).toMatchObject({ kind: 'edit', nextText, nextCursor })
   })
 
-  it('does not replace past the end of the text when r has too large a count', () => {
-    expect(calculateTextChange('a👩‍💻b', 1, { kind: 'replace', character: 'z', count: 3 })).toBeUndefined()
-  })
-
   it('does not replace a complete CRLF when its first offset is still before the line end', () => {
-    expect(calculateTextChange('a\r\nb', 0, { kind: 'replace', character: 'z', count: 2 })).toBeUndefined()
-  })
-
-  // @requirement PRODUCT.md §20.2.19
-  it('rejects an oversized dot replay of an insertion before generating text', () => {
-    const change = { kind: 'insert', entry: 'i', insertedText: 'X', count: Number.MAX_SAFE_INTEGER } as const
-
-    expect(calculateTextChange('ab', 0, change, true)).toBeUndefined()
+    expect(calculateTextChange('a\r\nb', 1, { kind: 'replace', character: 'z' })).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §4.3
   it('enters Insert after the complete emoji with a', () => {
     expect(insertPosition('A👩‍💻Z', 1, 'a')).toBe(6)
   })
-  it('bounds counts and returns inclusive word-end ranges', () => {
-    expect(parseCount('')).toBe(1)
-    expect(parseCount('0')).toBe(1)
-    expect(textMotion('one two', 0, 'e', 1)).toEqual({ target: 2, start: 0, end: 3 })
-    expect(textMotion('one two', 0, 'fZ', 1)).toBeUndefined()
+
+  it('returns inclusive word-end ranges', () => {
+    expect(textMotion('one two', 0, 'e')).toEqual({ target: 2, start: 0, end: 3 })
+    expect(textMotion('one two', 0, 'fZ')).toBeUndefined()
   })
 
   it('inverts the last character-find motion', () => {
@@ -73,17 +59,12 @@ describe('Vim text command calculations', () => {
 
   // @requirement PRODUCT.md §20.2.11
   // @requirement PRODUCT.md §20.2.16
-  it.each([
-    { cursor: 0, motion: 'Fa', count: 1 },
-    { cursor: 0, motion: 'Ta', count: 1 },
-    { cursor: 2, motion: 'Fa', count: 2 },
-    { cursor: 2, motion: 'Ta', count: 2 },
-  ])('does not calculate an edit for an exhausted backward find: %j', ({ cursor, motion, count }) => {
-    expect(calculateTextChange('aba', cursor, { kind: 'delete', motion, count })).toBeUndefined()
+  it.each(['Fa', 'Ta'])('does not calculate an edit for an exhausted backward find: %s', (motion) => {
+    expect(calculateTextChange('aba', 0, { kind: 'delete', motion })).toBeUndefined()
   })
 
   it('calculates an edit and preserves the removed text for the register', () => {
-    expect(calculateTextChange('one two', 0, { kind: 'delete', motion: 'w', count: 1 })).toEqual({
+    expect(calculateTextChange('one two', 0, { kind: 'delete', motion: 'w' })).toEqual({
       kind: 'edit',
       start: 0,
       end: 4,
@@ -95,25 +76,26 @@ describe('Vim text command calculations', () => {
   })
 
   // @requirement PRODUCT.md §20.2.16
-  it.each([
-    ['W', 'one\n\n  two three', 'Z three'],
-    ['W', 'one\n\n\ntwo three', 'Z three'],
-    ['W', 'one\n\n  ', 'Z'],
-    ['W', 'one\n\n  .two three', 'Z three'],
-    ['w', 'one\n\n  .two three', 'Ztwo three'],
-  ] as const)('changes through the counted %s end across whitespace in %j', (motion, text, expected) => {
-    const change = calculateTextChange(text, 0, { kind: 'change', motion, count: 2, insertedText: 'Z' })
+  it.each(['w', 'W'])('changes only the current word with c%s before an empty line', (motion) => {
+    const text = 'one\n\n  two three'
 
-    expect(change).toMatchObject({ kind: 'edit', nextText: expected, nextCursor: 0 })
+    expect(calculateTextChange(text, 0, { kind: 'change', motion, insertedText: 'Z' })).toMatchObject({
+      nextText: 'Z\n\n  two three',
+      nextCursor: 0,
+    })
+    expect(calculateTextChange(text, 2, { kind: 'change', motion, insertedText: 'Z' })).toMatchObject({
+      nextText: 'onZ\n\n  two three',
+      nextCursor: 2,
+    })
   })
 
   // @requirement PRODUCT.md §20.2.19
-  it('replays a counted word change across an empty line from its new offset', () => {
+  it('replays a word change from its new offset', () => {
     const text = 'keep one\n\n  two three'
 
-    const result = calculateTextChange(text, 5, { kind: 'change', motion: 'W', count: 2, insertedText: 'Z' }, true)
+    const result = calculateTextChange(text, 5, { kind: 'change', motion: 'W', insertedText: 'Z' }, true)
 
-    expect(result).toMatchObject({ kind: 'edit', nextText: 'keep Z three', nextCursor: 5 })
+    expect(result).toMatchObject({ kind: 'edit', nextText: 'keep Z\n\n  two three', nextCursor: 5 })
   })
 
   it('replays an insertion using its recorded offset and deletion count', () => {
@@ -145,7 +127,7 @@ describe('Vim text command calculations', () => {
   // @requirement PRODUCT.md §20.2.16
   it('keeps a substitute without typed text at its original range', () => {
     const url = 'https://a.test'
-    const change = { kind: 'substitute', count: 1, insertedText: '', insertOffset: 2 } as const
+    const change = { kind: 'substitute', insertedText: '', insertOffset: 2 } as const
 
     // No `edits`: an empty typing splice inside the following link would touch that link.
     expect(calculateTextChange(`h${url}`, 0, change, true)).toEqual({
@@ -162,7 +144,7 @@ describe('Vim text command calculations', () => {
   // @requirement PRODUCT.md §20.2.16
   it('merges adjacent deletions when a replayed substitute includes Backspace', () => {
     const url = 'https://a.test'
-    const change = { kind: 'substitute', count: 1, insertedText: '', insertOffset: -1, deleteCount: 1 } as const
+    const change = { kind: 'substitute', insertedText: '', insertOffset: -1, deleteCount: 1 } as const
 
     expect(calculateTextChange(`hh${url}`, 1, change, true)).toMatchObject({
       start: 0,
@@ -181,7 +163,6 @@ describe('Vim text command calculations', () => {
     const cursor = fromLeft ? 0 : lastCharacter
     const change = {
       kind: 'substitute',
-      count: 1,
       insertedText: 'https://b.test https://c.test',
       insertOffset: fromLeft ? lastCharacter - 1 : -lastCharacter,
       deleteCount: 1,
@@ -211,7 +192,7 @@ describe('Vim text command calculations', () => {
     const result = calculateTextChange(
       text,
       0,
-      { kind: 'substitute', count: 1, insertOffset: text.length - 2, insertedText: inserted, deleteCount: deleted },
+      { kind: 'substitute', insertOffset: text.length - 2, insertedText: inserted, deleteCount: deleted },
       true,
     )
 
@@ -229,7 +210,7 @@ describe('Vim text command calculations', () => {
     const url = 'https://a.test'
     const text = `pre x ${url}`
     const link = { start: 6, end: text.length, url }
-    const change = { kind: 'substitute', count: 1, insertOffset: text.length + 5, insertedText: ' Z' } as const
+    const change = { kind: 'substitute', insertOffset: text.length + 5, insertedText: ' Z' } as const
 
     const result = calculateTextChange(text, 4, change, true)
 
@@ -261,12 +242,8 @@ describe('Vim text command calculations', () => {
   })
 
   it('advances a case toggle past the final text character for an attached image', () => {
-    expect(calculateTextChange('ab', 1, { kind: 'case', mode: 'toggle', count: 1 })).toMatchObject({
+    expect(calculateTextChange('ab', 1, { kind: 'case', mode: 'toggle' })).toMatchObject({
       nextText: 'aB',
-      nextCursor: 2,
-    })
-    expect(calculateTextChange('ab', 0, { kind: 'case', mode: 'toggle', count: 2 })).toMatchObject({
-      nextText: 'AB',
       nextCursor: 2,
     })
     expect(normalEditCursor(2, 2, true)).toBe(2)
@@ -274,7 +251,7 @@ describe('Vim text command calculations', () => {
   })
 
   it('keeps Unicode case expansion in the calculated edit', () => {
-    expect(calculateTextChange('İA', 0, { kind: 'case', mode: 'lower', count: 1 })).toMatchObject({
+    expect(calculateTextChange('İA', 0, { kind: 'case', mode: 'lower' })).toMatchObject({
       start: 0,
       end: 1,
       inserted: 'i̇',
@@ -317,69 +294,66 @@ describe('Vim motion ranges', () => {
   it('covers character-delete and whole-line motions', () => {
     expect(textMotion('abcdef', 1, 'x', 2)).toEqual({ target: 1, start: 1, end: 3 })
     expect(textMotion('abcdef', 5, 'x', 9)).toEqual({ target: 5, start: 5, end: 6 })
-    expect(textMotion('abcdef', 3, 'X', 2)).toEqual({ target: 1, start: 1, end: 3 })
-    expect(textMotion('abcdef', 1, 'X', 9)).toEqual({ target: 0, start: 0, end: 1 })
-    expect(textMotion('abcdef', 2, 'all', 1)).toEqual({ target: 0, start: 0, end: 6 })
+    expect(textMotion('abcdef', 3, 'X')).toEqual({ target: 2, start: 2, end: 3 })
+    expect(textMotion('abcdef', 0, 'X')).toEqual({ target: 0, start: 0, end: 0 })
+    expect(textMotion('abcdef', 2, 'all')).toEqual({ target: 0, start: 0, end: 6 })
   })
 
   it('covers line-boundary motions 0, ^ and $', () => {
-    expect(textMotion('  abc', 2, '0', 1)).toEqual({ target: 0, start: 0, end: 2 })
-    expect(textMotion('  abc', 3, '^', 1)).toEqual({ target: 2, start: 2, end: 3 })
-    expect(textMotion('abc  ', 1, '$', 1)).toEqual({ target: 4, start: 1, end: 5 })
+    expect(textMotion('  abc', 2, '0')).toEqual({ target: 0, start: 0, end: 2 })
+    expect(textMotion('  abc', 3, '^')).toEqual({ target: 2, start: 2, end: 3 })
+    expect(textMotion('abc  ', 1, '$')).toEqual({ target: 4, start: 1, end: 5 })
   })
 
-  it('covers horizontal motions with counts and clamping', () => {
-    expect(textMotion('abc', 1, 'l', 1)).toEqual({ target: 2, start: 1, end: 2 })
-    expect(textMotion('abc', 1, 'h', 1)).toEqual({ target: 0, start: 0, end: 1 })
-    expect(textMotion('abc', 1, 'l', 9)).toEqual({ target: 2, start: 1, end: 3 })
-    expect(textMotion('abc', 2, 'h', 9)).toEqual({ target: 0, start: 0, end: 2 })
+  it('covers horizontal motions with clamping', () => {
+    expect(textMotion('abc', 1, 'l')).toEqual({ target: 2, start: 1, end: 2 })
+    expect(textMotion('abc', 1, 'h')).toEqual({ target: 0, start: 0, end: 1 })
+    expect(textMotion('abc', 2, 'l')).toEqual({ target: 2, start: 2, end: 3 })
+    expect(textMotion('abc', 0, 'h')).toEqual({ target: 0, start: 0, end: 0 })
   })
 
-  it('covers word motions, counts and the change-word variant', () => {
-    expect(textMotion('one two three', 0, 'w', 2)).toEqual({ target: 8, start: 0, end: 8 })
-    expect(textMotion('one two three', 8, 'b', 1)).toEqual({ target: 4, start: 4, end: 8 })
-    expect(textMotion('one two', 0, 'e', 1)).toEqual({ target: 2, start: 0, end: 3 })
-    expect(textMotion('one.two baz', 0, 'W', 1)).toEqual({ target: 8, start: 0, end: 8 })
-    expect(textMotion('one two', 4, 'B', 1)).toEqual({ target: 0, start: 0, end: 4 })
-    expect(textMotion('one.two baz', 0, 'E', 1)).toEqual({ target: 6, start: 0, end: 7 })
-    expect(textMotion('one two', 2, 'ge', 1)).toEqual({ target: 0, start: 0, end: 3 })
+  it('covers word motions and the change-word variant', () => {
+    expect(textMotion('one two three', 8, 'b')).toEqual({ target: 4, start: 4, end: 8 })
+    expect(textMotion('one two', 0, 'e')).toEqual({ target: 2, start: 0, end: 3 })
+    expect(textMotion('one.two baz', 0, 'W')).toEqual({ target: 8, start: 0, end: 8 })
+    expect(textMotion('one two', 4, 'B')).toEqual({ target: 0, start: 0, end: 4 })
+    expect(textMotion('one.two baz', 0, 'E')).toEqual({ target: 6, start: 0, end: 7 })
+    expect(textMotion('one two', 2, 'ge')).toEqual({ target: 0, start: 0, end: 3 })
     expect(textMotion('one two', 0, 'w', 1, true)).toEqual({ target: 2, start: 0, end: 3 })
-    expect(textMotion('one two three', 0, 'w', 2, true)).toEqual({ target: 6, start: 0, end: 7 })
     expect(textMotion('one two', 3, 'w', 1, true)).toEqual({ target: 4, start: 3, end: 4 })
-    expect(textMotion('one two', 0, 'w', 1)).toEqual({ target: 4, start: 0, end: 4 })
-    expect(textMotion('one two', 0, 'W', 1)).toEqual({ target: 4, start: 0, end: 4 })
-    expect(textMotion('one two', 4, 'b', 1)).toEqual({ target: 0, start: 0, end: 4 })
+    expect(textMotion('one two', 0, 'w')).toEqual({ target: 4, start: 0, end: 4 })
+    expect(textMotion('one two', 0, 'W')).toEqual({ target: 4, start: 0, end: 4 })
+    expect(textMotion('one two', 4, 'b')).toEqual({ target: 0, start: 0, end: 4 })
     expect(textMotion('one two', 4, 'b', 1, true)).toEqual({ target: 0, start: 0, end: 4 })
   })
 
   it('ends a w range at the last word of its line only for an operator', () => {
-    expect(textMotion('one\ntwo', 0, 'w', 1)).toEqual({ target: 4, start: 0, end: 4 })
+    expect(textMotion('one\ntwo', 0, 'w')).toEqual({ target: 4, start: 0, end: 4 })
     expect(textMotion('one\ntwo', 0, 'w', 1, false, true)).toEqual({ target: 4, start: 0, end: 3 })
   })
 
   it('finds backward from the position after the last text character, where the image caret stands', () => {
-    expect(textMotion('a.b', 3, 'F.', 1)).toEqual({ target: 1, start: 1, end: 3 })
-    expect(textMotion('a.b', 3, 'T.', 1)).toEqual({ target: 2, start: 2, end: 3 })
+    expect(textMotion('a.b', 3, 'F.')).toEqual({ target: 1, start: 1, end: 3 })
+    expect(textMotion('a.b', 3, 'T.')).toEqual({ target: 2, start: 2, end: 3 })
   })
 
   it('covers character-find motions and stops when the motion repeats in place', () => {
-    expect(textMotion('a.b.c', 0, 'f.', 1)).toEqual({ target: 1, start: 0, end: 2 })
-    expect(textMotion('a.b.c', 0, 'f.', 2)).toEqual({ target: 3, start: 0, end: 4 })
-    expect(textMotion('a.b.c', 4, 'F.', 1)).toEqual({ target: 3, start: 3, end: 4 })
-    expect(textMotion('a.b.c', 0, 't.', 1)).toEqual({ target: 0, start: 0, end: 1 })
-    expect(textMotion('a.b.c', 4, 'Tb', 1)).toEqual({ target: 3, start: 3, end: 4 })
-    expect(textMotion('abc', 0, 'q', 1)).toBeUndefined()
-    expect(textMotion('abc', 0, 'fZ', 1)).toBeUndefined()
+    expect(textMotion('a.b.c', 0, 'f.')).toEqual({ target: 1, start: 0, end: 2 })
+    expect(textMotion('a.b.c', 4, 'F.')).toEqual({ target: 3, start: 3, end: 4 })
+    expect(textMotion('a.b.c', 0, 't.')).toEqual({ target: 0, start: 0, end: 1 })
+    expect(textMotion('a.b.c', 4, 'Tb')).toEqual({ target: 3, start: 3, end: 4 })
+    expect(textMotion('abc', 0, 'q')).toBeUndefined()
+    expect(textMotion('abc', 0, 'fZ')).toBeUndefined()
   })
 
   it('resolves text-object motions for delete and change ranges', () => {
-    expect(textMotion('one two', 0, 'iw', 1)).toEqual({ target: 0, start: 0, end: 3 })
-    expect(textMotion('one two', 1, 'aw', 1)).toEqual({ target: 0, start: 0, end: 4 })
-    expect(textMotion('one two', 0, 'iz', 1)).toBeUndefined()
-    expect(textMotion('one two', 0, 'aq', 1)).toBeUndefined()
-    expect(textMotion('one two', 0, 'i', 1)).toBeUndefined()
-    expect(textMotion('one two', 0, 'zw', 1)).toBeUndefined()
-    expect(textMotion('one z two', 8, 'qz', 1)).toBeUndefined()
+    expect(textMotion('one two', 0, 'iw')).toEqual({ target: 0, start: 0, end: 3 })
+    expect(textMotion('one two', 1, 'aw')).toEqual({ target: 0, start: 0, end: 4 })
+    expect(textMotion('one two', 0, 'iz')).toBeUndefined()
+    expect(textMotion('one two', 0, 'aq')).toBeUndefined()
+    expect(textMotion('one two', 0, 'i')).toBeUndefined()
+    expect(textMotion('one two', 0, 'zw')).toBeUndefined()
+    expect(textMotion('one z two', 8, 'qz')).toBeUndefined()
   })
 })
 
@@ -394,24 +368,23 @@ describe('Vim repeated find motion', () => {
 
   // @requirement PRODUCT.md §20.2.9
   it.each([
-    ['; after t. moves on to the next match', 'a.b.c', 0, ';t.', 1, 2],
-    ['; after T. moves on to the previous match', 'a.b.c', 4, ';T.', 1, 2],
-    [', after t. (as T) moves on to the previous match', '.a.b', 3, ';T.', 1, 1],
-    ['a counted ; counts the adjacent match, as in Vim', 'a.b.c', 0, ';t.', 2, 2],
-    ['; after f. stops at the adjacent match', 'a..b.', 1, ';f.', 1, 2],
-  ] as const)('%s', (_name, text, cursor, motion, count, target) => {
-    expect(textMotion(text, cursor, motion, count)?.target).toBe(target)
+    ['; after t. moves on to the next match', 'a.b.c', 0, ';t.', 2],
+    ['; after T. moves on to the previous match', 'a.b.c', 4, ';T.', 2],
+    [', after t. (as T) moves on to the previous match', '.a.b', 3, ';T.', 1],
+    ['; after f. stops at the adjacent match', 'a..b.', 1, ';f.', 2],
+  ] as const)('%s', (_name, text, cursor, motion, target) => {
+    expect(textMotion(text, cursor, motion)?.target).toBe(target)
   })
 
   // @requirement PRODUCT.md §20.2.11
   it('deletes from a repeated t up to the next match instead of stopping at the adjacent one', () => {
-    expect(calculateTextChange('a.b.c', 0, { kind: 'delete', motion: ';t.', count: 1 })).toMatchObject({
+    expect(calculateTextChange('a.b.c', 0, { kind: 'delete', motion: ';t.' })).toMatchObject({
       nextText: '.c',
     })
   })
 
   it('fails a repeated t that has no further match', () => {
-    expect(textMotion('a.b', 0, ';t.', 1)).toBeUndefined()
+    expect(textMotion('a.b', 0, ';t.')).toBeUndefined()
   })
 })
 
@@ -421,43 +394,38 @@ describe('Vim logical lines in a multiline node', () => {
 
   // @requirement PRODUCT.md §20.2.33
   it.each([
-    ['0 to the line start', 9, '0', 1, 6],
-    ['^ to the first non-blank', 12, '^', 1, 8],
-    ['$ to the line end', 8, '$', 1, 12],
-    ['2$ to the end of the next line', 0, '2$', 1, 12],
-    ['a counted $ past the final line', 0, '$', 9, 16],
-    ['w stops on an empty line', 11, 'w', 1, 14],
-    ['b stops on an empty line', 15, 'b', 1, 14],
-    ['l stops on the last character', 11, 'l', 5, 12],
-    ['h stops at the line start', 7, 'h', 5, 6],
-  ] as const)('moves %s', (_name, cursor, motion, count, target) => {
-    const name = motion === '2$' ? '$' : motion
-    expect(textMotion(text, cursor, name, motion === '2$' ? 2 : count)?.target).toBe(target)
+    ['0 to the line start', 9, '0', 6],
+    ['^ to the first non-blank', 12, '^', 8],
+    ['$ to the line end', 8, '$', 12],
+    ['$ to the end of the final line', 15, '$', 16],
+    ['w stops on an empty line', 11, 'w', 14],
+    ['b stops on an empty line', 15, 'b', 14],
+    ['l stops on the last character', 12, 'l', 12],
+    ['h stops at the line start', 6, 'h', 6],
+  ] as const)('moves %s', (_name, cursor, motion, target) => {
+    expect(textMotion(text, cursor, motion)?.target).toBe(target)
   })
 
   it.each([
-    ['2$ on the last line', 15, '$', 2],
-    ['f to a character on another line', 0, 'fe', 1],
-    ['F to a character on another line', 9, 'Fa', 1],
-    ['a repeated T at the line start', 6, ';Tb', 1],
-  ] as const)('fails %s', (_name, cursor, motion, count) => {
-    expect(textMotion(text, cursor, motion, count)).toBeUndefined()
+    ['f to a character on another line', 0, 'fe'],
+    ['F to a character on another line', 9, 'Fa'],
+    ['a repeated T at the line start', 6, ';Tb'],
+  ] as const)('fails %s', (_name, cursor, motion) => {
+    expect(textMotion(text, cursor, motion)).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §20.2.10
   // @requirement PRODUCT.md §20.2.11
   it.each([
-    ['D', 9, { kind: 'delete', motion: '$', count: 1 }, 'ab cd\n  e\n\nij'],
-    ['d2$', 3, { kind: 'delete', motion: '$', count: 2 }, 'ab \n\nij'],
-    ['x at the line end', 12, { kind: 'delete', motion: 'l', count: 1 }, 'ab cd\n  ef g\n\nij'],
-    ['x with a count past the line end', 11, { kind: 'delete', motion: 'l', count: 9 }, 'ab cd\n  ef \n\nij'],
-    ['X at the line start', 6, { kind: 'delete', motion: 'X', count: 1 }, text],
-    ['s with a count past the line end', 11, { kind: 'substitute', count: 9 }, 'ab cd\n  ef \n\nij'],
-    ['cc', 9, { kind: 'change', motion: 'all', count: 1 }, 'ab cd\n\n\nij'],
-    ['2cc', 0, { kind: 'change', motion: 'all', count: 2 }, '\n\nij'],
-    ['dw on the last word of a line', 11, { kind: 'delete', motion: 'w', count: 1 }, 'ab cd\n  ef \n\nij'],
-    ['~ with a count past the line end', 11, { kind: 'case', mode: 'toggle', count: 9 }, 'ab cd\n  ef GH\n\nij'],
-    ['guu', 9, { kind: 'case', mode: 'upper', motion: 'all', count: 1 }, 'ab cd\n  EF GH\n\nij'],
+    ['D', 9, { kind: 'delete', motion: '$' }, 'ab cd\n  e\n\nij'],
+    ['x at the line end', 12, { kind: 'delete', motion: 'l' }, 'ab cd\n  ef g\n\nij'],
+    ['X at the line start', 6, { kind: 'delete', motion: 'X' }, text],
+    ['s at the line end', 12, { kind: 'substitute' }, 'ab cd\n  ef g\n\nij'],
+    ['s on an empty line', 14, { kind: 'substitute' }, text],
+    ['cc', 9, { kind: 'change', motion: 'all' }, 'ab cd\n\n\nij'],
+    ['dw on the last word of a line', 11, { kind: 'delete', motion: 'w' }, 'ab cd\n  ef \n\nij'],
+    ['~ at the line end', 12, { kind: 'case', mode: 'toggle' }, 'ab cd\n  ef gH\n\nij'],
+    ['guu', 9, { kind: 'case', mode: 'upper', motion: 'all' }, 'ab cd\n  EF GH\n\nij'],
     ['p on an empty line', 14, { kind: 'paste', after: true, text: 'z' }, 'ab cd\n  ef gh\nz\nij'],
     ['a on an empty line', 14, { kind: 'insert', entry: 'a', insertedText: '!' }, 'ab cd\n  ef gh\n!\nij'],
     ['A text after the line', 8, { kind: 'insert', entry: 'A', insertedText: '!' }, 'ab cd\n  ef gh!\n\nij'],
@@ -469,8 +437,9 @@ describe('Vim logical lines in a multiline node', () => {
   })
 
   it.each([
-    ['r with a count past the line end', 11, { kind: 'replace', character: 'z', count: 3 }],
-    ['x on an empty line', 14, { kind: 'delete', motion: 'l', count: 1 }],
+    ['r on an empty line', 14, { kind: 'replace', character: 'z' }],
+    ['~ on an empty line', 14, { kind: 'case', mode: 'toggle' }],
+    ['x on an empty line', 14, { kind: 'delete', motion: 'l' }],
   ] as const)('changes nothing for %s', (_name, cursor, change) => {
     const result = calculateTextChange(text, cursor, change)
 
@@ -478,7 +447,7 @@ describe('Vim logical lines in a multiline node', () => {
   })
 
   it('never leaves the caret on the line break after x deletes a line’s last character', () => {
-    expect(calculateTextChange(text, 12, { kind: 'delete', motion: 'l', count: 1 })).toMatchObject({ nextCursor: 11 })
+    expect(calculateTextChange(text, 12, { kind: 'delete', motion: 'l' })).toMatchObject({ nextCursor: 11 })
   })
 })
 
@@ -491,7 +460,7 @@ describe('Vim operator ranges', () => {
     ['iw', 'delete', 0, ' next', 'éx'],
     ['aw', 'delete', 0, 'next', 'éx '],
   ] as const)('keeps a decomposed letter inside the word for %s', (motion, kind, cursor, nextText, registerText) => {
-    expect(calculateTextChange('éx next', cursor, { kind, motion, count: 1 })).toMatchObject({
+    expect(calculateTextChange('éx next', cursor, { kind, motion })).toMatchObject({
       nextText,
       registerText,
     })
@@ -504,25 +473,24 @@ describe('Vim operator ranges', () => {
     ['w', '𐐷x z', 0, 4, 4],
     ['b', '𐐷x z', 2, 0, 2],
   ] as const)('moves by whole word characters for %s', (motion, text, cursor, target, end) => {
-    expect(textMotion(text, cursor, motion, 1)).toMatchObject({ target, end })
+    expect(textMotion(text, cursor, motion)).toMatchObject({ target, end })
   })
 
   // @requirement PRODUCT.md §20.2.11
   it.each([
-    ['dge includes the character under the caret', 'foo bar', 5, 'delete', 'ge', 1, 'for'],
-    ['dge from inside the first word reaches its start', 'foo bar', 2, 'delete', 'ge', 1, ' bar'],
-    ['cW changes through the end of the WORD', 'a.b c', 0, 'change', 'W', 1, ' c'],
-    ['c2W changes through the end of the second WORD', 'a.b c.d e', 0, 'change', 'W', 2, ' e'],
-    ['cW on whitespace changes the whitespace like dW', 'a  b', 1, 'change', 'W', 1, 'ab'],
-    ['dW preserves the line break after a punctuated WORD', 'go foo.bar\n  baz', 3, 'delete', 'W', 1, 'go \n  baz'],
-    ['dW removes spaces before a same-line WORD', 'go foo.bar  baz\nnext', 3, 'delete', 'W', 1, 'go baz\nnext'],
-  ] as const)('%s', (_name, text, cursor, kind, motion, count, nextText) => {
-    expect(calculateTextChange(text, cursor, { kind, motion, count })).toMatchObject({ nextText })
+    ['dge includes the character under the caret', 'foo bar', 5, 'delete', 'ge', 'for'],
+    ['dge from inside the first word reaches its start', 'foo bar', 2, 'delete', 'ge', ' bar'],
+    ['cW changes through the end of the WORD', 'a.b c', 0, 'change', 'W', ' c'],
+    ['cW on whitespace changes the whitespace like dW', 'a  b', 1, 'change', 'W', 'ab'],
+    ['dW preserves the line break after a punctuated WORD', 'go foo.bar\n  baz', 3, 'delete', 'W', 'go \n  baz'],
+    ['dW removes spaces before a same-line WORD', 'go foo.bar  baz\nnext', 3, 'delete', 'W', 'go baz\nnext'],
+  ] as const)('%s', (_name, text, cursor, kind, motion, nextText) => {
+    expect(calculateTextChange(text, cursor, { kind, motion })).toMatchObject({ nextText })
   })
 
   // @requirement PRODUCT.md §20.2.33
   it('preserves the full line break when dw starts on a whitespace-only CRLF line', () => {
-    expect(calculateTextChange(' \r\nx', 0, { kind: 'delete', motion: 'w', count: 1 })).toMatchObject({
+    expect(calculateTextChange(' \r\nx', 0, { kind: 'delete', motion: 'w' })).toMatchObject({
       nextText: '\r\nx',
       registerText: ' ',
     })
@@ -533,30 +501,30 @@ describe('Vim operator ranges', () => {
     ['the last word without trailing spaces', 'one  \n  two', 0, '  \n  two', 'one'],
     ['the indentation without a preceding line break', 'one\n  two', 4, 'one\ntwo', '  '],
   ] as const)('deletes %s with dw', (_name, text, cursor, nextText, registerText) => {
-    const result = calculateTextChange(text, cursor, { kind: 'delete', motion: 'w', count: 1 })
+    const result = calculateTextChange(text, cursor, { kind: 'delete', motion: 'w' })
 
     expect(result).toMatchObject({ kind: 'edit', nextText, registerText })
   })
 
   // @requirement PRODUCT.md §20.2.16
   it.each(['b', 'B'])('does not start a change with c%s at the first character', (motion) => {
-    expect(calculateTextChange('one two', 0, { kind: 'change', motion, count: 1 })).toBeUndefined()
+    expect(calculateTextChange('one two', 0, { kind: 'change', motion })).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §20.2.16
   it('includes the final character in de even when e cannot move the caret', () => {
-    const result = calculateTextChange('go 👩‍💻', 3, { kind: 'delete', motion: 'e', count: 1 })
+    const result = calculateTextChange('go 👩‍💻', 3, { kind: 'delete', motion: 'e' })
 
     expect(result).toMatchObject({ kind: 'edit', nextText: 'go ', registerText: '👩‍💻' })
   })
 
   it('makes no change for ge at the first character', () => {
-    expect(calculateTextChange('foo', 0, { kind: 'delete', motion: 'ge', count: 1 })).toBeUndefined()
-    expect(calculateTextChange('foo', 0, { kind: 'case', mode: 'upper', motion: 'ge', count: 1 })).toBeUndefined()
+    expect(calculateTextChange('foo', 0, { kind: 'delete', motion: 'ge' })).toBeUndefined()
+    expect(calculateTextChange('foo', 0, { kind: 'case', mode: 'upper', motion: 'ge' })).toBeUndefined()
   })
 
   it('reports where a yank starts', () => {
-    expect(calculateTextChange('foo bar', 5, { kind: 'yank', motion: 'iw', count: 1 })).toEqual({
+    expect(calculateTextChange('foo bar', 5, { kind: 'yank', motion: 'iw' })).toEqual({
       kind: 'yank',
       registerText: 'bar',
       start: 4,
@@ -569,8 +537,8 @@ describe('Vim character finds and whole characters', () => {
   it('does not repeat a forward till-find from an empty line onto the next line', () => {
     const text = 'a!b\n\na!b'
 
-    expect(textMotion(text, 4, ';t!', 1)).toBeUndefined()
-    expect(calculateTextChange(text, 4, { kind: 'delete', motion: ';t!', count: 1 })).toBeUndefined()
+    expect(textMotion(text, 4, ';t!')).toBeUndefined()
+    expect(calculateTextChange(text, 4, { kind: 'delete', motion: ';t!' })).toBeUndefined()
   })
 
   // `1️⃣` is the digit 1 followed by two combining code points; `T1` and `f1` find its first one.
@@ -582,12 +550,12 @@ describe('Vim character finds and whole characters', () => {
     ['t stops before the whole character it found', `a${keycap}x`, 0, 'tx', { target: 1, start: 0, end: 4 }],
     ['f covers the whole character it found', `a${keycap}x`, 0, 'f1', { target: 1, start: 0, end: 4 }],
   ] as const)('%s', (_name, text, cursor, motion, expected) => {
-    expect(textMotion(text, cursor, motion, 1)).toEqual(expected)
+    expect(textMotion(text, cursor, motion)).toEqual(expected)
   })
 
   // @requirement PRODUCT.md §4.3
   it('never splits a character with dT', () => {
-    expect(calculateTextChange(`${keycap}ab`, 4, { kind: 'delete', motion: 'T1', count: 1 })).toMatchObject({
+    expect(calculateTextChange(`${keycap}ab`, 4, { kind: 'delete', motion: 'T1' })).toMatchObject({
       nextText: `${keycap}b`,
     })
   })
@@ -595,19 +563,19 @@ describe('Vim character finds and whole characters', () => {
 
 describe('Vim text changes beyond deletion', () => {
   it('yanks a range, and reports no register for an empty range', () => {
-    expect(calculateTextChange('one two', 0, { kind: 'yank', motion: 'w', count: 1 })).toEqual({
+    expect(calculateTextChange('one two', 0, { kind: 'yank', motion: 'w' })).toEqual({
       kind: 'yank',
       registerText: 'one ',
       start: 0,
     })
-    expect(calculateTextChange('one two', 3, { kind: 'yank', motion: 'x', count: 0 })).toEqual({
+    expect(calculateTextChange('one two', 3, { kind: 'yank', motion: 'x', characters: 0 })).toEqual({
       kind: 'yank',
       start: 3,
     })
   })
 
   it('changes a range and records the removed text for the register', () => {
-    expect(calculateTextChange('one two', 0, { kind: 'change', motion: 'w', count: 1, insertedText: 'X' })).toEqual({
+    expect(calculateTextChange('one two', 0, { kind: 'change', motion: 'w', insertedText: 'X' })).toEqual({
       kind: 'edit',
       start: 0,
       end: 3,
@@ -616,7 +584,7 @@ describe('Vim text changes beyond deletion', () => {
       nextCursor: 0,
       registerText: 'one',
     })
-    expect(calculateTextChange('one two', 0, { kind: 'change', motion: 'w', count: 1 })).toMatchObject({
+    expect(calculateTextChange('one two', 0, { kind: 'change', motion: 'w' })).toMatchObject({
       inserted: '',
       nextText: ' two',
       nextCursor: 0,
@@ -624,34 +592,24 @@ describe('Vim text changes beyond deletion', () => {
     })
   })
 
-  it('replaces characters with a repeated character and rejects an empty or overlong range', () => {
-    expect(calculateTextChange('abc', 0, { kind: 'replace', count: 2, character: 'x' })).toEqual({
-      kind: 'edit',
-      start: 0,
-      end: 2,
-      inserted: 'xx',
-      nextText: 'xxc',
-      nextCursor: 1,
-    })
-    expect(calculateTextChange('abc', 2, { kind: 'replace', count: 3, character: 'x' })).toBeUndefined()
-    expect(calculateTextChange('abc', 1, { kind: 'replace', count: 0, character: 'x' })).toBeUndefined()
-  })
-
-  it('substitutes characters and keeps the removed text in the register', () => {
-    expect(calculateTextChange('abc', 1, { kind: 'substitute', count: 2, insertedText: 'Z' })).toEqual({
+  it('replaces one character, keeps the caret on it and rejects a position after the text', () => {
+    expect(calculateTextChange('abc', 1, { kind: 'replace', character: 'x' })).toEqual({
       kind: 'edit',
       start: 1,
-      end: 3,
-      inserted: 'Z',
-      nextText: 'aZ',
+      end: 2,
+      inserted: 'x',
+      nextText: 'axc',
       nextCursor: 1,
-      registerText: 'bc',
     })
-    expect(calculateTextChange('abc', 1, { kind: 'substitute', count: 2 })).toMatchObject({
+    expect(calculateTextChange('abc', 3, { kind: 'replace', character: 'x' })).toBeUndefined()
+  })
+
+  it('substitutes a character and keeps the removed text in the register', () => {
+    expect(calculateTextChange('abc', 1, { kind: 'substitute' })).toMatchObject({
       inserted: '',
-      nextText: 'a',
+      nextText: 'ac',
       nextCursor: 1,
-      registerText: 'bc',
+      registerText: 'b',
     })
   })
 
@@ -739,45 +697,44 @@ describe('Vim text changes beyond deletion', () => {
     expect(put).toMatchObject({ kind: 'edit', start: 1, end: 3, nextText: 'axycd', nextCursor: 2 })
   })
 
-  it('changes case over a counted range and rejects an empty range', () => {
-    expect(calculateTextChange('aBc', 0, { kind: 'case', mode: 'toggle', count: 3 })).toEqual({
+  it('changes case over one character or a Visual span and rejects an empty range', () => {
+    expect(calculateTextChange('aBc', 0, { kind: 'case', mode: 'toggle' })).toEqual({
       kind: 'edit',
       start: 0,
-      end: 3,
-      inserted: 'AbC',
-      nextText: 'AbC',
-      nextCursor: 3,
-      edits: [{ start: 0, end: 3, inserted: 'AbC' }],
+      end: 1,
+      inserted: 'A',
+      nextText: 'ABc',
+      nextCursor: 1,
+      edits: [{ start: 0, end: 1, inserted: 'A' }],
     })
-    expect(calculateTextChange('aBc', 0, { kind: 'case', mode: 'upper', count: 2 })).toMatchObject({ inserted: 'AB' })
-    expect(calculateTextChange('aBc', 0, { kind: 'case', mode: 'lower', count: 2 })).toMatchObject({ inserted: 'ab' })
-    expect(calculateTextChange('abc', 3, { kind: 'case', mode: 'toggle', count: 1 })).toBeUndefined()
+    const span = { kind: 'case', motion: 'x', characters: 2 } as const
+    expect(calculateTextChange('aBc', 0, { ...span, mode: 'upper' })).toMatchObject({ inserted: 'AB', nextCursor: 0 })
+    expect(calculateTextChange('aBc', 0, { ...span, mode: 'lower' })).toMatchObject({ inserted: 'ab', nextCursor: 0 })
+    expect(calculateTextChange('abc', 3, { kind: 'case', mode: 'toggle' })).toBeUndefined()
   })
 
   it('changes case over a motion range and leaves the caret at its start', () => {
-    expect(calculateTextChange('foo bar baz', 4, { kind: 'case', mode: 'upper', motion: 'w', count: 1 })).toMatchObject(
-      {
-        start: 4,
-        end: 8,
-        inserted: 'BAR ',
-        nextText: 'foo BAR baz',
-        nextCursor: 4,
-      },
-    )
-    expect(calculateTextChange('foo bar', 4, { kind: 'case', mode: 'upper', motion: 'b', count: 1 })).toMatchObject({
+    expect(calculateTextChange('foo bar baz', 4, { kind: 'case', mode: 'upper', motion: 'w' })).toMatchObject({
+      start: 4,
+      end: 8,
+      inserted: 'BAR ',
+      nextText: 'foo BAR baz',
+      nextCursor: 4,
+    })
+    expect(calculateTextChange('foo bar', 4, { kind: 'case', mode: 'upper', motion: 'b' })).toMatchObject({
       nextText: 'FOO bar',
       nextCursor: 0,
     })
-    expect(calculateTextChange('foo bar', 0, { kind: 'case', mode: 'toggle', motion: 'all', count: 1 })).toMatchObject({
+    expect(calculateTextChange('foo bar', 0, { kind: 'case', mode: 'toggle', motion: 'all' })).toMatchObject({
       nextText: 'FOO BAR',
       nextCursor: 0,
     })
-    expect(calculateTextChange('foo', 0, { kind: 'case', mode: 'upper', motion: 'fz', count: 1 })).toBeUndefined()
-    expect(calculateTextChange('', 0, { kind: 'case', mode: 'upper', motion: 'all', count: 1 })).toBeUndefined()
+    expect(calculateTextChange('foo', 0, { kind: 'case', mode: 'upper', motion: 'fz' })).toBeUndefined()
+    expect(calculateTextChange('', 0, { kind: 'case', mode: 'upper', motion: 'all' })).toBeUndefined()
   })
 
   it('ends a case change with w at the last word of its line, as an operator range', () => {
-    expect(calculateTextChange('one\ntwo', 0, { kind: 'case', mode: 'upper', motion: 'w', count: 1 })).toEqual({
+    expect(calculateTextChange('one\ntwo', 0, { kind: 'case', mode: 'upper', motion: 'w' })).toEqual({
       kind: 'edit',
       start: 0,
       end: 3,
@@ -793,9 +750,10 @@ describe('Vim text changes beyond deletion', () => {
     const links = [{ start: 2, end: 2 + url.length, url }]
     const text = `ß ${url} ß`
 
-    expect(
-      calculateTextChange(text, 0, { kind: 'case', mode: 'upper', motion: 'all', count: 1 }, false, links),
-    ).toMatchObject({ nextText: `SS ${url} SS`, nextCursor: 0 })
+    expect(calculateTextChange(text, 0, { kind: 'case', mode: 'upper', motion: 'all' }, false, links)).toMatchObject({
+      nextText: `SS ${url} SS`,
+      nextCursor: 0,
+    })
   })
 
   // @requirement PRODUCT.md §20.2.11
@@ -811,7 +769,8 @@ describe('Vim text changes beyond deletion', () => {
       { start: secondStart, end: secondStart + second.length, url: second },
     ]
 
-    expect(calculateTextChange(text, start, { kind: 'case', mode: 'upper', count: 5 }, false, links)).toMatchObject({
+    const change = { kind: 'case', mode: 'upper', motion: 'x', characters: 5 } as const
+    expect(calculateTextChange(text, start, change, false, links)).toMatchObject({
       nextText: `${first} ALPHA beta ${second} tail`,
       edits: [{ start, end, inserted: 'ALPHA' }],
     })
@@ -830,7 +789,13 @@ describe('Vim text changes beyond deletion', () => {
       { start: linkStart, end: linkStart + second.length, url: second },
     ]
 
-    const change = calculateTextChange(text, start, { kind: 'case', mode: 'upper', count: end - start }, false, links)
+    const change = calculateTextChange(
+      text,
+      start,
+      { kind: 'case', mode: 'upper', motion: 'x', characters: end - start },
+      false,
+      links,
+    )
 
     expect(change).toMatchObject({
       edits: [{ start: first.length, end: linkStart, inserted: ' SS ' }],
@@ -843,7 +808,7 @@ describe('Vim text changes beyond deletion', () => {
       calculateTextChange(
         'abc',
         1,
-        { kind: 'change', motion: 'x', count: 1, insertedText: 'XY', insertOffset: 0, deleteCount: 1 },
+        { kind: 'change', motion: 'x', insertedText: 'XY', insertOffset: 0, deleteCount: 1 },
         true,
       ),
       // Typing at the removal site and the removal are one range, not two edits.
@@ -852,7 +817,7 @@ describe('Vim text changes beyond deletion', () => {
       calculateTextChange(
         'abc',
         1,
-        { kind: 'substitute', count: 2, insertedText: 'Z', insertOffset: 0, deleteCount: 0 },
+        { kind: 'change', motion: 'x', characters: 2, insertedText: 'Z', insertOffset: 0, deleteCount: 0 },
         true,
       ),
     ).toMatchObject({ nextText: 'aZ', nextCursor: 1 })
@@ -860,33 +825,28 @@ describe('Vim text changes beyond deletion', () => {
       calculateTextChange(
         'abc',
         1,
-        { kind: 'change', motion: 'x', count: 1, insertedText: 'Z', insertOffset: 0, deleteCount: 1 },
+        { kind: 'change', motion: 'x', insertedText: 'Z', insertOffset: 0, deleteCount: 1 },
         true,
       ),
     ).toMatchObject({ nextText: 'aZ' })
     expect(
-      calculateTextChange(
-        'abc',
-        1,
-        { kind: 'substitute', count: 1, insertedText: 'Z', insertOffset: 0, deleteCount: 1 },
-        true,
-      ),
+      calculateTextChange('abc', 1, { kind: 'substitute', insertedText: 'Z', insertOffset: 0, deleteCount: 1 }, true),
     ).toMatchObject({ nextText: 'aZ' })
   })
 
   it('returns undefined when a delete motion matches nothing', () => {
-    expect(calculateTextChange('abc', 0, { kind: 'delete', motion: 'fZ', count: 1 })).toBeUndefined()
+    expect(calculateTextChange('abc', 0, { kind: 'delete', motion: 'fZ' })).toBeUndefined()
   })
 
   it('keeps the caret for an edit that inserts and removes inside the text', () => {
-    expect(calculateTextChange('aQc', 1, { kind: 'delete', motion: 'x', count: 1, insertedText: 'QR' })).toMatchObject({
+    expect(calculateTextChange('aQc', 1, { kind: 'delete', motion: 'x', insertedText: 'QR' })).toMatchObject({
       nextText: 'aQRc',
       nextCursor: 2,
     })
   })
 
   it('bounds substitute spans and advances the caret by the inserted length', () => {
-    expect(calculateTextChange('abc', 1, { kind: 'substitute', count: 1, insertedText: 'Z' })).toEqual({
+    expect(calculateTextChange('abc', 1, { kind: 'substitute', insertedText: 'Z' })).toEqual({
       kind: 'edit',
       start: 1,
       end: 2,
@@ -895,7 +855,7 @@ describe('Vim text changes beyond deletion', () => {
       nextCursor: 1,
       registerText: 'b',
     })
-    expect(calculateTextChange('abc', 0, { kind: 'substitute', count: 1, insertedText: 'QR' })).toMatchObject({
+    expect(calculateTextChange('abc', 0, { kind: 'substitute', insertedText: 'QR' })).toMatchObject({
       nextText: 'QRbc',
       nextCursor: 1,
     })
@@ -915,7 +875,7 @@ describe('Vim text changes beyond deletion', () => {
   })
 
   it('omits the register for an empty deletion and keeps the caret in place', () => {
-    expect(calculateTextChange('abc', 2, { kind: 'delete', motion: 'x', count: 0 })).toEqual({
+    expect(calculateTextChange('abc', 2, { kind: 'delete', motion: 'x', characters: 0 })).toEqual({
       kind: 'edit',
       start: 2,
       end: 2,
@@ -923,7 +883,7 @@ describe('Vim text changes beyond deletion', () => {
       nextText: 'abc',
       nextCursor: 2,
     })
-    expect(calculateTextChange('one two', 4, { kind: 'delete', motion: 'x', count: 1 })).toMatchObject({
+    expect(calculateTextChange('one two', 4, { kind: 'delete', motion: 'x' })).toMatchObject({
       nextCursor: 4,
     })
   })

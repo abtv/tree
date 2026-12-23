@@ -145,7 +145,7 @@ function assertInvariants(store: EditorStore): void {
 
 describe('EditorStore invariants under command sequences', () => {
   // @requirement PRODUCT.md §27.6
-  it('moves counted cuts with fresh IDs and restores the precise archive on undo', async () => {
+  it('moves sibling range cuts with fresh IDs and restores the precise archive on undo', async () => {
     await fc.assert(
       fc.asyncProperty(forest, fc.integer({ min: 1, max: 8 }), async (raw, count) => {
         const roots = materialize(raw).roots
@@ -183,7 +183,7 @@ describe('EditorStore invariants under command sequences', () => {
   // @requirement PRODUCT.md §20.2.13
   it('puts fresh forests at the visible-outline destination and undoes them without changing folds', async () => {
     await fc.assert(
-      fc.asyncProperty(deepForest, fc.boolean(), fc.integer({ min: 1, max: 3 }), async (raw, expanded, count) => {
+      fc.asyncProperty(deepForest, fc.boolean(), async (raw, expanded) => {
         const source = materialize(raw).roots
         const document = {
           roots: [
@@ -203,18 +203,18 @@ describe('EditorStore invariants under command sequences', () => {
         if (expanded) store.applyFold('open', 'target')
         const before = store.getSnapshot() as ReadyState
 
-        expect(store.pasteNodeForest('target', 'after', { nodes: source, sourceIds: [] }, count)).toBe(true)
+        expect(store.pasteNodeForest('target', 'after', { nodes: source, sourceIds: [] })).toBe(true)
 
         const after = store.getSnapshot() as ReadyState
         const destination = expanded ? after.document.roots[0]!.children : after.document.roots.slice(1)
-        const copies = destination.slice(0, source.length * count)
+        const copies = destination.slice(0, source.length)
         const content = (node: TreeNode): unknown => ({
           ...node,
           id: '',
           children: node.children.map(content),
         })
 
-        expect(copies.map(content)).toEqual(Array.from({ length: count }, () => source.map(content)).flat())
+        expect(copies.map(content)).toEqual(source.map(content))
         expect(after.expansion.expandedIds).toEqual(before.expansion.expandedIds)
         expect(after.location).toEqual({ currentParentId: null, selectedNodeId: copies[0]!.id })
         assertInvariants(store)
@@ -263,7 +263,7 @@ describe('EditorStore invariants under command sequences', () => {
         const lastId = `child-${texts.length - 1}`
 
         expect(store.canShiftNodeVisualOutWithinCurrentParent('child-0', lastId)).toBe(false)
-        expect(store.shiftNodeVisual('out', 'child-0', lastId, 1, 0, true)).toBe(0)
+        expect(store.shiftNodeVisual('out', 'child-0', lastId, 0, true)).toBe(0)
         expect(store.getSnapshot()).toBe(before)
       }),
       { numRuns: propertyRuns(100) },

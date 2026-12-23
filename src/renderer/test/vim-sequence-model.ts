@@ -6,11 +6,13 @@ import fc from 'fast-check'
  * production-hook sequence suites can use it as an oracle.
  */
 export type SequenceEvent =
-  | { kind: 'motion'; key: 'h' | 'l' | 'j' | 'k' | '0' | '$'; count: number }
-  | { kind: 'delete'; count: number }
-  | { kind: 'replace-character'; count: number; character: 'Z' | 'q' }
+  /** `presses` consecutive presses of one motion key. */
+  | { kind: 'motion'; key: 'h' | 'l' | 'j' | 'k' | '0' | '$'; presses: number }
+  | { kind: 'delete' }
+  | { kind: 'replace-character'; character: 'Z' | 'q' }
   | { kind: 'focus'; index: number; position: number }
-  | { kind: 'interrupt'; count: number }
+  /** A digit, which has no Normal-mode command, and then Escape. */
+  | { kind: 'interrupt'; digit: number }
   | { kind: 'history'; direction: 'undo' | 'redo'; shortcut: boolean }
 
 export type SequenceSpec = { text: string; image: boolean }
@@ -72,21 +74,19 @@ export function expectedStep(state: SequenceExpected, specs: readonly SequenceSp
     return
   }
   if (event.kind === 'replace-character') {
-    if (state.cursor + event.count > length) return
-    const replacement = event.character.repeat(event.count)
-    const next = text.slice(0, state.cursor) + replacement + text.slice(state.cursor + event.count)
+    if (state.cursor + 1 > length) return
+    const next = text.slice(0, state.cursor) + event.character + text.slice(state.cursor + 1)
     if (next !== text) {
       state.past.push([...state.texts])
       state.future = []
       state.texts[state.index] = next
     }
-    state.cursor += event.count - 1
     state.image = false
     state.returned = undefined
     return
   }
   if (event.kind === 'delete') {
-    const end = Math.min(length, state.cursor + event.count)
+    const end = Math.min(length, state.cursor + 1)
     if (end > state.cursor) {
       state.past.push([...state.texts])
       state.future = []
@@ -98,7 +98,7 @@ export function expectedStep(state: SequenceExpected, specs: readonly SequenceSp
     }
     return
   }
-  const { key, count } = event
+  const { key, presses } = event
   if (key === '0' || key === '$') {
     state.cursor = key === '0' ? 0 : Math.max(0, length - 1)
     state.image = spec.image && state.cursor === length
@@ -106,7 +106,7 @@ export function expectedStep(state: SequenceExpected, specs: readonly SequenceSp
     return
   }
   if (key === 'h' || key === 'l') {
-    for (let step = 0; step < count; step += 1) {
+    for (let step = 0; step < presses; step += 1) {
       const current = specs[state.index]!
       const currentLength = state.texts[state.index]!.length
       if (key === 'h' && state.image && currentLength > 0) {
@@ -129,8 +129,7 @@ export function expectedStep(state: SequenceExpected, specs: readonly SequenceSp
     }
     return
   }
-  // §20.2.9: a count is the single motion repeated, so the model applies one press `count` times.
-  for (let step = 0; step < count; step += 1) if (!singleVerticalStep(state, specs, key)) break
+  for (let step = 0; step < presses; step += 1) if (!singleVerticalStep(state, specs, key)) break
 }
 
 /** One `j` or `k` press without text-line geometry; false when the motion is clamped. */
@@ -168,7 +167,7 @@ export const sequenceEventArbitrary: fc.Arbitrary<SequenceEvent> = fc.oneof(
     arbitrary: fc.record({
       kind: fc.constant('motion' as const),
       key: fc.constantFrom<'h' | 'l' | 'j' | 'k'>('h', 'l', 'j', 'k'),
-      count: fc.integer({ min: 1, max: 12 }),
+      presses: fc.integer({ min: 1, max: 12 }),
     }),
   },
   {
@@ -176,22 +175,21 @@ export const sequenceEventArbitrary: fc.Arbitrary<SequenceEvent> = fc.oneof(
     arbitrary: fc.record({
       kind: fc.constant('motion' as const),
       key: fc.constantFrom<'0' | '$'>('0', '$'),
-      count: fc.constant(1),
+      presses: fc.constant(1),
     }),
   },
-  { weight: 2, arbitrary: fc.record({ kind: fc.constant('delete' as const), count: fc.integer({ min: 1, max: 8 }) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('delete' as const) }) },
   {
     weight: 2,
     arbitrary: fc.record({
       kind: fc.constant('replace-character' as const),
-      count: fc.integer({ min: 1, max: 6 }),
       character: fc.constantFrom<'Z' | 'q'>('Z', 'q'),
     }),
   },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant('focus' as const), index: fc.nat(8), position: fc.nat(12) }) },
   {
     weight: 1,
-    arbitrary: fc.record({ kind: fc.constant('interrupt' as const), count: fc.integer({ min: 1, max: 9 }) }),
+    arbitrary: fc.record({ kind: fc.constant('interrupt' as const), digit: fc.integer({ min: 1, max: 9 }) }),
   },
   {
     weight: 2,

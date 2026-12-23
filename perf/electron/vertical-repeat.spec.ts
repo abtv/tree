@@ -23,13 +23,12 @@ for (const { size, start, scenario, processingBudgetMs } of [
     }))
     seedDocument(userDataDir, {
       document: { roots: rows },
-      location: { currentParentId: null, selectedNodeId: 'review-0' },
+      location: { currentParentId: null, selectedNodeId: `review-${start}` },
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.focus())
     const editor = (index: number) => window.locator(`.node-row[data-node-id="review-${index}"] .node-input`)
     await expect(window.locator('.node-list-windowed')).toBeVisible()
-    await window.keyboard.type(`${start + 1}G`)
     await expect(editor(start)).toBeFocused()
 
     await window.evaluate(() => {

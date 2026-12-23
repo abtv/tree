@@ -420,7 +420,7 @@ export function useNodeInputBindings({
   }, [store, applyCaretState])
 
   const moveNodeVisual = useCallback(
-    (direction: 'up' | 'down' | 'first' | 'last', count = 1): void => {
+    (direction: 'up' | 'down' | 'first' | 'last', steps = 1): void => {
       nodeVisualCommands.moveNodeVisual(
         {
           store,
@@ -429,14 +429,14 @@ export function useNodeInputBindings({
           syncImageCaretToFocus,
         },
         direction,
-        count,
+        steps,
       )
     },
     [store, nodeVisualSelection, setNodeVisualSelection, syncImageCaretToFocus],
   )
 
   const commandNodeVisual = useCallback(
-    (command: NodeVisualCommand, count = 1): void => {
+    (command: NodeVisualCommand): void => {
       nodeVisualCommands.commandNodeVisual(
         {
           store,
@@ -448,7 +448,6 @@ export function useNodeInputBindings({
           syncImageCaretToFocus,
         },
         command,
-        count,
       )
     },
     [
@@ -463,7 +462,7 @@ export function useNodeInputBindings({
   )
 
   const verticalOperator = useCallback(
-    (nodeId: string, operator: 'd' | 'y' | 'c', direction: 'down' | 'up', count: number): void => {
+    (nodeId: string, operator: 'd' | 'y' | 'c', direction: 'down' | 'up'): void => {
       nodeVisualCommands.verticalOperator(
         {
           store,
@@ -474,18 +473,16 @@ export function useNodeInputBindings({
         nodeId,
         operator,
         direction,
-        count,
       )
     },
     [store, changeVimMode, vimSession, vimCommandState],
   )
 
   const shiftNodeVisual = useCallback(
-    (direction: 'in' | 'out', count: number, confineOutdentToCurrentParent = false): void => {
+    (direction: 'in' | 'out', confineOutdentToCurrentParent = false): void => {
       nodeVisualCommands.shiftNodeVisual(
         { store, commandState: vimCommandState.current, nodeVisualSelection },
         direction,
-        count,
         confineOutdentToCurrentParent,
       )
     },
@@ -507,7 +504,6 @@ export function useNodeInputBindings({
     (
       nodeId: string,
       direction: 'in' | 'out',
-      count: number,
       selection: { start: number; end: number },
       cursor?: number,
       confineOutdentToCurrentParent = false,
@@ -521,7 +517,6 @@ export function useNodeInputBindings({
         },
         nodeId,
         direction,
-        count,
         selection,
         cursor,
         confineOutdentToCurrentParent,
@@ -531,8 +526,8 @@ export function useNodeInputBindings({
   )
 
   const repeatStructural = useCallback(
-    (change: VimStructuralChange, cursor: number, imageCaret?: boolean): boolean => {
-      return replayStructural({ store, session: vimSession.current }, change, cursor, imageCaret)
+    (change: VimStructuralChange, cursor: number, imageCaret: boolean): void => {
+      replayStructural({ store, session: vimSession.current }, change, cursor, imageCaret)
     },
     [store, vimSession],
   )
@@ -547,8 +542,8 @@ export function useNodeInputBindings({
   )
 
   const finishVimInsert = useCallback(
-    (input: HTMLElement, completion?: 'escape') => {
-      return sessionFinish.finishInsertSession(
+    (input: HTMLElement, completion?: 'escape'): void => {
+      sessionFinish.finishInsertSession(
         {
           session: vimSession.current,
           commandState: vimCommandState.current,
@@ -593,7 +588,7 @@ export function useNodeInputBindings({
   )
 
   const moveVimViewport = useCallback(
-    (nodeId: string, motion: VimViewportMotion, cursor: number, count = 1): void => {
+    (nodeId: string, motion: VimViewportMotion, cursor: number): void => {
       moveViewportSelection(
         {
           store,
@@ -605,7 +600,6 @@ export function useNodeInputBindings({
         nodeId,
         motion,
         cursor,
-        count,
       )
     },
     [store, syncImageCaretToFocus],
@@ -995,7 +989,7 @@ export function useNodeInputBindings({
 
   const shiftFocusedNode = useCallback<NodeInputBindingsResult['shiftFocusedNode']>(
     (id, direction, selection, cursor) => {
-      if (store.shiftNodeVisual(direction, id, id, 1, cursor, true))
+      if (store.shiftNodeVisual(direction, id, id, cursor, true))
         schedulePendingVisualSelection({ nodeId: id, start: selection.start, end: selection.end })
     },
     [store],

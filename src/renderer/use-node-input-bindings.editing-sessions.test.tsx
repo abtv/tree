@@ -205,10 +205,7 @@ describe('useNodeInputBindings', () => {
       location: { currentParentId: null, selectedNodeId: 'd' },
     })
 
-    f.press('V')
-    f.press('3')
-    f.press('k')
-    f.press('y')
+    for (const key of 'Vkkky') f.press(key)
 
     expect(f.clipboard.content).toEqual({ kind: 'text', text: 'A\n    Excluded\n\n\nD' })
     expect(f.result.current.vimMode).toBe('normal')
@@ -506,7 +503,7 @@ describe('useNodeInputBindings', () => {
   })
 
   // @requirement PRODUCT.md §20.2.10
-  it('repeats the typed text of a counted Insert at Escape in one undo step', async () => {
+  it('inserts the typed text once after a digit, in one undo step', async () => {
     const f = await fixture({ document: { roots: [node('a', 'ab')] } })
     f.input().setSelectionRange(1, 1)
 
@@ -516,8 +513,8 @@ describe('useNodeInputBindings', () => {
     f.input().setSelectionRange(3, 3)
     f.press('Escape')
 
-    expect(f.node('a').text).toBe('axyxyxyb')
-    expect(getCaret(f.input())).toBe(6)
+    expect(f.node('a').text).toBe('axyb')
+    expect(getCaret(f.input())).toBe(2)
     expect(f.result.current.vimMode).toBe('normal')
 
     act(() => f.store.undo())
@@ -576,51 +573,26 @@ describe('useNodeInputBindings', () => {
   })
 
   // @requirement PRODUCT.md §20.2.19
-  it('replays a counted Insert with its count, and with the count given to dot', async () => {
+  it('replays an appending Insert once for each dot, also after a digit', async () => {
     const f = await fixture({ document: { roots: [node('a', 'a'), node('b', 'b')] } })
     f.input().setSelectionRange(0, 0)
 
-    f.press('2')
     f.press('A')
     f.type('a-')
     f.press('Escape')
 
-    expect(f.node('a').text).toBe('a--')
+    expect(f.node('a').text).toBe('a-')
 
     f.input('b').setSelectionRange(0, 0)
     act(() => f.store.selectNode('b', 0))
     f.press('.')
 
-    expect(f.node('b').text).toBe('b--')
+    expect(f.node('b').text).toBe('b-')
 
     f.press('3')
     f.press('.')
 
-    expect(f.node('b').text).toBe('b-----')
-  })
-
-  // @requirement PRODUCT.md §20.2.10
-  it('keeps one copy and records it when Insert exceeds the repeat limit', async () => {
-    const f = await fixture({ document: { roots: [node('a', 'abc'), node('b', 'def')] } })
-    f.input().setSelectionRange(0, 0)
-
-    for (const digit of '999999999999') f.press(digit)
-    f.press('i')
-    f.type('xabc')
-    f.input().setSelectionRange(1, 1)
-    f.press('Escape')
-
-    expect(f.node('a').text).toBe('xabc')
-    expect(f.result.current.vimMode).toBe('normal')
-    expect(getCaret(f.input())).toBe(0)
-
-    f.press('u')
-    expect(f.node('a').text).toBe('abc')
-    act(() => f.store.selectNode('b', 0))
-    f.input('b').setSelectionRange(0, 0)
-    f.press('.')
-
-    expect(f.node('b').text).toBe('xdef')
+    expect(f.node('b').text).toBe('b--')
   })
 
   it('replays a completed change in another node', async () => {
@@ -969,28 +941,27 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A'])
   })
 
-  it('exchanges the register on whole-node Visual p, keeps it on P, and applies the count to both', async () => {
+  it('exchanges the register on whole-node Visual p and undoes the put in one step', async () => {
     const f = await fixture({ document: { roots: [node('a', 'A'), node('b', 'B'), node('c', 'C')] } })
 
     f.press('y')
     f.press('y')
     act(() => f.store.selectNode('b', 0))
     f.press('V')
-    f.press('2')
     f.press('p')
 
-    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'A', 'C'])
+    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'C'])
     expect(f.result.current.vimMode).toBe('normal')
 
-    // The replaced `B` is now the register, so a Normal put inserts it after the first copy.
+    // The replaced `B` is now the register, so a Normal put inserts it after the copy.
     f.press('p')
 
-    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'B', 'A', 'C'])
+    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'B', 'C'])
 
     // Both the put and the exchange were single undoable commands.
     act(() => f.store.undo())
 
-    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'A', 'C'])
+    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'C'])
 
     act(() => f.store.undo())
 
@@ -1010,23 +981,6 @@ describe('useNodeInputBindings', () => {
     f.press('P')
 
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'A'])
-  })
-
-  it('repeats a counted whole-node Visual put with the same count', async () => {
-    const f = await fixture({ document: { roots: [node('a', 'A'), node('b', 'B'), node('c', 'C')] } })
-
-    f.press('y')
-    f.press('y')
-    act(() => f.store.selectNode('b', 0))
-    f.press('V')
-    f.press('2')
-    f.press('P')
-
-    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'A', 'C'])
-
-    f.press('.')
-
-    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'A', 'A', 'C'])
   })
 
   it('captures a structural session from a contenteditable input', async () => {

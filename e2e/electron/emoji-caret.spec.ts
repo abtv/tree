@@ -9,7 +9,7 @@ test.use({ editingMode: 'vim' })
 // The image caret renders a real attachment file through the Electron attachment boundary.
 // @requirement PRODUCT.md §4.3
 test(
-  'returns from an attached image to a whole final emoji and applies the remaining count',
+  'returns from an attached image to a whole final emoji and moves on with a second h',
   { tag: '@boundary' },
   async ({ userDataDir }) => {
     const text = 'A🚀👩‍💻'
@@ -37,8 +37,7 @@ test(
 
     await window.keyboard.press('Escape')
     await window.keyboard.press('0')
-    await window.keyboard.type('99')
-    await window.keyboard.press('l')
+    await window.keyboard.type('lll')
 
     await expect(input).toHaveClass(/node-input-image-caret/)
 
@@ -51,8 +50,7 @@ test(
 
     await expect(input).toHaveClass(/node-input-image-caret/)
 
-    await window.keyboard.press('2')
-    await window.keyboard.press('h')
+    await window.keyboard.type('hh')
 
     await expect.poll(selection).toEqual({ start: 1, end: 3 })
 

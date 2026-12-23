@@ -55,7 +55,7 @@ const undo = (f: Harness): Promise<void> => f.press(focused(), 'z', { metaKey: t
 // @requirement PRODUCT.md §20.2.24
 describe('Tab structure state matrix', () => {
   // @requirement PRODUCT.md §20.2.19
-  it.each([false, true])('stops counted Insert only on a successful shift (outdent %s)', async (outdent) => {
+  it.each([false, true])('stops Insert recording only on a successful shift (outdent %s)', async (outdent) => {
     const f = await createAppHarness({
       vimEnabled: true,
       document: { roots: [leaf('a', 'Alpha'), leaf('b', 'Bravo')] },
@@ -63,7 +63,6 @@ describe('Tab structure state matrix', () => {
     })
     await f.focus(inputOf('b'), 0)
     if (outdent) await f.press(focused(), 'Tab')
-    await f.press(focused(), '3')
     await f.press(focused(), 'i')
     await f.input(focused(), 'XBravo', 1)
 
@@ -112,17 +111,17 @@ describe('Tab structure state matrix', () => {
     expect(rowTexts()).toEqual(['Alpha', 'Opened', 'Bravo'])
   })
 
-  it.each([false, true])('keeps counted Insert on a refused first-root shift (outdent %s)', async (outdent) => {
+  it.each([false, true])('keeps Insert recording on a refused first-root shift (outdent %s)', async (outdent) => {
     const f = await createAppHarness({ vimEnabled: true, document: { roots: [leaf('a', 'Alpha')] } })
     await f.focus(inputOf('a'), 0)
-    await f.press(focused(), '3')
     await f.press(focused(), 'i')
     await f.input(focused(), 'XAlpha', 1)
 
     await f.press(focused(), 'Tab', { shiftKey: outdent })
     await f.press(focused(), 'Escape')
+    await f.press(focused(), '.')
 
-    expect(f.node('a').text).toBe('XXXAlpha')
+    expect(f.node('a').text).toBe('XXAlpha')
     expect(depthOf('a')).toBe('0')
   })
 
@@ -135,8 +134,8 @@ describe('Tab structure state matrix', () => {
         location: { currentParentId: null, selectedNodeId: 'b' },
       })
       await enterState(f, state, 'b', 2)
-      // An unfinished Normal-mode count must not survive the move.
-      if (state === 'normal') await f.press(focused(), '2')
+      // An unfinished Normal-mode operator must not survive the move.
+      if (state === 'normal') await f.press(focused(), 'd')
       const focusId = state === 'visual-node' ? 'c' : 'b'
       const selection = f.selection(inputOf('b'))
 

@@ -6,21 +6,14 @@ import type { DeletedNodeCommands } from './deleted-node-commands'
 import type { OutlineCaret } from './outline-input'
 import type { VimCaretState } from './vim-caret-transition'
 import { visualLineCursor, visualTextGeometry } from './editor-dom'
-import {
-  appendVimCount,
-  beginVimCharacter,
-  clearPending,
-  isVimCountDigit,
-  takeNodeVisualKey,
-  takeVimCharacter,
-} from './vim-command-state'
+import { beginVimCharacter, clearPending, takeNodeVisualKey, takeVimCharacter } from './vim-command-state'
 import { firstNonWhitespace, normalLineCursor } from './vim-editing'
 import { navigateHorizontalRows } from './vim-horizontal-navigation'
 import { FOLD_COMMANDS } from './vim-keyboard-handler'
-import { isNeutralKeydown } from './vim-key-aliases'
+import { isIgnoredDigit, isNeutralKeydown } from './vim-key-aliases'
 import type { VimViewportMotion } from './vim-keyboard-types'
 import type { VimTextCommandState } from './vim-session-finish'
-import { isTextMotion, isTextObjectKey, parseCount, repeatedFindMotion, textMotion } from './vim-text-commands'
+import { isTextMotion, isTextObjectKey, repeatedFindMotion, textMotion } from './vim-text-commands'
 import { navigateVertically, withRowGeometry } from './vim-vertical-navigation'
 import { viewportSelection } from './vim-viewport-motion'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -74,13 +67,12 @@ export function navigateReadOnlyOutline({
   if (state.status !== 'ready') return
   const commands = vim.commandState
   const pending = commands.pending
-  const count = parseCount(pending?.count ?? '')
   const heading = state.location.currentParentId
   const normal = vim.mode === 'normal'
   const vertical = ['j', 'k', 'J', 'K', 'ArrowDown', 'ArrowUp'].includes(key)
   const viewportMotion = VIEWPORT_KEYS[key]
   const position = (id: string, cursor: number): void => place({ key: id, anchor: cursor, focus: cursor })
-  const sibling = (key: string, steps: number): string => {
+  const sibling = (key: string, steps = 1): string => {
     const { siblings, index } = requireNode(state.document, node.id)
     const last = siblings.length - 1
     if (key === 'g') return siblings[0]!.id
@@ -94,9 +86,9 @@ export function navigateReadOnlyOutline({
     const next = focusId === node.id ? caret : { key: focusId, anchor: 0, focus: 0 }
     place({ ...next, nodeAnchorId: anchorId })
   }
-  const yankText = (motion: string, steps: number): void => {
+  const yankText = (motion: string): void => {
     if (!branches || caret.image) return
-    const range = textMotion(node.text, caret.focus, motion, steps, false, true)
+    const range = textMotion(node.text, caret.focus, motion, 1, false, true)
     if (!range || range.end <= range.start) return
     const value = node.text.slice(range.start, range.end)
     if (branches.register) branches.register.current = { kind: 'text', value }
@@ -115,11 +107,10 @@ export function navigateReadOnlyOutline({
   }
   const boundary = (edge: 'first' | 'last'): void => {
     const rows = store.getVisibleRows()
-    const index = pending?.count ? Math.min(rows.length, count) - 1 : edge === 'first' ? 0 : rows.length - 1
     const target =
-      !pending?.count && heading !== null && (edge === 'first' || rows.length === 0)
+      heading !== null && (edge === 'first' || rows.length === 0)
         ? requireNode(state.document, heading).node
-        : rows[index]?.node
+        : rows[edge === 'first' ? 0 : rows.length - 1]?.node
     if (target !== undefined) position(target.id, firstNonWhitespace(target.text))
   }
   const visit = (): void => {
@@ -135,7 +126,7 @@ export function navigateReadOnlyOutline({
       const { top, bottom } = row.getBoundingClientRect()
       return { nodeId: row.dataset.nodeId, top, bottom }
     }).sort((a, b) => a.top - b.top)
-    const { targetId, preserveViewport } = viewportSelection(viewRows, bounds, node.id, motion, count, viewport)
+    const { targetId, preserveViewport } = viewportSelection(viewRows, bounds, node.id, motion, viewport)
     if (targetId === undefined) return
     const cursor = firstNonWhitespace(requireNode(state.document, targetId).node.text)
     place({ key: targetId, anchor: cursor, focus: cursor }, preserveViewport)
@@ -147,7 +138,7 @@ export function navigateReadOnlyOutline({
     if (normal && !standard && event.ctrlKey && !event.metaKey && ['a', 'x'].includes(lower)) {
       event.preventDefault()
       clearPending(commands)
-      if (!pending?.operator && !pending?.prefix && !pending?.awaiting) onBlockedEdit()
+      if (pending === undefined) onBlockedEdit()
       return
     }
     if (shortcuts.isPrimary(event) && lower === 'c' && document.getSelection()?.isCollapsed === false) return
@@ -194,8 +185,8 @@ export function navigateReadOnlyOutline({
   event.preventDefault()
   // Holding a destructive key must not start or complete another cut.
   if (event.repeat && (pending?.operator === 'd' || ['d', 'D', 'x', 'X', '.'].includes(key))) return
-  const startsG = key === 'g' && !pending?.operator && !pending?.prefix && !pending?.awaiting
-  if (!vertical && !startsG && !isVimCountDigit(key, pending?.count ?? '')) commands.verticalGoal = undefined
+  const startsG = key === 'g' && pending === undefined
+  if (!vertical && !startsG && !isIgnoredDigit(key)) commands.verticalGoal = undefined
   if (caret.nodeAnchorId !== undefined && branches) {
     const input = takeNodeVisualKey(commands, key)
     if (!input) return
@@ -206,7 +197,7 @@ export function navigateReadOnlyOutline({
     }
     if (key === 'V') exit()
     else if (key === 'j' || key === 'k' || key === 'g' || (!input.prefixed && ['J', 'K', 'G'].includes(key))) {
-      const target = sibling(key, input.count * (key === 'J' || key === 'K' ? 10 : 1))
+      const target = sibling(key, key === 'J' || key === 'K' ? 10 : 1)
       if (target !== node.id) selectNodes(anchor, target)
     } else if (!input.prefixed && key === 'o') selectNodes(node.id, anchor)
     else if (!input.prefixed && ['y', 'Y', 'd', 'D', 'x', 'X'].includes(key)) {
@@ -221,11 +212,10 @@ export function navigateReadOnlyOutline({
   if (pending?.operator !== undefined) {
     // Consume the entire motion even for a forbidden text edit. The dot in df. is data.
     const { operator, prefix } = pending
-    const total = count * parseCount(pending.motionCount)
     if (pending.awaiting) {
       if (operator === 'y') {
         const found = takeVimCharacter(commands, key)
-        if (found?.kind === 'find') yankText(found.motion, found.totalCount)
+        if (found?.kind === 'find') yankText(found.motion)
       } else {
         clearPending(commands)
         if (key.length === 1) onBlockedEdit()
@@ -235,34 +225,34 @@ export function navigateReadOnlyOutline({
     if (prefix) {
       clearPending(commands)
       if (prefix === 'g' ? key === 'e' : isTextObjectKey(key)) {
-        if (operator === 'y') yankText(prefix + key, total)
+        if (operator === 'y') yankText(prefix + key)
         else onBlockedEdit()
       }
       return
     }
-    if (appendVimCount(commands, key, 'editor') || beginVimCharacter(commands, key, 'operator')) return
+    if (beginVimCharacter(commands, key, 'operator')) return
     if (key === 'i' || key === 'a' || key === 'g') {
-      commands.pending = { ...pending, prefix: key }
+      commands.pending = { operator, prefix: key }
       return
     }
     clearPending(commands)
     if (!normal || !branches) return
     if ((operator === 'd' || operator === 'y') && (key === 'j' || key === 'k')) {
-      if (node.id !== heading) branches.range(operator, node.id, sibling(key, total))
-    } else if (operator === 'd' && key === 'd' && !pending.motionCount) branches.cut(count, !!caret.image)
+      if (node.id !== heading) branches.range(operator, node.id, sibling(key))
+    } else if (operator === 'd' && key === 'd') branches.cut(!!caret.image)
     else if (operator === 'y') {
-      if (key === 'y' && !pending.motionCount) branches.yank(node, count, !!caret.image)
-      else if (isTextMotion(key)) yankText(key, total)
+      if (key === 'y') branches.yank(node, !!caret.image)
+      else if (isTextMotion(key)) yankText(key)
       else if (key === ';' || key === ',') {
         const motion = repeatedFindMotion(commands.lastFind, key === ',')
-        if (motion) yankText(motion, total)
+        if (motion) yankText(motion)
       }
     } else if (
       isTextMotion(key) ||
       key === ';' ||
       key === ',' ||
       (operator === 'c' && (key === 'j' || key === 'k')) ||
-      (operator === key && !pending.motionCount)
+      operator === key
     ) {
       onBlockedEdit()
     }
@@ -294,7 +284,7 @@ export function navigateReadOnlyOutline({
     if (key === 'e' && textKey()) return
     clearPending(commands)
     if (key === 'u' || key === 'U' || key === '~') {
-      if (normal) commands.pending = { operator: key, count: pending.count, motionCount: '' }
+      if (normal) commands.pending = { operator: key }
       else onBlockedEdit()
       return
     }
@@ -304,40 +294,27 @@ export function navigateReadOnlyOutline({
     else if (key === 'J' || key === 'p' || key === 'P') onBlockedEdit()
     return
   }
-  if (pending?.prefix === 'g') commands.pending = { count: pending.count, motionCount: '' }
-  if (appendVimCount(commands, key, 'read-only-row')) return
-  if (normal && key === 'V') {
-    clearPending(commands)
-    selectNodes(node.id, node.id)
-  } else if (normal && key === '.') {
-    clearPending(commands)
-    if (branches?.repeat(count, !!caret.image) === 'read-only') onBlockedEdit()
+  // `gj` and `gk` move like `j` and `k`.
+  clearPending(commands)
+  if (normal && key === 'V') selectNodes(node.id, node.id)
+  else if (normal && key === '.') {
+    if (branches?.repeat(!!caret.image) === 'read-only') onBlockedEdit()
   } else if (key === 'g' || (normal && key === 'z')) {
-    commands.pending = { prefix: key, count: key === 'z' ? '' : (pending?.count ?? ''), motionCount: '' }
-  } else if (normal && ['d', 'c', 'y'].includes(key)) {
-    commands.pending = { operator: key as 'd' | 'c' | 'y', count: pending?.count ?? '', motionCount: '' }
-  } else if (normal && key === 'Y') {
-    clearPending(commands)
-    yankText('$', count)
-  } else if (normal && (viewportMotion !== undefined || ['G', 'Enter', 'Home', 'End'].includes(key))) {
-    clearPending(commands)
+    commands.pending = { prefix: key }
+  } else if (normal && (key === 'd' || key === 'c' || key === 'y')) {
+    commands.pending = { operator: key }
+  } else if (normal && key === 'Y') yankText('$')
+  else if (normal && (viewportMotion !== undefined || ['G', 'Enter', 'Home', 'End'].includes(key))) {
     if (viewportMotion !== undefined) viewportMove(viewportMotion)
     else if (key === 'G') boundary('last')
     else if (key === 'Enter') visit()
     else if (key === 'Home' || key === 'End') {
-      const range = textMotion(node.text, caret.focus, key === 'Home' ? '0' : '$', 1)
+      const range = textMotion(node.text, caret.focus, key === 'Home' ? '0' : '$')
       if (range !== undefined) position(node.id, range.target)
     }
   } else if (normal && ['h', 'l', 'ArrowLeft', 'ArrowRight'].includes(key)) {
-    clearPending(commands)
-    const left = key === 'h' || key === 'ArrowLeft'
-    const target = navigateHorizontalRows({
-      store,
-      node,
-      caret: motionCaret(),
-      direction: left ? 'left' : 'right',
-      count,
-    })
+    const direction = key === 'h' || key === 'ArrowLeft' ? 'left' : 'right'
+    const target = navigateHorizontalRows({ store, node, caret: motionCaret(), direction })
     placeMotion(target.node.id, target.caret)
   } else if (vertical) {
     const direction = key.toLowerCase() === 'k' || key === 'ArrowUp' ? 'up' : 'down'
@@ -365,13 +342,12 @@ export function navigateReadOnlyOutline({
       }
 
       if (normal) {
-        clearPending(commands)
         navigateVertically({
           store,
           node,
           caret: motionCaret(),
           direction,
-          count: count * (key === 'J' || key === 'K' ? 10 : 1),
+          count: key === 'J' || key === 'K' ? 10 : 1,
           textLineCursor: line,
           applyCaretState: placeMotion,
         })
@@ -401,7 +377,6 @@ export function navigateReadOnlyOutline({
       }
     })
   } else if (!textKey()) {
-    clearPending(commands)
     const edits = normal ? 'iaIAoOxXsDCS~pP' : 'dxcsuU~pP><'
     if (key === 'Delete' || (key.length === 1 && edits.includes(key))) onBlockedEdit()
   }

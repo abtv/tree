@@ -195,7 +195,7 @@ describe('composition transitions', () => {
     async (kind) => {
       const f = await fixture()
       const input = kind === 'textarea' ? textarea('hello') : richInput('hello')
-      f.deps.commandState.pending = { count: '', operator: 'd', motionCount: '' }
+      f.deps.commandState.pending = { operator: 'd' }
 
       f.handlers().onCompositionStart({ currentTarget: input } as never)
 

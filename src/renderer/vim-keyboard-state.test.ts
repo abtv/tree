@@ -231,9 +231,9 @@ describe('session and command ports', () => {
 
     expect(f.deps.applyCaretState).toHaveBeenCalledWith('child', caret, false, 'after-edit')
 
-    f.vim.moveViewport('child', 'middle', 2, 3)
+    f.vim.moveViewport('child', 'middle', 2)
 
-    expect(f.deps.moveVimViewport).toHaveBeenCalledWith('child', 'middle', 2, 3)
+    expect(f.deps.moveVimViewport).toHaveBeenCalledWith('child', 'middle', 2)
 
     f.vim.syncImageCaretToFocus()
 
@@ -251,30 +251,31 @@ describe('session and command ports', () => {
 
     expect(f.deps.moveNodeVisual).toHaveBeenCalledWith('down', 2)
 
-    f.vim.nodeVisual.command('d', 2)
+    f.vim.nodeVisual.command('d')
 
-    expect(f.deps.commandNodeVisual).toHaveBeenCalledWith('d', 2)
+    expect(f.deps.commandNodeVisual).toHaveBeenCalledWith('d')
 
-    f.vim.nodeVisual.shift('in', 3)
+    f.vim.nodeVisual.shift('in', true)
 
-    expect(f.deps.shiftNodeVisual).toHaveBeenCalledWith('in', 3)
+    expect(f.deps.shiftNodeVisual).toHaveBeenCalledWith('in', true)
 
     f.vim.nodeVisual.join()
 
     expect(f.deps.joinNodeVisual).toHaveBeenCalledWith()
 
-    f.vim.shiftCurrentNode('node', 'out', 2, { start: 1, end: 3 })
+    f.vim.shiftCurrentNode('node', 'out', { start: 1, end: 3 })
 
-    expect(f.deps.shiftCurrentNode).toHaveBeenCalledWith('node', 'out', 2, { start: 1, end: 3 })
+    expect(f.deps.shiftCurrentNode).toHaveBeenCalledWith('node', 'out', { start: 1, end: 3 })
 
-    f.vim.verticalOperator('node', 'd', 'down', 2)
+    f.vim.verticalOperator('node', 'd', 'down')
 
-    expect(f.deps.verticalOperator).toHaveBeenCalledWith('node', 'd', 'down', 2)
+    expect(f.deps.verticalOperator).toHaveBeenCalledWith('node', 'd', 'down')
 
     const change = { kind: 'structural-open' as const, position: 'after' as const, text: 'new' }
 
-    expect(f.vim.repeatStructural(change, 1)).toBe(true)
-    expect(f.deps.repeatStructural).toHaveBeenCalledWith(change, 1)
+    f.vim.repeatStructural(change, 1, false)
+
+    expect(f.deps.repeatStructural).toHaveBeenCalledWith(change, 1, false)
 
     f.vim.fold('toggle', 'node')
 

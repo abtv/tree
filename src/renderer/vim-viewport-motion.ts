@@ -21,7 +21,6 @@ export function viewportMotionTarget(
   viewport: Viewport,
   nodeId: string,
   motion: VimViewportMotion,
-  count = 1,
 ): string | undefined {
   const intersectingRows = rows.filter((row) => row.top < viewport.bottom && row.bottom > viewport.top)
   // H, M, and L pick among fully visible rows, as Vim does, so the destination never needs the
@@ -36,11 +35,11 @@ export function viewportMotionTarget(
   const baseIndex = currentIndex < 0 ? (motion === 'half-up' ? visibleRows.length - 1 : 0) : currentIndex
   const targetIndex =
     motion === 'top'
-      ? Math.min(visibleRows.length - 1, count - 1)
+      ? 0
       : motion === 'middle'
         ? Math.floor((visibleRows.length - 1) / 2)
         : motion === 'bottom'
-          ? Math.max(0, visibleRows.length - count)
+          ? visibleRows.length - 1
           : Math.max(
               0,
               Math.min(
@@ -70,14 +69,13 @@ export function viewportSelection(
   viewport: Viewport,
   nodeId: string,
   motion: VimViewportMotion,
-  count: number,
   scroller?: HTMLElement,
 ) {
   const preserveViewport = motion === 'top' || motion === 'middle' || motion === 'bottom'
   const inner = preserveViewport ? contextViewport(viewport, viewportScrollEdges(scroller)) : viewport
   // With no row wholly inside the context-free area, choose among the rows of the whole area.
   const choiceViewport = rows.some((row) => row.top >= inner.top && row.bottom <= inner.bottom) ? inner : viewport
-  return { targetId: viewportMotionTarget(rows, choiceViewport, nodeId, motion, count), preserveViewport }
+  return { targetId: viewportMotionTarget(rows, choiceViewport, nodeId, motion), preserveViewport }
 }
 
 export function moveViewportSelection(
@@ -85,11 +83,10 @@ export function moveViewportSelection(
   nodeId: string,
   motion: VimViewportMotion,
   cursor: number,
-  count = 1,
 ): void {
   const { store, syncImageCaretToFocus } = deps
   const { rows, viewport } = readViewportRows()
-  const { targetId, preserveViewport } = viewportSelection(rows, viewport, nodeId, motion, count)
+  const { targetId, preserveViewport } = viewportSelection(rows, viewport, nodeId, motion)
   if (targetId !== undefined) {
     // Vim's default startofline rule applies to both line and half-page motions.
     const state = store.getSnapshot()

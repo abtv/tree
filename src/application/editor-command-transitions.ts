@@ -262,12 +262,9 @@ export function moveSelectionBoundaryTransition(
   currentParentId: NodeId | null,
   visibleRows: readonly VisibleRow[],
   boundary: 'last' | 'parent',
-  count?: number,
 ): NodeId | undefined {
   if (boundary === 'parent') return currentParentId ?? visibleRows[0]?.node.id
-  if (visibleRows.length === 0) return undefined
-  const index = Math.min(visibleRows.length - 1, Math.max(0, (count ?? visibleRows.length) - 1))
-  return visibleRows[index]!.node.id
+  return visibleRows.at(-1)?.node.id
 }
 
 export function moveHorizontalTransition(
@@ -372,8 +369,8 @@ export function deleteSelectedTransition(
 }
 
 /**
- * Counted `dd` (`docs/PRODUCT.md` §20.2.16): deletes the selected node and the following real
- * siblings, up to `count` and clamped at the last one, as one document change. Returns the removed
+ * `dd` and its dot repeat (`docs/PRODUCT.md` §20.2.16): deletes the selected node and the following
+ * real siblings, `span` in all and clamped at the last one, as one document change. Returns the removed
  * subtrees so the caller can publish them to the register only after the change succeeded. The
  * selection moves to the sibling after the range, else the one before it, else the parent. With
  * `retainDeleted` Archive keeps the removed branches, as for a deletion in the notes; a cut from the
@@ -382,13 +379,13 @@ export function deleteSelectedTransition(
 export function deleteSiblingRangeTransition(
   document: Document,
   location: Location,
-  count: number,
+  span: number,
   createId: () => string,
   retainDeleted: boolean,
 ): { transition: StructuralTransition; removed: readonly TreeNode[] } | undefined {
   const selected = requireNode(document, location.selectedNodeId)
   if (location.currentParentId === selected.node.id) return undefined
-  const removed = selected.siblings.slice(selected.index, selected.index + Math.max(1, count))
+  const removed = selected.siblings.slice(selected.index, selected.index + Math.max(1, span))
   const following = selected.siblings[selected.index + removed.length]
   const preceding = selected.siblings[selected.index - 1]
   let nextDocument = replaceSiblingRange(document, selected.node.id, removed.length, [], retainDeleted)

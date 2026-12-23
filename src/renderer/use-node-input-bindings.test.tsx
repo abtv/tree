@@ -72,7 +72,7 @@ describe('useNodeInputBindings', () => {
   )
 
   // @requirement PRODUCT.md §20.2.9
-  it('moves with Normal arrows, including counts and outer boundaries', async () => {
+  it('moves with Normal arrows, including outer boundaries', async () => {
     const f = await fixture({
       document: { roots: [node('first', 'Alpha'), node('second', 'Bravo'), node('third', 'Charlie')] },
     })
@@ -90,7 +90,7 @@ describe('useNodeInputBindings', () => {
 
     expect(f.snapshot().location.selectedNodeId).toBe('first')
 
-    f.press('2')
+    f.press('ArrowDown')
     f.press('ArrowDown')
 
     expect(f.snapshot().location.selectedNodeId).toBe('third')
@@ -640,27 +640,23 @@ describe('useNodeInputBindings', () => {
     expect(f.node().text).toBe('one two')
   })
 
-  // Found by the production-hook sequence property: replacing characters with themselves leaves the
-  // text unchanged, so no render follows to project the advanced Normal caret.
-  it.each([false, true])(
-    'advances the caret after replacing characters with themselves, attached: %s',
-    async (attached) => {
-      const f = await fixture({ document: { roots: [attached ? image('qqqqq') : node('node', 'qqqqq')] } })
-      f.input().setSelectionRange(0, 0)
+  // Replacing a character with itself leaves the text unchanged, so no render follows to project the
+  // Normal caret.
+  it.each([false, true])('keeps the caret on a character replaced with itself, attached: %s', async (attached) => {
+    const f = await fixture({ document: { roots: [attached ? image('qqqqq') : node('node', 'qqqqq')] } })
+    f.input().setSelectionRange(1, 1)
 
-      f.press('2')
-      f.press('r')
-      f.press('q')
+    f.press('r')
+    f.press('q')
 
-      expect(f.node().text).toBe('qqqqq')
-      expect(getCaret(f.input())).toBe(1)
+    expect(f.node().text).toBe('qqqqq')
+    expect(getCaret(f.input())).toBe(1)
 
-      f.press('x')
+    f.press('x')
 
-      expect(f.node().text).toBe('qqqq')
-      expect(getCaret(f.input())).toBe(1)
-    },
-  )
+    expect(f.node().text).toBe('qqqq')
+    expect(getCaret(f.input())).toBe(1)
+  })
 
   it('abandons a queued focus pass after a newer same-node pointer selection', async () => {
     const tasks: (() => void)[] = []

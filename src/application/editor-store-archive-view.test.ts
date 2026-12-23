@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { EditorStore, type EditorServices } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { createOutlineStore } from './read-only-outline'
-import type { Document, PersistedEditorState, TreeNode } from '../domain/document'
+import { MAX_DOCUMENT_DEPTH, type Document, type PersistedEditorState, type TreeNode } from '../domain/document'
 
 const node = (id: string, children: TreeNode[] = [], text = id): TreeNode => ({ id, text, children })
 
@@ -71,8 +71,10 @@ describe('Archive cuts', () => {
     const { store } = await open()
     const nodes = store.deleteSiblingRange(1)!
     const source = { nodes, sourceIds: ['a'] }
+    let tooDeep = node('leaf')
+    for (let level = 0; level < MAX_DOCUMENT_DEPTH; level += 1) tooDeep = node(`level-${level}`, [tooDeep])
 
-    expect(store.pasteNodeForest('other', 'after', source, 1_000_000_000)).toBe(false)
+    expect(store.pasteNodeForest('other', 'after', { ...source, nodes: [...nodes, tooDeep] })).toBe(false)
     expect(ready(store).document.trash).toEqual(nodes)
 
     store.undo()

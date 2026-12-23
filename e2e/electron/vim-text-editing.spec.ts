@@ -29,13 +29,13 @@ function seedAttachmentImage(userDataDir: string, attachmentId: string): void {
   writeFileSync(attachmentPath(userDataDir, attachmentId), attachmentImageBytes)
 }
 
-// Vim text-command rules, counts, repeats and undo grouping are owned by the focused suites named in
+// Vim text-command rules, repeats and undo grouping are owned by the focused suites named in
 // docs/VIM_CONFORMANCE.md. These cases keep the Electron representatives: the rich editor and physical
 // shifted-key order of Normal commands, native text-editing keys and the image caret on a real attachment.
 test.describe('Vim editing: text editing', () => {
   // @requirement PRODUCT.md §20.2.16
   test(
-    'restores the Normal caret after a counted change across an empty line',
+    'restores the Normal caret after a Visual change across an empty line',
     { tag: ['@linux', '@render'] },
     async ({ userDataDir }, testInfo) => {
       const text = 'one\n\n  two three'
@@ -52,9 +52,10 @@ test.describe('Vim editing: text editing', () => {
       const editor = node(window, 1)
       await setCursor(editor, 0)
 
+      await window.keyboard.press('v')
+      await pressShifted(window, 'E')
+      await pressShifted(window, 'E')
       await window.keyboard.press('c')
-      await window.keyboard.press('2')
-      await pressShifted(window, 'W')
 
       await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
       await expect(editor).toHaveJSProperty('selectionStart', 0)
@@ -69,7 +70,7 @@ test.describe('Vim editing: text editing', () => {
       await expect(editor).toHaveJSProperty('selectionEnd', 1)
       await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
       await expect(node(window, 2)).toHaveValue('neighbor')
-      await editor.screenshot({ path: testInfo.outputPath('counted-change-after-empty-line.png') })
+      await editor.screenshot({ path: testInfo.outputPath('change-after-empty-line.png') })
 
       await window.keyboard.press('u')
 

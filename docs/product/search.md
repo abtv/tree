@@ -9,8 +9,8 @@
 
 Search is the only search in Tree. `Cmd+F` opens it in Tree and in Archive (§27.6), in standard editing and every Vim mode. With Vim editing enabled, `/` in Normal mode opens it too. The menu and the command panel show `Cmd+F`.
 
-* `/` opens Search in Vim Normal mode from a node editor, an Archive row or a focused control that takes no text, as `:` opens the command panel. In Visual mode, after a pending `f`, `F`, `t`, `T` or `r`, in every other text field and inside a dialog, `/` keeps its own meaning. A count or operator typed before `/` is dropped, and Search starts empty.
-* Tree has no search inside the current view, no match highlighting in the editor and no command that repeats a search. `Cmd+G`, `Cmd+Shift+G`, `Cmd+;`, `Shift+Cmd+F`, `Option+Cmd+F` and Vim `n`, `N` and `?` have no command. As unbound Vim keys, `n`, `N` and `?` end a pending count or operator and change nothing else. Vim operators do not accept search motions.
+* `/` opens Search in Vim Normal mode from a node editor, an Archive row or a focused control that takes no text, as `:` opens the command panel. In Visual mode, after a pending `f`, `F`, `t`, `T` or `r`, in every other text field and inside a dialog, `/` keeps its own meaning. An operator typed before `/` is dropped, and Search starts empty.
+* Tree has no search inside the current view, no match highlighting in the editor and no command that repeats a search. `Cmd+G`, `Cmd+Shift+G`, `Cmd+;`, `Shift+Cmd+F`, `Option+Cmd+F` and Vim `n`, `N` and `?` have no command. As unbound Vim keys, `n`, `N` and `?` end a pending operator and change nothing else. Vim operators do not accept search motions.
 
 * The input receives focus and starts empty on every opening. Empty input shows the initial list (§20.14.5). Its placeholder reads `Search text`.
 * Every nonempty query searches nodes using §20.14.3. Results update as the input changes.

@@ -463,18 +463,12 @@ describe('EditorStore', () => {
       ['star', (store: EditorStore) => store.toggleStarNode(), false],
       ['child', (store: EditorStore) => store.createChild(), false],
       ['add below', (store: EditorStore) => store.addOutlineItem('below'), false],
-      ['counted insertion', (store: EditorStore) => store.insertInTextSession('root', 0, 'more'), false],
       ['sibling with text', (store: EditorStore) => store.createSiblingWithText('after', 'Inserted')],
       ['child with text', (store: EditorStore) => store.createChildWithText('Inserted')],
       ['delete', (store: EditorStore) => store.deleteSelected(), false],
-      ['counted delete', (store: EditorStore) => store.deleteSiblingRange(2)],
+      ['range delete', (store: EditorStore) => store.deleteSiblingRange(2)],
       [
-        'counted forest put',
-        (store: EditorStore) => store.pasteNodeForest('root', 'after', { nodes: [source], sourceIds: [] }, 3),
-        false,
-      ],
-      [
-        'subtree put',
+        'forest put',
         (store: EditorStore) => store.pasteNodeForest('root', 'after', { nodes: [source], sourceIds: [] }),
         false,
       ],
@@ -593,13 +587,13 @@ describe('EditorStore', () => {
 
       store.selectNode('b', 0)
 
-      expect(store.shiftNodeVisual('in', 'b', 'b', 1, 1)).toBe(1)
+      expect(store.shiftNodeVisual('in', 'b', 'b', 1)).toBe(1)
       expect(ready(store).focus).toMatchObject({ nodeId: 'b', cursor: 1 })
 
       store.undo()
       const before = ready(store)
 
-      expect(store.shiftNodeVisual('out', 'b', 'b', 1, 1)).toBe(0)
+      expect(store.shiftNodeVisual('out', 'b', 'b', 1)).toBe(0)
       expect(ready(store)).toBe(before)
     })
 
@@ -660,7 +654,7 @@ describe('EditorStore', () => {
       const directBefore = ready(direct)
 
       expect(direct.canShiftNodeVisualOutWithinCurrentParent('b', 'c')).toBe(false)
-      expect(direct.shiftNodeVisual('out', 'b', 'c', 1, 0, true)).toBe(0)
+      expect(direct.shiftNodeVisual('out', 'b', 'c', 0, true)).toBe(0)
       expect(ready(direct)).toBe(directBefore)
       // The default transition remains Vim `<` behavior and can leave the zoomed location.
       expect(direct.shiftNodeVisual('out', 'b', 'c')).toBe(2)
@@ -687,37 +681,11 @@ describe('EditorStore', () => {
       )
 
       await deep.initialize()
-      const beforeDeepShift = ready(deep)
 
       expect(deep.canShiftNodeVisualOutWithinCurrentParent('b1', 'b1')).toBe(true)
-      // The first internal step would make `b1` a direct child of A, so the second would cross A.
-      // The whole counted transition must remain atomic.
-      expect(deep.shiftNodeVisual('out', 'b1', 'b1', 2, 0, true)).toBe(0)
-      expect(ready(deep)).toBe(beforeDeepShift)
-      expect(deep.shiftNodeVisual('out', 'b1', 'b1', 1, 0, true)).toBe(1)
+      expect(deep.shiftNodeVisual('out', 'b1', 'b1', 0, true)).toBe(1)
       expect(ready(deep).document.roots[0]!.children.map((child) => child.id)).toEqual(['b', 'b1', 'c'])
       expect(ready(deep).location.currentParentId).toBe('a')
-    })
-
-    it('applies a count as successive levels in one undo step, or not at all', async () => {
-      const store = await load('d')
-      const before = ready(store)
-
-      // `d` can enter `c`, but `c` then has no earlier child to receive it a second time.
-      expect(store.shiftNodeVisual('in', 'd', 'd', 2)).toBe(0)
-      expect(ready(store).document).toBe(before.document)
-
-      // `c` enters `b`, then `b1`: two levels, both destinations expanded, one history entry.
-      expect(store.shiftNodeVisual('in', 'c', 'c', 2)).toBe(1)
-
-      const snapshot = ready(store)
-
-      expect(snapshot.document.roots[1]!.children[0]!.children.map((child) => child.id)).toEqual(['c'])
-      expect([...snapshot.expansion.expandedIds].sort()).toEqual(['b', 'b1'])
-
-      store.undo()
-
-      expect(ready(store).document).toBe(before.document)
     })
 
     it('does nothing for the first sibling, a root moving out, and the current-parent heading', async () => {
@@ -738,12 +706,12 @@ describe('EditorStore', () => {
 
     it('reports the depth error and changes nothing when a moved descendant would pass the limit', async () => {
       let chain: TreeNode = { id: 'leaf', text: '', children: [] }
-      for (let level = MAX_DOCUMENT_DEPTH - 2; level >= 1; level -= 1) {
+      for (let level = MAX_DOCUMENT_DEPTH - 1; level >= 1; level -= 1) {
         chain = { id: `n${level}`, text: '', children: [chain] }
       }
       const store = new EditorStore(
         loadedState(
-          { roots: [{ id: 'first', text: '', children: [{ id: 'sibling', text: '', children: [] }] }, chain] },
+          { roots: [{ id: 'first', text: '', children: [] }, chain] },
           { currentParentId: null, selectedNodeId: 'n1' },
         ),
         ids('unused'),
@@ -753,8 +721,8 @@ describe('EditorStore', () => {
       await store.initialize()
       const before = ready(store)
 
-      // `n1` is MAX_DOCUMENT_DEPTH - 1 levels tall: one indent fits, a second would pass the limit.
-      expect(store.shiftNodeVisual('in', 'n1', 'n1', 2)).toBe(0)
+      // `n1` is MAX_DOCUMENT_DEPTH levels tall, so one indent would pass the limit.
+      expect(store.shiftNodeVisual('in', 'n1', 'n1')).toBe(0)
       expect(ready(store).document).toBe(before.document)
       expect(ready(store).operationError).toBe(MAX_DOCUMENT_DEPTH_ERROR)
     })
@@ -1023,7 +991,7 @@ describe('EditorStore', () => {
     it('joins the selected node with the next one, selects the first, and puts the caret on the join point', async () => {
       const store = await load('a')
 
-      expect(store.joinNodes({ count: 1 })).toBe(2)
+      expect(store.joinNodes()).toBe(2)
 
       const snapshot = ready(store)
 
@@ -1041,44 +1009,38 @@ describe('EditorStore', () => {
     it('keeps the texts unchanged for gJ', async () => {
       const store = await load('a')
 
-      expect(store.joinNodes({ count: 1 })).toBe(2)
+      expect(store.joinNodes()).toBe(2)
       expect(ready(store).document.roots[0]!.text).toBe('alpha    beta')
       expect(ready(store).focus).toMatchObject({ cursor: 7 })
     })
 
-    it('joins a counted range in one undo step, clamped at the last sibling', async () => {
-      const store = await load('a')
+    it('joins in one undo step and moves a single attachment to the retained node', async () => {
+      const store = await load('c')
       const before = ready(store).document
 
-      expect(store.joinNodes({ count: 3 })).toBe(3)
-      expect(ready(store).document.roots.map((root) => root.text)).toEqual(['alpha    betagamma', 'delta'])
-
-      store.undo()
-
-      expect(ready(store).document).toBe(before)
-
-      // `9gJ` from `c` reaches only `d`; the single attachment moves to the retained node.
-      const clamped = await load('c')
-
-      expect(clamped.joinNodes({ count: 9 })).toBe(2)
-      expect(ready(clamped).document.roots.map((root) => [root.id, root.text, root.attachment])).toEqual([
+      expect(store.joinNodes()).toBe(2)
+      expect(ready(store).document.roots.map((root) => [root.id, root.text, root.attachment])).toEqual([
         ['a', 'alpha  ', undefined],
         ['b', '  beta', undefined],
         ['c', 'gammadelta', image],
       ])
+
+      store.undo()
+
+      expect(ready(store).document).toBe(before)
     })
 
     it('does nothing for the last sibling and the current-parent heading', async () => {
       const last = await load('d')
       const lastBefore = ready(last)
 
-      expect(last.joinNodes({ count: 1 })).toBe(0)
+      expect(last.joinNodes()).toBe(0)
       expect(ready(last)).toBe(lastBefore)
 
       const heading = await load('a', 'a')
       const headingBefore = ready(heading)
 
-      expect(heading.joinNodes({ count: 1 })).toBe(0)
+      expect(heading.joinNodes()).toBe(0)
       expect(heading.joinNodes({ anchorId: 'a', focusId: 'a' })).toBe(0)
       expect(ready(heading)).toBe(headingBefore)
     })
@@ -1114,7 +1076,7 @@ describe('EditorStore', () => {
       await store.initialize()
       const before = ready(store).document
 
-      expect(store.joinNodes({ count: 1 })).toBe(0)
+      expect(store.joinNodes()).toBe(0)
       expect(ready(store).document).toBe(before)
       expect(ready(store).operationError).toBe('Cannot join nodes that both have attachments')
     })
@@ -1132,7 +1094,7 @@ describe('EditorStore', () => {
       const before = store.getSnapshot()
 
       expect(before).toMatchObject({ status: 'ready', persistenceLocked: true })
-      expect(store.joinNodes({ count: 1 })).toBe(0)
+      expect(store.joinNodes()).toBe(0)
       expect(store.getSnapshot()).toBe(before)
     })
   })
@@ -1352,7 +1314,7 @@ describe('EditorStore', () => {
 
   // @requirement PRODUCT.md §17
   // @requirement PRODUCT.md §10
-  it.each(['visual deletion', 'single deletion', 'counted deletion', 'empty deletion', 'case'] as const)(
+  it.each(['visual deletion', 'single deletion', 'range deletion', 'empty deletion', 'case'] as const)(
     'performs only the required attachment cleanup after %s',
     async (command) => {
       const services = loadedState(
@@ -1383,7 +1345,7 @@ describe('EditorStore', () => {
       events.length = 0
       if (command === 'visual deletion') store.applyNodeVisual('d', 'root', 'root')
       else if (command === 'single deletion') expect(store.deleteSelected()).toBe(true)
-      else if (command === 'counted deletion')
+      else if (command === 'range deletion')
         expect(store.deleteSiblingRange(1)?.map((node) => node.id)).toEqual(['root'])
       else if (command === 'empty deletion') store.deleteEmptySelected()
       else store.applyNodeVisual('U', 'root', 'root')
@@ -1641,7 +1603,7 @@ describe('EditorStore', () => {
       // A join keeps the first node's state.
       store.selectNode('b', 0)
 
-      expect(store.joinNodes({ count: 2 })).toBe(2)
+      expect(store.joinNodes()).toBe(2)
       expect(struck(store)).toEqual(['b'])
 
       // A subtree put copies the strikethrough with the node; a move keeps it.
@@ -2255,7 +2217,7 @@ describe('EditorStore', () => {
           expect(
             kind === 'subtree'
               ? store.pasteNodeForest('parent', 'after', { nodes: [source], sourceIds: [] })
-              : store.pasteNodeForest('parent', 'after', { nodes: [source], sourceIds: [] }, 2, true),
+              : store.pasteNodeForest('parent', 'after', { nodes: [source, source], sourceIds: [] }, true),
           ).toBe(true)
 
           const state = store.getSnapshot() as ReadySnapshot
@@ -2403,7 +2365,7 @@ describe('EditorStore', () => {
     expect(upper.document.roots[1]?.text).toBe('EF')
   })
 
-  it('deletes a counted sibling range with descendants in one undo step and clamps at the last sibling', async () => {
+  it('deletes a sibling range with descendants in one undo step and clamps at the last sibling', async () => {
     const services = loadedState(
       {
         roots: [
@@ -2433,7 +2395,7 @@ describe('EditorStore', () => {
     })
   })
 
-  it('leaves the document and history alone when counted deletion selects the current-parent heading', async () => {
+  it('leaves the document and history alone when a range deletion selects the current-parent heading', async () => {
     const services = loadedState(
       { roots: [{ id: 'a', text: 'A', children: [{ id: 'a1', text: 'A1', children: [] }] }] },
       { currentParentId: 'a', selectedNodeId: 'a' },
@@ -2447,29 +2409,7 @@ describe('EditorStore', () => {
     expect(store.getSnapshot()).toBe(before)
   })
 
-  it('rejects counted forest puts before allocating IDs when descendant text exceeds the copy budget', async () => {
-    const services = loadedState(
-      { roots: [{ id: 'a', text: 'A', children: [] }] },
-      { currentParentId: null, selectedNodeId: 'a' },
-    )
-    const createId = vi.fn(ids('c1', 'c2', 'c3', 'c4'))
-    const store = new EditorStore(services, createId)
-    await store.initialize()
-    const forest = {
-      nodes: [{ id: 'x', text: 'X', children: [{ id: 'y', text: 'A'.repeat(524_288), children: [] }] }],
-      sourceIds: ['x'],
-    }
-    const before = store.getSnapshot()
-
-    expect(store.pasteNodeForest('a', 'after', forest, 2)).toBe(false)
-    expect(store.applyNodeVisual('p', 'a', 'a', forest, '', 2)).toBeUndefined()
-    expect(store.applyNodeVisual('P', 'a', 'a', forest, '', 2)).toBeUndefined()
-
-    expect(store.getSnapshot()).toBe(before)
-    expect(createId).not.toHaveBeenCalled()
-  })
-
-  it('puts counted copies of a forest with fresh IDs in one undo step', async () => {
+  it('puts a forest with fresh IDs in one undo step', async () => {
     const services = loadedState(
       {
         roots: [
@@ -2479,14 +2419,20 @@ describe('EditorStore', () => {
       },
       { currentParentId: null, selectedNodeId: 'a' },
     )
-    const store = new EditorStore(services, ids('c1', 'c2', 'c3'))
+    const store = new EditorStore(services, ids('c1', 'c2'))
 
     await store.initialize()
-    const forest = { nodes: [{ id: 'x', text: 'X', children: [] }], sourceIds: ['x'] }
+    const forest = {
+      nodes: [
+        { id: 'x', text: 'X', children: [] },
+        { id: 'y', text: 'Y', children: [] },
+      ],
+      sourceIds: ['x', 'y'],
+    }
 
-    expect(store.pasteNodeForest('a', 'after', forest, 3)).toBe(true)
+    expect(store.pasteNodeForest('a', 'after', forest)).toBe(true)
     expect(store.getSnapshot()).toMatchObject({
-      document: { roots: [{ id: 'a' }, { id: 'c1' }, { id: 'c2' }, { id: 'c3' }, { id: 'b' }] },
+      document: { roots: [{ id: 'a' }, { id: 'c1' }, { id: 'c2' }, { id: 'b' }] },
       location: { selectedNodeId: 'c1' },
     })
 
@@ -2538,7 +2484,7 @@ describe('EditorStore', () => {
       const result =
         kind === 'subtree'
           ? store.pasteNodeForest('a', 'after', { nodes: [source], sourceIds: ['x'] })
-          : store.pasteNodeForest('a', 'after', forest, 2)
+          : store.pasteNodeForest('a', 'after', { nodes: [source, source], sourceIds: ['x'] })
 
       expect(result).toBe(true)
 
@@ -2567,7 +2513,7 @@ describe('EditorStore', () => {
 
       store.applyFold('close', 'a')
 
-      expect(store.pasteNodeForest('a', 'after', forest, 1, true)).toBe(true)
+      expect(store.pasteNodeForest('a', 'after', forest, true)).toBe(true)
       expect(ready(store).document.roots.map((node) => node.id)).toEqual(['a', 'c1', 'b'])
       expect(ready(store).location.selectedNodeId).toBe('b')
       expect(ready(store).expansion.expandedIds.has('a')).toBe(false)
@@ -2591,10 +2537,10 @@ describe('EditorStore', () => {
       expect(ready(store).document.roots[0]!.children.map((node) => node.id)).toEqual(['a1', 'a2'])
     })
 
-    it('puts counted forest copies as the first children in one undo step', async () => {
+    it('puts a whole forest as the first children in one undo step', async () => {
       const store = await setup(['c1', 'c2', 'c3', 'c4'])
 
-      expect(store.pasteNodeForest('a', 'after', forest, 2)).toBe(true)
+      expect(store.pasteNodeForest('a', 'after', { nodes: [source, source], sourceIds: ['x'] })).toBe(true)
       expect(ready(store).document.roots[0]!.children.map((node) => node.id)).toEqual(['c1', 'c3', 'a1', 'a2'])
       expect(ready(store).location.selectedNodeId).toBe('c1')
 
@@ -2606,7 +2552,7 @@ describe('EditorStore', () => {
     it('selects the old first child after a put that leaves the caret after the content', async () => {
       const store = await setup(['c1', 'c2'])
 
-      expect(store.pasteNodeForest('a', 'after', forest, 1, true)).toBe(true)
+      expect(store.pasteNodeForest('a', 'after', forest, true)).toBe(true)
       expect(ready(store).document.roots[0]!.children.map((node) => node.id)).toEqual(['c1', 'a1', 'a2'])
       expect(ready(store).location.selectedNodeId).toBe('a1')
       expect(ready(store).expansion.expandedIds.has('a')).toBe(true)
@@ -2666,7 +2612,6 @@ describe('EditorStore', () => {
       const before = store.getSnapshot() as ReadySnapshot
 
       expect(store.pasteNodeForest('parent', 'after', { nodes: [own], sourceIds: ['parent'] })).toBe(false)
-      expect(store.pasteNodeForest('parent', 'after', { nodes: [own], sourceIds: ['parent'] }, 2)).toBe(false)
       expect((store.getSnapshot() as ReadySnapshot).document).toBe(before.document)
       expect((store.getSnapshot() as ReadySnapshot).operationError).toBe(
         'Cannot paste a node into one of its descendants.',
@@ -2710,7 +2655,7 @@ describe('EditorStore', () => {
     })
   })
 
-  it('replaces a range with counted forest copies in one undo step and returns the removed range', async () => {
+  it('replaces a range with a forest in one undo step and returns the removed range', async () => {
     const services = loadedState(
       {
         roots: [
@@ -2721,17 +2666,23 @@ describe('EditorStore', () => {
       },
       { currentParentId: null, selectedNodeId: 'b' },
     )
-    const store = new EditorStore(services, ids('c1', 'c2', 'c3'))
+    const store = new EditorStore(services, ids('c1', 'c2'))
 
     await store.initialize()
-    const forest = { nodes: [{ id: 'x', text: 'X', children: [] }], sourceIds: ['x'] }
+    const forest = {
+      nodes: [
+        { id: 'x', text: 'X', children: [] },
+        { id: 'y', text: 'Y', children: [] },
+      ],
+      sourceIds: ['x', 'y'],
+    }
 
-    const removed = store.applyNodeVisual('p', 'b', 'b', forest, '', 3)
+    const removed = store.applyNodeVisual('p', 'b', 'b', forest)
 
     expect(removed?.sourceIds).toEqual(['b'])
     expect(removed?.nodes[0]?.children.map((node) => node.id)).toEqual(['b-child'])
     expect(store.getSnapshot()).toMatchObject({
-      document: { roots: [{ id: 'a' }, { id: 'c1' }, { id: 'c2' }, { id: 'c3' }, { id: 'c' }] },
+      document: { roots: [{ id: 'a' }, { id: 'c1' }, { id: 'c2' }, { id: 'c' }] },
       location: { selectedNodeId: 'c1' },
     })
 
@@ -2751,7 +2702,7 @@ describe('EditorStore', () => {
     const before = store.getSnapshot()
     const forest = { nodes: [{ id: 'x', text: 'X', children: [] }], sourceIds: ['x'] }
 
-    expect(store.applyNodeVisual('p', 'b', 'b', forest, '', 2)).toBeUndefined()
+    expect(store.applyNodeVisual('p', 'b', 'b', forest)).toBeUndefined()
     expect(store.replaceTextRange('b', 0, 1, 'ZZ')).toBe(false)
     expect(store.replaceTextRanges('b', [{ start: 0, end: 1, inserted: 'ZZ' }])).toBe(false)
     expect(store.getSnapshot()).toBe(before)
@@ -6177,23 +6128,6 @@ describe('EditorStore', () => {
     store.redo()
 
     expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'aXcd' }] } })
-  })
-
-  // @requirement PRODUCT.md §20.2.10
-  it('inserts into the ongoing typing session so one undo removes the typing and the insertion', async () => {
-    const store = new EditorStore(createServices(), ids('root'), new FakeClock())
-
-    await store.initialize()
-    store.editText('root', 'ab')
-    store.endTextSession()
-    store.editText('root', 'axb')
-
-    expect(store.insertInTextSession('root', 2, 'xx')).toBe(true)
-    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'axxxb' }] } })
-
-    store.undo()
-
-    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'ab' }] } })
   })
 
   // @requirement PRODUCT.md §20.2.11

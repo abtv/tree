@@ -218,7 +218,7 @@ test.describe('Vim interactions at scale', () => {
     })
   }
 
-  test('counted 100dd responds in a 10000-sibling level', async ({ userDataDir }) => {
+  test('deleting 100 selected nodes responds in a 10000-sibling level', async ({ userDataDir }) => {
     const seed = wideSeed(10_000)
     seed.location = { currentParentId: 'root', selectedNodeId: 'c100' }
     seedDocument(userDataDir, seed)
@@ -228,9 +228,10 @@ test.describe('Vim interactions at scale', () => {
 
     await expect(input).toBeFocused()
 
+    await window.keyboard.type(`V${'J'.repeat(9)}${'j'.repeat(9)}`)
     await window.evaluate(() => {
       const samples: number[] = []
-      ;(window as unknown as { countedPaints: number[] }).countedPaints = samples
+      ;(window as unknown as { rangePaints: number[] }).rangePaints = samples
       document.addEventListener(
         'keydown',
         (event) => {
@@ -241,11 +242,9 @@ test.describe('Vim interactions at scale', () => {
       )
     })
 
-    for (const key of ['1', '0', '0', 'd', 'd']) await window.keyboard.press(key)
-    await window.waitForFunction(() => (window as unknown as { countedPaints: number[] }).countedPaints.length === 2)
-    const deletePaintMs = await window.evaluate(
-      () => (window as unknown as { countedPaints: number[] }).countedPaints[1]!,
-    )
+    await window.keyboard.press('d')
+    await window.waitForFunction(() => (window as unknown as { rangePaints: number[] }).rangePaints.length === 1)
+    const deletePaintMs = await window.evaluate(() => (window as unknown as { rangePaints: number[] }).rangePaints[0]!)
 
     await expect(window.locator('.node-row[data-node-id="c100"]')).toHaveCount(0)
     await expect(window.locator('.node-row[data-node-id="c199"]')).toHaveCount(0)
@@ -253,14 +252,14 @@ test.describe('Vim interactions at scale', () => {
 
     recordPerfResult({
       kind: 'state',
-      scenario: 'vim-counted-dd-wide-10000',
+      scenario: 'vim-visual-delete-100-wide-10000',
       metrics: { deletePaintMs: round(deletePaintMs) },
     })
 
     expect(deletePaintMs).toBeLessThan(100)
   })
 
-  test('counted d100j responds in a 10000-sibling level', async ({ userDataDir }) => {
+  test('dj responds in a 10000-sibling level', async ({ userDataDir }) => {
     const seed = wideSeed(10_000)
     seed.location = { currentParentId: 'root', selectedNodeId: 'c100' }
     seedDocument(userDataDir, seed)
@@ -283,16 +282,16 @@ test.describe('Vim interactions at scale', () => {
       )
     })
 
-    for (const key of ['1', '0', '0', 'd', 'j']) await window.keyboard.press(key)
+    for (const key of ['d', 'j']) await window.keyboard.press(key)
     await window.waitForFunction(() => (window as unknown as { verticalPaints: number[] }).verticalPaints.length === 2)
     const deletePaintMs = await window.evaluate(
       () => (window as unknown as { verticalPaints: number[] }).verticalPaints[1]!,
     )
 
-    // The current node and the hundred siblings after it are gone: c100 through c200.
+    // The current node and the sibling after it are gone.
     await expect(window.locator('.node-row[data-node-id="c100"]')).toHaveCount(0)
-    await expect(window.locator('.node-row[data-node-id="c200"]')).toHaveCount(0)
-    await expect(window.getByRole('textbox', { name: 'Node 101', exact: true })).toHaveValue(/201/u)
+    await expect(window.locator('.node-row[data-node-id="c101"]')).toHaveCount(0)
+    await expect(window.getByRole('textbox', { name: 'Node 101', exact: true })).toHaveValue(/102/u)
 
     recordPerfResult({
       kind: 'state',
@@ -303,7 +302,7 @@ test.describe('Vim interactions at scale', () => {
     expect(deletePaintMs).toBeLessThan(100)
   })
 
-  test('counted 100gJ responds in a 10000-sibling level', async ({ userDataDir }) => {
+  test('joining 100 selected nodes with gJ responds in a 10000-sibling level', async ({ userDataDir }) => {
     const seed = wideSeed(10_000)
     seed.location = { currentParentId: 'root', selectedNodeId: 'c100' }
     seedDocument(userDataDir, seed)
@@ -312,6 +311,8 @@ test.describe('Vim interactions at scale', () => {
     await input.focus()
 
     await expect(input).toBeFocused()
+
+    await window.keyboard.type(`V${'J'.repeat(9)}${'j'.repeat(9)}`)
 
     await window.evaluate(() => {
       const samples: number[] = []
@@ -326,7 +327,7 @@ test.describe('Vim interactions at scale', () => {
       )
     })
 
-    for (const key of ['1', '0', '0', 'g', 'J']) await window.keyboard.press(key)
+    for (const key of ['g', 'J']) await window.keyboard.press(key)
     await window.waitForFunction(() => (window as unknown as { joinPaints: number[] }).joinPaints.length === 1)
     const joinPaintMs = await window.evaluate(() => (window as unknown as { joinPaints: number[] }).joinPaints[0]!)
 
@@ -339,7 +340,7 @@ test.describe('Vim interactions at scale', () => {
 
     recordPerfResult({
       kind: 'state',
-      scenario: 'vim-counted-join-wide-10000',
+      scenario: 'vim-visual-join-100-wide-10000',
       metrics: { joinPaintMs: round(joinPaintMs) },
     })
 
@@ -925,7 +926,7 @@ test.describe('Vim interactions at scale', () => {
         document.addEventListener(
           'keydown',
           (event) => {
-            if (event.key !== 'j' && event.key !== 'k') return
+            if (event.key !== 'J' && event.key !== 'K') return
             const start = event.timeStamp
             requestAnimationFrame(() => requestAnimationFrame(() => samples.push(performance.now() - start)))
           },
@@ -935,15 +936,10 @@ test.describe('Vim interactions at scale', () => {
 
       const start = performance.now()
 
-      await window.keyboard.press('4')
-      await window.keyboard.press('0')
-      await window.keyboard.press('j')
-      await window.keyboard.press('4')
-      await window.keyboard.press('0')
-      await window.keyboard.press('k')
+      await window.keyboard.type('JJJJKKKK')
       const navigationMs = performance.now() - start
       await window.waitForFunction(
-        () => (window as unknown as { vimNavigationPaints: number[] }).vimNavigationPaints.length === 2,
+        () => (window as unknown as { vimNavigationPaints: number[] }).vimNavigationPaints.length === 8,
       )
       const paints = await window.evaluate(() =>
         (window as unknown as { vimNavigationPaints: number[] }).vimNavigationPaints.slice().sort((a, b) => a - b),

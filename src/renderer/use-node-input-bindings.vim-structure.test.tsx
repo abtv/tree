@@ -46,14 +46,10 @@ describe('useNodeInputBindings', () => {
   })
 
   it.each([
-    ['H', 1, 'a'],
-    ['H', 2, 'b'],
-    ['H', 99, 'd'],
-    ['L', 1, 'd'],
-    ['L', 2, 'c'],
-    ['L', 99, 'a'],
-    ['M', 3, 'b'],
-  ] as const)('%s with count %d selects %s among four fully visible rows', async (key, count, expected) => {
+    ['H', 'a'],
+    ['L', 'd'],
+    ['M', 'b'],
+  ] as const)('%s selects %s among four fully visible rows, also after a digit', async (key, expected) => {
     const f = await fixture({
       document: { roots: [node('a', 'A'), node('b', 'B'), node('c', 'C'), node('d', 'D')] },
       location: { currentParentId: null, selectedNodeId: 'b' },
@@ -69,8 +65,12 @@ describe('useNodeInputBindings', () => {
         bottom: top + 30,
       } as DOMRect)
     }
-    for (const digit of String(count)) f.press(digit)
 
+    f.press(key)
+
+    expect(f.snapshot().location.selectedNodeId).toBe(expected)
+
+    f.press('2')
     f.press(key)
 
     expect(f.snapshot().location.selectedNodeId).toBe(expected)
@@ -284,29 +284,30 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['a', 'b', 'c', 'd', 'a'])
   })
 
-  it('applies a count to whole-node Visual > and changes nothing when the full count is impossible', async () => {
+  it('moves one level for each whole-node Visual > and changes nothing when no level is left', async () => {
     const f = await fixture({
       document: { roots: [node('a', 'a', [node('a1', 'a1')]), node('b', 'b')] },
       location: { currentParentId: null, selectedNodeId: 'b' },
     })
 
     f.press('V')
-    const before = f.snapshot().document
-
-    f.press('3')
     f.press('>')
 
-    expect(f.snapshot().document).toBe(before)
+    expect(f.node('a').children.map((child) => child.id)).toEqual(['a1', 'b'])
 
-    f.press('2')
     f.press('>')
+    const { document } = f.snapshot()
 
-    expect(f.snapshot().document.roots.map((item) => item.id)).toEqual(['a'])
+    expect(document.roots.map((item) => item.id)).toEqual(['a'])
     expect(f.node('a1').children.map((child) => child.id)).toEqual(['b'])
+
+    f.press('>')
+
+    expect(f.snapshot().document).toBe(document)
     expect(f.result.current.vimMode).toBe('visual-node')
   })
 
-  it('deletes the node and the sibling subtrees reached by dj, d2j, and dk as one undo each', async () => {
+  it('deletes the node and the sibling subtrees reached by dj and dk as one undo each', async () => {
     const f = await fixture({
       document: {
         roots: [node('a', 'a'), node('b', 'b', [node('b1', 'b1')]), node('c', 'c'), node('d', 'd'), node('e', 'e')],
@@ -325,14 +326,6 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd', 'e'])
     expect(f.node('b').children.map((child) => child.id)).toEqual(['b1'])
 
-    act(() => f.store.selectNode('b', 0))
-    f.press('d')
-    f.press('2')
-    f.press('j')
-
-    expect(f.snapshot().document.roots.map((item) => item.id)).toEqual(['a', 'e'])
-
-    act(() => f.store.undo())
     act(() => f.store.selectNode('c', 0))
     f.press('d')
     f.press('k')
@@ -350,14 +343,14 @@ describe('useNodeInputBindings', () => {
   it('clamps vertical operators at the first and last sibling and ignores the current-parent heading', async () => {
     const f = await fixture({
       document: { roots: [node('a', 'a', [node('a1', 'a1'), node('a2', 'a2')]), node('b', 'b')] },
-      location: { currentParentId: 'a', selectedNodeId: 'a2' },
+      location: { currentParentId: 'a', selectedNodeId: 'a1' },
     })
 
+    // At the first sibling, `dk` covers only that node.
     f.press('d')
-    f.press('9')
     f.press('k')
 
-    expect(f.node('a').children).toEqual([])
+    expect(f.node('a').children.map((child) => child.id)).toEqual(['a2'])
 
     act(() => f.store.undo())
     act(() => f.store.selectNode('a', 0))
@@ -408,30 +401,25 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().location.selectedNodeId).toBe(f.snapshot().document.roots[0]!.id)
   })
 
-  it('extends whole-node Visual by a count with j and k and keeps the direction', async () => {
+  it('extends whole-node Visual with repeated j and k, clamps it and keeps the direction', async () => {
     const f = await fixture({
       document: { roots: [node('a', 'a'), node('b', 'b'), node('c', 'c'), node('d', 'd'), node('e', 'e')] },
       location: { currentParentId: null, selectedNodeId: 'b' },
     })
 
-    f.press('V')
-    f.press('2')
-    f.press('j')
+    for (const key of 'Vjj') f.press(key)
 
     expect(f.result.current.selection).toEqual({ anchorId: 'b', focusId: 'd' })
 
-    f.press('9')
-    f.press('k')
+    for (const key of 'kkkk') f.press(key)
 
     expect(f.result.current.selection).toEqual({ anchorId: 'b', focusId: 'a' })
 
-    f.press('3')
-    f.press('j')
+    for (const key of 'jjj') f.press(key)
 
     expect(f.result.current.selection).toEqual({ anchorId: 'b', focusId: 'd' })
 
-    f.press('9')
-    f.press('j')
+    for (const key of 'jj') f.press(key)
 
     expect(f.result.current.selection).toEqual({ anchorId: 'b', focusId: 'e' })
     expect(f.result.current.vimMode).toBe('visual-node')
@@ -558,7 +546,7 @@ describe('useNodeInputBindings', () => {
     act(() => f.store.selectNode('b', 0))
     const shift = vi.spyOn(f.store, 'shiftNodeVisual')
 
-    f.press('3')
+    f.press('.')
     f.press('.')
 
     expect(f.node('a').children.map((item) => item.id)).toEqual(['b', 'c'])
@@ -570,18 +558,15 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd'])
   })
 
-  it('replays a clamped gJ join span and stops before a partial join', async () => {
+  it('replays a Visual gJ join span and stops before a partial join', async () => {
     const f = await fixture({
       document: { roots: [node('a', ' A '), node('b', ' B '), node('c', ' C '), node('d', ' D ')] },
       location: { currentParentId: null, selectedNodeId: 'b' },
     })
 
-    f.press('9')
-    f.press('g')
-    f.press('J')
-    f.press('u')
+    for (const key of 'VjjgJu') f.press(key)
     act(() => f.store.selectNode('a', 0))
-    f.press('3')
+    f.press('.')
     f.press('.')
 
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual([' A  B  C ', ' D '])
@@ -591,7 +576,7 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd'])
   })
 
-  it('ignores gp and gP in whole-node Visual mode and consumes their counts', async () => {
+  it('ignores gp and gP in whole-node Visual mode and consumes their prefix', async () => {
     const f = await fixture({ document: { roots: [node('a', 'A'), node('b', 'B', [node('c', 'Child')])] } })
     f.press('y')
     f.press('y')
@@ -600,7 +585,6 @@ describe('useNodeInputBindings', () => {
     const before = f.snapshot()
 
     for (const key of ['p', 'P']) {
-      f.press('3')
       f.press('g')
       if (key === 'P') f.press('Shift', { shiftKey: true })
       f.press(key, { shiftKey: key === 'P' })
@@ -615,16 +599,15 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A'])
   })
 
-  it.each(['p', 'P', 'gp', 'gP'])('replays the original counted subtree %s in one history entry', async (key) => {
+  it.each(['p', 'P', 'gp', 'gP'])('replays the original subtree %s in one history entry', async (key) => {
     const f = await fixture({ document: { roots: [node('a', 'A'), node('b', 'B')] } })
 
     f.press('y')
     f.press('y')
     act(() => f.store.selectNode('b', 0))
-    f.press('2')
     for (const part of key) f.press(part)
 
-    expect(f.snapshot().document.roots).toHaveLength(4)
+    expect(f.snapshot().document.roots).toHaveLength(3)
 
     // Change the register without replacing the saved put.
     act(() => f.store.selectNode('b', 0))
@@ -632,23 +615,19 @@ describe('useNodeInputBindings', () => {
     f.press('y')
     f.press('.')
 
-    expect(f.snapshot().document.roots).toHaveLength(6)
-    expect(f.snapshot().document.roots.filter((item) => item.text === 'A')).toHaveLength(5)
-    expect(new Set(f.snapshot().document.roots.map((item) => item.id)).size).toBe(6)
+    expect(f.snapshot().document.roots).toHaveLength(4)
+    expect(f.snapshot().document.roots.filter((item) => item.text === 'A')).toHaveLength(3)
+    expect(new Set(f.snapshot().document.roots.map((item) => item.id)).size).toBe(4)
 
     f.press('u')
 
-    expect(f.snapshot().document.roots).toHaveLength(4)
+    expect(f.snapshot().document.roots).toHaveLength(3)
   })
 
-  it('replays counted dd with the original clamped span and exchanges the complete removed forest', async () => {
+  it('replays dj with the original span and exchanges the complete removed forest', async () => {
     const f = await fixture({ document: { roots: ['a', 'b', 'c', 'd', 'e'].map((id) => node(id, id)) } })
 
-    f.press('2')
-    f.press('d')
-    f.press('d')
-    f.press('3')
-    f.press('.')
+    for (const key of 'dj..') f.press(key)
 
     expect(f.snapshot().document.roots.map((item) => item.id)).toEqual(['e'])
 
@@ -690,8 +669,8 @@ describe('useNodeInputBindings', () => {
 
     expect(f.clipboard.content).toEqual({ kind: 'image', attachmentId: 'image' })
 
-    // Each repetition of a counted dot is one deletion; the clipboard holds the last one.
-    f.press('2')
+    // Each dot is one deletion; the clipboard holds the last one.
+    f.press('.')
     f.press('.')
 
     expect(f.clipboard.content).toEqual({ kind: 'text', text: 'E' })
@@ -730,17 +709,16 @@ describe('useNodeInputBindings', () => {
       f.press('0')
       f.press('v')
       f.press('$')
-      f.press('2')
       f.press(key)
 
-      expect(f.node('b').text).toBe('redred')
+      expect(f.node('b').text).toBe('red')
 
       act(() => f.store.selectNode('c', 0))
       f.press('0')
       f.press('Y')
       f.press('.')
 
-      expect(f.node('c').text).toBe('redred')
+      expect(f.node('c').text).toBe('red')
       expect(f.result.current.vimMode).toBe('normal')
 
       f.press('u')
@@ -749,15 +727,14 @@ describe('useNodeInputBindings', () => {
     },
   )
 
-  it('replays a character Visual shift with its original level count and keeps the caret on an image', async () => {
+  it('replays a character Visual shift and keeps the caret on an image', async () => {
     const f = await fixture({ document: { roots: [node('a', 'A', [node('x', 'X')]), image('ab')] } })
 
     act(() => f.store.selectNode('node', 1))
     f.press('v')
-    f.press('2')
     f.press('>')
 
-    expect(f.node('x').children[0]?.id).toBe('node')
+    expect(f.node('a').children.map((item) => item.id)).toEqual(['x', 'node'])
 
     f.press('Escape')
     f.press('u')
@@ -766,7 +743,7 @@ describe('useNodeInputBindings', () => {
     f.press('l')
     f.press('.')
 
-    expect(f.node('x').children[0]?.id).toBe('node')
+    expect(f.node('a').children.map((item) => item.id)).toEqual(['x', 'node'])
     expect(f.result.current.imageCaretNodeId).toBe('node')
     expect(getCaret(f.input())).toBe(2)
   })
@@ -795,7 +772,6 @@ describe('useNodeInputBindings', () => {
     const before = f.snapshot()
     const join = vi.spyOn(f.store, 'joinNodes')
 
-    f.press('3')
     f.press('.')
 
     expect(join).toHaveBeenCalledTimes(1)
@@ -818,17 +794,16 @@ describe('useNodeInputBindings', () => {
     f.press('y')
     act(() => f.store.selectNode('b', 0))
     f.press('V')
-    f.press('2')
     f.press('p')
     act(() => f.store.selectNode('c', 0))
     f.press('.')
 
-    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'A', 'A', 'A'])
+    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'A'])
     expect(f.snapshot().document.roots.every((item) => item.children[0]?.text === 'child')).toBe(true)
 
     f.press('u')
 
-    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'A', 'C'])
+    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A', 'C'])
   })
 
   it('stops a repeated put on ancestry rejection without changing focus, register, or history', async () => {
@@ -846,7 +821,6 @@ describe('useNodeInputBindings', () => {
     const before = f.snapshot()
     const paste = vi.spyOn(f.store, 'pasteNodeForest')
 
-    f.press('3')
     f.press('.')
 
     expect(paste).toHaveBeenCalledTimes(1)
@@ -880,7 +854,6 @@ describe('useNodeInputBindings', () => {
     const before = f.snapshot()
     const shift = vi.spyOn(f.store, 'shiftNodeVisual')
 
-    f.press('3')
     f.press('.')
 
     expect(shift).toHaveBeenCalledTimes(1)
@@ -919,14 +892,12 @@ describe('useNodeInputBindings', () => {
     expect(f.node('parent').children.map((item) => item.id)).toEqual(['a', 'b'])
   })
 
-  it('replays the count and post-put destination of a captured multi-node forest', async () => {
+  it('replays the post-put destination of a captured multi-node forest', async () => {
     const f = await fixture({ document: { roots: ['a', 'b', 'c'].map((id) => node(id, id)) } })
 
-    f.press('2')
     f.press('y')
-    f.press('y')
+    f.press('j')
     act(() => f.store.selectNode('c', 0))
-    f.press('2')
     f.press('g')
     f.press('P')
 
@@ -934,24 +905,24 @@ describe('useNodeInputBindings', () => {
 
     f.press('y')
     f.press('y')
-    f.press('2')
+    f.press('.')
     f.press('.')
 
     expect(f.snapshot().location.selectedNodeId).toBe('c')
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual([
       'a',
       'b',
-      ...Array.from({ length: 6 }, () => ['a', 'b']).flat(),
+      ...Array.from({ length: 3 }, () => ['a', 'b']).flat(),
       'c',
     ])
 
     f.press('u')
 
-    expect(f.snapshot().document.roots).toHaveLength(11)
+    expect(f.snapshot().document.roots).toHaveLength(7)
 
     f.press('u')
 
-    expect(f.snapshot().document.roots).toHaveLength(7)
+    expect(f.snapshot().document.roots).toHaveLength(5)
   })
 
   it('stops repeated child opening at the depth limit and keeps its captured text', async () => {
@@ -968,7 +939,6 @@ describe('useNodeInputBindings', () => {
     const before = f.snapshot()
     const open = vi.spyOn(f.store, 'createChildWithText')
 
-    f.press('3')
     f.press('.')
 
     expect(open).toHaveBeenCalledTimes(1)
@@ -1088,7 +1058,7 @@ describe('useNodeInputBindings', () => {
     expect(f.store.getVisibleRows().map((row) => row.node.id)).toEqual(['a', 'b'])
   })
 
-  it('uses visible rows for counted Vim boundaries and the heading for gg without editing the document', async () => {
+  it('goes to the last visible row with G and to the heading with gg without editing the document', async () => {
     const grandchild = node('grand', '  Grand')
     const parent = node('parent', ' Parent', [node('a', 'Alpha', [grandchild]), node('b', ' Beta')])
     const f = await fixture({
@@ -1098,17 +1068,6 @@ describe('useNodeInputBindings', () => {
     const before = f.snapshot().document
     act(() => f.store.toggleExpansion('a'))
 
-    f.press('G')
-
-    expect(f.snapshot().focus).toMatchObject({ nodeId: 'b', cursor: 1 })
-
-    f.press('2')
-    f.press('g')
-    f.press('g')
-
-    expect(f.snapshot().focus).toMatchObject({ nodeId: 'grand', cursor: 2 })
-
-    f.press('9')
     f.press('G')
 
     expect(f.snapshot().focus).toMatchObject({ nodeId: 'b', cursor: 1 })

@@ -409,7 +409,7 @@ export function GlobalSearchPopup({
       if ((!searchShortcut && !vimSearch) || store.getSnapshot().status !== 'ready' || blockingSurfaceOpen()) return
       event.preventDefault()
       event.stopImmediatePropagation()
-      // A count typed before `/` does not survive into the next command.
+      // An operator or prefix typed before `/` does not survive into the next command.
       if (vimSearch && vim !== undefined) clearPending(vim.commandState)
       show()
     }

@@ -25,8 +25,8 @@ it('captures an Insert session as a diff that reconstructs its final text on the
           kind === 'insert'
             ? { kind: 'insert', entry: 'i' }
             : kind === 'change'
-              ? { kind: 'change', motion: 'w', count: 1 }
-              : { kind: 'substitute', count: 1 }
+              ? { kind: 'change', motion: 'w' }
+              : { kind: 'substitute' }
 
         const captured = insertRepeatChange({ nodeId: 'origin', baseline, position, change }, finalText)
         if (kind === 'insert' && finalText === baseline) {

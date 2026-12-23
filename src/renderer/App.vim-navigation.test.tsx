@@ -116,14 +116,18 @@ it('keeps whole-node Visual mode and its range after Cmd+E, so the next command 
   expect(selectedRows()).toEqual(['one', 'two', 'child'])
   expect(editor(2)).toHaveFocus()
 
-  await f.press(focused(), '2')
+  await f.press(focused(), 'g')
   await f.press(focused(), 'e', { metaKey: true })
 
   expect(mode()).toBe('VISUAL NODE')
   expect(selectedRows()).toEqual(['one', 'two'])
 
-  // The fold discarded the unfinished count, so this motion extends the range by one sibling.
-  await f.press(focused(), 'j')
+  // The fold discarded the unfinished `g`, so `J` extends the range instead of joining it as `gJ`.
+  await f.press(focused(), 'J')
+
+  expect(selectedRows()).toEqual(['one', 'two', 'three', 'four'])
+
+  await f.press(focused(), 'k')
 
   expect(selectedRows()).toEqual(['one', 'two', 'three'])
 

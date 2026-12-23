@@ -13,8 +13,7 @@ it.each([
   ['T', 7, 6, 'ab:cd:ef'],
   ['r', 3, 3, 'ab::d:ef'],
   ['f', 7, 7, 'ab:cd:ef'],
-  ['2f', 0, 5, 'ab:cd:ef'],
-  ['d2f', 0, 0, 'ef'],
+  ['df', 0, 0, 'cd:ef'],
 ] as const)('passes a colon to %s at offset %i without opening the panel', async (keys, start, target, text) => {
   const f = await createAppHarness({
     vimEnabled: true,

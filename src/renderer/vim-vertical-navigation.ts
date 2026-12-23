@@ -37,7 +37,7 @@ function destinationLineCaret(
     : { cursor: lineCursor, imageActive: false }
 }
 
-/** Apply counted vertical motion, including same-node image steps and focus transitions. */
+/** Apply `count` vertical steps (ten for `J` and `K`), including same-node image steps and focus transitions. */
 export function navigateVertically({
   store,
   node,
@@ -51,8 +51,8 @@ export function navigateVertically({
   let caret = initialCaret
   let rowIndex = -1
 
-  // Each iteration is one complete single motion from the current caret, so a count takes exactly
-  // the steps of repeated presses; the desired column survives through `textLineCursor`.
+  // Each iteration is one complete single motion from the current caret, so `J` takes exactly the
+  // steps of ten `j` presses; the desired column survives through `textLineCursor`.
   for (let index = 0; index < count; index += 1) {
     const before = store.getSnapshot()
     if (before.status !== 'ready') break
@@ -64,8 +64,8 @@ export function navigateVertically({
         continue
       }
     }
-    // Counted vertical motion crosses onto the adjacent visible row, or to the current-parent
-    // heading when moving up from the first visible row.
+    // Vertical motion crosses onto the adjacent visible row, or to the current-parent heading when
+    // moving up from the first visible row.
     const rows = store.getVisibleRows()
     const headingSelected = before.location.selectedNodeId === before.location.currentParentId
     rowIndex = headingSelected ? -1 : findVisibleRowIndex(rows, before.location.selectedNodeId, rowIndex)
@@ -75,7 +75,7 @@ export function navigateVertically({
         : true
       : rowIndex < 0 ||
         (direction === 'down' ? rowIndex < rows.length - 1 : rowIndex > 0 || before.location.currentParentId !== null)
-    // Every node's image is a step, so a count consumes the same steps as repeated single motions.
+    // Every node's image is a step of its own.
     const step = verticalCaretTransition(
       caret,
       direction,
@@ -159,7 +159,7 @@ interface NormalRowMotion {
   vim: VimTextCommandState
 }
 
-/** Counted row motion from an editor, with its text geometry and caret authority. */
+/** Vertical row motion from an editor, with its text geometry and caret authority. */
 export function navigateNormalRows({ store, input, node, cursor, direction, count, vim }: NormalRowMotion): void {
   const snapshot = store.getSnapshot()
   const goal = vim.commandState.verticalGoal

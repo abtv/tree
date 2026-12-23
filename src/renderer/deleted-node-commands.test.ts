@@ -117,14 +117,14 @@ describe('repeating a change in Archive', () => {
   it('does nothing before the first change and names changes that Archive cannot repeat', async () => {
     const f = await setup()
 
-    expect(f.commands.repeat(1, false)).toBeUndefined()
+    expect(f.commands.repeat(false)).toBeUndefined()
 
     f.vim.commandState.lastChange = { kind: 'structural-join', span: 2 }
-    expect(f.commands.repeat(1, false)).toBe('read-only')
+    expect(f.commands.repeat(false)).toBe('read-only')
     f.vim.commandState.lastChange = { kind: 'structural-visual', command: 'U', span: 1 }
-    expect(f.commands.repeat(1, false)).toBe('read-only')
-    f.vim.commandState.lastChange = { kind: 'structural-shift', direction: 'in', span: 1, count: 1 }
-    expect(f.commands.repeat(1, false)).toBe('read-only')
+    expect(f.commands.repeat(false)).toBe('read-only')
+    f.vim.commandState.lastChange = { kind: 'structural-shift', direction: 'in', span: 1 }
+    expect(f.commands.repeat(false)).toBe('read-only')
 
     expect(f.archived()).toEqual(['a', 'b', 'c', 'd'])
   })
@@ -133,11 +133,14 @@ describe('repeating a change in Archive', () => {
     { kind: 'structural-delete', span: 1 },
     { kind: 'structural-visual', command: 'd', span: 1 },
     { kind: 'structural-visual', command: 'x', span: 1 },
-  ] as const)('repeats $kind $command exactly as often as its count', async (change) => {
+  ] as const)('repeats $kind $command once per dot', async (change) => {
     const f = await setup()
     f.vim.commandState.lastChange = change
 
-    expect(f.commands.repeat(2, false)).toBeUndefined()
+    expect(f.commands.repeat(false)).toBeUndefined()
+    expect(f.archived()).toEqual(['b', 'c', 'd'])
+    f.project()
+    f.commands.repeat(false)
 
     expect(f.archived()).toEqual(['c', 'd'])
     expect(f.vim.register.current).toMatchObject({ value: { sourceIds: ['b'] } })
@@ -147,12 +150,14 @@ describe('repeating a change in Archive', () => {
     expect(f.vim.commandState.lastChange).toEqual(single ? change : { ...change, command: 'd' })
   })
 
-  it('continues a counted repeat from the row after each cut', async () => {
+  it('continues the next repeat from the row after the cut', async () => {
     const f = await setup()
     f.outline.selectNode('b', 0)
     f.vim.commandState.lastChange = { kind: 'structural-delete', span: 1 }
 
-    f.commands.repeat(2, false)
+    f.commands.repeat(false)
+    f.project()
+    f.commands.repeat(false)
 
     expect(f.archived()).toEqual(['a', 'd'])
   })
@@ -160,32 +165,35 @@ describe('repeating a change in Archive', () => {
   it.each([
     { kind: 'structural-delete', span: 3 },
     { kind: 'structural-visual', command: 'd', span: 3 },
-  ] as const)('stops $kind before a range shorter than the change', async (change) => {
+  ] as const)('refuses $kind over a range shorter than the change', async (change) => {
     const f = await setup()
     f.vim.commandState.lastChange = change
 
-    f.commands.repeat(2, false)
+    f.commands.repeat(false)
+    f.project()
+    f.commands.repeat(false)
 
     expect(f.archived()).toEqual(['d'])
     expect(f.vim.register.current).toMatchObject({ value: { sourceIds: ['a', 'b', 'c'] } })
   })
 
-  it('stops when the archive becomes empty', async () => {
-    const f = await setup([node('a'), node('b')])
+  it('does nothing once the archive is empty', async () => {
+    const f = await setup([node('a')])
     f.vim.commandState.lastChange = { kind: 'structural-delete', span: 1 }
 
-    f.commands.repeat(3, false)
+    f.commands.repeat(false)
+    f.project()
+    f.commands.repeat(false)
 
     expect(f.archived()).toEqual([])
-    expect(f.vim.register.current).toMatchObject({ value: { sourceIds: ['b'] } })
+    expect(f.vim.register.current).toMatchObject({ value: { sourceIds: ['a'] } })
   })
 
-  it('keeps the heading, an excessive count and a view that has not loaded', async () => {
+  it('keeps the heading and a view that has not loaded', async () => {
     const f = await setup([node('a', [node('child')]), node('b')])
     f.vim.commandState.lastChange = { kind: 'structural-delete', span: 1 }
 
-    f.commands.repeat(Number.MAX_SAFE_INTEGER, false)
-    deletedNodeCommands(f.store, createOutlineStore(), f.vim).repeat(1, false)
+    deletedNodeCommands(f.store, createOutlineStore(), f.vim).repeat(false)
     f.outline.enter()
     f.outline.selectNode('a', 0)
     for (const change of [
@@ -193,7 +201,7 @@ describe('repeating a change in Archive', () => {
       { kind: 'structural-visual', command: 'd', span: 1 },
     ] as const) {
       f.vim.commandState.lastChange = change
-      f.commands.repeat(1, false)
+      f.commands.repeat(false)
     }
 
     expect(f.archived()).toEqual(['a', 'b'])
@@ -201,7 +209,7 @@ describe('repeating a change in Archive', () => {
   })
 
   // @requirement PRODUCT.md §20.2.22
-  it('exports the image under the caret first, then the image of each row without text', async () => {
+  it('exports the image under the caret, the text of a row or the image of a row without text', async () => {
     const f = await setup([
       { ...node('a'), attachment: image },
       { ...node('b'), attachment: image },
@@ -211,9 +219,11 @@ describe('repeating a change in Archive', () => {
     ])
     f.vim.commandState.lastChange = { kind: 'structural-delete', span: 1 }
 
-    f.commands.repeat(4, true)
-    f.project()
-    f.commands.repeat(1, false)
+    // The caret of a row without text stands on its image.
+    for (const imageCaret of [true, false, true, false, false]) {
+      f.commands.repeat(imageCaret)
+      f.project()
+    }
 
     expect(f.copied.mock.calls.map(([content]) => content)).toEqual([
       { kind: 'image', attachmentId: 'photo' },
@@ -231,18 +241,16 @@ it('yanks the row under the caret through the notes clipboard, and only with a r
   const f = await setup([{ ...node('a'), attachment: image }, node('b')])
   const row = f.outline.getVisibleRows()[0]!.node
 
-  deletedNodeCommands(f.store, f.outline, { commandState: f.vim.commandState }).yank(row, 1, false)
+  deletedNodeCommands(f.store, f.outline, { commandState: f.vim.commandState }).yank(row, false)
   expect(f.copied).not.toHaveBeenCalled()
 
-  f.commands.yank(row, 1, true)
-  f.commands.yank(row, 1, false)
-  f.commands.yank(row, 2, false)
+  f.commands.yank(row, true)
+  f.commands.yank(row, false)
 
   expect(f.copied.mock.calls.map(([content]) => content)).toEqual([
     { kind: 'image', attachmentId: 'photo' },
     { kind: 'text', text: 'a' },
-    { kind: 'text', text: 'a\nb' },
   ])
-  expect(f.vim.register.current).toMatchObject({ kind: 'nodes', value: { sourceIds: ['a', 'b'] } })
+  expect(f.vim.register.current).toMatchObject({ kind: 'nodes', value: { sourceIds: ['a'] } })
   expect(f.archived()).toEqual(['a', 'b'])
 })

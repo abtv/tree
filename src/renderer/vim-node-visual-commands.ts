@@ -13,7 +13,7 @@ interface MoveNodeVisualDeps {
   syncImageCaretToFocus: () => void
 }
 
-export function moveNodeVisual(deps: MoveNodeVisualDeps, direction: 'up' | 'down' | 'first' | 'last', count = 1): void {
+export function moveNodeVisual(deps: MoveNodeVisualDeps, direction: 'up' | 'down' | 'first' | 'last', steps = 1): void {
   const { store, nodeVisualSelection, setNodeVisualSelection, syncImageCaretToFocus } = deps
   const state = store.getSnapshot()
   if (state.status !== 'ready' || nodeVisualSelection === undefined) return
@@ -28,7 +28,7 @@ export function moveNodeVisual(deps: MoveNodeVisualDeps, direction: 'up' | 'down
       ? 0
       : direction === 'last'
         ? nodes.length - 1
-        : Math.max(0, Math.min(nodes.length - 1, index + (direction === 'down' ? count : -count)))
+        : Math.max(0, Math.min(nodes.length - 1, index + (direction === 'down' ? steps : -steps)))
   const target = nodes[targetIndex]
   if (target === undefined || target.id === nodeVisualSelection.focusId) return
   setNodeVisualSelection({ ...nodeVisualSelection, focusId: target.id })
@@ -46,7 +46,7 @@ interface CommandNodeVisualDeps {
   syncImageCaretToFocus: () => void
 }
 
-export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisualCommand, count = 1): void {
+export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisualCommand): void {
   const {
     store,
     session,
@@ -59,15 +59,7 @@ export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisu
   if (nodeVisualSelection === undefined || store.getSnapshot().status !== 'ready') return
   const put = command === 'p' || command === 'P'
   const source = put ? registerSource(session.register) : undefined
-  const repeat = put ? count : 1
-  const result = store.applyNodeVisual(
-    command,
-    nodeVisualSelection.anchorId,
-    nodeVisualSelection.focusId,
-    source,
-    '',
-    repeat,
-  )
+  const result = store.applyNodeVisual(command, nodeVisualSelection.anchorId, nodeVisualSelection.focusId, source)
   if (result === undefined) return
   // The store resolves the range between the endpoints; its result holds every selected sibling.
   const span = result.nodes.length
@@ -84,7 +76,6 @@ export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisu
         command,
         span,
         ...(source === undefined ? {} : { source }),
-        ...(repeat > 1 ? { repeat } : {}),
       })
     changeVimMode('normal')
     syncImageCaretToFocus()
@@ -107,7 +98,6 @@ export function verticalOperator(
   nodeId: string,
   operator: 'd' | 'y' | 'c',
   direction: 'down' | 'up',
-  count: number,
 ): void {
   const { store, session, commandState, changeVimMode } = deps
   const state = store.getSnapshot()
@@ -116,15 +106,11 @@ export function verticalOperator(
   // descendant rows never count as members.
   const located = locateNode(state.document, nodeId)
   if (located === undefined) return
-  const edge = Math.max(
-    0,
-    Math.min(located.siblings.length - 1, located.index + (direction === 'down' ? count : -count)),
-  )
-  const first = located.siblings[Math.min(located.index, edge)]
-  const last = located.siblings[Math.max(located.index, edge)]
-  if (first === undefined || last === undefined) return
-  const span = Math.abs(located.index - edge) + 1
-  const result = store.applyNodeVisual(operator, first.id, last.id)
+  // At the first or last sibling the range is the node alone.
+  const neighborId = located.siblings[located.index + (direction === 'down' ? 1 : -1)]?.id
+  const span = neighborId === undefined ? 1 : 2
+  const [firstId, lastId] = direction === 'down' ? [nodeId, neighborId ?? nodeId] : [neighborId ?? nodeId, nodeId]
+  const result = store.applyNodeVisual(operator, firstId, lastId)
   if (result === undefined) return
   const nextRegister = visualCommandRegister(operator, result)
   if (nextRegister !== undefined) session.register = nextRegister
@@ -149,14 +135,13 @@ interface ShiftNodeVisualDeps {
 export function shiftNodeVisual(
   deps: ShiftNodeVisualDeps,
   direction: 'in' | 'out',
-  count: number,
   confineOutdentToCurrentParent = false,
 ): void {
   const { store, commandState, nodeVisualSelection } = deps
   if (nodeVisualSelection === undefined || store.getSnapshot().status !== 'ready') return
   const { anchorId, focusId } = nodeVisualSelection
-  const span = store.shiftNodeVisual(direction, anchorId, focusId, count, undefined, confineOutdentToCurrentParent)
-  if (span > 0) recordRepeatChange(commandState, { kind: 'structural-shift', direction, span, count })
+  const span = store.shiftNodeVisual(direction, anchorId, focusId, undefined, confineOutdentToCurrentParent)
+  if (span > 0) recordRepeatChange(commandState, { kind: 'structural-shift', direction, span })
 }
 
 interface JoinNodeVisualDeps {
@@ -194,16 +179,15 @@ export function shiftCurrentNode(
   deps: ShiftCurrentNodeDeps,
   nodeId: string,
   direction: 'in' | 'out',
-  count: number,
   selection: { start: number; end: number },
   cursor?: number,
   confineOutdentToCurrentParent = false,
 ): void {
   const { store, commandState, schedulePendingVisualSelection } = deps
-  if (!store.shiftNodeVisual(direction, nodeId, nodeId, count, cursor, confineOutdentToCurrentParent)) return
-  // The shift ends the text step. Escape must neither repeat its count nor overwrite the shift for dot.
+  if (!store.shiftNodeVisual(direction, nodeId, nodeId, cursor, confineOutdentToCurrentParent)) return
+  // The shift ends the text step. Escape must not overwrite the shift for dot.
   takeInsertSession(deps.session)
-  recordRepeatChange(commandState, { kind: 'structural-shift', direction, span: 1, count })
+  recordRepeatChange(commandState, { kind: 'structural-shift', direction, span: 1 })
   // The store's focus intent collapses the caret when the moved row renders; the layout effect
   // below restores the selection once it has.
   schedulePendingVisualSelection({ nodeId, ...selection })

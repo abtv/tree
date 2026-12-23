@@ -1,5 +1,4 @@
 import type { VimFindCommand, VimPendingCommand, VimRepeatChange } from './vim-keyboard-types'
-import { parseCount } from './vim-text-commands'
 import { moveCharacterOffset } from '../domain/text-characters'
 
 /**
@@ -53,77 +52,32 @@ export function discardUnfinishedCommand(state: VimCommandState): boolean {
   return true
 }
 
-export function isVimCountDigit(key: string, count: string): boolean {
-  return /^[1-9]$/u.test(key) || (key === '0' && count !== '')
-}
-
 /**
- * Whole-node Visual can accumulate a count and a single g. Every other key consumes the
+ * Whole-node Visual can accumulate a single g. Every other key consumes the
  * assembly before dispatch, including unsupported keys and commands that may be rejected.
  */
-export function takeNodeVisualKey(
-  state: VimCommandState,
-  key: string,
-): { prefixed: boolean; count: number } | undefined {
-  const count = state.pending?.count ?? ''
+export function takeNodeVisualKey(state: VimCommandState, key: string): { prefixed: boolean } | undefined {
   const prefixed = state.pending?.prefix === 'g'
-  if (isVimCountDigit(key, count)) {
-    state.pending = { count: count + key, motionCount: '' }
-    return undefined
-  }
   if (key === 'g' && !prefixed) {
-    state.pending = { count, motionCount: '', prefix: 'g' }
+    state.pending = { prefix: 'g' }
     return undefined
   }
 
   clearPending(state)
-  return { prefixed, count: parseCount(count) }
+  return { prefixed }
 }
 
-/**
- * Accumulate a command or operator-motion count. In the editor, zero extends only the active count.
- * Read-only rows (Trash) deliberately recognize zero from the
- * command count only and restart a non-operator assembly; editable text retains its assembly.
- * Callers resolve awaited characters and their surface-specific prefixes before offering digits.
- */
-export function appendVimCount(state: VimCommandState, key: string, surface: 'editor' | 'read-only-row'): boolean {
-  const pending = state.pending ?? { count: '', motionCount: '' }
-  const activeCount = surface === 'editor' && pending.operator !== undefined ? pending.motionCount : pending.count
-  if (!isVimCountDigit(key, activeCount)) return false
-
-  if (surface === 'read-only-row' && pending.operator === undefined)
-    state.pending = { count: pending.count + key, motionCount: '' }
-  else
-    state.pending =
-      pending.operator === undefined
-        ? { ...pending, count: pending.count + key }
-        : { ...pending, motionCount: pending.motionCount + key }
-  return true
-}
-
-/** Delete edits a motion count while its operator waits, or returns to idle after the last command digit. */
-export function removeVimCountDigit(state: VimCommandState): boolean {
-  const pending = state.pending
-  if (pending === undefined || pending.prefix !== undefined || pending.awaiting !== undefined) return false
-  const typing = pending.operator === undefined ? 'count' : 'motionCount'
-  if (pending[typing] === '') return false
-  const remaining = pending[typing].slice(0, -1)
-  if (remaining === '' && pending.operator === undefined) clearPending(state)
-  else state.pending = { ...pending, [typing]: remaining }
-  return true
-}
-
-/** Begin a character motion or Normal-mode replacement, retaining any operator and its counts. */
+/** Begin a character motion or Normal-mode replacement, retaining any operator. */
 export function beginVimCharacter(
   state: VimCommandState,
   key: string,
   context: 'normal' | 'visual' | 'operator',
 ): boolean {
   if (!(['f', 'F', 't', 'T'].includes(key) || (key === 'r' && context === 'normal'))) return false
-  const pending = state.pending ?? { count: '', motionCount: '' }
-  if (pending.prefix !== undefined) return false
+  const pending = state.pending
+  if (pending?.prefix !== undefined) return false
   state.pending = {
-    ...pending,
+    ...(pending?.operator === undefined ? {} : { operator: pending.operator }),
     awaiting: key as NonNullable<VimPendingCommand['awaiting']>,
   }
   return true
@@ -131,8 +85,8 @@ export function beginVimCharacter(
 
 type VimCharacterInput =
   | { kind: 'cancelled' }
-  | { kind: 'replace'; count: number; character: string }
-  | { kind: 'find'; count: number; totalCount: number; motion: string; operator: VimPendingCommand['operator'] }
+  | { kind: 'replace'; character: string }
+  | { kind: 'find'; motion: string; operator: VimPendingCommand['operator'] }
 
 /**
  * Consume the awaited key before command classification. A command-shaped character is data;
@@ -145,16 +99,9 @@ export function takeVimCharacter(state: VimCommandState, key: string): VimCharac
   clearPending(state)
   if (key.length !== 1) return { kind: 'cancelled' }
 
-  const count = parseCount(pending.count)
-  if (pending.awaiting === 'r') return { kind: 'replace', count, character: key }
+  if (pending.awaiting === 'r') return { kind: 'replace', character: key }
   state.lastFind = { kind: pending.awaiting, character: key }
-  return {
-    kind: 'find',
-    count,
-    totalCount: count * parseCount(pending.motionCount),
-    motion: pending.awaiting + key,
-    operator: pending.operator,
-  }
+  return { kind: 'find', motion: pending.awaiting + key, operator: pending.operator }
 }
 
 /** Record the most recent repeatable change by reference; the last write wins. */

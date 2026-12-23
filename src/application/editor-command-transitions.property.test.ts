@@ -75,9 +75,8 @@ describe('editor command transition properties', () => {
       fc.property(
         fc.array(fc.string(), { maxLength: 5 }),
         fc.array(fc.string(), { minLength: 1, maxLength: 5 }),
-        fc.integer({ min: 1, max: 4 }),
         fc.boolean(),
-        (existing, incoming, repeat, past) => {
+        (existing, incoming, past) => {
           const children = existing.map((text, index) => ({ id: `child-${index}`, text, children: [] }))
           const parent = { id: 'parent', text: 'Parent', children }
           const document = { roots: [parent] }
@@ -98,7 +97,6 @@ describe('editor command transition properties', () => {
             'after',
             { nodes: source, sourceIds: [] },
             () => `copy-${++sequence}`,
-            repeat,
             past,
           )
           if (result.kind === 'rejected') throw new Error(result.message)
@@ -107,15 +105,12 @@ describe('editor command transition properties', () => {
 
           const copies = result.document.roots[0]!.children
 
-          expect(copies.map((node) => node.text)).toEqual([
-            ...Array.from({ length: repeat }, () => incoming).flat(),
-            ...existing,
-          ])
-          expect(copies.slice(incoming.length * repeat)).toEqual(children)
-          expect(sequence).toBe(incoming.length * repeat * 2)
+          expect(copies.map((node) => node.text)).toEqual([...incoming, ...existing])
+          expect(copies.slice(incoming.length)).toEqual(children)
+          expect(sequence).toBe(incoming.length * 2)
           expect(result.location).toEqual({
             currentParentId: 'parent',
-            selectedNodeId: past ? (children[0] ?? copies[incoming.length * repeat - 1]!).id : copies[0]!.id,
+            selectedNodeId: past ? (children[0] ?? copies[incoming.length - 1]!).id : copies[0]!.id,
           })
           expect(result.focus).toEqual({ nodeId: result.location.selectedNodeId, cursor: 0 })
           expect(document.roots[0]).toBe(parent)
@@ -327,12 +322,11 @@ describe('editor command transition properties', () => {
     )
   })
 
-  it('clamps a counted boundary to the visible rows regardless of text and images', () => {
+  it('reaches the last visible row regardless of text and images', () => {
     fc.assert(
       fc.property(
         fc.array(fc.record({ text: fc.string(), hasAttachment: fc.boolean() }), { minLength: 1, maxLength: 10 }),
-        fc.nat(),
-        (nodes, count) => {
+        (nodes) => {
           const document = {
             roots: nodes.map((node, index) => ({
               id: `node-${index}`,
@@ -345,9 +339,9 @@ describe('editor command transition properties', () => {
           }
           const rows = buildVisibleRows(document.roots, () => false)
 
-          const target = moveSelectionBoundaryTransition(null, rows, 'last', count)
+          const target = moveSelectionBoundaryTransition(null, rows, 'last')
 
-          expect(target).toBe(`node-${Math.min(nodes.length, Math.max(1, count)) - 1}`)
+          expect(target).toBe(`node-${nodes.length - 1}`)
         },
       ),
     )

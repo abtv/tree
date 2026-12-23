@@ -173,14 +173,14 @@ describe('Vim text keys of a read-only row', () => {
     ['f-', [0, 0], {}, [1, 1, 'normal']],
     ['f-;', [0, 0], {}, [3, 3, 'normal']],
     ['f-;,', [0, 0], {}, [1, 1, 'normal']],
-    [';', [2, 2], { pending: { count: '3', motionCount: '' } }, [2, 2, 'normal']],
+    [';', [2, 2], {}, [2, 2, 'normal']],
     ['f-', [0, 0], { mode: 'visual' }, [0, 1, 'visual']],
-    ['l', [0, 0], { pending: { count: '3', motionCount: '' } }, [3, 3, 'normal']],
-    ['e', [4, 4], { text: 'one two', pending: { count: '', motionCount: '', prefix: 'g' } }, [2, 2, 'normal']],
-    ['v', [2, 2], { pending: { count: '3', motionCount: '' } }, [2, 2, 'visual']],
-    ['v', [1, 4], { mode: 'visual', pending: { count: '3', motionCount: '' } }, [4, 4, 'normal']],
-    ['o', [1, 4], { mode: 'visual', pending: { count: '3', motionCount: '' } }, [4, 1, 'visual']],
-    ['y', [1, 4], { mode: 'visual', pending: { count: '3', motionCount: '' } }, [1, 1, 'normal']],
+    ['l', [0, 0], {}, [1, 1, 'normal']],
+    ['e', [4, 4], { text: 'one two', pending: { prefix: 'g' } }, [2, 2, 'normal']],
+    ['v', [2, 2], {}, [2, 2, 'visual']],
+    ['v', [1, 4], { mode: 'visual' }, [4, 4, 'normal']],
+    ['o', [1, 4], { mode: 'visual' }, [4, 1, 'visual']],
+    ['y', [1, 4], { mode: 'visual' }, [1, 1, 'normal']],
   ])('handles %s from %j and finishes the command', (keys, from, options, expected) => {
     const result = type(keys, from, options)
 
@@ -190,9 +190,9 @@ describe('Vim text keys of a read-only row', () => {
   })
 
   it.each<[string, VimPendingCommand]>([
-    ['u', { count: '', motionCount: '', prefix: 'g' }],
-    ['l', { count: '', motionCount: '', prefix: 'z' }],
-    ['l', { count: '', motionCount: '', operator: 'd' }],
+    ['u', { prefix: 'g' }],
+    ['l', { prefix: 'z' }],
+    ['l', { operator: 'd' }],
   ])('leaves %s to the owner of the unfinished command %j', (key, pending) => {
     const result = type(key, [2, 2], { pending })
 
@@ -202,14 +202,14 @@ describe('Vim text keys of a read-only row', () => {
   })
 
   it.each([
-    ['j', 'down', 2],
-    ['k', 'up', 2],
-    ['J', 'down', 20],
-    ['K', 'up', 20],
-  ])('extends the selection by display lines with 2%s', (key, direction, steps) => {
+    ['j', 'down', 1],
+    ['k', 'up', 1],
+    ['J', 'down', 10],
+    ['K', 'up', 10],
+  ])('extends the selection by display lines with %s', (key, direction, steps) => {
     const visualLine = vi.fn(() => 5)
 
-    const result = type(key, [1, 4], { mode: 'visual', pending: { count: '2', motionCount: '' }, visualLine })
+    const result = type(key, [1, 4], { mode: 'visual', visualLine })
 
     expect(visualLine).toHaveBeenCalledExactlyOnceWith(4, direction, steps)
     expect(result.setCaret).toHaveBeenCalledExactlyOnceWith({ key: 'row', anchor: 1, focus: 5 }, true)

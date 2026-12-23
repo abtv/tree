@@ -22,7 +22,7 @@ describe('Vim image character positions (PRODUCT §4.3 and §20.2.9)', () => {
       direction: 'right' as const,
       length: 3,
       image: false,
-      count: 1,
+      graphemes: 1,
       expected: 2,
     },
     {
@@ -31,16 +31,16 @@ describe('Vim image character positions (PRODUCT §4.3 and §20.2.9)', () => {
       direction: 'right' as const,
       length: 3,
       image: true,
-      count: 1,
+      graphemes: 1,
       expected: 3,
     },
     {
-      name: 'a count reaches the image from a middle character',
+      name: 'two characters reach the image from a middle character',
       cursor: 1,
       direction: 'right' as const,
       length: 3,
       image: true,
-      count: 2,
+      graphemes: 2,
       expected: 3,
     },
     {
@@ -49,7 +49,7 @@ describe('Vim image character positions (PRODUCT §4.3 and §20.2.9)', () => {
       direction: 'right' as const,
       length: 3,
       image: true,
-      count: 2,
+      graphemes: 2,
       expected: 3,
     },
     {
@@ -58,16 +58,16 @@ describe('Vim image character positions (PRODUCT §4.3 and §20.2.9)', () => {
       direction: 'left' as const,
       length: 3,
       image: true,
-      count: 1,
+      graphemes: 1,
       expected: 2,
     },
     {
-      name: 'counted left clamps at the first text character',
+      name: 'left clamps at the first text character',
       cursor: 3,
       direction: 'left' as const,
       length: 3,
       image: true,
-      count: 9,
+      graphemes: 9,
       expected: 0,
     },
     {
@@ -76,7 +76,7 @@ describe('Vim image character positions (PRODUCT §4.3 and §20.2.9)', () => {
       direction: 'right' as const,
       length: 0,
       image: true,
-      count: 3,
+      graphemes: 3,
       expected: 0,
     },
     {
@@ -85,7 +85,7 @@ describe('Vim image character positions (PRODUCT §4.3 and §20.2.9)', () => {
       direction: 'left' as const,
       length: 0,
       image: true,
-      count: 3,
+      graphemes: 3,
       expected: 0,
     },
     {
@@ -94,11 +94,11 @@ describe('Vim image character positions (PRODUCT §4.3 and §20.2.9)', () => {
       direction: 'right' as const,
       length: 0,
       image: false,
-      count: 3,
+      graphemes: 3,
       expected: 0,
     },
-  ])('$name', ({ cursor, direction, length, image, count, expected }) => {
-    expect(moveCharacterCursor(cursor, direction, 'x'.repeat(length), image, count)).toBe(expected)
+  ])('$name', ({ cursor, direction, length, image, graphemes, expected }) => {
+    expect(moveCharacterCursor(cursor, direction, 'x'.repeat(length), image, graphemes)).toBe(expected)
   })
 })
 
@@ -123,22 +123,18 @@ describe('Vim text motions', () => {
     expect(wordMotionTarget('foo.bar', 0, 'e')).toBe(2)
     expect(wordMotionTarget('foo.bar', 2, 'e')).toBe(3)
     expect(wordMotionTarget('foo.bar', 3, 'e')).toBe(6)
-    expect(wordMotionTarget('foo.bar', 3, 'w', 1, true)).toBe(3)
+    expect(wordMotionTarget('foo.bar', 3, 'w', true)).toBe(3)
   })
 
-  it('finds counted characters in both directions without wrapping', () => {
-    expect(findCharacter('a.b.c', 0, '.', 'forward', 2)).toBe(3)
-    expect(findCharacter('a.b.c', 4, '.', 'backward', 2)).toBe(1)
+  it('finds characters in both directions without wrapping', () => {
+    expect(findCharacter('a.b.c', 0, '.', 'forward')).toBe(1)
+    expect(findCharacter('a.b.c', 4, '.', 'backward')).toBe(3)
     expect(findCharacter('a.b.c', 3, '.', 'forward')).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §20.2.9
-  it.each([
-    { cursor: 0, count: 1 },
-    { cursor: 2, count: 2 },
-    { cursor: 2, count: 3 },
-  ])('does not reuse position zero during a backward find: %j', ({ cursor, count }) => {
-    expect(findCharacter('aba', cursor, 'a', 'backward', count)).toBeUndefined()
+  it('does not reuse position zero during a backward find', () => {
+    expect(findCharacter('aba', 0, 'a', 'backward')).toBeUndefined()
   })
 
   it('can find position zero once and still search forward from it', () => {
@@ -156,11 +152,10 @@ describe('Vim text motions', () => {
 })
 
 describe('Vim text objects', () => {
-  it('selects words, WORDs, adjacent space, and counts without leaving the node', () => {
+  it('selects words, WORDs, and adjacent space without leaving the node', () => {
     expect(textObjectRange('one.two  three', 1, 'i', 'w')).toEqual({ start: 0, end: 3 })
     expect(textObjectRange('one.two  three', 1, 'a', 'w')).toEqual({ start: 0, end: 3 })
     expect(textObjectRange('one.two  three', 1, 'i', 'W')).toEqual({ start: 0, end: 7 })
-    expect(textObjectRange('one two three', 1, 'i', 'w', 2)).toEqual({ start: 0, end: 4 })
     expect(textObjectRange('one  two', 6, 'a', 'w')).toEqual({ start: 3, end: 8 })
     expect(textObjectRange('café next', 2, 'i', 'w')).toEqual({ start: 0, end: 4 })
     expect(textObjectRange('', 0, 'i', 'w')).toBeUndefined()
@@ -170,9 +165,9 @@ describe('Vim text objects', () => {
     expect(textObjectRange('say "a \\"b\\" c" now', 9, 'i', '"')).toEqual({ start: 5, end: 14 })
     expect(textObjectRange('say "abc" now', 5, 'a', '"')).toEqual({ start: 4, end: 10 })
     expect(textObjectRange('a(b[c]d)e', 4, 'i', '[')).toEqual({ start: 4, end: 5 })
-    expect(textObjectRange('a(b[c]d)e', 4, 'a', '[', 1)).toEqual({ start: 3, end: 6 })
-    expect(textObjectRange('a(b[c]d)e', 4, 'a', '[', 2)).toBeUndefined()
-    expect(textObjectRange('a(b[c]d)e', 4, 'a', '(', 1)).toEqual({ start: 1, end: 8 })
+    expect(textObjectRange('a(b[c]d)e', 4, 'a', '[')).toEqual({ start: 3, end: 6 })
+    expect(textObjectRange('a(b[c]d)e', 2, 'a', '[')).toBeUndefined()
+    expect(textObjectRange('a(b[c]d)e', 4, 'a', '(')).toEqual({ start: 1, end: 8 })
     expect(textObjectRange('a(b[c]d', 4, 'i', '(')).toBeUndefined()
   })
 
@@ -186,47 +181,27 @@ describe('Vim text objects', () => {
     expect(textObjectRange('one two', 0, 'a', 'w')).toEqual({ start: 0, end: 4 })
   })
 
-  it('uses outer pairs for counts and leaves incomplete or out-of-range objects untouched', () => {
-    expect(textObjectRange('a(b(c)d)e', 4, 'i', '(', 1)).toEqual({ start: 4, end: 5 })
-    expect(textObjectRange('a(b(c)d)e', 4, 'i', '(', 2)).toEqual({ start: 2, end: 7 })
-    expect(textObjectRange('a(b(c)d)e', 4, 'a', ')', 2)).toEqual({ start: 1, end: 8 })
+  it('uses the innermost pair and leaves incomplete or unknown objects untouched', () => {
+    expect(textObjectRange('a(b(c)d)e', 4, 'i', '(')).toEqual({ start: 4, end: 5 })
+    expect(textObjectRange('a(b(c)d)e', 2, 'i', '(')).toEqual({ start: 2, end: 7 })
+    expect(textObjectRange('a(b(c)d)e', 6, 'a', ')')).toEqual({ start: 1, end: 8 })
     expect(textObjectRange(')orphan(', 0, 'i', ')')).toBeUndefined()
     expect(textObjectRange('abc', 0, 'i', '?')).toBeUndefined()
-    expect(textObjectRange('abc', 0, 'i', 'w', 0)).toBeUndefined()
-    expect(textObjectRange('abc', 2, 'i', 'w', 3)).toBeUndefined()
   })
 })
 
-describe('Vim counted word objects', () => {
+describe('Vim word objects', () => {
   // @requirement PRODUCT.md §20.2.17
-  // Expected ranges verified with Vim 9.1 using y[count]iw/iW/aw/aW on the same one-line text.
+  // Expected ranges verified with Vim 9.1 using yiw/yiW/yaw/yaW on the same one-line text.
   it.each([
-    ['one ...', 1, 'i', 'w', 2, { start: 0, end: 4 }],
-    ['one ...', 7, 'i', 'w', 1, { start: 4, end: 7 }],
-    ['one.two  three', 1, 'i', 'W', 2, { start: 0, end: 9 }],
-    ['one.two  three', 1, 'i', 'W', 3, { start: 0, end: 14 }],
-    ['one.two  three', 1, 'i', 'w', 3, { start: 0, end: 7 }],
-    ['one  two  three', 3, 'a', 'w', 1, { start: 3, end: 8 }],
-    ['one  two  three', 3, 'a', 'w', 2, { start: 3, end: 15 }],
-    ['one  two  three', 3, 'a', 'W', 2, { start: 3, end: 15 }],
-    ['one  two  three', 3, 'i', 'w', 3, { start: 3, end: 10 }],
-    ['one.two three', 3, 'a', 'w', 2, { start: 3, end: 8 }],
-    ['  one two  ', 0, 'a', 'W', 2, { start: 0, end: 9 }],
-    ['one two', 4, 'a', 'w', 1, { start: 3, end: 7 }],
-    ['one  ', 4, 'a', 'w', 1, undefined],
-    ['   ', 1, 'a', 'W', 1, undefined],
-    ['   ', 1, 'i', 'W', 1, { start: 0, end: 3 }],
-    ['one two', 0, 'i', 'w', 4, undefined],
-    ['one.two', 0, 'a', 'W', 2, undefined],
-  ] as const)('resolves %s at %i with %s%s count %i', (text, cursor, modifier, object, count, expected) => {
-    expect(textObjectRange(text, cursor, modifier, object, count)).toEqual(expected)
-  })
-
-  // @requirement PRODUCT.md §20.2.17
-  // @requirement PRODUCT.md §22.1
-  it.each(['w', 'W'])('rejects an unavailable %s count without iterating beyond the node', (object) => {
-    expect(textObjectRange('one two', 0, 'i', object, Number.MAX_SAFE_INTEGER)).toBeUndefined()
-    expect(textObjectRange('one two', 0, 'a', object, Number.MAX_SAFE_INTEGER)).toBeUndefined()
+    ['one ...', 7, 'i', 'w', { start: 4, end: 7 }],
+    ['one  two  three', 3, 'a', 'w', { start: 3, end: 8 }],
+    ['one two', 4, 'a', 'w', { start: 3, end: 7 }],
+    ['one  ', 4, 'a', 'w', undefined],
+    ['   ', 1, 'a', 'W', undefined],
+    ['   ', 1, 'i', 'W', { start: 0, end: 3 }],
+  ] as const)('resolves %s at %i with %s%s', (text, cursor, modifier, object, expected) => {
+    expect(textObjectRange(text, cursor, modifier, object)).toEqual(expected)
   })
 })
 
@@ -257,7 +232,7 @@ describe('Vim image text return cursor', () => {
     expect(imageTextReturnCursor(0, 3, 'x'.repeat(0))).toBeUndefined()
   })
 
-  it('records the final text character reached by a counted motion', () => {
+  it('records the final text character reached by the motion', () => {
     expect(imageTextReturnCursor(0, 1, 'x'.repeat(5))).toBe(0)
     expect(imageTextReturnCursor(2, 3, 'x'.repeat(10))).toBe(4)
     expect(imageTextReturnCursor(8, 5, 'x'.repeat(10))).toBe(9)
@@ -303,12 +278,8 @@ describe('Vim word motions at boundaries', () => {
   })
 
   it('finds the current word end and handles the empty node', () => {
-    expect(wordMotionTarget('foo.bar', 3, 'w', 1, true)).toBe(3)
-    expect(wordMotionTarget('', 0, 'w', 1, true)).toBe(0)
-  })
-
-  it('finds a counted character and returns the cursor for a zero count', () => {
-    expect(findCharacter('abc', 1, 'x', 'forward', 0)).toBe(1)
+    expect(wordMotionTarget('foo.bar', 3, 'w', true)).toBe(3)
+    expect(wordMotionTarget('', 0, 'w', true)).toBe(0)
   })
 })
 
@@ -321,7 +292,6 @@ describe('Vim text-object boundaries', () => {
     expect(textObjectRange(text, 7, 'a', 'w')).toEqual({ start: 6, end: 9 })
     expect(textObjectRange(text, 7, 'a', 'W')).toEqual({ start: 6, end: 15 })
     expect(textObjectRange(text, 16, 'i', 'w')).toEqual({ start: 15, end: 20 })
-    expect(textObjectRange(text, 1, 'i', 'w', 2)).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §20.2.17
@@ -360,12 +330,11 @@ describe('Vim text-object boundaries', () => {
     expect(textObjectRange('one.two  three', 1, 'a', 'W')).toEqual({ start: 0, end: 9 })
   })
 
-  it('selects words, whitespace runs and counts without leaving the node', () => {
+  it('selects words and whitespace runs without leaving the node', () => {
     expect(textObjectRange('one  two', 1, 'i', 'w')).toEqual({ start: 0, end: 3 })
     expect(textObjectRange('one  two', 3, 'a', 'w')).toEqual({ start: 3, end: 8 })
     expect(textObjectRange('  ', 1, 'i', 'w')).toEqual({ start: 0, end: 2 })
     expect(textObjectRange('one', 0, 'a', 'w')).toEqual({ start: 0, end: 3 })
-    expect(textObjectRange('one two', 0, 'i', 'w', 5)).toBeUndefined()
   })
 
   // Vim's `current_quote` honors the escape when it searches backward and for the closing quote, but
@@ -434,17 +403,15 @@ describe('Vim text-object boundaries', () => {
 
   // @requirement PRODUCT.md §20.2.17
   it.each([
-    ['the first string after the caret', 'x "ab"', 0, 'i', 1, { start: 3, end: 5 }],
-    ['the gap between two strings, as in Vim', '"a" x "b"', 4, 'i', 1, { start: 3, end: 6 }],
-    ['trailing whitespace for an around object', 'x "ab"  y', 3, 'a', 1, { start: 2, end: 8 }],
-    ['leading whitespace when none follows', 'x  "ab"', 4, 'a', 1, { start: 1, end: 7 }],
-    ['the quotes without whitespace for a count of two', 'x "ab" y', 3, 'i', 2, { start: 2, end: 6 }],
-    ['an around object unchanged by a count', 'x "ab" y', 3, 'a', 3, { start: 2, end: 7 }],
-    ['an empty string', 'x "" y', 2, 'i', 1, { start: 3, end: 3 }],
-    ['only the current line of a multiline text', '"a\nb" "c"', 4, 'i', 1, { start: 5, end: 6 }],
-    ['a tab as whitespace but never a line break', '"a"\tb\n"c"', 1, 'a', 1, { start: 0, end: 4 }],
-  ] as const)('selects %s', (_name, text, cursor, modifier, count, expected) => {
-    expect(textObjectRange(text, cursor, modifier, '"', count)).toEqual(expected)
+    ['the first string after the caret', 'x "ab"', 0, 'i', { start: 3, end: 5 }],
+    ['the gap between two strings, as in Vim', '"a" x "b"', 4, 'i', { start: 3, end: 6 }],
+    ['trailing whitespace for an around object', 'x "ab"  y', 3, 'a', { start: 2, end: 8 }],
+    ['leading whitespace when none follows', 'x  "ab"', 4, 'a', { start: 1, end: 7 }],
+    ['an empty string', 'x "" y', 2, 'i', { start: 3, end: 3 }],
+    ['only the current line of a multiline text', '"a\nb" "c"', 4, 'i', { start: 5, end: 6 }],
+    ['a tab as whitespace but never a line break', '"a"\tb\n"c"', 1, 'a', { start: 0, end: 4 }],
+  ] as const)('selects %s', (_name, text, cursor, modifier, expected) => {
+    expect(textObjectRange(text, cursor, modifier, '"')).toEqual(expected)
   })
 
   it.each([
@@ -455,12 +422,6 @@ describe('Vim text-object boundaries', () => {
     ['an empty first line before a quoted line', '\n"ab"', 0],
   ] as const)('selects nothing for %s', (_name, text, cursor) => {
     expect(textObjectRange(text, cursor, 'i', '"')).toBeUndefined()
-  })
-
-  it('extends a count across a following punctuation run and spaces', () => {
-    expect(textObjectRange('one.two', 1, 'i', 'w', 2)).toEqual({ start: 0, end: 4 })
-    expect(textObjectRange('one.', 1, 'i', 'w', 2)).toEqual({ start: 0, end: 4 })
-    expect(textObjectRange('one two.three', 1, 'i', 'w', 2)).toEqual({ start: 0, end: 4 })
   })
 })
 
@@ -475,7 +436,7 @@ describe('Vim word motions at clamped boundaries', () => {
     const text = 'one\n\n\n  two'
 
     expect(wordMotionTarget(text, 4, motion)).toBe(5)
-    expect(wordMotionTarget(text, 4, motion, 2)).toBe(8)
+    expect(wordMotionTarget(text, 5, motion)).toBe(8)
   })
 
   // @requirement PRODUCT.md §20.2.33
@@ -495,13 +456,6 @@ describe('Vim word motions at clamped boundaries', () => {
     expect(normalLineCursor(text, 4)).toBe(4)
     expect(lineLastCharacter(text, 4)).toBe(4)
     expect(vimPastePosition(text, 4, true)).toBe(4)
-  })
-
-  // @requirement PRODUCT.md §20.2.16
-  it('reaches the end of the next WORD when counted cW steps through an empty line', () => {
-    const text = 'one\n\ntwo three'
-
-    expect(wordMotionTarget(text, 0, 'W', 2, true)).toBe(7)
   })
 
   it('moves ge from within indentation to the preceding empty line', () => {
@@ -529,7 +483,7 @@ describe('Vim word motions at clamped boundaries', () => {
   it('clamps a cursor beyond the text for the end motions', () => {
     expect(wordMotionTarget('one two', 99, 'e')).toBe(6)
     expect(wordMotionTarget('one two', 99, 'E')).toBe(6)
-    expect(wordMotionTarget('ab', 99, 'w', 1, true)).toBe(1)
+    expect(wordMotionTarget('ab', 99, 'w', true)).toBe(1)
     expect(wordMotionTarget('ab', 5, 'ge')).toBe(0)
   })
 
@@ -548,8 +502,8 @@ describe('Vim word motions at clamped boundaries', () => {
     expect(wordMotionTarget('one  two three', 3, 'e')).toBe(7)
   })
 
-  it('finds the current word end at punctuation, counts and the terminal character', () => {
-    expect(wordMotionTarget('foo.bar', 0, 'w', 1, true)).toBe(2)
-    expect(wordMotionTarget('.', 0, 'w', 1, true)).toBe(0)
+  it('finds the current word end at punctuation and the terminal character', () => {
+    expect(wordMotionTarget('foo.bar', 0, 'w', true)).toBe(2)
+    expect(wordMotionTarget('.', 0, 'w', true)).toBe(0)
   })
 })

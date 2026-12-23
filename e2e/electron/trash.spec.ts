@@ -560,7 +560,7 @@ test.describe('Archive Vim navigation', () => {
 
   // @requirement PRODUCT.md §20.2.9
   test(
-    'crosses an attached image with separate or counted motions',
+    'crosses an attached image with horizontal and vertical motions',
     { tag: ['@input', '@render', '@boundary'] },
     async ({ userDataDir }, info) => {
       const photo = fieldNotes.children[1]!
@@ -578,7 +578,7 @@ test.describe('Archive Vim navigation', () => {
       const text = list.locator('.row-caret')
       await expect(list.getByRole('img', { name: 'Attached image' }).first()).toBeVisible()
 
-      await window.keyboard.type('2lj')
+      await window.keyboard.type('llj')
 
       await expect(image).toBeInViewport()
       await expect(text).toHaveCount(0)
@@ -602,14 +602,14 @@ test.describe('Archive Vim navigation', () => {
       }
       await expectFrame(false)
       await window.screenshot({ path: info.outputPath('deleted-image-caret.png') })
-      await window.keyboard.type('2uu')
+      await window.keyboard.press('u')
       await window.keyboard.press('Control+r')
       await expect(image).toBeVisible()
       await window.keyboard.press('k')
       await expect(text).toHaveText('f')
       await expect(image).toHaveCount(0)
 
-      for (const keys of ['$2l', '$ll', '2j', 'jj']) {
+      for (const keys of ['$ll', 'jj']) {
         await window.keyboard.type('gg' + keys)
         await expect(list.locator('[data-read-only-node="older"]')).toBeFocused()
         await expect(text).toHaveText('P')
@@ -826,7 +826,7 @@ test.describe('Archive Vim navigation', () => {
         'North entrance',
         'Previous outline',
       ])
-      await restarted.window.keyboard.type('2dd')
+      await restarted.window.keyboard.type('dj')
       await expect(outline(restarted.window).getByText('Archive is empty')).toBeFocused()
       await restarted.window.keyboard.press('u')
       await expect(outline(restarted.window)).toBeVisible()
@@ -876,11 +876,11 @@ test.describe('Archive Vim navigation', () => {
       await expect(list.getByText('Line 1', { exact: true })).toBeFocused()
       await window.keyboard.press('h')
       await expect(list.locator('.current-parent .read-only-node')).toBeFocused()
-      await window.keyboard.type('7l')
+      await window.keyboard.type('lllllll')
       await expect(list.getByText('Line 2', { exact: true })).toBeFocused()
       await window.keyboard.type('gg')
       await expect(list.locator('.current-parent .read-only-node')).toBeFocused()
-      await window.keyboard.type('1gg')
+      await window.keyboard.press('j')
       await expect(list.getByText('Line 1', { exact: true })).toBeFocused()
       await window.keyboard.press('d')
       await window.getByRole('button', { name: 'Archive', exact: true }).click()
@@ -902,7 +902,7 @@ test.describe('Archive Vim navigation', () => {
       await expect(command).toBeFocused()
       await window.keyboard.press('Escape')
 
-      await window.keyboard.type('za2')
+      await window.keyboard.type('zad')
       await window.keyboard.press('Meta+Shift+p')
       await expect(command).toBeFocused()
       await window.keyboard.press('Escape')
@@ -913,10 +913,9 @@ test.describe('Archive Vim navigation', () => {
       await expect(list.getByText('Line 5000', { exact: true })).toBeFocused()
       await expect(list.getByText('Line 5000', { exact: true })).toBeInViewport()
       expect(await list.locator('.node-row').count()).toBeLessThan(120)
-      // Row 1 is the parent, so its child `Line 4000` is row 4001.
-      await window.keyboard.type('4001G')
-      const match = list.locator('[data-read-only-node="child-3999"]')
-      await expect(match).toHaveText('Line 4000')
+      await window.keyboard.type('K'.repeat(10))
+      const match = list.locator('[data-read-only-node="child-4899"]')
+      await expect(match).toHaveText('Line 4900')
       await expect(match).toBeFocused()
       await expect(match).toBeInViewport()
       await window.keyboard.press('Control+o')
@@ -927,7 +926,7 @@ test.describe('Archive Vim navigation', () => {
       await openTrash(window)
       await expect(match).toBeFocused()
       await expect(match).toBeInViewport()
-      await window.keyboard.type('2u')
+      await window.keyboard.type('du')
       await expect(list).toBeVisible()
       await window.keyboard.press('u')
       await expect(list).toHaveCount(0)
@@ -972,7 +971,7 @@ test.describe('Archive Vim navigation', () => {
       await expect(search).toHaveCount(0)
 
       // Opening Search drops a pending cut.
-      await window.keyboard.type('2d')
+      await window.keyboard.press('d')
       await clickApplicationMenuItem(app, 'Edit', 'Search…')
 
       await expect(search).toBeFocused()

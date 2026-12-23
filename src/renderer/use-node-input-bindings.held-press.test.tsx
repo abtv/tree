@@ -320,7 +320,7 @@ describe('useNodeInputBindings', () => {
     fireEvent.pointerMove(input, { pointerType: 'mouse', pointerId: 1, clientX: 3.25 })
     input.setSelectionRange(1, 3, 'forward')
 
-    // A count keeps whole-node Visual mode, which shows a caret and no text selection.
+    // A digit has no command and keeps whole-node Visual mode, which shows a caret and no text selection.
     fireEvent.keyDown(input, { key: '2' })
     f.press('2', {}, 'a')
 
@@ -866,8 +866,8 @@ describe('useNodeInputBindings', () => {
     const input = f.input()
     input.focus()
     f.press('V')
-    // A count typed before the click does not apply after it.
-    f.press('2')
+    // A prefix typed before the click does not apply after it.
+    f.press('g')
     const pointer = { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 2.75 }
 
     // A single click on the right half of `c`, where the native press leaves its caret after it.

@@ -5,15 +5,7 @@ import type { EditorContextMenuCommand } from '../shared/ipc'
 import { quitTree, toggleSelectedFold } from './application-commands'
 import { editCaretTransition } from './vim-caret-transition'
 import { clearCommandAssembly, clearPending, discardUnfinishedCommand, setVisualRange } from './vim-command-state'
-import {
-  getCaret,
-  getSelectionRange,
-  nodeText,
-  readEditableContent,
-  selectAll,
-  setEditableText,
-  setSelectionRange,
-} from './editor-dom'
+import { getCaret, getSelectionRange, nodeText, readEditableContent, selectAll, setSelectionRange } from './editor-dom'
 import { characterStart } from '../domain/text-characters'
 import { handleVimKey, handleVimNumberKey } from './vim-keyboard-handler'
 import { aliasVimKeyEvent } from './vim-key-aliases'
@@ -141,11 +133,11 @@ export function createEditorKeyDownHandler({
       }
       if (vim?.mode === 'visual-node') {
         clearPending(vim.commandState)
-        vim.nodeVisual.shift(direction, 1, true)
+        vim.nodeVisual.shift(direction, true)
       } else {
         if (vim?.mode === 'normal' || vim?.mode === 'visual') clearPending(vim.commandState)
         const selection = getSelectionRange(event.currentTarget)
-        if (vim !== undefined) vim.shiftCurrentNode(node.id, direction, 1, selection, tabCursor, true)
+        if (vim !== undefined) vim.shiftCurrentNode(node.id, direction, selection, tabCursor, true)
         else shiftFocusedNode(direction, selection, tabCursor)
       }
       return
@@ -238,19 +230,12 @@ export function createEditorKeyDownHandler({
       if (vim.mode === 'insert' && event.key === 'Escape') {
         event.preventDefault()
         const input = event.currentTarget
-        const copies = vim.finishInsert(input, 'escape')
+        vim.finishInsert(input, 'escape')
         clearCommandAssembly(vim.commandState)
         vim.setMode('normal')
-        let end = cursor
-        let text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
-        if (copies !== undefined && store.insertInTextSession(copies.nodeId, copies.position, copies.text)) {
-          // The copies join the typing's undo step; the editor shows them before the caret is drawn.
-          text = text.slice(0, copies.position) + copies.text + text.slice(copies.position)
-          setEditableText(input, text)
-          end = copies.position + copies.text.length
-        }
+        const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
         // As in Vim, Escape steps back one character but never onto the previous line.
-        const retreat = end > 0 && text[end - 1] !== '\n' ? end - 1 : end
+        const retreat = cursor > 0 && text[cursor - 1] !== '\n' ? cursor - 1 : cursor
         const prior = vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret'))
         // Clamp to the last character before keeping the caret off a line break (`ab` + Enter + Escape).
         const caret =
@@ -264,7 +249,7 @@ export function createEditorKeyDownHandler({
       }
       if (vim.mode !== 'insert') {
         const vimEvent = aliasVimKeyEvent(event, vim.mode, vim.commandState)
-        if (vimEvent !== undefined && handleVimKey(vimEvent, store, node, vim, shortcuts)) return
+        if (handleVimKey(vimEvent, store, node, vim, shortcuts)) return
         event.preventDefault()
         return
       }

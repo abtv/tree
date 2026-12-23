@@ -244,10 +244,12 @@ test(
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
     await setMainWindowContentSize(app, { width: 640, height: 500 })
-    await window.keyboard.type('21G')
+    // `J` and `j` reveal the caret line; `l` across the node boundary reveals the whole row.
+    await window.keyboard.type('Jjjjjjjjjj$l')
     await painted(window)
     const state = await geometry(window)
 
+    expect(state.id).toBe('n20')
     expect(state.height).toBeLessThan(state.area)
     expect(state.height).toBeGreaterThan(state.area - 50)
     expect(state.top).toBe(25)
@@ -279,7 +281,7 @@ for (const appearance of ['light', 'dark'] as const) {
     await window.emulateMedia({ colorScheme: appearance })
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setMinimumSize(100, 80))
     await setMainWindowContentSize(app, { width: 640, height: 120 })
-    await window.keyboard.type('20j')
+    await window.keyboard.type('JJ')
     await painted(window)
     const state = await geometry(window)
     const fades = await window.evaluate(() =>

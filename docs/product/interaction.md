@@ -148,7 +148,7 @@ The content area extends from the location bar to the permanent status bar or th
 
 Going back to the node the user entered from (§7.1) is the exception: its row returns to the window position it had before entering, within the limits §7.1 states, instead of following the rules below.
 
-Normal `j`/`k` reveal the destination text line instead of the whole node, including when the caret stays in the same node. The context and minimum-distance rules below apply to that line. A wrapped node is revealed progressively as the caret approaches an edge; a node taller than the viewport does not keep its start visible at the expense of its caret. Counts and `J`/`K` apply this rule to the final destination. Image destinations and commands without a line-reveal rule use the node-reveal rules.
+Normal `j`/`k` reveal the destination text line instead of the whole node, including when the caret stays in the same node. The context and minimum-distance rules below apply to that line. A wrapped node is revealed progressively as the caret approaches an edge; a node taller than the viewport does not keep its start visible at the expense of its caret. `J` and `K` apply this rule to the final destination. Image destinations and commands without a line-reveal rule use the node-reveal rules.
 
 Undo and redo reveal the change site as specified in §10. An opened Search result reveals the line of its first match instead of the start of the row when the row cannot fit between the viewport margins (§20.14.7).
 

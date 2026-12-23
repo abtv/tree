@@ -12,7 +12,7 @@ async function mountTallRows(tall: number[]) {
     text: tall.includes(index) ? Array(30).fill('Tall line').join('\n') : `Row ${index}`,
     children: [],
   }))
-  const { container } = await renderApp({ vimEnabled: true, document: { roots } })
+  const { container, store } = await renderApp({ vimEnabled: true, document: { roots } })
   const first = await editorAt(container, 1)
   expect(document.activeElement).toBe(first)
   const viewport = container.querySelector<HTMLElement>('.scroll-viewport')!
@@ -30,7 +30,7 @@ async function mountTallRows(tall: number[]) {
       max: viewport.scrollHeight - viewport.clientHeight,
     }
   }
-  await userEvent.keyboard('51{Shift>}G{/Shift}')
+  store.selectNode('n50', 0)
   await expect.poll(() => geometry().id).toBe('n50')
   await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0)
   return { viewport, geometry }

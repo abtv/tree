@@ -61,7 +61,7 @@ function imageCaret(editor: HTMLElement) {
 
 const mode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
 
-it('crosses text, empty and image-only nodes with counted h and l', async () => {
+it('crosses text, empty and image-only nodes with h and l', async () => {
   const first = await mount([picture('first', 'a👩🏽‍🚀'), plain('empty', ''), picture('image', ''), plain('last', 'cd')])
 
   await userEvent.keyboard('$l')
@@ -80,7 +80,7 @@ it('crosses text, empty and image-only nodes with counted h and l', async () => 
 
   textCaret(field('last'), 0)
 
-  await userEvent.keyboard('3h')
+  await userEvent.keyboard('hhh')
 
   imageCaret(first)
 
@@ -88,7 +88,7 @@ it('crosses text, empty and image-only nodes with counted h and l', async () => 
 
   textCaret(first, 1)
 
-  await userEvent.keyboard('99l')
+  await userEvent.keyboard('lllll')
 
   textCaret(field('last'), 1)
 
@@ -96,7 +96,7 @@ it('crosses text, empty and image-only nodes with counted h and l', async () => 
 
   textCaret(field('last'), 1)
 
-  await userEvent.keyboard('99h')
+  await userEvent.keyboard('hhhhhh')
 
   textCaret(first, 0)
 
@@ -154,7 +154,7 @@ it('preserves forward and reverse Visual Node ranges at their boundaries', async
     setCaret(target, 2)
     const ids = boundary === 'first' ? ['first', 'middle'] : ['middle', 'last']
 
-    for (const keys of boundary === 'first' ? ['9k', 'gg'] : ['9j', 'G']) {
+    for (const keys of boundary === 'first' ? ['kk', 'gg'] : ['jj', 'G']) {
       await userEvent.keyboard(keys)
 
       textCaret(target, 2)
@@ -168,7 +168,7 @@ it('preserves the sole image through every clamped Visual Node motion', async ()
   const only = await mount([picture('picture', '')])
   await userEvent.keyboard('V')
 
-  for (const keys of ['j', 'k', '9j', '9k', 'gg', 'G']) {
+  for (const keys of ['j', 'k', 'jj', 'kk', 'gg', 'G']) {
     await userEvent.keyboard(keys)
 
     expect(document.activeElement).toBe(only)
@@ -216,7 +216,7 @@ it('keeps image-character steps within an expanded row before visible-row motion
   textCaret(branch, 0)
 
   setCaret(branch, 1)
-  await userEvent.keyboard('2j')
+  await userEvent.keyboard('jj')
 
   expect(document.activeElement).toBe(field('child'))
 })
@@ -274,7 +274,7 @@ it('counts the image row when moving from text to the next sibling', async () =>
   const editor = await mount([picture('image', 'Abcd'), plain('next', 'Next')])
   setCaret(editor, 1)
 
-  await userEvent.keyboard('2j')
+  await userEvent.keyboard('jj')
 
   textCaret(field('next'), 0)
 
@@ -335,11 +335,11 @@ it('keeps the saved return column when k enters the image of a rich-text node', 
   ])
   expect(editor.isContentEditable).toBe(true)
 
-  await userEvent.keyboard('05ljj')
+  await userEvent.keyboard('0llllljj')
 
   textCaret(field('next'), 0)
 
-  await userEvent.keyboard('3lk')
+  await userEvent.keyboard('lllk')
 
   imageCaret(editor)
 

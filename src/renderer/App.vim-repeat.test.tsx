@@ -6,7 +6,7 @@ import { createAppHarness, settleApp } from './test/app-harness'
 
 // @requirement PRODUCT.md §8.2
 // @requirement PRODUCT.md §20.2.19
-it('does not repeat the neighboring text when Backspace removes the counted Insert editor', async () => {
+it('does not repeat the neighboring text when Backspace removes the Insert editor', async () => {
   const f = await createAppHarness({
     vimEnabled: true,
     document: {
@@ -21,7 +21,7 @@ it('does not repeat the neighboring text when Backspace removes the counted Inse
   const previous = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(empty)
 
-  for (const key of ['3', 'i', 'Backspace']) await f.press(empty, key)
+  for (const key of ['i', 'Backspace']) await f.press(empty, key)
 
   expect(previous).toHaveFocus()
   expect(screen.getByLabelText('Vim mode')).toHaveTextContent('INSERT')
@@ -57,7 +57,7 @@ it.each(['o', 'O', 'c', 's'])('preserves dot when Backspace removes the node cre
   expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
 })
 
-it('keeps counted Insert when Backspace cannot remove the only root', async () => {
+it('keeps Insert recording when Backspace cannot remove the only root', async () => {
   const f = await createAppHarness({
     vimEnabled: true,
     document: { roots: [{ id: 'a', text: '', children: [] }] },
@@ -65,41 +65,38 @@ it('keeps counted Insert when Backspace cannot remove the only root', async () =
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input)
 
-  for (const key of ['3', 'i', 'Backspace']) await f.press(input, key)
+  for (const key of ['i', 'Backspace']) await f.press(input, key)
   await f.input(input, 'Z', 1)
-  await f.press(input, 'Escape')
+  for (const key of ['Escape', '.']) await f.press(input, key)
 
-  expect(f.node('a').text).toBe('ZZZ')
+  expect(f.node('a').text).toBe('ZZ')
 })
 
 // @requirement PRODUCT.md §20.2.19
-it.each(['create sibling', 'toggle strikethrough'])(
-  'ends counted Insert capture on %s at the same node',
-  async (action) => {
-    const f = await createAppHarness({
-      vimEnabled: true,
-      document: { roots: [{ id: 'a', text: 'abc', children: [] }] },
-    })
-    const input = screen.getByRole('textbox', { name: 'Node 1' })
-    await f.focus(input)
-    for (const key of ['x', '3', 'i']) await f.press(input, key)
-    await f.input(input, 'Zbc', 1)
-    await f.focus(input, 0)
+it.each(['create sibling', 'toggle strikethrough'])('ends Insert capture on %s at the same node', async (action) => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: { roots: [{ id: 'a', text: 'abc', children: [] }] },
+  })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input)
+  for (const key of ['x', 'i']) await f.press(input, key)
+  await f.input(input, 'Zbc', 1)
+  await f.focus(input, 0)
 
-    await f.press(input, 'Enter', { metaKey: action === 'toggle strikethrough' })
+  await f.press(input, 'Enter', { metaKey: action === 'toggle strikethrough' })
 
-    expect(f.snapshot().location.selectedNodeId).toBe('a')
-    expect(screen.getByLabelText('Vim mode')).toHaveTextContent('INSERT')
-    if (action === 'toggle strikethrough') expect(f.node('a').struckThrough).toBe(true)
-    else expect(f.snapshot().document.roots.map(({ text }) => text)).toEqual(['', 'Zbc'])
-    const active = document.activeElement as HTMLElement
-    await f.press(active, 'Escape')
-    expect(f.node('a').text).toBe('Zbc')
-    await f.press(active, '0')
-    await f.press(active, '.')
-    expect(f.node('a').text).toBe('bc')
-  },
-)
+  expect(f.snapshot().location.selectedNodeId).toBe('a')
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('INSERT')
+  if (action === 'toggle strikethrough') expect(f.node('a').struckThrough).toBe(true)
+  else expect(f.snapshot().document.roots.map(({ text }) => text)).toEqual(['', 'Zbc'])
+  const active = document.activeElement as HTMLElement
+  await f.press(active, 'Escape')
+  expect(f.node('a').text).toBe('Zbc')
+  await f.press(active, '0')
+  await f.press(active, '.')
+  expect(f.node('a').text).toBe('bc')
+})
 
 // @requirement PRODUCT.md §20.2.19
 it.each(['o', 'O', 'c', 's'])(

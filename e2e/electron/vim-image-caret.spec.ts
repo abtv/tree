@@ -62,7 +62,7 @@ function seedAttachmentImage(userDataDir: string, attachmentId: string): void {
 }
 
 // Every case renders real attachment files through the Electron attachment boundary; image-caret
-// rules, return positions and counts are owned by the focused suites named in docs/VIM_CONFORMANCE.md.
+// rules and return positions are owned by the focused suites named in docs/VIM_CONFORMANCE.md.
 test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §20.2.9
   test('moves from the row below to a real image and back to the final displayed text line @linux', async ({
@@ -85,7 +85,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     const below = window.locator('[data-node-id="below"] .node-input')
     await below.click()
     await window.keyboard.press('0')
-    await window.keyboard.type('4l')
+    await window.keyboard.type('llll')
     await expect(below).toHaveJSProperty('selectionStart', 4)
 
     await window.keyboard.press('ArrowUp')
@@ -125,7 +125,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
         const { window } = await launchTree(userDataDir)
         const editor = node(window, boundary === 'first' ? 1 : 3)
         await editor.focus()
-        const motions = boundary === 'first' ? [['k'], ['9', '9', 'k'], ['g', 'g']] : [['j'], ['9', '9', 'j'], ['G']]
+        const motions = boundary === 'first' ? [['k'], ['K'], ['g', 'g']] : [['j'], ['J'], ['G']]
         for (const imageActive of [false, true]) {
           await setCursor(editor, 2)
           if (imageActive) {
@@ -427,7 +427,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
       await editor.press('v')
       await lockSystemClipboard()
       await editor.press('y')
-      await editor.press('2')
+      await editor.press('l')
       await editor.press('l')
 
       await expect(editor).toHaveClass(/node-input-image-caret/)

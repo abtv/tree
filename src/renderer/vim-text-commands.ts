@@ -12,7 +12,6 @@ import {
   wordMotionTarget,
 } from './vim-editing'
 import { caseEdits, type LinkedTextEdit, type LinkRange } from '../domain/document'
-import { canRepeatVimText } from '../domain/vim-repeat-limits'
 import type { VimFindCommand, VimTextChange } from './vim-keyboard-types'
 import {
   characterBoundaries,
@@ -20,12 +19,6 @@ import {
   characterStart,
   moveCharacterOffset,
 } from '../domain/text-characters'
-
-// Mutation triage: `Number('')` is `0`, which the surrounding `Math.max(1, ...)` raises to `1`, so
-// both the empty-string test and its forced-false branch are equivalent to the literal `1`.
-export function parseCount(value: string): number {
-  return value === '' ? 1 : Math.max(1, Math.min(Number.MAX_SAFE_INTEGER, Number(value)))
-}
 
 export function isTextMotion(key: string): boolean {
   return 'hlwWbBeE0^$'.includes(key) && key.length === 1
@@ -57,68 +50,58 @@ interface TextMotionResult {
 
 /**
  * The target and range of a Normal or Visual motion. Line-wise motions (`0`, `^`, `$`, `h`, `l`, `X`,
- * finds and the whole-line `all`) act on the caret's logical line, as in Vim; `x` is the unclamped
- * character count that Visual replays use. `operator` marks an operator range, where a
- * `w` that crosses a line break ends at the last word it moved over.
+ * finds and the whole-line `all`) act on the caret's logical line, as in Vim. Only `x`, which replays a
+ * character Visual change, reads `characters` and may cross a line break. `operator` marks an operator
+ * range, where a `w` that crosses a line break ends at the last word it moved over.
  */
 export function textMotion(
   text: string,
   cursor: number,
   motion: string,
-  count: number,
+  characters = 1,
   changeWord = false,
   operator = false,
 ): TextMotionResult | undefined {
-  const length = text.length
   let target = cursor
   let start = cursor
   let end: number
   if (motion.length === 2 && (motion[0] === 'i' || motion[0] === 'a') && isTextObjectKey(motion[1]!)) {
-    const range = textObjectRange(text, cursor, motion[0], motion[1]!, count)
+    const range = textObjectRange(text, cursor, motion[0], motion[1]!)
     if (range === undefined) return undefined
     return { target: range.start, start: range.start, end: range.end }
   }
   const first = lineStart(text, cursor)
-  // `x` and `X` count whole characters, so a joined emoji is deleted entirely and never split.
-  if (motion === 'x') end = moveCharacterOffset(text, cursor, 1, count)
+  // `x` and `X` cover whole characters, so a joined emoji is deleted entirely and never split.
+  if (motion === 'x') end = moveCharacterOffset(text, cursor, 1, characters)
   else if (motion === 'X') {
-    start = cursor <= first ? cursor : Math.max(first, moveCharacterOffset(text, cursor, -1, count))
+    start = cursor <= first ? cursor : moveCharacterOffset(text, cursor, -1)
     end = cursor
     target = start
   } else if (motion === 'all') {
-    // `cc`, `S` and `guu` cover the caret's line and the count's following lines, clamped at the end.
+    // `cc`, `S` and `guu` cover the caret's line.
     start = first
     end = lineEnd(text, cursor)
-    for (let line = 1; line < count && end < length; line += 1) end = lineEnd(text, end + 1)
     target = start
   } else if (motion === '0' || motion === '^') {
     target = motion === '0' ? first : lineFirstNonBlank(text, cursor)
     start = Math.min(cursor, target)
     end = Math.max(cursor, target)
   } else if (motion === '$') {
-    // `{count}$` ends count - 1 lines down, clamped at the last line; it fails on the last line.
     end = lineEnd(text, cursor)
-    for (let line = 1; line < count; line += 1) {
-      if (end >= length) {
-        if (line === 1) return undefined
-        break
-      }
-      end = lineEnd(text, end + 1)
-    }
     target = lineLastCharacter(text, end)
   } else if (motion === 'h') {
-    target = Math.max(first, moveCharacterOffset(text, cursor, -1, count))
+    target = Math.max(first, moveCharacterOffset(text, cursor, -1))
     start = target
     end = cursor
   } else if (motion === 'l') {
     // The caret stops on the line's last character, while `dl` there still deletes it.
     const last = lineEnd(text, cursor)
-    end = Math.min(last, moveCharacterOffset(text, cursor, 1, count))
+    end = Math.min(last, moveCharacterOffset(text, cursor, 1))
     target = Math.max(cursor, Math.min(end, lineLastCharacter(text, cursor)))
   } else if (isWordMotion(motion)) {
     // `cw` and `cW` on a nonblank change through the word end, like `ce` and `cE` (Vim's special case).
     const changeToEnd = changeWord && (motion === 'w' || motion === 'W') && /\S/u.test(text[cursor] ?? '')
-    target = wordMotionTarget(text, cursor, motion, count, changeToEnd)
+    target = wordMotionTarget(text, cursor, motion, changeToEnd)
     // A backward word motion that cannot move must not start a change at the same position.
     if (target === cursor && (motion === 'ge' || (operator && (motion === 'b' || motion === 'B')))) return undefined
     start = Math.min(cursor, target)
@@ -145,9 +128,9 @@ export function textMotion(
     const find = repeat ? motion.slice(1) : motion
     const kind = find[0]
     const forward = kind === 'f' || kind === 't'
-    // Vim without `;` in 'cpoptions': an uncounted `;` or `,` repeating `t` or `T` skips the adjacent
-    // match, so the repeat moves on instead of staying in front of the same character.
-    const skipsAdjacent = repeat && count === 1 && (kind === 't' || kind === 'T')
+    // Vim without `;` in 'cpoptions': `;` or `,` repeating `t` or `T` skips the adjacent match, so the
+    // repeat moves on instead of staying in front of the same character.
+    const skipsAdjacent = repeat && (kind === 't' || kind === 'T')
     // Compute the skip from the original line, not from a position on an adjacent line.
     if (skipsAdjacent && !forward && cursor <= first) return undefined
     const origin = skipsAdjacent ? moveCharacterOffset(text, cursor, forward ? 1 : -1) : cursor
@@ -158,7 +141,6 @@ export function textMotion(
       find.slice(1),
       // Mutation triage: `findCharacter` treats any direction other than `'forward'` as backward.
       forward ? 'forward' : 'backward',
-      count,
     )
     if (found === undefined) return undefined
     // Targets and ranges step over whole characters, so a found character is never split.
@@ -219,7 +201,7 @@ export function calculateTextChange(
     inserted = edit.inserted
     nextCursor = edit.nextCursor
   } else if (change.kind === 'delete' || change.kind === 'change' || change.kind === 'yank') {
-    const range = textMotion(text, cursor, change.motion, change.count, change.kind === 'change', true)
+    const range = textMotion(text, cursor, change.motion, change.characters, change.kind === 'change', true)
     if (range === undefined) return undefined
     start = range.start
     end = range.end
@@ -229,30 +211,23 @@ export function calculateTextChange(
     inserted = change.insertedText ?? ''
     nextCursor = start + Math.max(0, inserted.length - 1)
   } else if (change.kind === 'replace') {
-    // `r` replaces whole characters, and only when the count fits before the line's end, as in Vim.
-    if (change.count <= 0) return undefined
-    const lastReplaced = moveCharacterOffset(text, cursor, 1, change.count - 1)
-    end = moveCharacterOffset(text, lastReplaced, 1)
-    if (end === lastReplaced || end > lineEnd(text, cursor)) return undefined
-    inserted = change.character.repeat(change.count)
-    nextCursor = start + inserted.length - change.character.length
+    // `r` replaces one whole character, and never the line break, as in Vim.
+    end = moveCharacterOffset(text, cursor, 1)
+    if (end === cursor || end > lineEnd(text, cursor)) return undefined
+    inserted = change.character
   } else if (change.kind === 'substitute') {
-    end = Math.min(lineEnd(text, cursor), moveCharacterOffset(text, cursor, 1, change.count))
+    end = Math.min(lineEnd(text, cursor), moveCharacterOffset(text, cursor, 1))
     inserted = change.insertedText ?? ''
     nextCursor = start + Math.max(0, inserted.length - 1)
   } else if (change.kind === 'insert') {
-    const typed = change.insertedText ?? ''
-    const count = change.count ?? 1
-    if (!canRepeatVimText(typed, count)) return undefined
     start = insertPosition(text, cursor, change.entry)
     end = start
-    inserted = typed.repeat(count)
+    inserted = change.insertedText ?? ''
     nextCursor = start + Math.max(0, inserted.length - 1)
   } else if (change.kind === 'paste') {
-    if (!canRepeatVimText(change.text, change.count ?? 1)) return undefined
     start = vimPastePosition(text, cursor, change.after)
     end = start
-    inserted = change.text.repeat(change.count ?? 1)
+    inserted = change.text
     // `gp` and `gP` leave the caret on the character after the text; the Normal caret clamps it.
     nextCursor = start + inserted.length - (change.past === true ? 0 : 1)
   } else if (change.kind === 'overwrite') {
@@ -262,10 +237,9 @@ export function calculateTextChange(
     nextCursor = cursor + (inserted === '' ? 0 : characterStart(inserted, inserted.length - 1))
     // Mutation triage: `case` is the last arm of an exhaustive union, so only `case` reaches it.
   } else if (change.kind === 'case') {
-    if (change.motion === undefined)
-      end = Math.min(lineEnd(text, cursor), moveCharacterOffset(text, cursor, 1, change.count))
+    if (change.motion === undefined) end = Math.min(lineEnd(text, cursor), moveCharacterOffset(text, cursor, 1))
     else {
-      const range = textMotion(text, cursor, change.motion, change.count, false, true)
+      const range = textMotion(text, cursor, change.motion, change.characters, false, true)
       if (range === undefined) return undefined
       start = range.start
       end = range.end

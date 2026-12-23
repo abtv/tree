@@ -234,14 +234,13 @@ it('repeats dd in Archive and undoes each deletion separately', async () => {
 // @requirement PRODUCT.md §20.2.19
 it('repeats the actual cut size, stops before a short range and preserves dot across yanks', async () => {
   const f = await openDeletedNodes(false, true, 5)
-  await f.keys('Gk9ddggyy')
+  await f.keys('GkVjdggyy')
   const remaining = f.snapshot().document.trash
 
-  await f.keys('101.')
   await f.press(document.activeElement as HTMLElement, '.', { repeat: true })
 
   expect(f.snapshot().document.trash).toBe(remaining)
-  await f.keys('3.')
+  await f.keys('...')
   expect(f.snapshot().document.trash?.map((node) => node.id)).toEqual(['extra-2'])
   await f.keys('u')
   expect(f.snapshot().document.trash).toEqual(remaining?.slice(2))
@@ -298,7 +297,7 @@ it.each(['Vjx', 'VjD', 'VjX', 'dj', 'jdk'])('repeats a deleted sibling range aft
 // @requirement PRODUCT.md §20.2.23
 it('retains a reversed branch selection through folds and Search cancellation until Escape', async () => {
   const f = await openDeletedNodes(false, true, 2)
-  await f.keys('V2jo')
+  await f.keys('Vjjo')
   await f.press(document.activeElement as HTMLElement, 'e', { metaKey: true })
   expect(selectedRows()).toEqual(['first', 'child', 'second', 'extra-0'])
   await f.keys('g')
@@ -322,7 +321,7 @@ it('retains a reversed branch selection through folds and Search cancellation un
 it('keeps a clamped selection inside one branch and rejects its heading', async () => {
   const f = await openDeletedNodes()
   await f.press(document.activeElement as HTMLElement, 'Enter')
-  await f.keys('2lVJKggGV')
+  await f.keys('llVJKggGV')
 
   expect(document.querySelector('.read-only-node .row-caret')).toHaveTextContent('i')
   await f.keys('ddVdjj.')
@@ -348,7 +347,7 @@ it('ends branch selection on a click or select all', async () => {
 it.each([
   ['Vjy', 'First match', 'Second match'],
   ['jyk', 'First match', 'Second match'],
-  ['2y1j', 'First match', 'Second match', 'Extra 0'],
+  ['Vjjy', 'First match', 'Second match', 'Extra 0'],
 ])('puts ordered branches in notes after %s without changing the archive', async (keys, ...expected) => {
   const f = await openDeletedNodes(false, true, 2)
   const original = f.snapshot().document.trash
@@ -362,7 +361,7 @@ it.each([
 })
 
 it.each([
-  ['v2ly', 'Fir'],
+  ['vlly', 'Fir'],
   ['llvly', 'rs'],
   ['yiw', 'First'],
   ['yf ', 'First '],
@@ -481,10 +480,10 @@ it('drops a pending cut when the Archive breadcrumb changes level', async () => 
 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.14
-it('drops a counted cut when / opens Search from Archive, and returns to the row on Escape', async () => {
+it('drops a pending cut when / opens Search from Archive, and returns to the row on Escape', async () => {
   const f = await openDeletedNodes()
   const original = f.snapshot().document.trash
-  await f.keys('2d')
+  await f.keys('d')
 
   await f.keys('/')
 
@@ -632,11 +631,11 @@ it('requires two distinct d presses to cut and ignores repeats of either press',
 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.2.21
-it('copies counted deleted branches into notes without consuming their archive entries', async () => {
+it('copies deleted branches into notes without consuming their archive entries', async () => {
   const f = await openDeletedNodes()
   const original = f.snapshot().document.trash!
 
-  await f.keys('9yy')
+  await f.keys('yj')
   await f.toNotes()
   await f.keys('p')
 
@@ -650,7 +649,7 @@ it('copies counted deleted branches into notes without consuming their archive e
 // @requirement PRODUCT.md §27.6
 it('keeps leaving Archive and the last cut available on the empty view', async () => {
   const f = await openDeletedNodes()
-  await f.keys('2dd')
+  await f.keys('dj')
   expect(screen.getByText('Archive is empty')).toHaveFocus()
 
   await f.keys('v')
@@ -782,7 +781,7 @@ it('keeps the empty outline and the restored selection through standard undo and
   const f = await openDeletedNodes()
   const undo = () => f.press(document.activeElement as HTMLElement, 'z', { metaKey: true })
   const redo = () => f.press(document.activeElement as HTMLElement, 'z', { metaKey: true, shiftKey: true })
-  await f.keys('2dd')
+  await f.keys('dj')
   expect(screen.getByText('Archive is empty')).toHaveFocus()
 
   await undo()

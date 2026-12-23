@@ -153,18 +153,18 @@ describe('Cmd and Ctrl in Vim modes', () => {
     expect(press({ key: 'd', ctrl: true }).preventDefault).not.toHaveBeenCalled()
   })
 
-  it('keeps a pending count through a bare Control keydown', () => {
+  it('keeps a pending operator through a bare Control keydown', () => {
     const { press, double } = setup('normal')
-    double!.commandState.pending = { count: '3', motionCount: '' }
+    double!.commandState.pending = { operator: 'd' }
 
     press({ key: 'Control', ctrl: true })
 
-    expect(double!.commandState.pending).toEqual({ count: '3', motionCount: '' })
+    expect(double!.commandState.pending).toEqual({ operator: 'd' })
   })
 
-  it('discards a pending count through a blocked Ctrl combination', () => {
+  it('discards a pending operator through a blocked Ctrl combination', () => {
     const { press, double } = setup('normal')
-    double!.commandState.pending = { count: '3', motionCount: '' }
+    double!.commandState.pending = { operator: 'd' }
 
     press({ key: 'n', ctrl: true })
 

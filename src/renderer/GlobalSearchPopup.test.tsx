@@ -717,9 +717,9 @@ function setupVim(mode: VimMode, vimEnabled = true) {
 }
 
 // @requirement PRODUCT.md §20.14
-it('opens an empty Search with / in Vim Normal mode and drops a typed count', () => {
+it('opens an empty Search with / in Vim Normal mode and drops a pending operator', () => {
   const { editor, commandState, beforeOpen } = setupVim('normal')
-  commandState.pending = { count: '3', motionCount: '' }
+  commandState.pending = { operator: 'd' }
   const reachedEditor = vi.fn()
   editor.addEventListener('keydown', reachedEditor)
 
@@ -759,8 +759,6 @@ it.each([
   const { editor, commandState } = setupVim(o.mode ?? 'normal', o.vimEnabled ?? true)
   if (o.awaiting !== undefined) {
     commandState.pending = {
-      count: '',
-      motionCount: '',
       awaiting: o.awaiting,
       ...(o.operator && { operator: o.operator }),
     }

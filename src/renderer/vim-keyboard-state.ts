@@ -94,15 +94,10 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
     },
     getCaretState: (nodeId, cursor, imageActive) => caretStateFor(readAuthority(), nodeId, cursor, imageActive),
     applyCaretState,
-    moveBoundary: (boundary, count) => {
+    moveBoundary: (boundary) => {
       const state = store.getSnapshot()
       if (state.status !== 'ready') return
-      const nodeId = moveSelectionBoundaryTransition(
-        state.location.currentParentId,
-        store.getVisibleRows(),
-        boundary,
-        count,
-      )
+      const nodeId = moveSelectionBoundaryTransition(state.location.currentParentId, store.getVisibleRows(), boundary)
       if (nodeId === undefined) return
       const destination = requireNode(state.document, nodeId).node
       store.selectNode(nodeId, firstNonWhitespace(destination.text))

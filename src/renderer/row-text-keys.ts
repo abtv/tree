@@ -2,7 +2,7 @@ import type { VimTextCommandState } from './vim-session-finish'
 import { beginVimCharacter, clearPending, takeVimCharacter } from './vim-command-state'
 import { wordMotionTarget } from './vim-editing'
 import { copyRange, clampCaret, selectionRange, type RowCaret, type RowCaretMode } from './row-caret'
-import { isTextMotion, parseCount, repeatedFindMotion, textMotion } from './vim-text-commands'
+import { isTextMotion, repeatedFindMotion, textMotion } from './vim-text-commands'
 import { moveCharacterOffset } from '../domain/text-characters'
 import { APPLE_SHORTCUTS, type ShortcutModifierEvent, type ShortcutProfile } from './shortcut-profile'
 
@@ -90,44 +90,39 @@ export function handleRowTextKey(context: RowTextKeyContext): boolean {
     if (visual) place(caret.anchor, target)
     else place(target, target)
   }
-  const motion = (name: string, count: number): void => {
-    const range = textMotion(text, caret.focus, name, count)
+  const motion = (name: string): void => {
+    const range = textMotion(text, caret.focus, name)
     if (range !== undefined) move(range.target)
   }
   const character = takeVimCharacter(commandState, key)
   if (character !== undefined) {
-    if (character.kind === 'find') motion(character.motion, character.count)
+    if (character.kind === 'find') motion(character.motion)
     return true
   }
   if (pending?.prefix === 'g') {
     if (key !== 'e') return false
     clearPending(commandState)
-    motion('ge', parseCount(pending.count))
+    motion('ge')
     return true
   }
-  if (pending !== undefined && (pending.prefix !== undefined || pending.operator !== undefined)) return false
+  if (pending !== undefined) return false
   if (beginVimCharacter(commandState, key, visual ? 'visual' : 'normal')) return true
-  const count = parseCount(pending?.count ?? '')
   if (key === ';' || key === ',') {
-    clearPending(commandState)
     const repeated = repeatedFindMotion(commandState.lastFind, key === ',')
-    if (repeated !== undefined) motion(repeated, count)
+    if (repeated !== undefined) motion(repeated)
     return true
   }
   if (isTextMotion(key)) {
-    clearPending(commandState)
-    motion(key, count)
+    motion(key)
     return true
   }
   if (visual && context.visualLine !== undefined && ['j', 'k', 'J', 'K'].includes(key)) {
-    clearPending(commandState)
     const direction = key.toLowerCase() === 'j' ? 'down' : 'up'
-    const focus = context.visualLine(caret.focus, direction, count * (key === 'J' || key === 'K' ? 10 : 1))
+    const focus = context.visualLine(caret.focus, direction, key === 'J' || key === 'K' ? 10 : 1)
     setCaret(clampCaret({ key: caret.key, anchor: caret.anchor, focus }, text, mode), true)
     return true
   }
   if (key === 'v') {
-    clearPending(commandState)
     if (visual) {
       vim!.setMode('normal')
       place(caret.focus, caret.focus)
@@ -138,12 +133,10 @@ export function handleRowTextKey(context: RowTextKeyContext): boolean {
     return true
   }
   if (visual && key === 'o') {
-    clearPending(commandState)
     place(caret.focus, caret.anchor)
     return true
   }
   if (visual && key === 'y') {
-    clearPending(commandState)
     const range = selectionRange(caret, text, mode)
     if (range.end > range.start) {
       const yanked = text.slice(range.start, range.end)

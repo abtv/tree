@@ -15,15 +15,14 @@ describe('viewport motion invariants', () => {
         fc.integer({ min: 1, max: 150 }),
         fc.integer({ min: 0, max: 60 }),
         motion,
-        fc.integer({ min: 1, max: 100 }),
-        (geometry, top, height, currentIndex, command, count) => {
+        (geometry, top, height, currentIndex, command) => {
           const rows = geometry.map((row, index) => ({
             nodeId: `node-${index}`,
             top: row.top,
             bottom: row.top + row.height,
           }))
           const viewport = { top, bottom: top + height }
-          const targetId = viewportMotionTarget(rows, viewport, `node-${currentIndex}`, command, count)
+          const targetId = viewportMotionTarget(rows, viewport, `node-${currentIndex}`, command)
           const intersecting = rows.filter((row) => row.top < viewport.bottom && row.bottom > viewport.top)
           if (intersecting.length === 0) {
             expect(targetId).toBeUndefined()

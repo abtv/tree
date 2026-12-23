@@ -19,6 +19,7 @@ type Motion = 'h' | 'j' | 'k' | 'l' | '0' | '$'
 
 interface MotionCommand {
   key: Motion
+  /** Consecutive presses of the key. */
   count: number
 }
 
@@ -92,8 +93,6 @@ function assertImageMotionSequence(
   })
 
   for (const { key, count } of commands) {
-    if (count > 1) handler(keyEvent(input, String(count)))
-
     let expectedCursor = input.selectionStart
     let expectedImageCaret = imageCaretActive()
     let expectedReturnCursor = imageTextCursor.current
@@ -137,11 +136,11 @@ function assertImageMotionSequence(
       expectedReturnCursor = undefined
     }
 
-    handler(keyEvent(input, key))
+    for (let press = 0; press < count; press += 1) handler(keyEvent(input, key))
 
-    expect(input.selectionStart, `cursor after ${count}${key}`).toBe(expectedCursor)
-    expect(imageCaretActive(), `image caret after ${count}${key}`).toBe(expectedImageCaret)
-    expect(imageTextCursor.current, `saved return cursor after ${count}${key}`).toBe(expectedReturnCursor)
+    expect(input.selectionStart, `cursor after ${key.repeat(count)}`).toBe(expectedCursor)
+    expect(imageCaretActive(), `image caret after ${key.repeat(count)}`).toBe(expectedImageCaret)
+    expect(imageTextCursor.current, `saved return cursor after ${key.repeat(count)}`).toBe(expectedReturnCursor)
     expect(imageCaretActive()).toBe(hasAttachment && input.selectionStart === textLength)
     if (imageTextCursor.current !== undefined) {
       expect(hasAttachment).toBe(true)
@@ -309,39 +308,29 @@ function assertSiblingMotionSequence(
 
   try {
     for (const { key, count } of commands) {
-      if (count > 1) {
-        const node = nodes.find((candidate) => candidate.id === selectedNodeId)!
-        createEditorKeyDownHandler({
-          store,
-          node,
-          isComposing: () => false,
-          setSelectAllNodeId: vi.fn(),
-          onPreviewAttachment: vi.fn(),
-          shiftFocusedNode: () => undefined,
-          vim,
-        })(keyEvent(inputAt(selectedNodeId), String(count)))
-      }
-
-      press(key)
+      for (let index = 0; index < count; index += 1) press(key)
 
       const selected = nodes.find((node) => node.id === selectedNodeId)!
       const input = inputAt(selectedNodeId)
       const cursor = input.selectionStart
       const maximum = selected.attachment !== undefined ? selected.text.length : Math.max(0, selected.text.length - 1)
 
-      expect(document.activeElement, `focused input after ${count}${key}`).toBe(input)
-      expect(focus.nodeId, `focus owner after ${count}${key}`).toBe(selectedNodeId)
-      expect(cursor, `cursor bounds after ${count}${key}`).toBeGreaterThanOrEqual(0)
-      expect(cursor, `cursor bounds after ${count}${key}`).toBeLessThanOrEqual(maximum)
+      expect(document.activeElement, `focused input after ${key.repeat(count)}`).toBe(input)
+      expect(focus.nodeId, `focus owner after ${key.repeat(count)}`).toBe(selectedNodeId)
+      expect(cursor, `cursor bounds after ${key.repeat(count)}`).toBeGreaterThanOrEqual(0)
+      expect(cursor, `cursor bounds after ${key.repeat(count)}`).toBeLessThanOrEqual(maximum)
       if (imageCaretNodeId() !== undefined) {
-        expect(imageCaretNodeId(), `image caret owner after ${count}${key}`).toBe(selectedNodeId)
-        expect(selected.attachment, `image caret target after ${count}${key}`).toBeDefined()
+        expect(imageCaretNodeId(), `image caret owner after ${key.repeat(count)}`).toBe(selectedNodeId)
+        expect(selected.attachment, `image caret target after ${key.repeat(count)}`).toBeDefined()
       }
       if (imageTextCursor.current !== undefined) {
-        expect(selected.attachment, `saved image return position after ${count}${key}`).toBeDefined()
-        expect(selected.text.length, `saved image return position after ${count}${key}`).toBeGreaterThan(0)
-        expect(imageTextCursor.current, `saved image return position after ${count}${key}`).toBeGreaterThanOrEqual(0)
-        expect(imageTextCursor.current, `saved image return position after ${count}${key}`).toBeLessThan(
+        expect(selected.attachment, `saved image return position after ${key.repeat(count)}`).toBeDefined()
+        expect(selected.text.length, `saved image return position after ${key.repeat(count)}`).toBeGreaterThan(0)
+        expect(
+          imageTextCursor.current,
+          `saved image return position after ${key.repeat(count)}`,
+        ).toBeGreaterThanOrEqual(0)
+        expect(imageTextCursor.current, `saved image return position after ${key.repeat(count)}`).toBeLessThan(
           selected.text.length,
         )
       }
@@ -475,7 +464,7 @@ describe('generated Vim image-caret interaction sequences', () => {
     )
   })
 
-  it('clears an image return position when counted k leaves that node', () => {
+  it('clears an image return position when a second k leaves that node', () => {
     assertSiblingMotionSequence(
       [
         { textLength: 0, hasAttachment: false },
@@ -488,7 +477,7 @@ describe('generated Vim image-caret interaction sequences', () => {
     )
   })
 
-  it('matches the caret transition model after every counted motion', () => {
+  it('matches the caret transition model after every run of one motion', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 24 }),

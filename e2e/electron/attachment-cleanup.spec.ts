@@ -111,7 +111,7 @@ test.describe('attachment cleanup', { tag: '@boundary' }, () => {
     await node(window, 2).press('Meta+.')
     await window.keyboard.press('Escape')
     await lockSystemClipboard()
-    await window.keyboard.type('500dd')
+    await window.keyboard.type('VGd')
     await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveCount(0)
     await unlockSystemClipboard()
     await fireIdleSave(window)

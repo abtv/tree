@@ -194,7 +194,7 @@ Expansion choices belong to a view. Tree has one root view and one view for each
 
 * Visible descendants are ordinary editable nodes: the user can click their text, place the caret, edit them, use their circular indicator to enter them, and expand or collapse their children.
 * The location path and current-parent heading continue to represent the current location, even when a visible descendant has the caret.
-* Motion between nodes (`↑`, `↓`, `j`, `k`, `←`, `→`, `G`, and counted forms) follows the location's visible rows, including descendants shown by inline expansion.
+* Motion between nodes (`↑`, `↓`, `j`, `k`, `←`, `→`, `J`, `K` and `G`) follows the location's visible rows, including descendants shown by inline expansion.
 * Commands that act on the tree — sibling creation, deletion, yank and put, and whole-node Visual ranges — use the focused node's actual sibling level and operate on a sibling subtree as one unit.
 * Dragging moves a node's whole subtree between visible rows at the level selected by the pointer; it may change the node's parent.
 * The Vim fold commands in §20.2 operate on the selected node's own fold and on the folds within the current location.

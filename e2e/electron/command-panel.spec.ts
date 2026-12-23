@@ -76,7 +76,6 @@ test.describe('Normal command panel', () => {
       const before = [2, 3]
       await expect.poll(selection).toEqual(before)
 
-      await window.keyboard.press('3')
       await window.keyboard.press('d')
       await open(window)
 

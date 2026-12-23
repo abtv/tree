@@ -7,15 +7,14 @@ import { propertyRuns } from '../test/property-runs'
 
 describe('Vim character-find invariants', () => {
   // @requirement PRODUCT.md §20.2.9
-  it('finds distinct occurrences strictly beyond the starting cursor without wrapping', () => {
+  it('finds the nearest occurrence strictly beyond the starting cursor without wrapping', () => {
     fc.assert(
       fc.property(
         fc.array(fc.constantFrom('a', 'b', 'c'), { maxLength: 80 }),
         fc.nat(80),
         fc.constantFrom('a', 'b', 'c'),
         fc.constantFrom('forward', 'backward'),
-        fc.integer({ min: 1, max: 10 }),
-        (characters, rawCursor, character, direction, count) => {
+        (characters, rawCursor, character, direction) => {
           const text = characters.join('')
           const cursor = Math.min(rawCursor, text.length)
           const matches = characters.flatMap((value, index) =>
@@ -23,7 +22,7 @@ describe('Vim character-find invariants', () => {
           )
           if (direction === 'backward') matches.reverse()
 
-          expect(findCharacter(text, cursor, character, direction, count)).toBe(matches[count - 1])
+          expect(findCharacter(text, cursor, character, direction)).toBe(matches[0])
         },
       ),
       { numRuns: propertyRuns(300) },
@@ -40,7 +39,7 @@ describe('Vim character-cursor invariants with attachments', () => {
     )
   })
 
-  it('records a valid final text position when a counted motion reaches the image', () => {
+  it('records a valid final text position when a motion of several characters reaches the image', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 256 }),
@@ -96,8 +95,8 @@ describe('Vim character-cursor invariants with attachments', () => {
         fc.boolean(),
         (text, hasImage) => {
           const cursor = text.length - 1
-          const deleted = calculateTextChange(text, cursor, { kind: 'delete', motion: 'x', count: 1 })
-          const toggled = calculateTextChange(text, cursor, { kind: 'case', mode: 'toggle', count: 1 })
+          const deleted = calculateTextChange(text, cursor, { kind: 'delete', motion: 'x' })
+          const toggled = calculateTextChange(text, cursor, { kind: 'case', mode: 'toggle' })
           if (deleted === undefined || deleted.kind !== 'edit' || toggled === undefined || toggled.kind !== 'edit')
             throw new Error('The final text character must be editable')
           const deletionCursor = normalEditCursor(deleted.nextCursor, deleted.nextText.length, hasImage)
@@ -134,20 +133,19 @@ describe('Vim character-cursor invariants with attachments', () => {
 
 describe('Vim word-motion invariants', () => {
   // @requirement PRODUCT.md §4.3
-  it('keeps counted word motions and word objects on complete visible characters', () => {
+  it('keeps word motions and word objects on complete visible characters', () => {
     fc.assert(
       fc.property(
         fc.array(fc.constantFrom('x', 'é', '𐐷', '👩‍💻', '1️⃣', '.', ' ', '\n'), { minLength: 1, maxLength: 40 }),
         fc.nat(),
-        fc.integer({ min: 1, max: 12 }),
-        (characters, arbitraryCursor, count) => {
+        (characters, arbitraryCursor) => {
           const text = characters.join('')
           const boundaries = [0]
           for (const character of characters) boundaries.push(boundaries.at(-1)! + character.length)
           const cursor = boundaries[arbitraryCursor % characters.length]!
 
           for (const motion of ['w', 'W', 'b', 'B', 'e', 'E', 'ge', 'iw', 'iW', 'aw', 'aW']) {
-            const range = textMotion(text, cursor, motion, count, false, true)
+            const range = textMotion(text, cursor, motion, 1, false, true)
             if (range === undefined) continue
             expect(boundaries).toContain(range.target)
             expect(boundaries).toContain(range.start)
@@ -194,15 +192,14 @@ describe('Vim word-motion invariants', () => {
 
 describe('Vim text-object invariants', () => {
   // @requirement PRODUCT.md §20.2.17
-  it('matches the word-run contract for inner and around counts at arbitrary positions', () => {
+  it('matches the word-run contract for inner and around objects at arbitrary positions', () => {
     fc.assert(
       fc.property(
         fc.array(fc.constantFrom('alpha', 'βeta', '...', '_id', '  ', '\t'), { minLength: 1, maxLength: 12 }),
         fc.nat(100),
         fc.constantFrom('w', 'W'),
         fc.constantFrom('i' as const, 'a' as const),
-        fc.integer({ min: 1, max: 20 }),
-        (parts, cursorSeed, object, modifier, count) => {
+        (parts, cursorSeed, object, modifier) => {
           const text = parts.join('')
           const cursor = cursorSeed % text.length
           const pattern = object === 'W' ? /\s+|\S+/gu : /\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]+/gu
@@ -212,8 +209,7 @@ describe('Vim text-object invariants', () => {
             space: /^\s/u.test(match[0]),
           }))
           const first = runs.findIndex((run) => run.start <= cursor && cursor < run.end)
-          const candidates = runs.slice(first).filter((run) => modifier === 'i' || !run.space)
-          const last = candidates[count - 1]
+          const last = runs.slice(first).find((run) => modifier === 'i' || !run.space)
           let expected: { start: number; end: number } | undefined
           if (last !== undefined) {
             let start = runs[first]!.start
@@ -226,7 +222,7 @@ describe('Vim text-object invariants', () => {
             expected = { start, end }
           }
 
-          expect(textObjectRange(text, cursor, modifier, object, count)).toEqual(expected)
+          expect(textObjectRange(text, cursor, modifier, object)).toEqual(expected)
         },
       ),
       { numRuns: propertyRuns(500) },
@@ -239,10 +235,9 @@ describe('Vim text-object invariants', () => {
         fc.string(),
         fc.nat(),
         fc.constantFrom('w', 'W', '"', "'", '`', '(', '[', '{', '<'),
-        fc.integer({ min: 1, max: 3 }),
-        (text, cursor, object, count) => {
-          const inner = textObjectRange(text, cursor, 'i', object, count)
-          const around = textObjectRange(text, cursor, 'a', object, count)
+        (text, cursor, object) => {
+          const inner = textObjectRange(text, cursor, 'i', object)
+          const around = textObjectRange(text, cursor, 'a', object)
           for (const range of [inner, around]) {
             if (range === undefined) continue
 

@@ -205,16 +205,13 @@ async function assertHookSequence(
         else if (event.direction === 'undo') press('u')
         else press('r', { ctrlKey: true })
       } else if (event.kind === 'interrupt') {
-        press(String(event.count))
+        press(String(event.digit))
         press('Escape')
       } else if (event.kind === 'replace-character') {
-        if (event.count > 1) for (const digit of String(event.count)) press(digit)
         press('r')
         press(event.character)
-      } else {
-        if (event.count > 1) for (const digit of String(event.count)) press(digit)
-        press(event.kind === 'delete' ? 'x' : event.key)
-      }
+      } else if (event.kind === 'delete') press('x')
+      else for (let index = 0; index < event.presses; index += 1) press(event.key)
       const context = `step ${step}: ${JSON.stringify(event)}`
 
       assertState(context)
@@ -251,15 +248,15 @@ describe('production hook sequences against an independent model', () => {
       1,
       0,
       [
-        { event: { kind: 'motion', key: 'j', count: 1 }, flush: false },
-        { event: { kind: 'motion', key: 'k', count: 1 }, flush: false },
-        { event: { kind: 'motion', key: 'k', count: 1 }, flush: true },
-        { event: { kind: 'motion', key: 'j', count: 1 }, flush: false },
+        { event: { kind: 'motion', key: 'j', presses: 1 }, flush: false },
+        { event: { kind: 'motion', key: 'k', presses: 1 }, flush: false },
+        { event: { kind: 'motion', key: 'k', presses: 1 }, flush: true },
+        { event: { kind: 'motion', key: 'j', presses: 1 }, flush: false },
       ],
     )
   })
 
-  it('keeps a pointer placement and a following count over queued focus work', async () => {
+  it('keeps a pointer placement and following repeated motions over queued focus work', async () => {
     await assertHookSequence(
       [
         { text: 'abcdef', image: true },
@@ -270,9 +267,9 @@ describe('production hook sequences against an independent model', () => {
       [
         { event: { kind: 'focus', index: 1, position: 1 }, flush: false },
         { event: { kind: 'focus', index: 0, position: 3 }, flush: false },
-        { event: { kind: 'motion', key: 'l', count: 9 }, flush: false },
+        { event: { kind: 'motion', key: 'l', presses: 9 }, flush: false },
         { event: { kind: 'focus', index: 0, position: 2 }, flush: true },
-        { event: { kind: 'delete', count: 2 }, flush: false },
+        { event: { kind: 'delete' }, flush: false },
         { event: { kind: 'history', direction: 'undo', shortcut: true }, flush: true },
       ],
     )

@@ -165,16 +165,13 @@ async function assertSequence(
         else if (event.direction === 'undo') press('u')
         else press('r', false, true)
       } else if (event.kind === 'interrupt') {
-        press(String(event.count))
+        press(String(event.digit))
         press('Escape')
       } else if (event.kind === 'replace-character') {
-        if (event.count > 1) for (const digit of String(event.count)) press(digit)
         press('r')
         press(event.character)
-      } else {
-        if (event.count > 1) for (const digit of String(event.count)) press(digit)
-        press(event.kind === 'delete' ? 'x' : event.key)
-      }
+      } else if (event.kind === 'delete') press('x')
+      else for (let index = 0; index < event.presses; index += 1) press(event.key)
       const state = store.getSnapshot()
       if (state.status !== 'ready') throw new Error('Store left ready state')
       const context = `step ${step}: ${JSON.stringify(event)}`
@@ -209,9 +206,9 @@ describe('mixed Vim event sequences against an independent model', () => {
       0,
       1,
       [
-        { kind: 'replace-character', count: 1, character: 'q' },
+        { kind: 'replace-character', character: 'q' },
         { kind: 'focus', index: 1, position: 1 },
-        { kind: 'replace-character', count: 1, character: 'Z' },
+        { kind: 'replace-character', character: 'Z' },
         { kind: 'history', direction: 'undo', shortcut: true },
         { kind: 'history', direction: 'undo', shortcut: true },
       ],
@@ -228,16 +225,16 @@ describe('mixed Vim event sequences against an independent model', () => {
       0,
       1,
       [
-        { kind: 'motion', key: 'j', count: 2 },
-        { kind: 'motion', key: 'k', count: 2 },
-        { kind: 'interrupt', count: 4 },
+        { kind: 'motion', key: 'j', presses: 2 },
+        { kind: 'motion', key: 'k', presses: 2 },
+        { kind: 'interrupt', digit: 4 },
         { kind: 'focus', index: 0, position: 2 },
-        { kind: 'delete', count: 1 },
+        { kind: 'delete' },
         { kind: 'history', direction: 'undo', shortcut: false },
         { kind: 'history', direction: 'redo', shortcut: true },
-        { kind: 'replace-character', count: 1, character: 'Z' },
+        { kind: 'replace-character', character: 'Z' },
         { kind: 'history', direction: 'undo', shortcut: true },
-        { kind: 'delete', count: 1 },
+        { kind: 'delete' },
         { kind: 'history', direction: 'redo', shortcut: false },
       ],
     )

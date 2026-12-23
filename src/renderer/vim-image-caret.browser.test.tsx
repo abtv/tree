@@ -100,10 +100,10 @@ it.each([false, true])(
   },
 )
 
-it('stops counted j on the image of an intervening sibling', async () => {
+it('stops the second j on the image of an intervening sibling', async () => {
   const { editor, row, onImage } = await renderImage('Middle', 'first')
 
-  await userEvent.keyboard('2j')
+  await userEvent.keyboard('jj')
 
   await expect.poll(onImage).toBe(true)
   expect(document.activeElement).toBe(editor)
@@ -114,10 +114,10 @@ it('stops counted j on the image of an intervening sibling', async () => {
   expect(row('last').selectionStart).toBe(0)
 })
 
-it('stops counted k on the text of an image-bearing sibling before moving past it', async () => {
+it('stops the second k on the text of an image-bearing sibling before moving past it', async () => {
   const { editor, row, onImage } = await renderImage('Middle', 'last')
 
-  await userEvent.keyboard('2k')
+  await userEvent.keyboard('kk')
 
   await expect.poll(() => document.activeElement).toBe(editor)
   expect(onImage()).toBe(false)
@@ -154,7 +154,7 @@ function nearestLetter(from: HTMLTextAreaElement, to: HTMLTextAreaElement) {
   return nearest
 }
 
-it('keeps the image caret at the last-node boundary and applies counted h on exit', async () => {
+it('keeps the image caret at the last-node boundary and moves through text with h on exit', async () => {
   const { container, editor, onImage } = await renderImage('Last', 'middle')
 
   await userEvent.keyboard('jj')
@@ -162,15 +162,15 @@ it('keeps the image caret at the last-node boundary and applies counted h on exi
   await expect.poll(onImage).toBe(true)
   expect(container.querySelectorAll('[data-node-id="middle"] .attachment-image-caret')).toHaveLength(1)
 
-  await userEvent.keyboard('2h')
+  await userEvent.keyboard('hh')
 
   expect([editor.selectionStart, editor.selectionEnd]).toEqual([0, 1])
 })
 
-it('returns to text after an oversized counted l enters the image', async () => {
+it('returns to text after l enters the image', async () => {
   const { editor, onImage } = await renderImage('Abcd', 'middle')
 
-  await userEvent.keyboard('9l')
+  await userEvent.keyboard('$l')
 
   await expect.poll(onImage).toBe(true)
   expect(editor.selectionStart).toBe(4)

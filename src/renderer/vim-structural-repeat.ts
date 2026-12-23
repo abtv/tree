@@ -1,5 +1,4 @@
 import type { EditorStore } from '../application/editor-store'
-import { canRepeatVimForest, canRepeatVimText, MAX_VIM_STRUCTURAL_REPEATS } from '../domain/vim-repeat-limits'
 import { vimNormalClipboardContent } from '../application/vim-clipboard-content'
 import { locateNode, type TreeNode } from '../domain/document'
 import { cutRegister, forestRegister, visualCommandRegister, type VimEditSessionState } from './vim-edit-session'
@@ -30,11 +29,11 @@ export function cutDeletedNodes(
   store: EditorStore,
   outline: EditorStore,
   { register, commandState }: Pick<VimTextCommandState, 'register' | 'commandState'>,
-  count: number,
+  span: number,
   imageCaret: boolean,
 ): boolean {
   if (!register) return false
-  const removed = store.deleteFromTrash(outline.getSnapshot(), count)
+  const removed = store.deleteFromTrash(outline.getSnapshot(), span)
   if (!removed) return false
 
   // Undo can restore these entries. A later put must leave the restored archive intact.
@@ -44,75 +43,44 @@ export function cutDeletedNodes(
   return true
 }
 
-/** Check the full counted dot before its first undoable operation. */
-export function canRepeatStructuralChange(change: VimStructuralChange, count: number): boolean {
-  if (count > MAX_VIM_STRUCTURAL_REPEATS) return false
-  if (
-    change.kind === 'structural-forest-put' ||
-    (change.kind === 'structural-visual' && (change.command === 'p' || change.command === 'P'))
-  )
-    return change.source !== undefined && canRepeatVimForest(change.source.nodes, count * (change.repeat ?? 1))
-  return !('text' in change) || canRepeatVimText(change.text, count)
-}
-
 /**
- * Replay one structural change on the selected node. `imageCaret` is the caret a repeated `dd`
- * starts from; when absent, the deletion starts where the previous one left the caret: at offset 0
- * of the selected row, which is its image only when the row has no text.
+ * Replay one structural change on the selected node. `imageCaret` is whether a repeated `dd` starts
+ * with the caret on that node's image.
  */
 export function repeatStructural(
   deps: StructuralRepeatDeps,
   change: VimStructuralChange,
   cursor: number,
-  imageCaret?: boolean,
-): boolean {
+  imageCaret: boolean,
+): void {
   const { store, session } = deps
   const state = store.getSnapshot()
-  if (state.status !== 'ready' || state.persistenceLocked === true) return false
+  if (state.status !== 'ready' || state.persistenceLocked === true) return
   if (change.kind === 'structural-delete') {
     // The register changes only when the deletion happened (a heading or locked store changes nothing).
     const span = change.span
     const located = locateNode(state.document, state.location.selectedNodeId)
-    if (located === undefined || located.siblings.length - located.index < span) return false
+    if (located === undefined || located.siblings.length - located.index < span) return
     const removed = store.deleteSiblingRange(span)
-    if (removed === undefined) return false
+    if (removed === undefined) return
     session.register = cutRegister(removed)
-    copyDeletedNodes(store, removed, imageCaret ?? (located.node.text === '' && located.node.attachment !== undefined))
-    return true
-  } else if (change.kind === 'structural-open' || change.kind === 'structural-child-open') {
-    if (change.kind === 'structural-open') store.createSiblingWithText(change.position, change.text)
-    else store.createChildWithText(change.text)
-    const next = store.getSnapshot()
-    return next.status === 'ready' && next.document !== state.document
-  } else if (change.kind === 'structural-forest-put')
-    return store.pasteNodeForest(
-      state.location.selectedNodeId,
-      change.position,
-      change.source,
-      change.repeat ?? 1,
-      change.past === true,
-    )
+    copyDeletedNodes(store, removed, imageCaret)
+  } else if (change.kind === 'structural-open') store.createSiblingWithText(change.position, change.text)
+  else if (change.kind === 'structural-child-open') store.createChildWithText(change.text)
+  else if (change.kind === 'structural-forest-put')
+    store.pasteNodeForest(state.location.selectedNodeId, change.position, change.source, change.past === true)
   else {
     // A repeated whole-node Visual mutation applies to the current node's own actual siblings.
     const located = locateNode(state.document, state.location.selectedNodeId)
-    if (located === undefined || state.location.selectedNodeId === state.location.currentParentId) return false
+    if (located === undefined || state.location.selectedNodeId === state.location.currentParentId) return
     const end = located.siblings[located.index + change.span - 1]
-    if (end === undefined) return false
-    if (change.kind === 'structural-shift')
-      return store.shiftNodeVisual(change.direction, located.node.id, end.id, change.count, cursor) > 0
-    if (change.kind === 'structural-join') return store.joinNodes({ anchorId: located.node.id, focusId: end.id }) > 0
-    const result = store.applyNodeVisual(
-      change.command,
-      located.node.id,
-      end.id,
-      change.source,
-      change.text,
-      change.repeat,
-    )
-    if (result !== undefined) {
-      const nextRegister = visualCommandRegister(change.command, result)
+    if (end === undefined) return
+    if (change.kind === 'structural-shift') store.shiftNodeVisual(change.direction, located.node.id, end.id, cursor)
+    else if (change.kind === 'structural-join') store.joinNodes({ anchorId: located.node.id, focusId: end.id })
+    else {
+      const result = store.applyNodeVisual(change.command, located.node.id, end.id, change.source, change.text)
+      const nextRegister = result === undefined ? undefined : visualCommandRegister(change.command, result)
       if (nextRegister !== undefined) session.register = nextRegister
     }
-    return result !== undefined
   }
 }

@@ -84,7 +84,7 @@ it('moves from the image caret to the first match when Search opens a result in 
 })
 
 // @requirement PRODUCT.md §20.14
-it.each(OPENERS)('drops a count and a pending operator when %s opens Search', async (_name, keys) => {
+it.each(OPENERS)('drops a pending operator when %s opens Search', async (_name, keys) => {
   const texts = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo']
   const { snapshot } = await renderApp({
     vimEnabled: true,
@@ -93,15 +93,6 @@ it.each(OPENERS)('drops a count and a pending operator when %s opens Search', as
   const rows = () => snapshot().document.roots.map((root) => root.text)
   await expect.element(row(1)).toHaveFocus()
 
-  await userEvent.keyboard('3')
-  await userEvent.keyboard(keys)
-  await cancelSearch()
-
-  // A surviving count would move three rows.
-  await userEvent.keyboard('j')
-
-  await expect.element(row(2)).toHaveFocus()
-
   await userEvent.keyboard('d')
   await userEvent.keyboard(keys)
   await cancelSearch()
@@ -109,7 +100,7 @@ it.each(OPENERS)('drops a count and a pending operator when %s opens Search', as
   // A surviving operator would delete two rows.
   await userEvent.keyboard('j')
 
-  await expect.element(row(3)).toHaveFocus()
+  await expect.element(row(2)).toHaveFocus()
   expect(rows()).toEqual(texts)
   expect(vimMode()).toBe('NORMAL')
 })

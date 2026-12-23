@@ -118,7 +118,7 @@ it('takes the mode of one key press through its placement and ends a selection o
 // @requirement PRODUCT.md §27.6
 it('keeps only the anchor of the current Visual selection while a dialog borrows focus', () => {
   const input = selectOutlineText(createOutlineInput(), focus.token, range, 'visual')
-  input.commands.pending = { operator: 'd', count: '2', motionCount: '' }
+  input.commands.pending = { operator: 'd' }
 
   const borrowed = interruptOutline(input, 'borrow')
 

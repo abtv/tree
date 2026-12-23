@@ -12,7 +12,7 @@ it('does not collect the rest of a long line to replace its first character', ()
   for (let batch = 0; batch < 7; batch += 1) {
     const started = performance.now()
     for (let index = 0; index < 2000; index += 1) {
-      const result = calculateTextChange(text, 0, { kind: 'replace', character: 'a', count: 1 })
+      const result = calculateTextChange(text, 0, { kind: 'replace', character: 'a' })
       if (result?.kind === 'edit') consumed += result.end
     }
     samples.push((performance.now() - started) / 2000)
@@ -26,20 +26,20 @@ it('does not collect the rest of a long line to replace its first character', ()
 })
 
 // @requirement PRODUCT.md §22.1
-it('scans counted word motions without rebuilding the visible-character index at each step', () => {
+it('repeats word motions without rebuilding the visible-character index at each step', () => {
   const boundaries = characterBoundaries(text)
   const samples: number[] = []
   let destination: number | undefined
   for (let batch = 0; batch < 7; batch += 1) {
     const started = performance.now()
-    for (let index = 0; index < 100; index += 1) destination = textMotion(text, 0, 'w', 3000)?.target
-    samples.push((performance.now() - started) / 100)
+    destination = 0
+    for (let step = 0; step < 3000; step += 1) destination = textMotion(text, destination!, 'w')?.target
+    samples.push((performance.now() - started) / 3000)
   }
 
   expect(destination).toBe(9_000)
   expect(characterBoundaries(text)).toBe(boundaries)
   const medianMs = samples.sort((a, b) => a - b)[3]!
-  console.log('PERF vim counted word motion', { medianMs, characters: text.length })
-  // Local warm-index control: ~0.40 ms before the grapheme scan, ~0.42 ms after.
-  expect(medianMs).toBeLessThan(2)
+  console.log('PERF vim word motion', { medianMs, characters: text.length })
+  expect(medianMs).toBeLessThan(0.1)
 })

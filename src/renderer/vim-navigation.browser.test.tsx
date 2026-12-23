@@ -102,7 +102,7 @@ it('remembers the desired column through short nodes and resets it after pointer
 
 // @requirement PRODUCT.md §4.3
 // @requirement PRODUCT.md §20.2.9
-it('crosses rich text and unmounted rows with counted horizontal navigation', async () => {
+it('crosses rich text and initially unmounted rows with horizontal navigation', async () => {
   const url = 'https://example.com'
   const { container } = await renderApp({
     vimEnabled: true,
@@ -120,7 +120,7 @@ it('crosses rich text and unmounted rows with counted horizontal navigation', as
   await expect.poll(vimMode).toBe('NORMAL')
 
   expect(row(1)).not.toBeInstanceOf(HTMLTextAreaElement)
-  expect(container.querySelector('[aria-label="Node 301"]')).toBeNull()
+  expect(container.querySelector('[aria-label="Node 101"]')).toBeNull()
 
   await userEvent.keyboard('$l')
 
@@ -132,12 +132,12 @@ it('crosses rich text and unmounted rows with counted horizontal navigation', as
   await focusedOn(() => row(1))
   await expect.poll(() => getCaret(row(1))).toBe(url.length - 1)
 
-  await userEvent.keyboard('300l')
+  await userEvent.keyboard('l'.repeat(100))
 
-  await focusedOn(() => row(301))
-  expect(caretOffset(row(301))).toBe(0)
+  await focusedOn(() => row(101))
+  expect(caretOffset(row(101))).toBe(0)
 
-  await userEvent.keyboard('300h')
+  await userEvent.keyboard('h'.repeat(100))
 
   await focusedOn(() => row(1))
   await expect.poll(() => getCaret(row(1))).toBe(url.length - 1)
@@ -180,11 +180,11 @@ it('traverses visible outline boundaries with h and l while keeping Visual and o
   await focusedOn(() => row(2))
   expect((row(2) as HTMLTextAreaElement).value).toBe('cd')
 
-  await userEvent.keyboard('2l')
+  await userEvent.keyboard('ll')
 
   await focusedOn(() => row(3))
 
-  await userEvent.keyboard('2h')
+  await userEvent.keyboard('hh')
 
   await focusedOn(() => row(2))
   expect(caretOffset(row(2))).toBe(0)
@@ -238,7 +238,7 @@ it('crosses a hyperlink one character at a time', async () => {
   row(1).focus()
   await expect.poll(vimMode).toBe('NORMAL')
 
-  await userEvent.keyboard(`0${start}l`)
+  await userEvent.keyboard(`0${'l'.repeat(start)}`)
 
   await expect.poll(() => getCaret(row(1))).toBe(start)
 
@@ -369,7 +369,7 @@ it('keeps the Normal-mode linked selection on the focused node', async () => {
   row(1).focus()
   await expect.poll(vimMode).toBe('NORMAL')
 
-  await userEvent.keyboard('6l')
+  await userEvent.keyboard('llllll')
 
   await expect.poll(() => holdsSelection(1)).toBe(true)
   expect(holdsSelection(2)).toBe(false)
@@ -377,7 +377,7 @@ it('keeps the Normal-mode linked selection on the focused node', async () => {
 
   row(2).focus()
   await focusedOn(() => row(2))
-  await userEvent.keyboard('05l')
+  await userEvent.keyboard('0lllll')
 
   await expect.poll(() => holdsSelection(2)).toBe(true)
   expect(holdsSelection(1)).toBe(false)
@@ -385,7 +385,7 @@ it('keeps the Normal-mode linked selection on the focused node', async () => {
 
   row(1).focus()
   await focusedOn(() => row(1))
-  await userEvent.keyboard('06l')
+  await userEvent.keyboard('0llllll')
 
   await expect.poll(() => holdsSelection(1)).toBe(true)
   expect(holdsSelection(2)).toBe(false)

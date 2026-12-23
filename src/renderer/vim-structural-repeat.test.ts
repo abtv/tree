@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '../domain/document'
 import { createVimEditSessionState } from './vim-edit-session'
 import { createVimCommandState } from './vim-command-state'
-import { canRepeatStructuralChange, cutDeletedNodes, repeatStructural } from './vim-structural-repeat'
+import { cutDeletedNodes, repeatStructural } from './vim-structural-repeat'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { createEditorStoreDouble } from './test/editor-store-double'
 
@@ -75,46 +75,6 @@ describe('cutting from Archive', () => {
 })
 
 describe('structural repeat replay', () => {
-  it('counts one copy per dot for a Visual put recorded without an explicit count', () => {
-    const source = { nodes: [node('a')], sourceIds: ['a'] }
-    const change = { kind: 'structural-visual', command: 'P', span: 1, source } as const
-
-    expect(canRepeatStructuralChange(change, 2)).toBe(true)
-    expect(canRepeatStructuralChange(change, Number.MAX_SAFE_INTEGER)).toBe(false)
-  })
-
-  it('bounds the combined text of replayed node opens or replacements', () => {
-    const text = 'x'.repeat(524_289)
-
-    const changes = [
-      { kind: 'structural-open', position: 'after', text },
-      { kind: 'structural-child-open', text },
-      { kind: 'structural-visual', command: 'c', span: 1, text },
-      { kind: 'structural-visual', command: 's', span: 1, text },
-    ] as const
-
-    for (const change of changes) {
-      expect(canRepeatStructuralChange(change, 1)).toBe(true)
-      expect(canRepeatStructuralChange(change, 2)).toBe(false)
-    }
-    expect(canRepeatStructuralChange({ kind: 'structural-visual', command: 'c', span: 1 }, 2)).toBe(true)
-  })
-
-  it('bounds total node copies even when the outer repeat is within its limit', () => {
-    const source = { nodes: [node('a')], sourceIds: ['a'] }
-    const changes = [
-      { kind: 'structural-forest-put', source, position: 'after' },
-      { kind: 'structural-visual', source, command: 'P', span: 1 },
-      { kind: 'structural-visual', source, command: 'p', span: 1 },
-    ] as const
-
-    for (const change of changes) {
-      expect(canRepeatStructuralChange({ ...change, repeat: 100 }, 100)).toBe(true)
-      expect(canRepeatStructuralChange({ ...change, repeat: 101 }, 100)).toBe(false)
-    }
-    expect(canRepeatStructuralChange({ kind: 'structural-visual', command: 'p', span: 1 }, 1)).toBe(false)
-  })
-
   it.each(['loading', 'locked'] as const)('rejects a %s store', (status) => {
     const store = createEditorStoreDouble({
       snapshot:
@@ -128,9 +88,12 @@ describe('structural repeat replay', () => {
             },
     })
 
-    expect(
-      repeatStructural({ store, session: createVimEditSessionState() }, { kind: 'structural-delete', span: 1 }, 0),
-    ).toBe(false)
+    const session = createVimEditSessionState()
+
+    repeatStructural({ store, session }, { kind: 'structural-delete', span: 1 }, 0, false)
+
+    expect(store.deleteSiblingRange).not.toHaveBeenCalled()
+    expect(session.register).toEqual({ kind: 'empty' })
   })
 
   it.each(['structural-delete', 'structural-join'] as const)('rejects %s with a missing selected node', (kind) => {
@@ -141,9 +104,11 @@ describe('structural repeat replay', () => {
         location: { currentParentId: null, selectedNodeId: 'missing' },
       },
     })
-    const change = { kind, span: 1 }
 
-    expect(repeatStructural({ store, session: createVimEditSessionState() }, change, 0)).toBe(false)
+    repeatStructural({ store, session: createVimEditSessionState() }, { kind, span: 1 }, 0, false)
+
+    expect(store.deleteSiblingRange).not.toHaveBeenCalled()
+    expect(store.joinNodes).not.toHaveBeenCalled()
   })
 
   it('rejects deletion when the store refuses the mutation and preserves the register', () => {
@@ -153,12 +118,15 @@ describe('structural repeat replay', () => {
         document: { roots: [node('a')] },
         location: { currentParentId: null, selectedNodeId: 'a' },
       },
-      deleteSiblingRange: () => undefined,
+      deleteSiblingRange: vi.fn(() => undefined),
     })
     const session = createVimEditSessionState()
     const register = session.register
 
-    expect(repeatStructural({ store, session }, { kind: 'structural-delete', span: 1 }, 0)).toBe(false)
+    repeatStructural({ store, session }, { kind: 'structural-delete', span: 1 }, 0, false)
+
+    expect(store.deleteSiblingRange).toHaveBeenCalledOnce()
+    expect(store.copyVimContent).not.toHaveBeenCalled()
     expect(session.register).toBe(register)
   })
 
@@ -169,13 +137,16 @@ describe('structural repeat replay', () => {
       clock: { setTimeout: () => 0, clearTimeout: () => undefined },
     })
 
-    expect(
-      repeatStructural(
-        { store: real.store, session: createVimEditSessionState() },
-        { kind: 'structural-join', span: 1 },
-        0,
-      ),
-    ).toBe(false)
+    const join = vi.spyOn(real.store, 'joinNodes')
+
+    repeatStructural(
+      { store: real.store, session: createVimEditSessionState() },
+      { kind: 'structural-join', span: 1 },
+      0,
+      false,
+    )
+
+    expect(join).not.toHaveBeenCalled()
   })
 
   it('rejects opening a child beyond the depth limit', async () => {
@@ -190,13 +161,13 @@ describe('structural repeat replay', () => {
     })
     const before = real.snapshot().document
 
-    expect(
-      repeatStructural(
-        { store: real.store, session: createVimEditSessionState() },
-        { kind: 'structural-child-open', text: 'too deep' },
-        0,
-      ),
-    ).toBe(false)
+    repeatStructural(
+      { store: real.store, session: createVimEditSessionState() },
+      { kind: 'structural-child-open', text: 'too deep' },
+      0,
+      false,
+    )
+
     expect(real.snapshot().document).toBe(before)
   })
 
@@ -205,7 +176,8 @@ describe('structural repeat replay', () => {
 
     deps.store.selectNode('b', 0)
 
-    expect(repeatStructural(deps, { kind: 'structural-shift', direction: 'in', span: 1, count: 1 }, 2)).toBe(true)
+    repeatStructural(deps, { kind: 'structural-shift', direction: 'in', span: 1 }, 2, false)
+
     expect(deps.snapshot().document.roots[0]?.children.map((child) => child.id)).toEqual(['b'])
   })
 
@@ -214,9 +186,10 @@ describe('structural repeat replay', () => {
     const before = deps.snapshot()
     const register = deps.session.register
 
-    expect(repeatStructural(deps, { kind: 'structural-delete', span: 4 }, 0)).toBe(false)
+    repeatStructural(deps, { kind: 'structural-delete', span: 4 }, 0, false)
     deps.store.selectNode('b', 0)
-    expect(repeatStructural(deps, { kind: 'structural-delete', span: 3 }, 0)).toBe(false)
+    repeatStructural(deps, { kind: 'structural-delete', span: 3 }, 0, false)
+
     expect(deps.snapshot().document).toBe(before.document)
     expect(deps.session.register).toBe(register)
   })
@@ -224,7 +197,8 @@ describe('structural repeat replay', () => {
   it.each([1, 2])('records the deleted sibling span of %s in the register', async (span) => {
     const deps = await setup()
 
-    expect(repeatStructural(deps, { kind: 'structural-delete', span }, 0)).toBe(true)
+    repeatStructural(deps, { kind: 'structural-delete', span }, 0, false)
+
     expect(deps.snapshot().document.roots.map((root) => root.id)).toEqual(span === 1 ? ['b', 'c'] : ['c'])
     expect(deps.session.register).toEqual({
       kind: 'nodes',
@@ -247,12 +221,11 @@ describe('structural repeat replay', () => {
     ])
     const copy = vi.spyOn(deps.store, 'copyVimContent')
 
-    // The first repetition starts from the caret it is given: here, the image of a node with text.
-    expect(repeatStructural(deps, { kind: 'structural-delete', span: 1 }, 0, true)).toBe(true)
-    // A later repetition starts at offset 0 of the selected row, which is the image of a textless row.
-    expect(repeatStructural(deps, { kind: 'structural-delete', span: 1 }, 0)).toBe(true)
-    expect(repeatStructural(deps, { kind: 'structural-delete', span: 1 }, 0)).toBe(true)
-    expect(repeatStructural(deps, { kind: 'structural-delete', span: 2 }, 0, false)).toBe(true)
+    // The caret is on the image of a node with text, then on a textless image row, then on text.
+    repeatStructural(deps, { kind: 'structural-delete', span: 1 }, 0, true)
+    repeatStructural(deps, { kind: 'structural-delete', span: 1 }, 0, true)
+    repeatStructural(deps, { kind: 'structural-delete', span: 1 }, 0, false)
+    repeatStructural(deps, { kind: 'structural-delete', span: 2 }, 0, false)
 
     expect(copy.mock.calls).toEqual([
       [{ kind: 'image', attachmentId: 'png' }],
@@ -265,7 +238,8 @@ describe('structural repeat replay', () => {
   it.each(['before', 'after'] as const)('opens a sibling %s with captured text', async (position) => {
     const deps = await setup()
 
-    expect(repeatStructural(deps, { kind: 'structural-open', position, text: 'captured' }, 0)).toBe(true)
+    repeatStructural(deps, { kind: 'structural-open', position, text: 'captured' }, 0, false)
+
     expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(
       position === 'before' ? ['captured', 'a', 'b', 'c'] : ['a', 'captured', 'b', 'c'],
     )
@@ -274,7 +248,8 @@ describe('structural repeat replay', () => {
   it('opens a child with captured text', async () => {
     const deps = await setup()
 
-    expect(repeatStructural(deps, { kind: 'structural-child-open', text: 'child' }, 0)).toBe(true)
+    repeatStructural(deps, { kind: 'structural-child-open', text: 'child' }, 0, false)
+
     expect(deps.snapshot().document.roots[0]?.children.map((child) => child.text)).toEqual(['child'])
   })
 
@@ -287,7 +262,7 @@ describe('structural repeat replay', () => {
       source: { nodes: [source], sourceIds: ['source', 'nested'] },
     } as const
 
-    expect(repeatStructural(deps, change, 0)).toBe(true)
+    repeatStructural(deps, change, 0, false)
 
     const roots = deps.snapshot().document.roots
 
@@ -297,45 +272,55 @@ describe('structural repeat replay', () => {
     expect(deps.snapshot().location.selectedNodeId).toBe(roots[1]?.id)
   })
 
-  it('replays a counted put past the captured destination', async () => {
+  it('replays a put that selects the node past the inserted nodes', async () => {
     const deps = await setup()
     const change = {
       kind: 'structural-forest-put',
       position: 'before',
       source: { nodes: [node('source', 'incoming')], sourceIds: ['source'] },
-      repeat: 2,
       past: true,
     } as const
 
-    expect(repeatStructural(deps, change, 0)).toBe(true)
-    expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['incoming', 'incoming', 'a', 'b', 'c'])
+    repeatStructural(deps, change, 0, false)
+
+    expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['incoming', 'a', 'b', 'c'])
+    expect(deps.snapshot().location.selectedNodeId).toBe('a')
   })
 
   it('rejects a Visual span without an ending sibling', async () => {
     const deps = await setup()
 
-    expect(repeatStructural(deps, { kind: 'structural-join', span: 4 }, 0)).toBe(false)
+    const before = deps.snapshot().document
+
+    repeatStructural(deps, { kind: 'structural-join', span: 4 }, 0, false)
+
+    expect(deps.snapshot().document).toBe(before)
   })
 
   it('joins the exact sibling span', async () => {
     const deps = await setup()
 
-    expect(repeatStructural(deps, { kind: 'structural-join', span: 2 }, 0)).toBe(true)
+    repeatStructural(deps, { kind: 'structural-join', span: 2 }, 0, false)
+
     expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['ab', 'c'])
   })
 
   it('keeps the register when a shift is unavailable', async () => {
     const deps = await setup()
     const register = deps.session.register
+    const before = deps.snapshot().document
 
-    expect(repeatStructural(deps, { kind: 'structural-shift', direction: 'out', span: 1, count: 1 }, 2)).toBe(false)
+    repeatStructural(deps, { kind: 'structural-shift', direction: 'out', span: 1 }, 2, false)
+
+    expect(deps.snapshot().document).toBe(before)
     expect(deps.session.register).toBe(register)
   })
 
   it('updates the register after a successful Visual deletion', async () => {
     const deps = await setup()
 
-    expect(repeatStructural(deps, { kind: 'structural-visual', command: 'd', span: 2 }, 0)).toBe(true)
+    repeatStructural(deps, { kind: 'structural-visual', command: 'd', span: 2 }, 0, false)
+
     expect(deps.snapshot().document.roots.map((root) => root.id)).toEqual(['c'])
     expect(deps.session.register.kind).toBe('nodes')
   })
@@ -343,8 +328,11 @@ describe('structural repeat replay', () => {
   it('preserves the register when a Visual put lacks a source', async () => {
     const deps = await setup()
     const register = deps.session.register
+    const before = deps.snapshot().document
 
-    expect(repeatStructural(deps, { kind: 'structural-visual', command: 'p', span: 1 }, 0)).toBe(false)
+    repeatStructural(deps, { kind: 'structural-visual', command: 'p', span: 1 }, 0, false)
+
+    expect(deps.snapshot().document).toBe(before)
     expect(deps.session.register).toBe(register)
   })
 
@@ -352,7 +340,8 @@ describe('structural repeat replay', () => {
     const deps = await setup()
     const register = deps.session.register
 
-    expect(repeatStructural(deps, { kind: 'structural-visual', command: 'U', span: 2 }, 0)).toBe(true)
+    repeatStructural(deps, { kind: 'structural-visual', command: 'U', span: 2 }, 0, false)
+
     expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['A', 'B', 'c'])
     expect(deps.session.register).toBe(register)
   })

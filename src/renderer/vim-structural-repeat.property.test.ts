@@ -55,13 +55,9 @@ async function harness(roots: TreeNode[]) {
       } as never),
     )
   }
-  const count = (value: number) => {
-    for (const digit of String(value)) press(digit)
-  }
   return {
     ...real,
     press,
-    count,
     dispose: () => {
       hook.unmount()
       input.remove()
@@ -89,14 +85,16 @@ describe('structural dot replay invariants', () => {
           try {
             const span = Math.min(size, requestedSpan)
 
-            f.count(requestedSpan)
+            // `gJ` over a whole-node Visual range records the span that each dot joins.
+            f.press('V')
+            for (let index = 1; index < span; index += 1) f.press('j')
             f.press('g')
             f.press('J')
             f.press('u')
+            act(() => f.store.selectNode('n0', 0))
             const completed = Math.min(repetitions, Math.floor((size - 1) / (span - 1)))
 
-            f.count(repetitions)
-            f.press('.')
+            for (let index = 0; index < repetitions; index += 1) f.press('.')
             const joined = 1 + completed * (span - 1)
             const result = f.snapshot().document.roots
 
@@ -129,53 +127,46 @@ describe('structural dot replay invariants', () => {
     )
   })
 
-  it('counted puts capture the original forest and allocate unique identities across replay and history', async () => {
+  it('puts capture the original forest and allocate unique identities across replay and history', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.integer({ min: 1, max: 8 }),
-        fc.integer({ min: 1, max: 6 }),
-        fc.boolean(),
-        async (copies, repetitions, past) => {
-          const initial = nodes(2)
-          const f = await harness(initial)
-          try {
-            f.press('y')
-            f.press('y')
-            act(() => f.store.selectNode('n1', 0))
-            f.count(copies)
-            if (past) f.press('g')
+      fc.asyncProperty(fc.integer({ min: 1, max: 6 }), fc.boolean(), async (repetitions, past) => {
+        const initial = nodes(2)
+        const f = await harness(initial)
+        try {
+          f.press('y')
+          f.press('y')
+          act(() => f.store.selectNode('n1', 0))
+          if (past) f.press('g')
 
-            // `P`: every generated node has children, and `p` on such a node puts into them.
-            f.press('P')
-            f.press('u')
-            f.press('y')
-            f.press('y')
-            f.count(repetitions)
-            f.press('.')
-            const result = f.snapshot().document.roots
+          // `P`: every generated node has children, and `p` on such a node puts into them.
+          f.press('P')
+          f.press('u')
+          f.press('y')
+          f.press('y')
+          for (let index = 0; index < repetitions; index += 1) f.press('.')
+          const result = f.snapshot().document.roots
 
-            expect(result).toHaveLength(2 + copies * repetitions)
+          expect(result).toHaveLength(2 + repetitions)
 
-            const ids = result.flatMap((item) => [item.id, ...item.children.map((child) => child.id)])
+          const ids = result.flatMap((item) => [item.id, ...item.children.map((child) => child.id)])
 
-            expect(new Set(ids).size).toBe(ids.length)
+          expect(new Set(ids).size).toBe(ids.length)
 
-            const inserted = result.filter((item) => item.id !== 'n0' && item.id !== 'n1')
+          const inserted = result.filter((item) => item.id !== 'n0' && item.id !== 'n1')
 
-            expect(inserted.every((item) => item.text === 'text0' && item.children[0]?.text === 'folded')).toBe(true)
+          expect(inserted.every((item) => item.text === 'text0' && item.children[0]?.text === 'folded')).toBe(true)
 
-            for (let index = 0; index < repetitions; index += 1) f.press('u')
+          for (let index = 0; index < repetitions; index += 1) f.press('u')
 
-            expect(f.snapshot().document.roots).toEqual(initial)
+          expect(f.snapshot().document.roots).toEqual(initial)
 
-            for (let index = 0; index < repetitions; index += 1) act(() => f.store.redo())
+          for (let index = 0; index < repetitions; index += 1) act(() => f.store.redo())
 
-            expect(f.snapshot().document.roots).toEqual(result)
-          } finally {
-            f.dispose()
-          }
-        },
-      ),
+          expect(f.snapshot().document.roots).toEqual(result)
+        } finally {
+          f.dispose()
+        }
+      }),
       { numRuns: propertyRuns(40) },
     )
   })

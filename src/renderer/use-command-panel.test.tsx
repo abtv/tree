@@ -445,7 +445,7 @@ describe('command panel owner', () => {
 
   it('still opens with Cmd+Shift+P while Vim awaits a character', async () => {
     const { editor, commandState } = await setup()
-    commandState.pending = { count: '', motionCount: '', awaiting: 'f' }
+    commandState.pending = { awaiting: 'f' }
 
     fireEvent.keyDown(editor, { key: 'P', metaKey: true, shiftKey: true })
 
@@ -456,7 +456,7 @@ describe('command panel owner', () => {
   it('drops pending assembly, restores selection on cancellation and does no per-key preference or document writes', async () => {
     const { editor, commandState, historyWrite, save } = await setup()
     ;(editor as HTMLTextAreaElement).setSelectionRange(2, 3)
-    commandState.pending = { count: '3', operator: 'd', motionCount: '2' }
+    commandState.pending = { operator: 'd' }
 
     fireEvent.keyDown(editor, { key: ':' })
 

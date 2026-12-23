@@ -114,7 +114,6 @@ import type { NodeResult } from './node-result'
 import { imageSearchTextEnrichment } from '../domain/image-search-text'
 import { characterStart } from '../domain/text-characters'
 import { ImageToTextQueue } from './image-to-text-queue'
-import { canRepeatVimForest } from '../domain/vim-repeat-limits'
 
 export type { ClipboardValue, Clock, EditorServices, EditorSnapshot, FocusIntent } from './editor-store-types'
 export type { NodeForest, NodeVisualCommand } from './editor-node-visual-transitions'
@@ -862,20 +861,6 @@ export class EditorStore {
     return true
   }
 
-  /**
-   * Insert text at `position` as part of the node's active typing session, so it shares that
-   * session's undo step (Vim's counted Insert repeats the typed text this way). Without an active
-   * session for the node it starts one, like ordinary typing.
-   */
-  public insertInTextSession(nodeId: NodeId, position: number, text: string): boolean {
-    const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return false
-    const node = requireNode(state.document, nodeId).node
-    const replacement = replaceLinkedText(node.text, node.links ?? [], position, position, text)
-    this.editContent(nodeId, replacement.text, replacement.links, replacement.createsNewLink)
-    return true
-  }
-
   /** Apply disjoint edits as one undoable change, or return false if persistence is locked. */
   public replaceTextRanges(
     nodeId: NodeId,
@@ -1287,14 +1272,14 @@ export class EditorStore {
   }
 
   /**
-   * Counted `dd`: removes the selected node and up to `count - 1` following siblings as one undoable
-   * command. Returns the removed subtrees, or `undefined` when nothing changed (locked, or the
+   * Removes the selected node and up to `span - 1` following siblings as one undoable command: one
+   * node for `dd`, and the recorded range for its dot repeat. Returns the removed subtrees, or `undefined` when nothing changed (locked, or the
    * current-parent heading is selected), so the caller publishes the register only on success.
    */
-  public deleteSiblingRange(count: number): readonly TreeNode[] | undefined {
+  public deleteSiblingRange(span: number): readonly TreeNode[] | undefined {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return undefined
-    const result = deleteSiblingRangeTransition(state.document, state.location, count, this.createId, true)
+    const result = deleteSiblingRangeTransition(state.document, state.location, span, this.createId, true)
     if (result === undefined) return undefined
     const { transition, removed } = result
     this.applyStructural(
@@ -1361,7 +1346,7 @@ export class EditorStore {
     )
   }
 
-  public deleteFromTrash(view: EditorSnapshot, count: number): readonly TreeNode[] | undefined {
+  public deleteFromTrash(view: EditorSnapshot, span: number): readonly TreeNode[] | undefined {
     const state = this.runtime.ready()
     if (
       this.isPersistenceLocked() ||
@@ -1372,7 +1357,7 @@ export class EditorStore {
       return undefined
 
     // A cut from Archive leaves it; only `removeFromTrash` below changes the archive.
-    const result = deleteSiblingRangeTransition(view.document, view.location, count, () => 'empty-trash', false)
+    const result = deleteSiblingRangeTransition(view.document, view.location, span, () => 'empty-trash', false)
     if (!result) return undefined
     const { removed, transition } = result
     const remaining =
@@ -1412,12 +1397,10 @@ export class EditorStore {
     requestedId: NodeId,
     requestedPosition: SiblingInsertionPosition,
     source: NodeForest,
-    repeat = 1,
     selectAfter = false,
   ): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked() || source.nodes.length === 0) return false
-    if (!canRepeatVimForest(source.nodes, repeat)) return false
     const heading = requestedId === state.location.currentParentId
     if (heading && requestedPosition === 'before') return false
     const { nodeId, position, expandId } = heading
@@ -1437,7 +1420,6 @@ export class EditorStore {
       position,
       source,
       this.createId,
-      repeat,
       selectAfter,
     )
     if (transition.kind === 'rejected') {
@@ -1459,11 +1441,8 @@ export class EditorStore {
     focusId: NodeId,
     source?: NodeForest,
     insertedText = '',
-    repeat = 1,
   ): NodeForest | undefined {
     const state = this.runtime.ready()
-    if ((command === 'p' || command === 'P') && source !== undefined && !canRepeatVimForest(source.nodes, repeat))
-      return undefined
     const result = nodeVisualTransition(
       state.document,
       state.location,
@@ -1474,7 +1453,6 @@ export class EditorStore {
       insertedText,
       !this.isPersistenceLocked(),
       this.createId,
-      repeat,
     )
     if (result.kind === 'none') return undefined
     if (result.kind === 'rejected') {
@@ -1493,7 +1471,7 @@ export class EditorStore {
 
   /**
    * Whole-node or character Visual `>` / `<` (`docs/PRODUCT.md` §20.2.23): moves the sibling range
-   * between `anchorId` and `focusId` `count` levels as one undoable command. Tab may opt into
+   * between `anchorId` and `focusId` one level as one undoable command. Tab may opt into
    * keeping an outdent within the current parent; the default retains Vim `<` behavior. Returns
    * the number of sibling nodes it moved, or 0 when it changed nothing; an impossible request
    * changes nothing and a depth failure is reported.
@@ -1502,7 +1480,6 @@ export class EditorStore {
     direction: 'in' | 'out',
     anchorId: NodeId,
     focusId: NodeId,
-    count = 1,
     cursor?: number,
     confineOutdentToCurrentParent = false,
   ): number {
@@ -1514,7 +1491,6 @@ export class EditorStore {
       direction,
       anchorId,
       focusId,
-      count,
       cursor ?? (state.focus.nodeId === state.location.selectedNodeId ? state.focus.cursor : 0),
       confineOutdentToCurrentParent,
     )
@@ -1540,18 +1516,18 @@ export class EditorStore {
   }
 
   /**
-   * Normal `gJ` (`docs/PRODUCT.md` §20.2.14) joins the selected node with the following
-   * siblings, and whole-node Visual `gJ` joins the range between `range.anchorId` and
-   * `range.focusId`. Either is one undoable command; returns the number of sibling nodes it joined,
-   * or 0 when it changed nothing. A range with two attached nodes is reported and changes nothing.
+   * Normal `gJ` (`docs/PRODUCT.md` §20.2.14) joins the selected node with the next sibling, and
+   * whole-node Visual `gJ` joins the range between `range.anchorId` and `range.focusId`. Either is
+   * one undoable command; returns the number of sibling nodes it joined, or 0 when it changed
+   * nothing. A range with two attached nodes is reported and changes nothing.
    */
-  public joinNodes(target: { count: number } | { anchorId: NodeId; focusId: NodeId }): number {
+  public joinNodes(range?: { anchorId: NodeId; focusId: NodeId }): number {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return 0
     const result =
-      'count' in target
-        ? forwardJoinTransition(state.document, state.location, state.location.selectedNodeId, target.count)
-        : nodeVisualJoinTransition(state.document, state.location, target.anchorId, target.focusId)
+      range === undefined
+        ? forwardJoinTransition(state.document, state.location, state.location.selectedNodeId)
+        : nodeVisualJoinTransition(state.document, state.location, range.anchorId, range.focusId)
     if (result.kind === 'none') return 0
     if (result.kind === 'rejected') {
       this.reportError(new Error(result.message))

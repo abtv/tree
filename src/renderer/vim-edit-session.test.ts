@@ -101,8 +101,8 @@ describe('insertRepeatChange', () => {
   })
 
   // @requirement PRODUCT.md §20.2.19
-  it('keeps a large substitute count because it counts removed characters, not copies of typed text', () => {
-    const change = { kind: 'substitute', count: 600_000 } as const
+  it('keeps the character span of a Visual change with its typed text', () => {
+    const change = { kind: 'change', motion: 'x', characters: 600_000 } as const
 
     const saved = insertRepeatChange({ nodeId: 'a', baseline: '', position: 0, change }, 'ok')
 
@@ -111,26 +111,18 @@ describe('insertRepeatChange', () => {
 
   it('still captures a zero-length diff for an unchanged change or substitute session', () => {
     expect(
-      insertRepeatChange(
-        { nodeId: 'a', baseline: 'abc', position: 1, change: { kind: 'change', motion: 'w', count: 1 } },
-        'abc',
-      ),
+      insertRepeatChange({ nodeId: 'a', baseline: 'abc', position: 1, change: { kind: 'change', motion: 'w' } }, 'abc'),
     ).toEqual({
       kind: 'change',
       motion: 'w',
-      count: 1,
       insertedText: '',
       insertOffset: 2,
       deleteCount: 0,
     })
     expect(
-      insertRepeatChange(
-        { nodeId: 'a', baseline: 'abc', position: 1, change: { kind: 'substitute', count: 1 } },
-        'abc',
-      ),
+      insertRepeatChange({ nodeId: 'a', baseline: 'abc', position: 1, change: { kind: 'substitute' } }, 'abc'),
     ).toEqual({
       kind: 'substitute',
-      count: 1,
       insertedText: '',
       insertOffset: 2,
       deleteCount: 0,
@@ -139,10 +131,7 @@ describe('insertRepeatChange', () => {
 
   it('does not capture a session whose kind is not a text change', () => {
     expect(
-      insertRepeatChange(
-        { nodeId: 'a', baseline: 'abc', position: 1, change: { kind: 'delete', motion: 'w', count: 1 } },
-        'a',
-      ),
+      insertRepeatChange({ nodeId: 'a', baseline: 'abc', position: 1, change: { kind: 'delete', motion: 'w' } }, 'a'),
     ).toBeUndefined()
   })
 })

@@ -14,7 +14,9 @@ async function caretOffset(input: Locator): Promise<number> {
 
 // @requirement PRODUCT.md §22.2
 test('vertical Vim motion stays responsive throughout a long row', async ({ userDataDir }, info) => {
-  const text = `https://ab ${'Synthetic pasted content with ordinary words. '.repeat(1200).slice(0, 50_000)}`
+  const words = `https://ab ${'Synthetic pasted content with ordinary words. '.repeat(1200).slice(0, 50_000)}`
+  // The only `#` marks the middle, so `f#` reaches it in one motion.
+  const text = `${words.slice(0, 25_000)}#${words.slice(25_001)}`
   const seed = wideSeed(100)
   const notes = seed.document as {
     roots: { id: string; text: string; children: { id: string; text: string; children: [] }[] }[]
@@ -35,7 +37,7 @@ test('vertical Vim motion stays responsive throughout a long row', async ({ user
 
     for (const position of ['start', 'middle', 'end']) {
       await window.keyboard.press('0')
-      if (position === 'middle') await window.keyboard.type('25000l')
+      if (position === 'middle') await window.keyboard.type('f#')
       if (position === 'end') await window.keyboard.press('$')
       const initial = position === 'start' ? 0 : position === 'middle' ? 25_000 : text.length - 1
       expect(await caretOffset(input)).toBe(initial)

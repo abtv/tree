@@ -41,9 +41,9 @@ For visible-row movements, cursor-position behavior is the same as for `↑`.
 
 `←` and `→` move between adjacent nodes when the caret is at the corresponding text boundary.
 
-In Normal mode, `h` and `l` move across the node's visible text characters and its optional image character, which follows the text. One visible character is one Unicode grapheme cluster: an emoji, including its skin tone, flag pair or joined sequence, takes one movement step and one block-caret position. Counts and character Visual endpoints use those same boundaries. This visible-character rule takes precedence over component-level Vim movement for compound emoji. Standard editing and Vim Insert keep native Left/Right movement and selection over complete visible characters. An image-only node has the image as its sole character.
+In Normal mode, `h` and `l` move across the node's visible text characters and its optional image character, which follows the text. One visible character is one Unicode grapheme cluster: an emoji, including its skin tone, flag pair or joined sequence, takes one movement step and one block-caret position. Character Visual endpoints use those same boundaries. This visible-character rule takes precedence over component-level Vim movement for compound emoji. Standard editing and Vim Insert keep native Left/Right movement and selection over complete visible characters. An image-only node has the image as its sole character.
 
-In Tree Normal mode, `l` from the final character selects the next visible row at its first character, and `h` from the first character selects the previous visible row at its final character. An attached image is the final character; an empty node without an image has one position. Crossing a node boundary consumes one movement step, and counts continue across as many visible rows as needed.
+In Tree Normal mode, `l` from the final character selects the next visible row at its first character, and `h` from the first character selects the previous visible row at its final character. An attached image is the final character; an empty node without an image has one position. Crossing a node boundary consumes one movement step.
 
 The order includes expanded descendants and the editable current-parent heading before its first child; hidden descendants are skipped, and the current location stays unchanged. At the outer boundaries, movement stops and preserves the active caret. This deliberate Vim divergence allows continuous horizontal navigation through the outline. Character Visual and operator motions remain within their node.
 
@@ -310,7 +310,7 @@ After the deletion:
 
 When the deleted node is a visible descendant shown by inline expansion (§2.4), rule 2 selects its own parent with the caret at the end of its text and leaves the location unchanged. Only an explicit command — `Cmd+.`, `gd`, or the node's enter control — changes the location.
 
-In Vim Insert, a successful deletion keeps Insert mode and interrupts recording (§20.2.19). The previous change remains available for `.`, and the deleted node's count cannot repeat text in the destination. A refused deletion keeps the recording.
+In Vim Insert, a successful deletion keeps Insert mode and interrupts recording (§20.2.19). The previous change remains available for `.`. A refused deletion keeps the recording.
 
 This is an explicit user action; §19 forbids automatic deletion of empty nodes.
 

@@ -1,6 +1,5 @@
 import type { NodeForest, NodeVisualCommand } from '../application/editor-store'
 import { cloneNode, type TreeNode } from '../domain/document'
-import { canRepeatVimText } from '../domain/vim-repeat-limits'
 import type { VimRegister, VimStructuralChange, VimTextChange } from './vim-keyboard-types'
 
 export interface VimTextDiff {
@@ -55,7 +54,7 @@ export function structuralRepeatChange(session: VimStructuralInsert, text: strin
  * The single owner of the renderer-local Vim register and the one pending Insert session. The
  * `begin*`/`take*` transitions are the only writers of the pending session. A
  * structural register value is a forest: `visualCommandRegister`, `cutRegister` and `forestRegister` produce it,
- * and counted `yy` assigns the sibling forest it selected. The text commands assign the yanked or
+ * and `yy` assigns the branch it copied. The text commands assign the yanked or
  * deleted text directly.
  * Every other export here is a pure function. This module must stay free of React, DOM, Electron,
  * filesystem, and store dependencies so its behavior is unit-testable without a browser.
@@ -95,10 +94,7 @@ export function insertRepeatChange(session: VimInsertSession, finalText: string)
   const { baseline, position, change } = session
   if (change.kind === 'insert' && finalText === baseline) return undefined
   if (change.kind !== 'insert' && change.kind !== 'change' && change.kind !== 'substitute') return undefined
-  const diff = diffTypedText(baseline, finalText, position)
-  if (change.kind === 'insert' && !canRepeatVimText(diff.insertedText, change.count ?? 1))
-    return { ...change, ...diff, count: 1 }
-  return { ...change, ...diff }
+  return { ...change, ...diffTypedText(baseline, finalText, position) }
 }
 
 /** The register payload a Visual or structural command reads as its put source. */
