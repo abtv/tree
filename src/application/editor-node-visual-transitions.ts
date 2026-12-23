@@ -315,13 +315,15 @@ export function nodeVisualTransition(
   const nextSiblings = displayedNodes(nextDocument, realParentId)
   const target = replacements[0] ?? nextSiblings[start] ?? nextSiblings[start - 1]
   const selectedId = target?.id ?? realParentId ?? nextDocument.roots[0]!.id
+  // A repeated change ends after its text, as a repeated `o` does. The first change has no text yet.
+  const cursor = command === 'c' || command === 's' ? insertedText.length : 0
   return {
     kind: 'changed',
     register,
     transition: {
       document: nextDocument,
       location: { ...location, selectedNodeId: selectedId },
-      focus: { nodeId: selectedId, cursor: 0 },
+      focus: { nodeId: selectedId, cursor },
     },
     cleanup: deletesNodes,
   }

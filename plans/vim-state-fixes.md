@@ -42,14 +42,14 @@ Every task is defect-first: its regression test fails on the unchanged code. The
 
 On 2026-12-23 the Product Owner accepted F1–F9 as delivered in `16955d5a`, `b8640fde` and `648626a2`.
 
-Exact next task: R2 of the remainder.
+Exact next task: R3 of the remainder.
 
 ## Remainder
 
 The audit and the reviews also found smaller defects outside groups 1–7. On 2026-12-23 the Product Owner approved all of R1–R8 as separate validated local commits on `main` without pushing, with 2 fix cycles per task and final owner acceptance, after which a last commit retires this plan. The order is:
 
 * R1. Done, together with `Cmd` and unmapped `Ctrl` combinations, which kept the command in the same way. In Archive `Option` with `Down`, `End`, `Enter` or `Backspace` keeps an unfinished command, so `d`, `Option+Down`, `d` cuts the branch. F6 covers only node editors. Start at `src/renderer/read-only-outline-navigation.ts`.
-* R2. `.` omits the text typed after Visual `c` or `s` on an empty node or an image, and after `V…c` it puts the caret at the start of the text.
+* R2. Done. `.` omits the text typed after Visual `c` or `s` on an empty node or an image, and after `V…c` it puts the caret at the start of the text.
 * R3. A click on a disclosure chevron keeps an unfinished command, while `Cmd+E` drops it.
 * R4. `v` on an image followed by `l`, `w`, `e` or `$` selects the last letter.
 * R5. A `Shift` drag that begins on another node leaves a selection in Normal mode.
@@ -58,6 +58,11 @@ The audit and the reviews also found smaller defects outside groups 1–7. On 20
 * R8. Switching Vim Editing from the menu while Search is open brings back the selection of the old mode when Search closes. This was found by reading the code and has not been reproduced. Start at `captureFocusRestoration` in `src/renderer/editor-dom.ts` and reproduce it first.
 
 Every task is defect-first and Moderate, like F1–F9.
+
+Observed during R2, outside the approved scope:
+
+* Undo of a replacement whose result begins with the whole old text (`new` to `newew`) puts the caret at the end of the old text, not at the start of the change. `nodeChangeSite` in `src/application/editor-undo-focus.ts` compares snapshots, which are ambiguous here.
+* A repeated `o` or whole-node Visual `c` whose typed text holds a URL appears to insert it without the link. This was found by reading the code and has not been reproduced.
 
 ## Owner involvement
 

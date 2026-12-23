@@ -205,6 +205,7 @@ Normal mode also supports:
 
 * `.` repeats the last completed Vim change at the current caret or node, including text changes, `dd`, subtree puts, shifts, joins, case commands, `o` and `O` with text typed before Escape, and whole-node Visual mutations.
 * A completed Insert, change, or substitute session that ended with Escape is recorded as a text change and repeats at the current caret in any node, including a different one.
+* Character Visual `c` or `s` on empty text or on an image acts as Normal `s` there, so `.` replaces one character with the typed text, as in Vim. A repeated whole-node Visual `c` or `s` leaves the caret on the last character of its text.
 * When a repeated change edits two separate ranges, it preserves hyperlinks between them. One undo restores both ranges.
 * A successful Tab or Shift+Tab move during Insert takes over as the repeatable change (§20.2.24). Escape leaves the typed text as entered. A refused move keeps the recording.
 * Except for a successful shift, an Insert session interrupted by `Enter` or a split, a successful structural `Backspace` (§§8.2–3), breadcrumb or enter-control navigation, pointer focus, an application shortcut, a Vim toggle, undo or redo, or a shutdown flush is not recorded, and the previous repeatable change is kept. This includes creating a sibling while focus stays on the original node and toggling strikethrough with `Cmd+Enter`.

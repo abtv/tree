@@ -510,9 +510,10 @@ export function handleVimKey(
         characters: characterCount(node.text, selection.start, selection.end),
       })
       enterChangedText(vim, input, selection.start)
-    } else if (store.isPersistenceLocked()) {
-      return handled()
-    } else vim.setMode('insert')
+    } else {
+      // An empty text or an image has no character to replace. `s` there records the typed text for `.`.
+      applyTextChange(store, node, input, selection.start, vim, { kind: 'substitute' })
+    }
   } else if (visual && (event.key === 'u' || event.key === 'U' || event.key === '~')) {
     applyVisualCase(
       store,

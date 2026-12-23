@@ -580,6 +580,44 @@ it.each(['', 'abcd'])('keeps the caret when an attached node with text "%s" is d
   expect(document.querySelector('img[alt="Attached image"]')).toBeVisible()
 })
 
+// @requirement PRODUCT.md §20.2.19
+it.each([
+  { from: 'an empty node', keys: 'vcnew', source: 'empty' },
+  { from: 'an empty node', keys: 'vsnew', source: 'empty' },
+  { from: 'an image after text', keys: '$lvcnew', source: 'picture' },
+  { from: 'an image without text', keys: 'vsnew', source: 'bare' },
+])('repeats the text typed after $keys on $from', async ({ keys, source }) => {
+  await mount([plain('empty', ''), picture('picture', 'ab'), picture('bare', ''), plain('target', 'abc')], source)
+
+  await userEvent.keyboard(keys + '{Escape}')
+  await expect.poll(mode).toBe('NORMAL')
+  expect(field(source)).toHaveValue(source === 'picture' ? 'abnew' : 'new')
+  field('target').focus()
+  await userEvent.keyboard('0l.')
+
+  // As in Vim, the repeat replaces one character and leaves the caret on the last typed one.
+  await expect.poll(() => (field('target') as HTMLTextAreaElement).value).toBe('anewc')
+  textCaret(field('target'), 3, 4)
+
+  await userEvent.keyboard('u')
+
+  await expect.poll(() => (field('target') as HTMLTextAreaElement).value).toBe('abc')
+})
+
+// @requirement PRODUCT.md §20.2.19
+it.each(['c', 's'])('leaves the caret on the last typed character after repeating whole-node %s', async (command) => {
+  await mount([plain('a', 'first'), plain('b', 'second'), plain('c', 'third')])
+
+  await userEvent.keyboard('V' + command + 'new{Escape}')
+  textCaret(document.activeElement as HTMLElement, 2, 3)
+  field('b').focus()
+  await userEvent.keyboard('.')
+
+  await expect.poll(() => (document.activeElement as HTMLTextAreaElement).value).toBe('new')
+  expect(document.activeElement).not.toBe(field('c'))
+  textCaret(document.activeElement as HTMLElement, 2, 3)
+})
+
 it('replays gp onto an image and a Visual shift without losing the image caret', async () => {
   await mount([plain('a', 'A'), plain('b', 'B'), picture('picture', 'ab')])
   await userEvent.keyboard('0{Shift>}Y{/Shift}')
