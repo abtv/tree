@@ -5,6 +5,7 @@ import type { TreeNode } from '../domain/document'
 import { nodeText } from './editor-dom'
 import { HOLD_ACTIVATION_MS } from './node-drag'
 import { editorAt, renderApp } from './test/browser-harness'
+import { syntheticImage } from './test/synthetic-image'
 import './test/desktop-layout'
 
 // @requirement PRODUCT.md §20.2.6
@@ -38,6 +39,7 @@ async function drag(
   steps = 4,
   clicks = 1,
   whileHeld?: (pointer: HeldPointer) => Promise<void>,
+  shift = false,
 ) {
   // Vitest advances fake timers while userEvent.pointer is pending. On a busy
   // machine this can turn a text press into a held node drag. Drive Chromium
@@ -49,7 +51,8 @@ async function drag(
     y: frame.top + (y * frame.height) / innerHeight,
   })
   const start = point(from)
-  const down = { button: 'left' as const, buttons: 1, force: 0.5 }
+  const modifiers = shift ? 8 : 0
+  const down = { button: 'left' as const, buttons: 1, force: 0.5, modifiers }
   await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...start })
 
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -90,6 +93,7 @@ async function drag(
         ...point(position),
         button: 'left',
         clickCount: clicks,
+        modifiers,
       })
     }
     vi.advanceTimersByTime(0)
@@ -623,6 +627,146 @@ for (const rich of [false, true]) {
     expect(second).toHaveFocus()
     expect(mode()).toBe('VISUAL')
     expect(selectedText(second)).toBe('epsilon')
+  })
+
+  it.each([
+    { name: 'drag', from: 7, to: 36 },
+    { name: 'click', from: 36, to: 36 },
+  ])(`extends the selection of the focused ${kind} node with a Shift $name on another node`, async ({ from, to }) => {
+    // The second node is longer, so every Chromium host reaches the end of the first one.
+    const { editor, container } = await mount(content(sample), note('second', sample + ' delta epsilon zeta eta'))
+    const at = characterPoint(await editorAt(container, 2))
+    await userEvent.pointer({ coords: characterPoint(editor)(6), keys: '[MouseLeft]' })
+
+    await drag(at(from), at(to), 4, 1, undefined, true)
+
+    expect(editor).toHaveFocus()
+    expect(mode()).toBe('VISUAL')
+    const extended = content(sample).slice(6)
+    expect(selectedText(editor)).toBe(extended)
+
+    await userEvent.keyboard('h')
+
+    expect(selectedText(editor)).toBe(extended.slice(0, -1))
+
+    await userEvent.keyboard('0d')
+
+    // The anchor is the character that had the caret before the press.
+    expect(mode()).toBe('NORMAL')
+    expect(nodeText(editor)).toBe(content(sample).slice(7))
+  })
+
+  it(`extends the ${kind} selection backward with a Shift click on the start of the node above`, async () => {
+    const { container } = await mount(content(sample), note('second', content(sample)))
+    const editor = await editorAt(container, 2)
+    await userEvent.pointer({ coords: characterPoint(editor)(6), keys: '[MouseLeft]' })
+    const start = characterPoint(await editorAt(container, 1))(0)
+
+    await drag(start, start, 1, 1, undefined, true)
+
+    expect(editor).toHaveFocus()
+    expect(mode()).toBe('VISUAL')
+    expect(selectedText(editor).startsWith('alpha ')).toBe(true)
+
+    await userEvent.keyboard('l')
+
+    expect(selectedText(editor).startsWith('lpha ')).toBe(true)
+  })
+
+  it.each([
+    { name: 'an empty node', start: '', image: false, keys: '', from: 1, to: 2 },
+    { name: 'an image', start: '', image: true, keys: '', from: 1, to: 2 },
+    { name: 'an image after text', start: sample, image: true, keys: '$l', from: 1, to: 2 },
+    { name: 'whole-node Visual mode', start: content(sample), image: false, keys: 'Vj', from: 2, to: 1 },
+  ])(`puts the block on the pressed ${kind} character after a Shift click from $name`, async (test) => {
+    if (test.image) {
+      const image = await syntheticImage()
+      vi.stubGlobal('treeApi', { ...window.treeApi, readAttachment: async () => image })
+    }
+    const first: TreeNode = {
+      ...note('first', test.start),
+      ...(test.image ? { attachment: { id: 'image', mimeType: 'image/png' } } : {}),
+    }
+    const { container } = await renderApp({
+      vimEnabled: true,
+      document: { roots: [first, note('second', content(sample))] },
+    })
+    await expect.element(await editorAt(container, 1)).toHaveFocus()
+    await document.fonts.ready
+    if (test.image) await expect.poll(() => container.querySelector('img')?.naturalWidth).toBe(200)
+    if (test.keys !== '') await userEvent.keyboard(test.keys)
+    const focused = await editorAt(container, test.from)
+    await expect.element(focused).toHaveFocus()
+    expect(focused.classList.contains('node-input-image-caret')).toBe(test.image)
+    const editor = await editorAt(container, test.to)
+    const pressed = characterPoint(editor)(9)
+
+    await drag(pressed, pressed, 1, 1, undefined, true)
+
+    expect(editor).toHaveFocus()
+    expect(mode()).toBe('NORMAL')
+    expect(selectedText(editor)).toHaveLength(1)
+    expect(blockStart(editor)).toBe(9)
+  })
+
+  it(`selects the first ${kind} character with a Shift click above the block on it`, async () => {
+    const { container } = await mount(content(sample), note('second', content(sample)))
+    const second = await editorAt(container, 2)
+    await userEvent.pointer({ coords: characterPoint(second)(0), keys: '[MouseLeft]' })
+    const pressed = characterPoint(await editorAt(container, 1))(9)
+
+    await drag(pressed, pressed, 1, 1, undefined, true)
+
+    expect(second).toHaveFocus()
+    expect(mode()).toBe('VISUAL')
+    expect(selectedText(second)).toBe('a')
+  })
+
+  // @requirement PRODUCT.md §20.2.8
+  it.each([
+    { name: 'canceled', cancels: true },
+    { name: 'dropped in place', cancels: false },
+  ])(`keeps the Normal block of the focused ${kind} node during a Shift node drag $name`, async ({ cancels }) => {
+    const { editor, container } = await mount(content(sample), note('second', content(sample)))
+    const at = characterPoint(await editorAt(container, 2))
+    const own = characterPoint(editor)
+    await userEvent.pointer({ coords: own(6), keys: '[MouseLeft]' })
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+    await drag(
+      at(9),
+      at(9),
+      1,
+      1,
+      async (pointer) => {
+        await expect.poll(mode, { interval: 10 }).toBe('VISUAL')
+        vi.advanceTimersByTime(HOLD_ACTIVATION_MS)
+        await expect.poll(() => container.querySelector('.node-row-dragging'), { interval: 10 }).not.toBeNull()
+
+        // The pointer passes over the text of both nodes and returns to the row it dragged.
+        for (const target of [at(14), own(12), own(2), at(9)]) {
+          await pointer.move(target)
+          await frame()
+          await frame()
+          expect.soft(mode()).toBe('NORMAL')
+          expect.soft(selectedText(editor)).toHaveLength(1)
+        }
+        if (cancels) {
+          await pointer.key('Escape')
+          await pointer.move(own(12))
+          await frame()
+          await pointer.move(at(9))
+        }
+      },
+      true,
+    )
+    await frame()
+    await frame()
+
+    expect(container.querySelector('.node-row-dragging')).toBeNull()
+    expect(editor).toHaveFocus()
+    expect(mode()).toBe('NORMAL')
+    expect(selectedText(editor)).toHaveLength(1)
   })
 }
 

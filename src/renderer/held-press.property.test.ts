@@ -343,7 +343,11 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
               // made the owner forget, so every pointer still down has ended.
               page.down.clear()
               page.down.add(id)
-              if (current.target !== 'outside') {
+              const text = owner.state.kind === 'held' ? owner.state.text : undefined
+              if (text?.extended !== undefined)
+                // Chromium extends the selection of the editor that had the focus and leaves it there.
+                page.selection[text.extended] = { anchor: page.selection[text.extended].anchor, focus: current.x }
+              else if (current.target !== 'outside') {
                 page.focused = current.target
                 page.selection[current.target] = { anchor: current.x, focus: current.x }
               }
@@ -458,9 +462,12 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
             effects = owner.dragBegan(facts)
             execute(page, effects)
             if (followedVisual) expect(page.mode).toBe('normal')
-            // The drag clears the selection and blurs the pressed editor (PRODUCT §11, §20.2.8).
+            // The drag clears the selection and blurs the pressed editor (PRODUCT §11, §20.2.8). The
+            // editor that a `Shift` press extended keeps the focus, and the press no longer follows it.
             if (page.mode === 'visual') page.mode = 'normal'
-            page.focused = undefined
+            if (before.kind === 'held' && before.text?.extended !== undefined && page.focused === before.text.extended)
+              expect(owner.state).toEqual({ kind: 'keyed', pointer: before.pointer, kept: undefined })
+            else page.focused = undefined
             break
           case 'reset':
             owner.reset()
@@ -479,10 +486,15 @@ it('keeps the held press transitions within the pointer, keyboard and Visual inv
           for (const effect of effects)
             expect(['restore', 'redraw-authority-block', 'redraw-focused-block']).toContain(effect.kind)
         if (owner.state.kind !== 'keyed') keyboard = undefined
-        // Invariant 2: the press owns exactly the selection of the editor it holds text on.
+        // Invariant 2: the press owns exactly the selection of the editor it holds text on, and an
+        // ordinary `Shift` press also owns the one it can extend in the editor that had the focus.
         const state = owner.state
+        const text = state.kind === 'held' ? state.text : undefined
+        if (text?.extended !== undefined) expect(text.ordinary && text.extending).toBe(true)
         for (const editor of ['a', 'b'] as const)
-          expect(owner.ownsSelection(editor)).toBe(state.kind === 'held' && state.text?.input === editor)
+          expect(owner.ownsSelection(editor)).toBe(
+            text !== undefined && (text.input === editor || text.extended === editor),
+          )
       }
     }),
     { numRuns: propertyRuns(1000), examples: [[pressAfterReset]] },

@@ -799,6 +799,22 @@ describe('pointer selection endpoints', () => {
   })
 
   it.each([
+    ['above, over the anchor', 40, [0, 6], 6, { anchor: 6, focus: 0 }],
+    ['below, over the anchor', 80, [2, 10], 2, { anchor: 2, focus: 10 }],
+    ['above, short of the start', 40, [2, 6], 6, { anchor: 2, focus: 6 }],
+    ['below, short of the end', 80, [2, 6], 2, { anchor: 6, focus: 2 }],
+    ['level with the text', 60, [2, 10], 2, { anchor: 10, focus: 2 }],
+  ] as const)('directs a Shift press %s', (_case, y, [start, end], released, expected) => {
+    const input = textArea()
+    input.setSelectionRange(start, end, 'none')
+    pointAt(input, released)
+
+    expect(getPointerSelectionEndpoints(input, { x: 150, y, pressOffset: undefined, extending: true })).toEqual(
+      expected,
+    )
+  })
+
+  it.each([
     ['above', { x: 150, y: 40 }, { anchor: 6, focus: 2 }],
     ['left of', { x: 90, y: 60 }, { anchor: 6, focus: 2 }],
     ['below', { x: 90, y: 80 }, { anchor: 2, focus: 6 }],

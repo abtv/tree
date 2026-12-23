@@ -337,11 +337,12 @@ export function useNodeInputBindings({
     (nodeId: string, pointerId: number): void => {
       // The drag clears the text selection (PRODUCT §11), and character Visual mode cannot outlive
       // its selection, so it ends for Normal mode however the drag began (PRODUCT §20.2.8).
-      for (const effect of heldPress.current.dragBegan(heldPressFacts))
-        if (effect.kind === 'leave-visual') changeVimMode('normal')
+      // The range is read first, because leaving the mode clears it.
       const endsVisual = caretProjection.current.mode === 'visual'
       const { visualAnchor, visualFocus } = vimCommandState.current
-      if (endsVisual) changeVimMode('normal')
+      for (const effect of heldPress.current.dragBegan(heldPressFacts))
+        if (effect.kind === 'leave-visual') changeVimMode('normal')
+      if (caretProjection.current.mode === 'visual') changeVimMode('normal')
       const existing = frozenCaret.current
       if (existing !== undefined && existing.pointerId === pointerId) return
       if (existing !== undefined) {

@@ -29,6 +29,11 @@ export interface TextPress<E> {
   readonly ordinary: boolean
   /** A `Shift` press, which extends the selection. */
   readonly extending: boolean
+  /**
+   * The other editor that had the focus when an ordinary `Shift` press began. Chromium extends its
+   * selection within that editor and returns the focus there, and the press then goes on with it.
+   */
+  readonly extended: E | undefined
   /** A text area's offset under the press, read before the native press moves the caret. */
   readonly pressOffset: number | undefined
   /**
@@ -184,7 +189,8 @@ export class HeldPressOwner<E> {
 
   /** The native press owns this editor's selection, so its Normal block waits for the release. */
   ownsSelection(editor: E): boolean {
-    return this.current.kind === 'held' && this.current.text?.input === editor
+    if (this.current.kind !== 'held' || this.current.text === undefined) return false
+    return this.current.text.input === editor || this.current.text.extended === editor
   }
 
   /**
@@ -215,6 +221,7 @@ export class HeldPressOwner<E> {
             input,
             ordinary,
             extending: event.shiftKey,
+            extended: ordinary && event.shiftKey && !facts.hasFocus(input) ? facts.focusedEditor() : undefined,
             pressOffset: facts.textAreaOffsetAt(input, event.point),
             // A press in whole-node Visual mode is measured too: its release ends that mode and
             // then settles as a click in Normal mode.
@@ -265,12 +272,20 @@ export class HeldPressOwner<E> {
     return effects
   }
 
-  /** A press held long enough to move its node is a drag, which ends a Visual mode it followed. */
+  /**
+   * A press held long enough to move its node is a drag, which ends a Visual mode it followed. The
+   * drag blurs the pressed editor, but the one that a `Shift` press extended keeps the focus, and
+   * Chromium goes on extending its selection there. Such a press is given up as a key gives it up,
+   * so the selection stays the one the drag left.
+   */
   dragBegan(facts: HeldPressFacts<E>): readonly HeldPressEffect<E>[] {
     const held = this.current
     if (held.kind !== 'held') return NONE
     const effects: HeldPressEffect<E>[] = []
     this.endFollowedVisual(held.text, facts, effects)
+    const extended = held.text?.extended
+    if (extended !== undefined && facts.hasFocus(extended))
+      this.current = { kind: 'keyed', pointer: held.pointer, kept: undefined }
     return effects
   }
 
@@ -404,6 +419,15 @@ export class HeldPressOwner<E> {
     if (!released) this.mutable(text).followedMode = next.mode
     if (next.mode === 'normal') {
       if (mode === 'visual') effects.push({ kind: 'leave-visual' })
+      // Chromium had no text to extend in the editor that had the focus and left the caret at an edge
+      // of the pressed one, so the press is a click on the character under the pointer.
+      if (released && text.extended !== undefined && text.input !== text.extended)
+        effects.push({
+          kind: 'place-caret',
+          node,
+          cursor: facts.cellAt(text.input, text.point),
+          keepSelection: false,
+        })
       return
     }
     effects.push(
@@ -465,6 +489,7 @@ export class HeldPressOwner<E> {
   }
 
   private holdsFocusedEditor(text: TextPress<E>, facts: HeldPressFacts<E>): boolean {
+    if (text.extended !== undefined && facts.hasFocus(text.extended)) this.mutable(text).input = text.extended
     return text.ordinary && facts.hasFocus(text.input)
   }
 

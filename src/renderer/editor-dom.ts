@@ -495,13 +495,18 @@ export function getPointerSelectionEndpoints(
     inside(release.x, bounds.left, bounds.right),
     inside(release.y, bounds.top, bounds.bottom),
   )
+  // A Shift press above or below the text area extends to that end of its text, wherever the pointer is horizontally.
+  const extendsToStart = release.extending && release.y < bounds.top && start === 0
+  const extendsToEnd = release.extending && release.y > bounds.bottom && end === element.value.length
   // When the hit test cannot reach the text area, the selection extends toward the side the pointer left by.
   const focusAtStart =
-    released === undefined
-      ? release.y < bounds.top || (release.y <= bounds.bottom && release.x < bounds.left)
-      : !release.extending && release.pressOffset !== undefined
-        ? released < release.pressOffset
-        : released === start
+    extendsToStart ||
+    (!extendsToEnd &&
+      (released === undefined
+        ? release.y < bounds.top || (release.y <= bounds.bottom && release.x < bounds.left)
+        : !release.extending && release.pressOffset !== undefined
+          ? released < release.pressOffset
+          : released === start))
   return focusAtStart ? { anchor: end, focus: start } : { anchor: start, focus: end }
 }
 

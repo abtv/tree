@@ -226,6 +226,85 @@ describe('HeldPressOwner press', () => {
   })
 })
 
+// @requirement PRODUCT.md §20.2.6
+describe('HeldPressOwner Shift press on another editor', () => {
+  const shiftOnB = (overrides: Partial<PressEvent> = {}) => {
+    const p = page()
+    const owner = new HeldPressOwner<Editor>()
+    owner.press(mouse({ shiftKey: true, target: 'b', ...overrides }), p.facts)
+    // Chromium extended the selection of `a` and gave the focus back to it.
+    p.selection = { anchor: 1, focus: 6 }
+    return { p, owner }
+  }
+  const settled = [
+    { kind: 'place-caret', node: NODE, cursor: 5, keepSelection: true },
+    { kind: 'visual-range', node: NODE, anchor: 1, focus: 5 },
+    { kind: 'change-mode', mode: 'visual' },
+  ]
+
+  it('follows the selection it extended in the focused editor and settles it there', () => {
+    const { p, owner } = shiftOnB()
+    expect(owner.ownsSelection('a')).toBe(true)
+    expect(owner.ownsSelection('b')).toBe(true)
+
+    expect(owner.selectionChange(p.facts)).toEqual(settled)
+    expect(textOf(owner).input).toBe('a')
+
+    expect(owner.release({ type: 'pointerup', pointerId: 1, point: { x: 9, y: 9 } }, p.facts)).toEqual([
+      ...settled,
+      { kind: 'redraw-focused-block' },
+    ])
+  })
+
+  it('stays with the pressed editor when that one has the focus or none has', () => {
+    for (const focused of ['b', undefined] as const) {
+      const { p, owner } = shiftOnB()
+      p.focused = focused
+
+      owner.selectionChange(p.facts)
+
+      expect(textOf(owner).input).toBe('b')
+    }
+  })
+
+  it('stops following and settling the extended editor when the press becomes a node drag', () => {
+    const { p, owner } = shiftOnB()
+    owner.selectionChange(p.facts)
+    p.mode = 'visual'
+
+    expect(owner.dragBegan(p.facts)).toEqual([{ kind: 'leave-visual' }])
+    p.mode = 'normal'
+
+    // Chromium goes on extending the selection there, so the press keeps the one the drag left.
+    expect(owner.ownsSelection('a')).toBe(false)
+    expect(owner.selectionChange(p.facts)).toEqual([{ kind: 'redraw-authority-block' }])
+    expect(owner.release({ type: 'pointerup', pointerId: 1, point: { x: 9, y: 9 } }, p.facts)).toEqual([
+      { kind: 'redraw-authority-block' },
+      { kind: 'redraw-focused-block' },
+    ])
+  })
+
+  it('leaves the block on the character under the pointer when nothing was extended', () => {
+    const { p, owner } = shiftOnB()
+    p.focused = 'b'
+    p.selection = { anchor: 0, focus: 0 }
+
+    expect(owner.selectionChange(p.facts)).toEqual([])
+    expect(owner.release({ type: 'pointerup', pointerId: 1, point: { x: 4, y: 9 } }, p.facts)).toEqual([
+      { kind: 'place-caret', node: { ...NODE, id: 'node-b' }, cursor: 4, keepSelection: false },
+      { kind: 'redraw-focused-block' },
+    ])
+  })
+
+  it('leaves the other editor alone for a press with another modifier', () => {
+    const { p, owner } = shiftOnB({ metaKey: true })
+
+    expect(owner.ownsSelection('a')).toBe(false)
+    expect(owner.selectionChange(p.facts)).toEqual([])
+    expect(textOf(owner).input).toBe('b')
+  })
+})
+
 describe('HeldPressOwner multi-click and move', () => {
   it('clears the cell for a double or triple click only', () => {
     const p = page()

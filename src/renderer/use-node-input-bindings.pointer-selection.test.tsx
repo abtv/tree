@@ -824,4 +824,35 @@ describe('useNodeInputBindings', () => {
     expect(document.activeElement).toBe(first)
     expect([first.selectionStart, first.selectionEnd]).toEqual([2, 3])
   })
+
+  // @requirement PRODUCT.md §20.2.8
+  it('clears the selection that a held Shift press extended when its row starts a node drag', async () => {
+    const f = await fixture({ document: { roots: [node('a', 'abcdef'), node('b', 'second')] } })
+    const first = f.input('a')
+    act(() => f.store.selectNode('a', 1))
+    first.focus()
+    first.setSelectionRange(1, 1)
+
+    // Chromium extends the selection of the focused editor and leaves the focus there.
+    fireEvent.pointerDown(f.input('b'), { button: 0, pointerType: 'mouse', pointerId: 1, shiftKey: true })
+    first.setSelectionRange(1, 6)
+    fireEvent(document, new Event('selectionchange'))
+
+    expect(f.result.current.vimMode).toBe('visual')
+
+    act(() => f.result.current.dragFreeze.begin('b', 1))
+    f.sync()
+
+    expect(f.result.current.vimMode).toBe('normal')
+    expect(first.selectionEnd - first.selectionStart).toBe(1)
+
+    const block = [first.selectionStart, first.selectionEnd]
+    fireEvent(document, new Event('selectionchange'))
+    fireEvent.pointerUp(f.input('b'), { button: 0, pointerType: 'mouse', pointerId: 1 })
+    act(() => f.result.current.dragFreeze.end(1))
+    f.sync()
+
+    expect(f.result.current.vimMode).toBe('normal')
+    expect([first.selectionStart, first.selectionEnd]).toEqual(block)
+  })
 })
