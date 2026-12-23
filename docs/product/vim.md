@@ -297,7 +297,7 @@ Normal mode also supports:
 * Unsupported unmodified keys do not edit text in Normal or Visual mode.
 * `gv` has no command. `v` ends the pending `g`, and no earlier selection returns.
 * Native editing commands do not change text in Normal or Visual mode. Examples are word deletion with Option+Backspace or Option+Delete and a character that Option types directly. Two cases are exceptions: a text composition, which includes a dead-key sequence such as Option+E, and Cut from a native menu. Insert mode and standard editing keep these commands.
-* In a node editor in Normal, character Visual and whole-node Visual mode, `Option` or `Cmd` with an arrow key, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Backspace` or `Delete` does nothing unless it is an application shortcut, such as `Cmd+Enter` or `Cmd+Backspace`. Like an unmapped `Ctrl` key, it cancels an unfinished command.
+* In a node editor and on an Archive row (§27.6), in Normal, character Visual and whole-node Visual mode, `Option` or `Cmd` with an arrow key, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Backspace` or `Delete` does nothing unless it is an application shortcut, such as `Cmd+Enter` or `Cmd+Backspace`. Like an unmapped `Ctrl` key, it cancels an unfinished command.
 * Native text formatting, such as `Cmd+B` and `Cmd+I`, never changes how a node looks, with or without Vim editing.
 * In Normal mode, `s` after a pending `y`, `d`, or `c` cancels that operator without changing the text, caret, register, or dot repeat. The next key starts a new command.
 * In character Visual mode, uppercase `S` is unsupported and leaves the selection and mode unchanged.

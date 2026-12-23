@@ -27,6 +27,24 @@ export function isIgnoredDigit(key: string): boolean {
 }
 
 /**
+ * The keys that edit text or move the caret natively when `Option` or `Cmd` is held. Outside Insert mode such a
+ * combination only cancels an unfinished command unless it is an application shortcut (`docs/PRODUCT.md` §20.2.27).
+ */
+export const NATIVE_KEYS: ReadonlySet<string> = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Enter',
+  'Backspace',
+  'Delete',
+])
+
+/**
  * The Vim command a special key stands for in Normal and character Visual mode (`:help <Left>`,
  * `<S-Right>`, `<Home>`, `<End>`, `<BS>`, `<Space>`, `<Del>`), so these keys reuse the command they name.
  */

@@ -8,7 +8,7 @@ import { clearCommandAssembly, clearPending, discardUnfinishedCommand, setVisual
 import { getCaret, getSelectionRange, nodeText, readEditableContent, selectAll, setSelectionRange } from './editor-dom'
 import { characterStart } from '../domain/text-characters'
 import { handleVimKey, handleVimNumberKey } from './vim-keyboard-handler'
-import { aliasVimKeyEvent } from './vim-key-aliases'
+import { aliasVimKeyEvent, NATIVE_KEYS } from './vim-key-aliases'
 import { normalLineCursor } from './vim-editing'
 import type { VimKeyboardState } from './vim-keyboard-types'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
@@ -410,21 +410,6 @@ export function createEditorKeyDownHandler({
     }
   }
 }
-
-/** The keys that edit text or move the caret natively when `Option` or `Cmd` is held. */
-const NATIVE_KEYS = new Set([
-  'ArrowLeft',
-  'ArrowRight',
-  'ArrowUp',
-  'ArrowDown',
-  'Home',
-  'End',
-  'PageUp',
-  'PageDown',
-  'Enter',
-  'Backspace',
-  'Delete',
-])
 
 /** The macOS text-system Ctrl bindings that move the caret: line edges, characters, lines and page. */
 const APPLE_CTRL_CARET_KEYS: ReadonlySet<string> = new Set(['a', 'b', 'e', 'f', 'n', 'p', 'v'])

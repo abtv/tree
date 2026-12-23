@@ -1,6 +1,6 @@
 # Vim state fixes
 
-Status: Deferred. F1–F9 are accepted; the remainder waits until the owner asks to continue
+Status: Active. F1–F9 are accepted; the remainder R1–R8 is authorized
 
 ## Objective
 
@@ -42,13 +42,13 @@ Every task is defect-first: its regression test fails on the unchanged code. The
 
 On 2026-12-23 the Product Owner accepted F1–F9 as delivered in `16955d5a`, `b8640fde` and `648626a2`.
 
-Exact next task: R1 of the remainder, only after the owner asks to continue.
+Exact next task: R2 of the remainder.
 
 ## Remainder
 
-The audit and the reviews also found smaller defects outside groups 1–7. On 2026-12-23 the Product Owner wanted to continue with them later and will ask for it. The agent proposed separate validated local commits on `main` without pushing, in this order, and a last commit that retires this plan:
+The audit and the reviews also found smaller defects outside groups 1–7. On 2026-12-23 the Product Owner approved all of R1–R8 as separate validated local commits on `main` without pushing, with 2 fix cycles per task and final owner acceptance, after which a last commit retires this plan. The order is:
 
-* R1. In Archive `Option` with `Down`, `End`, `Enter` or `Backspace` keeps an unfinished command, so `d`, `Option+Down`, `d` cuts the branch. F6 covers only node editors. Start at `src/renderer/read-only-outline-navigation.ts`.
+* R1. Done, together with `Cmd` and unmapped `Ctrl` combinations, which kept the command in the same way. In Archive `Option` with `Down`, `End`, `Enter` or `Backspace` keeps an unfinished command, so `d`, `Option+Down`, `d` cuts the branch. F6 covers only node editors. Start at `src/renderer/read-only-outline-navigation.ts`.
 * R2. `.` omits the text typed after Visual `c` or `s` on an empty node or an image, and after `V…c` it puts the caret at the start of the text.
 * R3. A click on a disclosure chevron keeps an unfinished command, while `Cmd+E` drops it.
 * R4. `v` on an image followed by `l`, `w`, `e` or `$` selects the last letter.

@@ -887,6 +887,71 @@ describe('Archive shortcuts with modifiers', () => {
     expect(f.at()).toEqual(['r0', 0, 'normal'])
   })
 
+  // @requirement PRODUCT.md §20.2.27
+  it.each([
+    ...[
+      ...['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'],
+      ...['Enter', 'Backspace', 'Delete'],
+    ].flatMap((key) => [
+      { key, altKey: true },
+      { key, metaKey: true },
+      { key, altKey: true, metaKey: true },
+      { key, ctrlKey: true },
+    ]),
+    { key: 'b', ctrlKey: true },
+    { key: 'Tab', ctrlKey: true },
+    { key: 'Tab', ctrlKey: true, shiftKey: true },
+  ])(
+    'cancels an unfinished cut without moving on $key (Option $altKey, Cmd $metaKey, Ctrl $ctrlKey)',
+    async (press) => {
+      const { key, ...modifiers } = press
+      const f = await archive()
+      f.type('jd')
+
+      expect(f.press(key, modifiers)).toBe(true)
+
+      expect(f.pending()).toBeUndefined()
+      expect(f.at()).toEqual(['r1', 0, 'normal'])
+
+      f.type('d')
+      expect(f.archived()).toEqual(['r0', 'r1', 'r2', 'r3'])
+    },
+  )
+
+  // @requirement PRODUCT.md §20.2.27
+  it.each([
+    ['vl', ['r0', [0, 1], 'visual']],
+    ['Vj', ['r1', 0, 'visual-node']],
+  ] as const)('cancels an unfinished prefix after %s and keeps the selection', async (keys, at) => {
+    const f = await archive()
+    f.type(keys)
+
+    for (const [key, modifiers] of [
+      ['ArrowDown', { altKey: true }],
+      ['End', { metaKey: true }],
+      ['d', { ctrlKey: true }],
+      ['Tab', { ctrlKey: true }],
+    ] as const) {
+      f.type('g')
+      expect(f.press(key, modifiers), key).toBe(true)
+
+      expect(f.pending(), key).toBeUndefined()
+      expect(f.at(), key).toEqual(at)
+    }
+  })
+
+  // @requirement PRODUCT.md §20.2.27
+  it('keeps an unfinished command while only a modifier goes down', async () => {
+    const f = await archive()
+    f.type('d')
+
+    f.press('Alt', { altKey: true })
+    f.press('Meta', { metaKey: true })
+    f.press('Control', { ctrlKey: true })
+
+    expect(f.pending()).toEqual({ operator: 'd' })
+  })
+
   it('ignores keys before the outline loads', () => {
     const preventDefault = vi.fn()
     const place = vi.fn()

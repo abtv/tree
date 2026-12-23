@@ -10,7 +10,7 @@ import { beginVimCharacter, clearPending, takeNodeVisualKey, takeVimCharacter } 
 import { firstNonWhitespace, normalLineCursor } from './vim-editing'
 import { navigateHorizontalRows } from './vim-horizontal-navigation'
 import { FOLD_COMMANDS } from './vim-keyboard-handler'
-import { isIgnoredDigit, isNeutralKeydown } from './vim-key-aliases'
+import { isIgnoredDigit, isNeutralKeydown, NATIVE_KEYS } from './vim-key-aliases'
 import type { VimViewportMotion } from './vim-keyboard-types'
 import type { VimTextCommandState } from './vim-session-finish'
 import { isTextMotion, isTextObjectKey, repeatedFindMotion, textMotion } from './vim-text-commands'
@@ -62,7 +62,7 @@ export function navigateReadOnlyOutline({
   onLeaveTop,
 }: KeyboardContext): void {
   const { key } = event
-  if (isNeutralKeydown(key) || event.nativeEvent.isComposing || key === 'Tab') return
+  if (isNeutralKeydown(key) || event.nativeEvent.isComposing || (key === 'Tab' && !event.ctrlKey)) return
   const state = store.getSnapshot()
   if (state.status !== 'ready') return
   const commands = vim.commandState
@@ -132,7 +132,16 @@ export function navigateReadOnlyOutline({
     place({ key: targetId, anchor: cursor, focus: cursor }, preserveViewport)
   }
 
-  if (event.altKey || (event.metaKey && !shortcuts.isPrimary(event))) return
+  // These combinations have no command, but they cancel an unfinished one (docs/PRODUCT.md §20.2.27).
+  const nativeKey = !standard && NATIVE_KEYS.has(key)
+  const unmappedCtrl = !standard && event.ctrlKey && !event.metaKey && !shortcuts.isPrimary(event) && key !== 'Control'
+  if (event.altKey || (event.metaKey && !shortcuts.isPrimary(event))) {
+    if (nativeKey) {
+      event.preventDefault()
+      clearPending(commands)
+    }
+    return
+  }
   if (shortcuts.isPrimary(event) || event.ctrlKey) {
     const lower = key.toLowerCase()
     if (normal && !standard && event.ctrlKey && !event.metaKey && ['a', 'x'].includes(lower)) {
@@ -172,7 +181,7 @@ export function navigateReadOnlyOutline({
       })
     ) {
       event.preventDefault()
-    } else if (['v', 'x', 'z', 'backspace', 'enter', 'p'].includes(lower)) {
+    } else if (nativeKey || unmappedCtrl || ['v', 'x', 'z', 'backspace', 'enter', 'p'].includes(lower)) {
       // Do not give editing shortcuts or the primary-modifier Print shortcut to the browser.
       event.preventDefault()
       clearPending(commands)
