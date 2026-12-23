@@ -142,6 +142,12 @@ export function createEditorKeyDownHandler({
       }
       return
     }
+    if (event.key === 'Tab' && event.altKey) {
+      // Chromium on macOS answers Option+Tab with focus traversal, which would leave the editor.
+      event.preventDefault()
+      if (vim !== undefined && vim.mode !== 'insert') discardUnfinishedCommand(vim.commandState)
+      return
+    }
     if (
       vim?.mode === 'normal' &&
       event.ctrlKey &&

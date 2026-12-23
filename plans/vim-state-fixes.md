@@ -42,7 +42,7 @@ Every task is defect-first: its regression test fails on the unchanged code. The
 
 On 2026-12-23 the Product Owner accepted F1–F9 as delivered in `16955d5a`, `b8640fde` and `648626a2`.
 
-Exact next task: R6 of the remainder.
+Exact next task: R7 of the remainder.
 
 ## Remainder
 
@@ -53,7 +53,7 @@ The audit and the reviews also found smaller defects outside groups 1–7. On 20
 * R3. Done. A click on a disclosure chevron keeps an unfinished command, while `Cmd+E` drops it.
 * R4. Done, together with `W`, `E` and the vertical motions of a one-line node, which failed in the same way. `v` on an image followed by `l`, `w`, `e` or `$` selects the last letter.
 * R5. Done, together with a `Shift` click. A `Shift` drag that begins on another node leaves a selection in Normal mode. Chromium extends the selection of the focused node and keeps the focus there, so the mode now follows that node.
-* R6. `Option+Tab` moves the focus out of the editor.
+* R6. Done, also for `Option+Shift+Tab` and without Vim editing. `Option+Tab` moves the focus out of the editor.
 * R7. `Home`, `End` or `PageUp` followed by an arrow within about 100 ms leaves the selected node outside the viewport, also without Vim editing.
 * R8. Switching Vim Editing from the menu while Search is open brings back the selection of the old mode when Search closes. This was found by reading the code and has not been reproduced. Start at `captureFocusRestoration` in `src/renderer/editor-dom.ts` and reproduce it first.
 

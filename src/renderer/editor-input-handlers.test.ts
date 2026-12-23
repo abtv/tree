@@ -1454,6 +1454,44 @@ describe('editor keyboard handler', () => {
     expect(store.shiftNodeVisual).not.toHaveBeenCalled()
   })
 
+  // @requirement PRODUCT.md §20.2.24
+  it.each(
+    (['standard', 'insert', 'normal', 'visual', 'visual-node'] as const).flatMap((mode) => [
+      { mode, shiftKey: false },
+      { mode, shiftKey: true },
+    ]),
+  )('keeps the focus and the node for Option+Tab in $mode mode (Shift $shiftKey)', ({ mode, shiftKey }) => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    const node = { id: 'node', text: 'node', children: [] }
+    const event = keyEvent(input, 'Tab', { altKey: true, shiftKey })
+    const shiftFocusedNode = vi.fn()
+
+    if (mode === 'standard') {
+      createEditorKeyDownHandler({
+        store,
+        node,
+        isComposing: () => false,
+        setSelectAllNodeId: vi.fn(),
+        onPreviewAttachment: vi.fn(),
+        shiftFocusedNode,
+      })(event)
+    } else {
+      const { handle, vim } = vimHandler(store, node, mode)
+      if (mode !== 'insert') vim.commandState.pending = { prefix: 'g' }
+
+      handle(event)
+
+      expect(vim.commandState.pending).toBeUndefined()
+      expect(vim.shiftCurrentNode).not.toHaveBeenCalled()
+      expect(vim.nodeVisual.shift).not.toHaveBeenCalled()
+      expect(vim.mode).toBe(mode)
+    }
+
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(shiftFocusedNode).not.toHaveBeenCalled()
+  })
+
   it('dispatches standard Tab to the selection-preserving callback', () => {
     const store = createStore()
     const input = document.createElement('textarea')

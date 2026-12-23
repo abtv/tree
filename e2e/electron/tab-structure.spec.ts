@@ -262,6 +262,30 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
     }
   })
 
+  // Chromium on macOS moves the focus for a trusted Option+Tab, which jsdom does not reproduce.
+  test('keeps the focus and the node on Option+Tab', { tag: '@input' }, async ({ userDataDir }) => {
+    seedSiblings(userDataDir)
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const row = window.locator('.node-row[data-node-id="b"]')
+    const input = row.locator('.node-input')
+    await input.focus()
+
+    for (const enter of mode === 'vim' ? ['0', 'v', 'Escape', 'V', 'Escape', 'i'] : ['End']) {
+      await window.keyboard.press(enter)
+      for (const key of ['Alt+Tab', 'Alt+Shift+Tab']) {
+        await window.keyboard.press(key)
+
+        await expect(input).toBeFocused()
+      }
+    }
+
+    if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+    await window.keyboard.type('x')
+
+    await expect(input).toHaveValue(mode === 'vim' ? 'xBravo' : 'Bravox')
+    await expect(row).toHaveAttribute('data-depth', '0')
+  })
+
   if (mode === 'vim') {
     // @requirement PRODUCT.md §20.2.19
     // A real Tab must keep focus in the same editor after typing, through Escape and the subsequent undo.

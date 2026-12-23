@@ -293,6 +293,7 @@ Normal mode also supports:
 * Whole-node Visual mode keeps its range through the move, and an active image caret keeps its saved text position.
 * Each Tab press requests one level and uses the same maximum-depth behavior as `>` and `<`.
 * When Tree has a current parent, Shift+Tab does not move a direct child of that parent, or a selected range of its direct children, outside the current location; it is a no-op that preserves the pending edit session and editor state. A deeper descendant may move out one level when it remains inside the current parent's subtree. This location boundary applies to Tab shortcuts only, not to Vim `<`.
+* In a node editor, Option+Tab and Option+Shift+Tab have no command, in standard editing and in every Vim mode: the focus, node, caret and mode stay as they are. Outside Insert mode they cancel an unfinished command, as `Option` with another special key does (§20.2.27).
 * Outside a node editor, Tab and Shift+Tab follow native focus traversal by default, including navigation to the status-bar controls. The structural commands in a node editor are a deliberate exception to macOS focus traversal for keyboard editing (§1).
 
 #### 20.2.27 Unsupported Keys, Composition and Selection Offsets
