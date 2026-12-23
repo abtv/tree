@@ -95,8 +95,9 @@ export function createPointerHandlers(
 
     const cursor = textCellAtPoint(input, x, y)
     if (mode !== 'normal') changeVimMode('normal')
-    // Focusing another editor selects its node at this caret.
-    if (!current) setSelectionRange(input, cursor, cursor)
+    // A rich editor can report a temporary selection at zero while focus ends a composition
+    // elsewhere. Give the focus request the clicked character before onFocus reads that selection.
+    if (!current) store.selectNode(node.id, cursor)
     input.focus({ preventScroll: true })
     applyCaretState(
       node.id,

@@ -525,14 +525,20 @@ for (const rich of [false, true]) {
     },
   )
 
-  it.each(['secondary', 'Ctrl'] as const)(
-    `leaves the caret under a %s click on a ${kind} node during a composition elsewhere`,
-    async (press) => {
+  const menuClicks = ['secondary', 'Ctrl'] as const
+  const focusCases = rich ? ['native', 'start'] : ['native']
+  it.each(menuClicks.flatMap((press) => focusCases.map((focus) => ({ press, focus }))))(
+    `leaves the caret under a $press click on a ${kind} node during a composition elsewhere ($focus selection)`,
+    async ({ press, focus }) => {
       const { editor, container } = await mount(sample, note('second', content('delta epsilon')))
       const second = await editorAt(container, 2)
       await userEvent.keyboard('wve')
       await cdp().send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 })
       await expect.poll(() => nodeText(editor)).toBe('alpha ´ gamma')
+
+      // Reproduce a rich editor receiving focus with a temporary caret at the start.
+      if (focus === 'start')
+        second.addEventListener('focus', () => document.getSelection()!.collapse(second, 0), { once: true })
 
       await openMenu(characterPoint(second)(6, 0.8), press, null)
 
