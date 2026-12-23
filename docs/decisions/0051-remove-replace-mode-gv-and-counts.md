@@ -13,7 +13,6 @@ Three Vim features cost far more to develop and test than they return. Replace m
 * `gv` has no command. It ends the pending `g` like any unknown continuation.
 * The digits `1` to `9` have no command in Normal and both Visual modes, in notes and in Archive. `0` always moves to the line start. A digit awaited by `f`, `F`, `t`, `T` or `r` stays that character.
 * `J` and `K` keep moving ten steps, and `.` keeps the number of sibling nodes that the original command changed.
-* The removal runs in three steps, tracked in [the initiative plan](../../plans/vim-simplification.md) until it closes.
 
 An alternative was to keep the keys and drop only some of their tests. It was rejected because the state and its interruptions would stay without evidence that they work.
 
