@@ -364,7 +364,7 @@ A continuous text-editing session ends when any of the following occurs:
 * the user performs a structural command, including node creation, splitting, deletion, or reordering;
 * the user invokes undo or redo.
 
-Normal cursor advancement caused by typing or deletion does not end the session. Cut, paste, structural commands, undo, and redo are recorded separately from the preceding text-editing session.
+Normal cursor advancement caused by typing or deletion does not end the session. Cut, paste, structural commands, undo, and redo are recorded separately from the preceding text-editing session. The text typed after a Vim command that starts Insert mode, such as `o`, joins that command's history entry (§20.2.11).
 
 * Undo and redo place the caret at the start of the change they apply, in the resulting document, as Vim does. The caret therefore stays on an undone or redone text edit rather than returning to the beginning of the node, and it reaches the change even when the user moved the caret away first.
 * A change that restored, removed, or reordered whole nodes, or that struck a node through or returned it to normal (§2.5), places the caret at the start of the affected node; when a removal leaves no node in that place, the caret moves to the next remaining sibling, then the previous one, then the parent. This may select a different node.

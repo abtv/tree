@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { nodeText, setCaret } from './editor-dom'
-import { renderApp } from './test/browser-harness'
+import { editorAt, renderApp } from './test/browser-harness'
 
 const vimMode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
 
@@ -45,6 +45,146 @@ it('types and repeats one edit when digits come before Insert and dot', async ()
 
   await expect.poll(rows).toEqual(['abc', '', ''])
   expect(document.activeElement).toBe(editorLabelled(container, 'Node 3'))
+})
+
+// @requirement PRODUCT.md §20.2.10
+// @requirement PRODUCT.md §20.2.11
+it.each([
+  { name: 'o', keys: 'o', typed: ['one', 'new', 'two', 'three'] },
+  { name: 'O', keys: 'O', typed: ['new', 'one', 'two', 'three'] },
+  { name: 'cj', keys: 'cj', typed: ['new', 'three'] },
+  { name: 'ck', keys: 'jck', typed: ['new', 'three'] },
+  { name: 'whole-node Visual c', keys: 'Vjc', typed: ['new', 'three'] },
+  { name: 'whole-node Visual s', keys: 'Vs', typed: ['new', 'two', 'three'] },
+])('undoes $name and the text typed after it in one step', async ({ keys, typed }) => {
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: ['one', 'two', 'three'].map((text) => ({ id: text, text, children: [] })) },
+    location: { currentParentId: null, selectedNodeId: 'one' },
+  })
+  const rows = () => Array.from(container.querySelectorAll<HTMLElement>('.node-row .node-input'), nodeText)
+  await expect.element(await editorAt(container, 1)).toHaveFocus()
+
+  // The command is the first key: the browser then still reports the first block as a selection change of the
+  // editor that `o` leaves, after the new node has the focus.
+  await userEvent.keyboard(keys)
+  await expect.poll(vimMode).toBe('INSERT')
+  await userEvent.keyboard('new{Escape}')
+  await expect.poll(rows).toEqual(typed)
+
+  await userEvent.keyboard('u')
+  await expect.poll(rows).toEqual(['one', 'two', 'three'])
+  await userEvent.keyboard('{Control>}r{/Control}')
+  await expect.poll(rows).toEqual(typed)
+
+  // Text typed in a later Insert session is a step of its own.
+  await userEvent.keyboard('A!{Escape}')
+  await expect.poll(rows).toEqual(typed.map((text) => (text === 'new' ? 'new!' : text)))
+  await userEvent.keyboard('u')
+  await expect.poll(rows).toEqual(typed)
+})
+
+// @requirement PRODUCT.md §20.2.11
+it.each([
+  { name: 'the current-parent heading', at: 'top', parent: 'top', typed: ['new', 'leaf', ''] },
+  { name: 'a last empty inline leaf', at: 'empty', parent: null, typed: ['top', 'leaf', 'new'] },
+])('undoes o on $name and its text in one step', async ({ at, parent, typed }) => {
+  const children = [
+    { id: 'leaf', text: 'leaf', children: [] },
+    { id: 'empty', text: '', children: [] },
+  ]
+  const { container, snapshot } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'top', text: 'top', children }] },
+    location: { currentParentId: parent, selectedNodeId: at },
+    expandedIds: ['top'],
+  })
+  const rows = () => Array.from(container.querySelectorAll<HTMLElement>('.node-row .node-input'), nodeText)
+  await expect.poll(() => document.activeElement?.matches('.node-input')).toBe(true)
+  const original = snapshot().document
+
+  await userEvent.keyboard('onew{Escape}')
+  await expect.poll(rows).toEqual(typed)
+  await userEvent.keyboard('u')
+
+  await expect.poll(() => snapshot().document).toEqual(original)
+})
+
+// @requirement PRODUCT.md §20.2.11
+it.each(
+  [
+    { keys: 's', typed: 'newne two https://ab' },
+    { keys: 'C', typed: 'new' },
+    { keys: 'S', typed: 'new' },
+    { keys: 'cw', typed: 'new two https://ab' },
+    { keys: 'vc', typed: 'newne two https://ab' },
+    // The next key goes down before the previous one is released, as in fast typing.
+    { keys: '{v>}{e>}c{/e}{/v}', typed: 'new two https://ab' },
+    { keys: '{w>}s{/w}', typed: 'one newwo https://ab' },
+  ].flatMap((example) => [
+    { ...example, kind: 'plain' },
+    { ...example, kind: 'rich' },
+  ]),
+)('undoes $keys as the first keys in a $kind node and its text in one step', async ({ keys, typed, kind }) => {
+  const text = 'one two https://ab'
+  const links = kind === 'rich' ? { links: [{ start: 8, end: 18, url: 'https://ab' }] } : {}
+  const { container, node } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'one', text, ...links, children: [] }] },
+    location: { currentParentId: null, selectedNodeId: 'one' },
+  })
+  const editor = await editorAt(container, 1)
+  await expect.element(editor).toHaveFocus()
+  expect(editor instanceof HTMLTextAreaElement).toBe(kind === 'plain')
+
+  await userEvent.keyboard(keys)
+  await expect.poll(vimMode).toBe('INSERT')
+  await userEvent.keyboard('new{Escape}')
+  await expect.poll(() => node().text).toBe(typed)
+  await userEvent.keyboard('u')
+
+  await expect.poll(() => node().text).toBe(text)
+})
+
+// @requirement PRODUCT.md §20.2.11
+it('keeps typing before o as an undo step of its own', async () => {
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'one', text: 'one', children: [] }] },
+    location: { currentParentId: null, selectedNodeId: 'one' },
+  })
+  const rows = () => Array.from(container.querySelectorAll<HTMLElement>('.node-row .node-input'), nodeText)
+  await expect.element(await editorAt(container, 1)).toHaveFocus()
+
+  await userEvent.keyboard('A!{Escape}')
+  await expect.poll(rows).toEqual(['one!'])
+  await userEvent.keyboard('onew{Escape}')
+  await expect.poll(rows).toEqual(['one!', 'new'])
+
+  await userEvent.keyboard('u')
+  await expect.poll(rows).toEqual(['one!'])
+  await userEvent.keyboard('u')
+  await expect.poll(rows).toEqual(['one'])
+})
+
+// @requirement PRODUCT.md §10
+// @requirement PRODUCT.md §20.2.10
+it('ends the step of o when the caret moves away before the text', async () => {
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'one', text: 'one', children: [] }] },
+    location: { currentParentId: null, selectedNodeId: 'one' },
+  })
+  const rows = () => Array.from(container.querySelectorAll<HTMLElement>('.node-row .node-input'), nodeText)
+  await expect.element(await editorAt(container, 1)).toHaveFocus()
+
+  await userEvent.keyboard('o')
+  await expect.poll(rows).toEqual(['one', ''])
+  await userEvent.keyboard('{Home}new{Escape}')
+  await expect.poll(rows).toEqual(['one', 'new'])
+  await userEvent.keyboard('u')
+
+  await expect.poll(rows).toEqual(['one', ''])
 })
 
 // @requirement PRODUCT.md §20.2.16

@@ -200,7 +200,9 @@ export function startStructuralInsert(
   structural: VimStructuralInsert,
 ): void {
   const state = store.getSnapshot()
-  if (state.status === 'ready') beginInsertSession(session, { nodeId: state.location.selectedNodeId, structural })
+  if (state.status !== 'ready') return
+  store.joinTypingToLastCommand()
+  beginInsertSession(session, { nodeId: state.location.selectedNodeId, structural })
 }
 
 /**

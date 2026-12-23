@@ -509,11 +509,10 @@ export function handleVimKey(
         motion: 'x',
         characters: characterCount(node.text, selection.start, selection.end),
       })
-      vim.scheduleCaret(input, selection.start)
+      enterChangedText(vim, input, selection.start)
     } else if (store.isPersistenceLocked()) {
       return handled()
-    }
-    vim.setMode('insert')
+    } else vim.setMode('insert')
   } else if (visual && (event.key === 'u' || event.key === 'U' || event.key === '~')) {
     applyVisualCase(
       store,
@@ -672,8 +671,7 @@ function applyTextChange(
   if (replay && !changesText) return
   if (startsTyping) {
     vim.beginInsert(node.id, result.nextText, result.start, change)
-    vim.setMode('insert')
-    vim.scheduleCaret(input, result.start)
+    enterChangedText(vim, input, result.start)
   } else {
     const prior = vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret'))
     // Clamp to the last character before keeping the caret off a line break, so text that now ends
@@ -688,6 +686,17 @@ function applyTextChange(
     vim.applyCaretState(node.id, next, false, changesText ? 'after-edit' : 'immediate')
     if (!replay && changesText) recordRepeatChange(vim.commandState, change)
   }
+}
+
+/**
+ * Enter Insert after a change command. The replaced selection collapses at once: the browser can still
+ * report it after this key, and a selection reported in Insert would end the undo step that the typed text
+ * joins (`docs/PRODUCT.md` §20.2.11). The scheduled caret follows the render of the new text.
+ */
+function enterChangedText(vim: VimKeyboardState, input: HTMLElement, position: number): void {
+  vim.setMode('insert')
+  setCaret(input, position)
+  vim.scheduleCaret(input, position)
 }
 
 function leaveVisual(

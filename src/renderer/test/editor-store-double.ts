@@ -128,6 +128,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     copyVimForest: vi.fn(async () => false),
     cut: vi.fn(async () => false),
     endTextSession: vi.fn(),
+    joinTypingToLastCommand: vi.fn(),
     markNextTextEditStandalone: vi.fn(),
     setTextSessionHeld: vi.fn(),
     moveSelection: vi.fn(),

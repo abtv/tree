@@ -1,6 +1,6 @@
 # Vim state fixes
 
-Status: In progress
+Status: Awaiting owner acceptance
 
 ## Objective
 
@@ -18,6 +18,8 @@ On 2026-12-23 the Product Owner approved fixing groups 1–7 in separate validat
 4. Text typed after `o`, `O`, `cj`, `ck` and whole-node Visual `c` or `s` is undone together with the command.
 5. In Vim editing a secondary click moves the focus and the caret to the node under the pointer, even when the menu is dismissed. A click inside a kept selection keeps it.
 
+Later on 2026-12-23 the Product Owner asked to continue without commits and, after the result was reported, approved two local commits: one for F2–F8 and one for F9 with this plan.
+
 Reserved for the Product Owner: pushing, any other change of a command, and a new selection model such as the one Archive uses.
 
 Tool: Claude Code. Execution budget: 9 tasks. Recovery budget: 2 fix cycles per task. Closure allowance: 1 documentation commit.
@@ -29,20 +31,20 @@ Every task is defect-first: its regression test fails on the unchanged code. The
 | ID | Group | Outcome | Expected production files in `src/renderer/` | Acceptance evidence | Status |
 | --- | --- | --- | --- | --- | --- |
 | F1 | 1 | A slow click leaves one caret, on the character under the pointer | `use-node-input-bindings.ts` | After a press of 250 ms typed `XY` stays `XY`, with and without Vim editing; `Escape` during the hold leaves a visible Normal caret | Done |
-| F2 | 2 | Whole-node Visual mode and its range end together | `use-node-input-bindings.ts` | After every event in the mode the focus is on the active end and the range is highlighted, otherwise the mode is Normal | In progress |
-| F3 | 2 | Remove the hand-written range clearings that F2 makes redundant; no behavior change | `App.tsx`, `application-commands.ts`, `use-node-input-bindings.ts`, `vim-keyboard-handler.ts`, `vim-node-visual-commands.ts`, `vim-session-finish.ts` | One writer clears both ranges; behavior tests pass unchanged | Planned |
-| F4 | 3 | A composition or a focus change that replaces the character Visual selection ends the mode | `use-node-input-bindings.ts`, `node-input-text-handlers.ts` | After a composition over a selection `d` does not delete unselected text | Planned |
-| F5 | 3 | A context menu acts on the node it opens on, equally for a secondary and a `Ctrl` click | `node-input-pointer-handlers.ts` | Select All on node c from a selection in node a selects c, and `d` leaves a unchanged | Planned |
-| F6 | 4 | `Option` and `Cmd` do not bypass the modes | `editor-input-handlers.ts` | Each combination leaves text and selection unchanged in Normal and both Visual modes | Planned |
-| F7 | 5 | A press on empty space in Archive keeps the keyboard | `blank-press-focus.ts` | `j` works after the press | Planned |
-| F8 | 6 | The Normal caret is always on a character or the image and is drawn | `use-node-input-bindings.ts`, `vim-session-finish.ts`, `node-input-pointer-handlers.ts` | The first `x` after each reported sequence deletes the character under the caret | Planned |
-| F9 | 7 | Structural Insert is one undo step with its command. High Risk if the store history changes | `src/application/editor-store.ts` or its text session owner | One `u` restores the document before `o`, `O`, `cj`, `ck` and `V…c` | Planned |
+| F2 | 2 | Whole-node Visual mode and its range end together | `use-node-input-bindings.ts` | After every event in the mode the focus is on the active end and the range is highlighted, otherwise the mode is Normal | Done |
+| F3 | 2 | Remove the hand-written range clearings that F2 makes redundant; no behavior change | `App.tsx`, `application-commands.ts`, `use-node-input-bindings.ts`, `vim-keyboard-handler.ts`, `vim-node-visual-commands.ts`, `vim-session-finish.ts` | One writer clears both ranges; behavior tests pass unchanged | Done |
+| F4 | 3 | A composition or a focus change that replaces the character Visual selection ends the mode | `use-node-input-bindings.ts`, `node-input-text-handlers.ts` | After a composition over a selection `d` does not delete unselected text | Done |
+| F5 | 3 | A context menu acts on the node it opens on, equally for a secondary and a `Ctrl` click | `node-input-pointer-handlers.ts` | Select All on node c from a selection in node a selects c, and `d` leaves a unchanged | Done |
+| F6 | 4 | `Option` and `Cmd` do not bypass the modes | `editor-input-handlers.ts` | Each combination leaves text and selection unchanged in Normal and both Visual modes | Done |
+| F7 | 5 | A press on empty space in Archive keeps the keyboard | `blank-press-focus.ts` | `j` works after the press | Done |
+| F8 | 6 | The Normal caret is always on a character or the image and is drawn | `use-node-input-bindings.ts`, `vim-session-finish.ts`, `node-input-pointer-handlers.ts` | The first `x` after each reported sequence deletes the character under the caret | Done |
+| F9 | 7 | Structural Insert is one undo step with its command. High Risk if the store history changes | `src/application/editor-store.ts` or its text session owner | One `u` restores the document before `o`, `O`, `cj`, `ck` and `V…c` | Done. The store history is unchanged |
 
-Exact next task: F2.
+Exact next task: none. The owner checks the result by hand and accepts it or reports what fails.
 
 ## Remainder
 
-The audit also confirmed smaller defects outside groups 1–7. They are not part of this approval and stay listed here until the owner decides or a standing rule covers them:
+The audit and the reviews also confirmed smaller defects outside groups 1–7. They are not part of this approval and stay listed here until the owner decides or a standing rule covers them:
 
 * `.` omits the text typed after Visual `c` or `s` on an empty node or an image, and after `V…c` it puts the caret at the start of the text.
 * A click on a disclosure chevron keeps an unfinished command, while `Cmd+E` drops it.
@@ -50,7 +52,9 @@ The audit also confirmed smaller defects outside groups 1–7. They are not part
 * A `Shift` drag that begins on another node leaves a selection in Normal mode.
 * `Option+Tab` moves the focus out of the editor.
 * `Home`, `End` or `PageUp` followed by an arrow within about 100 ms leaves the selected node outside the viewport, also without Vim editing.
+* In Archive `Option` with `Down`, `End`, `Enter` or `Backspace` keeps an unfinished command, so `d`, `Option+Down`, `d` cuts the branch. F6 covers only node editors.
+* Switching Vim Editing from the menu while Search is open brings back the selection of the old mode when Search closes. This was found by reading the code and has not been reproduced.
 
 ## Owner involvement
 
-Working tasks: 9, so closure needs explicit final acceptance. Expected rounds: one, after F9, with a real mouse and keyboard in `npm run dev`: a slow click followed by typing, `V` followed by a click on another node, a secondary click on another node, `Option+E` with a letter over a Visual selection, and `o` with text followed by `u`. The native menu and a physical dead key cannot be automated here.
+Working tasks: 9, so closure needs explicit final acceptance. Expected rounds: one, with a real mouse and keyboard in `npm run dev`: a slow click followed by typing, `V` followed by a click on another node, a secondary click on another node, `Option+E` with a letter over a Visual selection, and `o` with text followed by `u`. The native menu and a physical dead key cannot be automated here.

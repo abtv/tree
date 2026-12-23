@@ -134,7 +134,8 @@ export function createPointerHandlers(
           (event?.relatedTarget instanceof Element &&
             event.relatedTarget.closest('[data-editor-selection-return]') !== null),
       })
-      store.endTextSession()
+      // A command that moved the focus to a new node may already have opened that node's typing session.
+      store.endTextSession(node.id)
     },
     onContextMenu: (event: MouseEvent<HTMLElement>) => {
       if (persistenceLocked) return
@@ -242,10 +243,11 @@ export function createPointerHandlers(
     },
     onSelect: (event: SyntheticEvent<HTMLElement>) => {
       if (getMode() === 'normal') return
+      // The event can arrive after `o` has moved the focus on, so it ends only a session of this node.
       const target = event.currentTarget
       if (target instanceof HTMLTextAreaElement) {
-        if (target.selectionStart !== target.selectionEnd) store.endTextSession()
-      } else if (!isCollapsedSelection()) store.endTextSession()
+        if (target.selectionStart !== target.selectionEnd) store.endTextSession(node.id)
+      } else if (!isCollapsedSelection()) store.endTextSession(node.id)
     },
   }
 }

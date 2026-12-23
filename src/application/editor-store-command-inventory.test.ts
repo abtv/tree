@@ -36,6 +36,7 @@ const exclusions: Record<string, string> = {
   copyVimForest: 'Vim forest export has focused projection and renderer coverage and does not mutate the document.',
   cut: 'Clipboard output needs writable clipboard services; this harness only supplies input.',
   endTextSession: 'History properties call this between commands to separate history entries.',
+  joinTypingToLastCommand: 'Joining typed text to a structural command is covered by session and Vim undo tests.',
   markNextTextEditStandalone: 'Text-session grouping is covered by dedicated session tests.',
   setTextSessionHeld: 'Holding the session only removes a pause boundary; dedicated session tests cover it.',
   canUndo: 'Read-only availability of history actions.',

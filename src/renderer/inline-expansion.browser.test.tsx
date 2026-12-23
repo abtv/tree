@@ -372,9 +372,7 @@ it('opens below with o and dot at the visible level without changing folds or lo
   expect(texts()).toEqual(['Alpha', 'New', 'Bravo'])
 
   for (const [keys, expected] of [
-    ['u', ['Alpha', '', 'Bravo']],
     ['u', ['Alpha', 'Bravo']],
-    ['{Control>}r{/Control}', ['Alpha', '', 'Bravo']],
     ['{Control>}r{/Control}', ['Alpha', 'New', 'Bravo']],
   ] as const) {
     await userEvent.keyboard(keys)
@@ -382,7 +380,7 @@ it('opens below with o and dot at the visible level without changing folds or lo
     await expect.poll(texts).toEqual(expected)
   }
 
-  await userEvent.keyboard('uu')
+  await userEvent.keyboard('u')
   row(1).focus()
   await userEvent.keyboard('zo.')
 

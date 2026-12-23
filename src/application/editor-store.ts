@@ -963,10 +963,20 @@ export class EditorStore {
     }
   }
 
-  public endTextSession(): void {
+  /** Ends the typing session, or with `nodeId` only a session of that node. */
+  public endTextSession(nodeId?: NodeId): void {
     // `applyStructural` ends typing for every structural change. Commands call this for the other
     // boundaries of `docs/PRODUCT.md` §10, and a clipboard command also at the moment it is invoked.
-    this.textSession.end()
+    if (nodeId === undefined || this.textSession.isActive(nodeId)) this.textSession.end()
+  }
+
+  /**
+   * Opens the selected node's typing session without a history entry, so the text typed next joins the undo
+   * step of the structural command that has just run: a Vim command that starts Insert mode undoes together
+   * with its text, as in Vim (`docs/PRODUCT.md` §20.2.11). Call it only right after such a command succeeded.
+   */
+  public joinTypingToLastCommand(): void {
+    this.textSession.begin(this.runtime.ready().location.selectedNodeId)
   }
 
   public markNextTextEditStandalone(): void {

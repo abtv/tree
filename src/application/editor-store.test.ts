@@ -6151,6 +6151,39 @@ describe('EditorStore', () => {
   })
 
   // @requirement PRODUCT.md §20.2.11
+  it('joins the text typed after a structural command to its undo step until the session ends', async () => {
+    const store = new EditorStore(createServices(), ids('root', 'opened'), new FakeClock())
+    const texts = () => {
+      const state = store.getSnapshot()
+      return state.status === 'ready' ? state.document.roots.map((node) => node.text) : undefined
+    }
+
+    await store.initialize()
+    store.editText('root', 'one')
+    store.createSibling('after')
+    store.joinTypingToLastCommand()
+    // The focus that leaves the previous node does not end the session of the new one.
+    store.endTextSession('root')
+    store.editText('opened', 'n')
+    store.editText('opened', 'new')
+    store.endTextSession('opened')
+    store.editText('opened', 'new!')
+
+    store.undo()
+    expect(texts()).toEqual(['one', 'new'])
+
+    store.undo()
+    expect(texts()).toEqual(['one'])
+
+    store.undo()
+    expect(texts()).toEqual([''])
+
+    store.redo()
+    store.redo()
+    expect(texts()).toEqual(['one', 'new'])
+  })
+
+  // @requirement PRODUCT.md §20.2.11
   it('does not carry the boundary of a replacement that changed nothing into the next typing', async () => {
     const store = new EditorStore(createServices(), ids('root'), new FakeClock())
 
