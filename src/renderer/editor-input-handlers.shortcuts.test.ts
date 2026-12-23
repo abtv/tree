@@ -47,7 +47,15 @@ interface Press {
   shift?: boolean
 }
 
-function setup(mode: Mode) {
+const editCalls = [
+  'deleteEmptySelected',
+  'backspaceAtStart',
+  'createSiblingOrFirstChild',
+  'moveSelection',
+  'moveHorizontal',
+] as const
+
+function setup(mode: Mode, text = node.text) {
   const store = createEditorStoreDouble({
     snapshot: { status: 'ready', location: { currentParentId: null, selectedNodeId: 'node' } },
     copy: vi.fn(async () => true),
@@ -56,13 +64,13 @@ function setup(mode: Mode) {
     deleteSelected: vi.fn(() => true),
   }) as EditorStore
   const input = document.createElement('textarea')
-  input.value = node.text
+  input.value = text
   input.setSelectionRange(1, 3)
   const onPreviewAttachment = vi.fn()
   const double = mode === 'standard' ? undefined : createVimKeyboardDouble({ mode, onPreviewAttachment })
   const handle = createEditorKeyDownHandler({
     store,
-    node: { ...node, attachment: { id: 'attachment', mimeType: 'image/png' } },
+    node: { ...node, text, attachment: { id: 'attachment', mimeType: 'image/png' } },
     isComposing: () => false,
     setSelectAllNodeId: vi.fn(),
     onPreviewAttachment,
@@ -178,6 +186,50 @@ describe('Cmd and Ctrl in Vim modes', () => {
 
       expect(result.calls).toEqual([])
       expect(result.quit).toBe(0)
+    }
+  })
+})
+
+// @requirement PRODUCT.md §20.2.27
+describe('Option and Cmd with editing and navigation keys', () => {
+  const editing = ['Backspace', 'Delete', 'Enter']
+  const navigation = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']
+  // Cmd+Enter, Cmd+Backspace and Shift+Cmd+Backspace are application commands.
+  const combinations = [
+    ...[
+      ...[...editing, ...navigation].map((key) => ({ key, alt: true })),
+      ...['Delete', ...navigation].map((key) => ({ key, meta: true })),
+      ...[...editing, ...navigation].map((key) => ({ key, alt: true, meta: true })),
+    ].flatMap((press) => [press, { ...press, shift: true }]),
+    { key: 'Enter', meta: true, shift: true },
+  ]
+
+  it.each(['normal', 'visual', 'visual-node'] as const)(
+    'do nothing in %s and discard an unfinished command',
+    (mode) => {
+      for (const text of ['hello', '']) {
+        for (const combination of combinations) {
+          const { press, store, double, input } = setup(mode, text)
+          double!.commandState.pending = { operator: 'd' }
+
+          const event = press(combination)
+
+          const name = JSON.stringify({ text, ...combination })
+          expect(event.preventDefault, name).toHaveBeenCalled()
+          expect(double!.commandState.pending, name).toBeUndefined()
+          expect(double!.vim.mode, name).toBe(mode)
+          expect([input.selectionStart, input.selectionEnd], name).toEqual(text ? [1, 3] : [0, 0])
+          for (const command of editCalls) expect(store[command], name + command).not.toHaveBeenCalled()
+        }
+      }
+    },
+  )
+
+  it.each(['standard', 'insert'] as const)('keep their native action in %s', (mode) => {
+    for (const key of ['ArrowLeft', 'Delete']) {
+      const { press } = setup(mode)
+
+      expect(press({ key, alt: true }).preventDefault, key).not.toHaveBeenCalled()
     }
   })
 })

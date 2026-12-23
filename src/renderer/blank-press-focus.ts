@@ -1,6 +1,7 @@
 import { captureFocusRestoration } from './editor-dom'
 
-const EDITOR = '.node-input'
+// A focused Archive row takes the keyboard as a node editor does.
+const EDITOR = '.node-input, .read-only-node'
 
 // Presses on these keep their own focus and pointer behavior: editors, controls and dialogs. Status
 // and error messages stay selectable as ordinary page text.
@@ -80,7 +81,8 @@ export function createBlankPressFocus(): BlankPressFocus {
       const editor = document.activeElement
       if (editor === null || !keepsEditorFocusOnPress(event, editor)) return
       event.preventDefault()
-      pending = { editor, restore: captureFocusRestoration(editor, 'editor'), menu: false }
+      const scope = editor.matches('.node-input') ? 'editor' : 'native'
+      pending = { editor, restore: captureFocusRestoration(editor, scope), menu: false }
     },
     contextMenu: () => {
       if (pending !== undefined) pending.menu = true

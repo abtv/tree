@@ -139,7 +139,6 @@ export interface VimKeyboardState {
     /** `steps` is ten for `J` and `K`. */
     move: (direction: 'up' | 'down' | 'first' | 'last', steps?: number) => void
     swap: () => void
-    exit: () => void
     command: (command: NodeVisualCommand) => void
     /** `>` (`in`) or `<` (`out`) over the selected sibling range. */
     shift: (direction: 'in' | 'out', confineOutdentToCurrentParent?: boolean) => void

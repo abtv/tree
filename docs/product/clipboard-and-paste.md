@@ -82,7 +82,7 @@ Pasting that content into another node inserts the text and preserves its clicka
 
 Secondary-clicking an editable node text field opens the native macOS context menu with Cut, Copy, Paste and Select All. The menu is available for both plain-text nodes and nodes containing hyperlinks. Read-only fields and other controls do not offer this menu. The selected text stays in the editor when the menu opens.
 
-The editing commands use the same selection, clipboard, hyperlink, image-paste, multiline-paste, undo, and persistence behavior as their keyboard commands. Within one node, secondary-clicking inside an existing selection preserves it; secondary-clicking elsewhere places the insertion point there. Selection and caret state are never shared between nodes.
+The editing commands use the same selection, clipboard, hyperlink, image-paste, multiline-paste, undo, and persistence behavior as their keyboard commands. Within one node, secondary-clicking inside an existing selection preserves it; secondary-clicking elsewhere places the insertion point there, and on another node it also moves the focus to that node. A `Ctrl` click on macOS does the same. Vim editing follows the same rule with its modes (§20.2.6). Selection and caret state are never shared between nodes.
 
 ---
 

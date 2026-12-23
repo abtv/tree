@@ -12,7 +12,7 @@ import { aliasVimKeyEvent } from './vim-key-aliases'
 import { normalLineCursor } from './vim-editing'
 import type { VimKeyboardState } from './vim-keyboard-types'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
-import { prepareVimCommand, type VimTextCommandState } from './vim-session-finish'
+import { prepareVimCommand, prepareVimPaste, type VimTextCommandState } from './vim-session-finish'
 
 export type {
   VimFindCommand,
@@ -68,11 +68,11 @@ export function executeEditorContextMenuCommand(
     prepareVimCommand(vim, 'text-edit', input)
     void store.cut(node.id, selection.start, selection.end).catch((error: unknown) => store.reportError(error))
   } else if (command === 'paste') {
-    prepareVimCommand(vim, 'text-edit', input)
+    const cursor = prepareVimPaste(vim, input)
     const paste =
       !vim && selection.end > selection.start
         ? store.paste(node.id, selection.start, undefined, selection.end)
-        : store.paste(node.id, getCaret(input))
+        : store.paste(node.id, cursor)
     void paste.catch((error: unknown) => store.reportError(error))
   }
 }
@@ -280,12 +280,12 @@ export function createEditorKeyDownHandler({
       event.preventDefault()
       // A paste edits this node's text, so any session or command assembly describing the old text
       // must resolve before the store changes.
-      prepareVimCommand(vim, 'text-edit', event.currentTarget)
+      const pasteCursor = prepareVimPaste(vim, event.currentTarget)
       const selection = standardActions ? getSelectionRange(event.currentTarget) : undefined
       const paste =
         selection && selection.end > selection.start
           ? store.paste(node.id, selection.start, undefined, selection.end)
-          : store.paste(node.id, getCaret(event.currentTarget))
+          : store.paste(node.id, pasteCursor)
       void paste.catch((error: unknown) => store.reportError(error))
     } else if (primary && event.key.toLowerCase() === 'x') {
       const selection = getSelectionRange(event.currentTarget)
@@ -310,7 +310,10 @@ export function createEditorKeyDownHandler({
       // plain Cmd+Enter toggles the strikethrough (PRODUCT §2.5) of the whole-node Visual range, or
       // else of this node. Insert stays active and the caret stays where it is.
       event.preventDefault()
-      if (event.shiftKey || event.altKey) return
+      if (event.shiftKey || event.altKey) {
+        if (vim !== undefined) discardUnfinishedCommand(vim.commandState)
+        return
+      }
       const range = vim?.mode === 'visual-node' ? vim.nodeVisual.selection() : undefined
       prepareVimCommand(vim, 'selection-command', event.currentTarget)
       const anchorId = range?.anchorId ?? node.id
@@ -335,7 +338,10 @@ export function createEditorKeyDownHandler({
       // Cmd+Backspace and Shift+Cmd+Backspace delete the node (`docs/PRODUCT.md` §8.1). Every other Cmd-modified
       // Backspace is claimed too, so it cannot fall through to the plain Backspace of an empty node.
       event.preventDefault()
-      if (event.altKey) return
+      if (event.altKey) {
+        if (vim !== undefined) discardUnfinishedCommand(vim.commandState)
+        return
+      }
       prepareVimCommand(vim, 'navigation', event.currentTarget)
       store.deleteSelected()
     } else if (primary && event.key.toLowerCase() === 'z') {
@@ -348,7 +354,17 @@ export function createEditorKeyDownHandler({
       event.preventDefault()
       void quitTree(store)
     } else if (primary && event.key === '0') event.preventDefault()
-    else if (event.key === 'Backspace' && node.text === '') {
+    else if (
+      vim !== undefined &&
+      vim.mode !== 'insert' &&
+      (event.altKey || event.metaKey) &&
+      NATIVE_KEYS.has(event.key)
+    ) {
+      // With Option or Cmd these keys have no Vim command, and their native action would move the caret
+      // away from the mode's own caret or edit text (docs/PRODUCT.md §20.2.27).
+      event.preventDefault()
+      discardUnfinishedCommand(vim.commandState)
+    } else if (event.key === 'Backspace' && node.text === '') {
       event.preventDefault()
       if (standardActions && (node.children.length || node.attachment)) return
       // Removing the editor can skip blur. A refused removal leaves its recording intact.
@@ -394,6 +410,21 @@ export function createEditorKeyDownHandler({
     }
   }
 }
+
+/** The keys that edit text or move the caret natively when `Option` or `Cmd` is held. */
+const NATIVE_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Enter',
+  'Backspace',
+  'Delete',
+])
 
 /** The macOS text-system Ctrl bindings that move the caret: line edges, characters, lines and page. */
 const APPLE_CTRL_CARET_KEYS: ReadonlySet<string> = new Set(['a', 'b', 'e', 'f', 'n', 'p', 'v'])

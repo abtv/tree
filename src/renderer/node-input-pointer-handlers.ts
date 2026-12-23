@@ -3,17 +3,14 @@ import {
   contextMenuCaret,
   getCaret,
   getSelectionRange,
+  hasMultiCharacterSelection,
   isCollapsedSelection,
   setNormalCaret,
   setSelectionRange,
+  textCellAtPoint,
 } from './editor-dom'
 import { executeEditorContextMenuCommand } from './editor-input-handlers'
-import {
-  finishVimBlur,
-  prepareVimCommand,
-  prepareVimPointerPress,
-  type VimTextCommandState,
-} from './vim-session-finish'
+import { finishVimBlur, prepareVimPaste, prepareVimPointerPress, type VimTextCommandState } from './vim-session-finish'
 import type { NodeInputBindings } from './NodeInput'
 import type { VimCommandState } from './vim-command-state'
 import { pointerCaretTransition, type VimCaretState } from './vim-caret-transition'
@@ -33,6 +30,8 @@ interface PointerHandlerDeps {
   getMode: () => VimMode
   getInput: (nodeId: string) => HTMLElement | undefined
   readAuthority: () => { nodeId?: string; caret: VimCaretState }
+  /** Whether a held press owns the editor's selection until its release. */
+  ownsSelection: (input: HTMLElement) => boolean
   applyCaretState: (
     nodeId: string,
     caret: VimCaretState,
@@ -62,9 +61,49 @@ export function createPointerHandlers(
     getInput,
     readAuthority,
     applyCaretState,
+    changeVimMode,
     setSelectAllNodeId,
     shortcuts = APPLE_SHORTCUTS,
   } = deps
+  const opensMenu = (event: MouseEvent<HTMLElement>): boolean =>
+    event.button === 2 || shortcuts.isContextMenuClick(event)
+
+  // The press of a menu click is suppressed, so the menu's node takes the focus and the caret here
+  // (docs/PRODUCT.md §13.2).
+  function placeMenuCaret(input: HTMLElement, x: number, y: number): void {
+    const state = store.getSnapshot()
+    const current = state.status === 'ready' && state.location.selectedNodeId === node.id
+    const mode = getMode()
+    const outside = contextMenuCaret(input, x, y, current ? getSelectionRange(input) : undefined)
+    if (mode === 'insert') {
+      if (outside !== undefined) {
+        store.endTextSession()
+        setSelectAllNodeId(undefined)
+        setSelectionRange(input, outside, outside)
+      }
+      input.focus({ preventScroll: true })
+      return
+    }
+    // A menu opened inside a selection keeps it with its Visual mode (docs/PRODUCT.md §20.2.6). A
+    // whole-node range covers its node's whole text; the one-character Normal block is no selection.
+    const selected =
+      mode === 'visual-node' || (outside === undefined && (mode === 'visual' || hasMultiCharacterSelection(input)))
+    if (current && selected) {
+      input.focus({ preventScroll: true })
+      return
+    }
+
+    const cursor = textCellAtPoint(input, x, y)
+    if (mode !== 'normal') changeVimMode('normal')
+    // Focusing another editor selects its node at this caret.
+    if (!current) setSelectionRange(input, cursor, cursor)
+    input.focus({ preventScroll: true })
+    applyCaretState(
+      node.id,
+      pointerCaretTransition(readAuthority().caret, cursor, node.text.length, node.attachment !== undefined),
+    )
+  }
+
   return {
     onBlur: (event?: FocusEvent<HTMLElement>) => {
       // Temporary command surfaces borrow focus without ending the editor's mode/session.
@@ -101,21 +140,8 @@ export function createPointerHandlers(
       if (persistenceLocked) return
       event.preventDefault()
       const input = event.currentTarget
-      let selection = getSelectionRange(input)
-      // Row dragging suppresses the browser's default secondary press. In standard editing,
-      // move the caret only when the menu opens outside the current selection (§13.2).
-      if (deps.standardActions && (event.button === 2 || shortcuts.isContextMenuClick(event))) {
-        const state = store.getSnapshot()
-        const current = state.status === 'ready' && state.location.selectedNodeId === node.id
-        const offset = contextMenuCaret(input, event.clientX, event.clientY, current ? selection : undefined)
-        if (offset !== undefined) {
-          store.endTextSession()
-          setSelectAllNodeId(undefined)
-          setSelectionRange(input, offset, offset)
-        }
-        input.focus({ preventScroll: true })
-        selection = getSelectionRange(input)
-      }
+      if (opensMenu(event)) placeMenuCaret(input, event.clientX, event.clientY)
+      const selection = getSelectionRange(input)
 
       const request = {
         x: event.clientX,
@@ -158,27 +184,29 @@ export function createPointerHandlers(
       // store's live selection, not the rendered prop, decides whether focus selects another node.
       if (snapshot.status !== 'ready') return
       reconcileInsertFocus(session, node.id)
-      if (snapshot.location.selectedNodeId !== node.id) store.selectNode(node.id, getCaret(event.currentTarget))
-      else if (
-        getMode() === 'normal' &&
-        node.attachment !== undefined &&
-        getCaret(event.currentTarget) === node.text.length
-      )
-        setNormalCaret(event.currentTarget, node.text.length)
+      const input = event.currentTarget
+      if (snapshot.location.selectedNodeId !== node.id) store.selectNode(node.id, getCaret(input))
+      // A rich editor that gets the focus back can receive a native caret instead of its Normal block.
+      // A held press owns the selection until its release, and a deliberate selection stays.
+      else if (getMode() === 'normal' && !deps.ownsSelection(input) && !hasMultiCharacterSelection(input)) {
+        const authority = readAuthority()
+        setNormalCaret(input, authority.nodeId === node.id ? authority.caret.cursor : getCaret(input))
+      }
     },
     onMouseDown: (event: MouseEvent<HTMLElement>) => {
-      applyCaretState(
-        node.id,
-        pointerCaretTransition(
-          readAuthority().caret,
-          getCaret(event.currentTarget),
-          node.text.length,
-          node.attachment !== undefined,
-        ),
-        false,
-        'preserve-selection',
-      )
-      if (event.button === 2) event.preventDefault()
+      if (opensMenu(event)) event.preventDefault()
+      else
+        applyCaretState(
+          node.id,
+          pointerCaretTransition(
+            readAuthority().caret,
+            getCaret(event.currentTarget),
+            node.text.length,
+            node.attachment !== undefined,
+          ),
+          false,
+          'preserve-selection',
+        )
       setSelectAllNodeId(undefined)
       getInput(node.id)?.classList.remove('select-all')
       store.endTextSession()
@@ -188,7 +216,7 @@ export function createPointerHandlers(
       })
     },
     onMouseUp: (event: MouseEvent<HTMLElement>) => {
-      if (getMode() !== 'normal') return
+      if (getMode() !== 'normal' || opensMenu(event)) return
       applyCaretState(
         node.id,
         pointerCaretTransition(
@@ -204,12 +232,12 @@ export function createPointerHandlers(
     onPaste: (event: ClipboardEvent<HTMLElement>) => {
       setSelectAllNodeId(undefined)
       event.preventDefault()
-      prepareVimCommand(vimTextCommandState, 'text-edit', event.currentTarget)
+      const cursor = prepareVimPaste(vimTextCommandState, event.currentTarget)
       const selection = deps.standardActions ? getSelectionRange(event.currentTarget) : undefined
       const paste =
         selection && selection.end > selection.start
           ? store.paste(node.id, selection.start, undefined, selection.end)
-          : store.paste(node.id, getCaret(event.currentTarget))
+          : store.paste(node.id, cursor)
       void paste.catch((error: unknown) => store.reportError(error))
     },
     onSelect: (event: SyntheticEvent<HTMLElement>) => {

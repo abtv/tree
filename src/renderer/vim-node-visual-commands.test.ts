@@ -127,7 +127,6 @@ describe('whole-node Visual mutations', () => {
     await expect(copy.mock.results[0]?.value).resolves.toBe(true)
     expect(deps.snapshot().document).toBe(document)
     expect(deps.changeVimMode).toHaveBeenCalledWith('normal')
-    expect(deps.setNodeVisualSelection).toHaveBeenCalledWith(undefined)
   })
 
   it('preserves owner state when a located vertical range is refused by the store', async () => {
@@ -144,7 +143,7 @@ describe('whole-node Visual mutations', () => {
     expect(deps.changeVimMode).not.toHaveBeenCalled()
   })
 
-  it.each(['c', 's'] as const)('starts structural %s before entering Insert and clears endpoints', async (command) => {
+  it.each(['c', 's'] as const)('starts structural %s before entering Insert', async (command) => {
     const deps = await setup()
 
     commandNodeVisual(deps, command)
@@ -154,7 +153,6 @@ describe('whole-node Visual mutations', () => {
       structural: { kind: 'visual', originNodeId: 'c', command, span: 2 },
     })
     expect(deps.changeVimMode).toHaveBeenCalledWith('insert')
-    expect(deps.setNodeVisualSelection).toHaveBeenCalledWith(undefined)
     expect(deps.session.register.kind).toBe('nodes')
     expect(deps.syncImageCaretToFocus).not.toHaveBeenCalled()
   })
@@ -164,7 +162,6 @@ describe('whole-node Visual mutations', () => {
     if (command === 'u') commandNodeVisual(deps, 'U')
     deps.changeVimMode.mockClear()
     deps.syncImageCaretToFocus.mockClear()
-    deps.setNodeVisualSelection.mockClear()
     const register = deps.session.register
     const copy = vi.spyOn(deps.store, 'copyVimForest')
     deps.commandState.pending = { prefix: 'g' }
@@ -176,7 +173,6 @@ describe('whole-node Visual mutations', () => {
     expect(deps.commandState.lastChange).toEqual({ kind: 'structural-visual', command, span: 2 })
     expect(deps.changeVimMode).toHaveBeenCalledWith('normal')
     expect(deps.syncImageCaretToFocus).toHaveBeenCalledOnce()
-    expect(deps.setNodeVisualSelection).toHaveBeenCalledWith(undefined)
     if (command === 'u' || command === 'U') expect(deps.session.register).toBe(register)
     else expect(deps.session.register.kind).toBe('nodes')
   })
@@ -342,7 +338,6 @@ describe('whole-node Visual mutations', () => {
     expect(deps.commandState.lastChange).toEqual({ kind: 'structural-join', span: 2 })
     expect(deps.changeVimMode).toHaveBeenCalledWith('normal')
     expect(deps.syncImageCaretToFocus).toHaveBeenCalledOnce()
-    expect(deps.setNodeVisualSelection).toHaveBeenCalledWith(undefined)
   })
 
   it('keeps Visual and endpoints when a join is impossible', async () => {

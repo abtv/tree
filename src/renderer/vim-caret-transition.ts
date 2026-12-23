@@ -1,4 +1,4 @@
-import { imageTextReturnCursor, moveCharacterCursor } from './vim-editing'
+import { imageTextReturnCursor, moveCharacterCursor, normalLineCursor } from './vim-editing'
 import { normalEditCursor } from './vim-text-commands'
 import { characterStart, moveCharacterOffset } from '../domain/text-characters'
 
@@ -24,6 +24,33 @@ export function characterCaretTransition(state: VimCaretState, text: string): Vi
   return cursor === state.cursor && imageTextReturnCursor === state.imageTextReturnCursor
     ? state
     : { ...state, cursor, imageTextReturnCursor }
+}
+
+/**
+ * The caret Normal mode can hold for `state`: the image, or a character of the text. It is never past
+ * the last character or on the line break that ends a nonempty line (PRODUCT §20.2.33).
+ */
+export function normalCaretTransition(state: VimCaretState, text: string): VimCaretState {
+  const caret = characterCaretTransition(state, text)
+  if (caret.imageActive) return caret
+  const cursor = normalLineCursor(text, characterStart(text, caret.cursor))
+  return cursor === caret.cursor ? caret : { ...caret, cursor }
+}
+
+/**
+ * The caret that character Visual mode leaves for Normal mode: the active end of its range, or the start
+ * for a text edit. A range that never left the image returns to the image.
+ */
+export function visualExitCaret(
+  range: { anchor: number; focus: number },
+  at: 'active-end' | 'start',
+  textLength: number,
+  hasAttachment: boolean,
+): VimCaretState {
+  const { anchor, focus } = range
+  if (hasAttachment && anchor === textLength && focus === textLength)
+    return sameNodeImageTransition({ cursor: textLength, imageActive: false }, 'enter', textLength)
+  return { cursor: at === 'start' ? Math.min(anchor, focus) : focus, imageActive: false }
 }
 
 /** Resolve one vertical key step before asking the store for a different node. */

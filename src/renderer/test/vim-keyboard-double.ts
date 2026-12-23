@@ -94,7 +94,6 @@ export function createVimKeyboardDouble(
       enter: vi.fn(() => false),
       move: vi.fn(),
       swap: vi.fn(),
-      exit: vi.fn(),
       command: vi.fn(),
       shift: vi.fn(),
       join: vi.fn(),

@@ -490,9 +490,14 @@ describe('editor DOM adapters', () => {
 
     expect(getSelectionRange(element)).toEqual({ start: 1, end: 2 })
 
+    // The line break belongs to the line that it ends, whose last character takes the block.
     setNormalCaret(element, 9)
 
-    expect(getSelectionRange(element)).toEqual({ start: 9, end: 10 })
+    expect(getSelectionRange(element)).toEqual({ start: 8, end: 9 })
+
+    setNormalCaret(element, 10)
+
+    expect(getSelectionRange(element)).toEqual({ start: 10, end: 11 })
   })
 
   it('places a caret at each position inside an editable link', () => {

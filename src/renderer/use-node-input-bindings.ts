@@ -26,7 +26,13 @@ import { createEditorKeyDownHandler } from './editor-input-handlers'
 import type { VimTextCommandState } from './vim-session-finish'
 import { freezeCaret, releaseCaret, type CaretFreeze, type NodeDragCaretFreeze } from './drag-caret-freeze'
 import { normalCaretTarget } from './link-caret'
-import { characterCaretTransition, pointerCaretTransition } from './vim-caret-transition'
+import {
+  characterCaretTransition,
+  normalCaretTransition,
+  pointerCaretTransition,
+  visualExitCaret,
+} from './vim-caret-transition'
+import { selectedSubtreeRowRange } from '../application/visible-rows'
 import { revealInViewport } from './scroll-viewport'
 import { createViewportReveal } from './viewport-reveal'
 import { moveViewportSelection } from './vim-viewport-motion'
@@ -236,25 +242,17 @@ export function useNodeInputBindings({
   )
   const decorateCompletionBindings = completion.decorate
 
-  // The one writer of the renderer Vim mode. Character Visual mode and its range end together, so
-  // every transition out of `'visual'` clears the range here (docs/PRODUCT.md §20.2.20).
+  // The one writer of the renderer Vim mode. Each Visual mode and its range end together, so every
+  // transition out of `'visual'` or `'visual-node'` clears that range here (docs/PRODUCT.md §20.2.20).
   const changeVimMode = useCallback(
     (mode: VimMode): void => {
       if (mode !== 'visual') clearVisualRange(vimCommandState.current)
+      if (mode !== 'visual-node') setNodeVisualSelection(undefined)
       caretProjection.current.changeMode(mode)
       setVimMode(mode)
     },
-    [setVimMode],
+    [setVimMode, setNodeVisualSelection],
   )
-
-  // Character Visual mode needs a selection. A press that ends without its release (a node drag, a
-  // cancelled pointer, a lost window, a context menu or a press that takes over) selects nothing for
-  // Vim, so it ends a Visual mode it followed; a press that began in Visual mode left it when it
-  // replaced the old range (docs/PRODUCT.md §20.2.6).
-  const leaveVisual = useCallback((): void => {
-    clearVisualRange(vimCommandState.current)
-    changeVimMode('normal')
-  }, [changeVimMode])
 
   const clearFrozenPointerListener = useCallback((): void => {
     const listener = frozenPointerListener.current
@@ -294,8 +292,10 @@ export function useNodeInputBindings({
       timing: 'immediate' | 'after-edit' | 'preserve-selection' = 'immediate',
     ): void => {
       const state = store.getSnapshot()
-      if (state.status === 'ready')
-        caret = characterCaretTransition(caret, requireNode(state.document, nodeId).node.text)
+      if (state.status === 'ready') {
+        const normalize = caretProjection.current.mode === 'normal' ? normalCaretTransition : characterCaretTransition
+        caret = normalize(caret, requireNode(state.document, nodeId).node.text)
+      }
       const input = inputs.current.get(nodeId)
       caretProjection.current.placeCaret(nodeId, caret, {
         focusToken: state.status === 'ready' ? state.focus?.token : undefined,
@@ -310,6 +310,26 @@ export function useNodeInputBindings({
     [store, setImageCaretNodeId],
   )
 
+  // Outside Insert mode a composition still edits the text (docs/PRODUCT.md §20.2.27). It replaces the
+  // selected text and leaves a native caret, so character Visual mode ends and Normal mode draws its
+  // block. Whole-node Visual mode has no text selection to lose.
+  const onCompositionFinished = useCallback(
+    (nodeId: string, input: HTMLElement, changed: boolean): void => {
+      const { mode, authority } = caretProjection.current
+      if (mode === 'insert' || mode === 'visual-node') return
+      if (mode === 'visual') changeVimMode('normal')
+      // A press on another editor owns the caret before it finishes the composition here.
+      if ((authority.nodeId ?? nodeId) !== nodeId) return
+      const text = nodeText(input)
+      const onImage = hasAttachmentCharacter(input) && (text === '' || (!changed && authority.caret.imageActive))
+      applyCaretState(
+        nodeId,
+        onImage ? { ...authority.caret, imageActive: true } : { cursor: getCaret(input), imageActive: false },
+      )
+    },
+    [applyCaretState, changeVimMode],
+  )
+
   // The caret authority suspends the captured caret while a node drag freezes the text surface and
   // restores it when the frozen pointer is released, even if the release lands outside the list
   // (for example after Escape already ended the visual freeze).
@@ -318,13 +338,10 @@ export function useNodeInputBindings({
       // The drag clears the text selection (PRODUCT §11), and character Visual mode cannot outlive
       // its selection, so it ends for Normal mode however the drag began (PRODUCT §20.2.8).
       for (const effect of heldPress.current.dragBegan(heldPressFacts))
-        if (effect.kind === 'leave-visual') leaveVisual()
+        if (effect.kind === 'leave-visual') changeVimMode('normal')
       const endsVisual = caretProjection.current.mode === 'visual'
-      const visualFocus = vimCommandState.current.visualFocus
-      if (endsVisual) {
-        clearVisualRange(vimCommandState.current)
-        changeVimMode('normal')
-      }
+      const { visualAnchor, visualFocus } = vimCommandState.current
+      if (endsVisual) changeVimMode('normal')
       const existing = frozenCaret.current
       if (existing !== undefined && existing.pointerId === pointerId) return
       if (existing !== undefined) {
@@ -343,7 +360,16 @@ export function useNodeInputBindings({
           active.focus({ preventScroll: true })
           // The drag clears the editor's Visual range as well: Normal mode draws its block at the
           // active Visual end, as Escape would.
-          if (endsVisual) applyCaretState(activeId, { cursor: visualFocus ?? getCaret(active), imageActive: false })
+          if (endsVisual && visualAnchor !== undefined && visualFocus !== undefined)
+            applyCaretState(
+              activeId,
+              visualExitCaret(
+                { anchor: visualAnchor, focus: visualFocus },
+                'active-end',
+                nodeText(active).length,
+                hasAttachmentCharacter(active),
+              ),
+            )
         }
         return
       }
@@ -365,11 +391,13 @@ export function useNodeInputBindings({
       // native caret is only the boundary nearest the pointer.
       const pressed = text?.pressCell === undefined ? undefined : heldPressFacts.node(input)
       const { caret } = caretProjection.current.authority
+      const cursor = pressedOffset ?? getCaret(input)
       frozenCaret.current = freezeCaret(
         nodeId,
         pointerId,
         text?.pressCell === undefined || pressed === undefined
-          ? { ...caret, cursor: pressedOffset ?? getCaret(input) }
+          ? // A Visual range can have left the image without a new published caret.
+            { ...caret, cursor, imageActive: caret.imageActive && cursor === nodeText(input).length }
           : pointerCaretTransition(caret, text.pressCell, pressed.text.length, pressed.image),
       )
       const listener = (event: PointerEvent): void => {
@@ -380,7 +408,7 @@ export function useNodeInputBindings({
       globalThis.addEventListener('pointercancel', listener)
       input.blur()
     },
-    [applyCaretState, changeVimMode, clearFrozenPointerListener, releaseFrozenCaret, leaveVisual, heldPressFacts],
+    [applyCaretState, changeVimMode, clearFrozenPointerListener, releaseFrozenCaret, heldPressFacts],
   )
 
   useEffect(
@@ -467,22 +495,13 @@ export function useNodeInputBindings({
           session: vimSession.current,
           commandState: vimCommandState.current,
           nodeVisualSelection,
-          setNodeVisualSelection,
           changeVimMode,
           syncImageCaretToFocus,
         },
         command,
       )
     },
-    [
-      store,
-      nodeVisualSelection,
-      setNodeVisualSelection,
-      changeVimMode,
-      syncImageCaretToFocus,
-      vimSession,
-      vimCommandState,
-    ],
+    [store, nodeVisualSelection, changeVimMode, syncImageCaretToFocus, vimSession, vimCommandState],
   )
 
   const verticalOperator = useCallback(
@@ -520,9 +539,8 @@ export function useNodeInputBindings({
       nodeVisualSelection,
       changeVimMode,
       syncImageCaretToFocus,
-      setNodeVisualSelection,
     })
-  }, [store, nodeVisualSelection, setNodeVisualSelection, changeVimMode, syncImageCaretToFocus, vimCommandState])
+  }, [store, nodeVisualSelection, changeVimMode, syncImageCaretToFocus, vimCommandState])
 
   const shiftCurrentNode = useCallback(
     (
@@ -592,7 +610,6 @@ export function useNodeInputBindings({
         return vimCommandState.current
       },
       finishInsert: finishVimInsert,
-      nodeVisual: { exit: () => setNodeVisualSelection(undefined) },
       register: registerHandle,
       getCaretState: (nodeId, cursor, imageActive) =>
         caretStateFor(caretProjection.current.authority, nodeId, cursor, imageActive),
@@ -600,15 +617,7 @@ export function useNodeInputBindings({
       revealVerticalCaret,
       setMode: changeVimMode,
     }),
-    [
-      finishVimInsert,
-      changeVimMode,
-      vimCommandState,
-      registerHandle,
-      applyCaretState,
-      revealVerticalCaret,
-      setNodeVisualSelection,
-    ],
+    [finishVimInsert, changeVimMode, vimCommandState, registerHandle, applyCaretState, revealVerticalCaret],
   )
 
   const moveVimViewport = useCallback(
@@ -668,6 +677,21 @@ export function useNodeInputBindings({
     composition.releaseDetached()
     const projection = caretProjection.current
     const changes = projection.beginCommit(focus, vimMode)
+    // Whole-node Visual mode acts on its range, so it never outlives the focus on the range's active
+    // end or a range of displayed siblings: a delayed level change can make its node the heading. A
+    // path that did either without leaving the mode ends it here, before the focus pass draws the
+    // caret (docs/PRODUCT.md §20.2.6).
+    if (projection.mode === 'visual-node') {
+      const current = store.getSnapshot()
+      if (
+        current.status === 'ready' &&
+        (current.location.selectedNodeId !== nodeVisualSelection?.focusId ||
+          selectedSubtreeRowRange(store.getVisibleRows(), nodeVisualSelection) === undefined)
+      ) {
+        clearCommandAssembly(vimCommandState.current)
+        changeVimMode('normal')
+      }
+    }
     // One commit pipeline owns precedence: authority, mode, focus, Visual restoration,
     // pending placement, decoration, then completion. Unrelated commits skip focus/mode work.
     if (focus !== undefined && focus.token !== projection.syncedFocusToken) syncImageCaretToFocus()
@@ -759,6 +783,12 @@ export function useNodeInputBindings({
     if (visual !== undefined) {
       const input = inputs.current.get(visual.nodeId)
       if (input !== undefined) setSelectionRange(input, visual.start, visual.end)
+    } else if (changes.focusChanged && focus !== undefined && projection.mode === 'visual') {
+      // The focus pass collapsed the selection. Only a command that asked to restore its range keeps
+      // the mode; anything else that moved the focus, such as a paste that finished late, ends it.
+      changeVimMode('normal')
+      const { nodeId, caret } = projection.authority
+      if (nodeId === focus.nodeId) applyCaretState(nodeId, caret)
     }
 
     const pending = projection.takeCaret()
@@ -770,15 +800,13 @@ export function useNodeInputBindings({
         if (pending.refocus === true && input.ownerDocument.activeElement !== input)
           input.focus({ preventScroll: pending.retainedSelection !== undefined })
         if (pending.restoredCaret !== undefined) {
-          projection.restoreDrag(
-            pending.nodeId,
-            pending.restoredCaret,
-            state.status === 'ready' ? state.focus?.token : undefined,
-          )
-          setImageCaretNodeId(pending.restoredCaret.imageActive ? pending.nodeId : undefined)
+          const restored =
+            vimMode === 'normal' ? normalCaretTransition(pending.restoredCaret, nodeText(input)) : pending.restoredCaret
+          projection.restoreDrag(pending.nodeId, restored, state.status === 'ready' ? state.focus?.token : undefined)
+          setImageCaretNodeId(restored.imageActive ? pending.nodeId : undefined)
           // A new press can end a drag whose release was lost; it then owns the selection until its release.
           if (vimMode !== 'normal') setCaret(input, pending.cursor)
-          else if (!heldPress.current.ownsSelection(input)) setNormalCaret(input, pending.cursor)
+          else if (!heldPress.current.ownsSelection(input)) setNormalCaret(input, restored.cursor)
         } else if (pending.retainedSelection !== undefined) {
           const { anchor, focus: selectionFocus } = pending.retainedSelection
           setSelectionRange(input, anchor, selectionFocus)
@@ -925,7 +953,7 @@ export function useNodeInputBindings({
       for (const effect of effects) {
         switch (effect.kind) {
           case 'leave-visual':
-            leaveVisual()
+            changeVimMode('normal')
             break
           case 'collapse':
             setCaret(effect.input, getCaret(effect.input))
@@ -945,7 +973,6 @@ export function useNodeInputBindings({
           case 'end-node-visual':
             // A press that became a node drag blurred its editor first, so a reorder keeps the mode
             // (PRODUCT §20.2.6, §20.2.8).
-            setNodeVisualSelection(undefined)
             clearCommandAssembly(vimCommandState.current)
             changeVimMode('normal')
             break
@@ -1010,7 +1037,7 @@ export function useNodeInputBindings({
       globalThis.removeEventListener('blur', onRelease)
       normalCaretResizeObserver.current = undefined
     }
-  }, [applyCaretState, changeVimMode, leaveVisual, heldPressFacts, setNodeVisualSelection, shortcuts, store])
+  }, [applyCaretState, changeVimMode, heldPressFacts, shortcuts, store])
 
   const shiftFocusedNode = useCallback<NodeInputBindingsResult['shiftFocusedNode']>(
     (id, direction, selection, cursor) => {
@@ -1048,6 +1075,7 @@ export function useNodeInputBindings({
             schedulePendingCaret,
             requestProjectionCommit,
             commandState: vimCommandState.current,
+            onCompositionFinished,
           },
           node,
         ),
@@ -1062,6 +1090,7 @@ export function useNodeInputBindings({
             getMode: () => caretProjection.current.mode,
             getInput: (id) => inputs.current.get(id),
             readAuthority: () => caretProjection.current.authority,
+            ownsSelection: (input) => heldPress.current.ownsSelection(input),
             applyCaretState,
             changeVimMode,
             finishVimInsert,
@@ -1115,6 +1144,7 @@ export function useNodeInputBindings({
     [
       decorateCompletionBindings,
       composition,
+      onCompositionFinished,
       applyCaretState,
       commandNodeVisual,
       shiftNodeVisual,
@@ -1157,12 +1187,11 @@ export function useNodeInputBindings({
           applyCaretState,
           finishVimInsert,
           commandState: vimCommandState.current,
-          setNodeVisualSelection,
         },
         enabled,
       )
     },
-    [store, changeVimMode, applyCaretState, finishVimInsert, setNodeVisualSelection],
+    [store, changeVimMode, applyCaretState, finishVimInsert],
   )
 
   const dragFreeze = useMemo<NodeDragCaretFreeze>(

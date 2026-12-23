@@ -3,7 +3,7 @@ import type { EditorStore } from '../application/editor-store'
 import { reconcileLinkTextEdit, type LinkRange, type TreeNode } from '../domain/document'
 import type { NodeInputBindings } from './NodeInput'
 import type { PendingCaret } from './node-input-types'
-import { getCaret, readEditableContent } from './editor-dom'
+import { getCaret, nodeText, readEditableContent } from './editor-dom'
 import { currentLinkDraft } from './link-caret'
 import { clearPending, type VimCommandState } from './vim-command-state'
 import type { EditorComposition } from './editor-composition'
@@ -15,6 +15,8 @@ interface TextEditHandlerDeps {
   schedulePendingCaret: (request: Omit<PendingCaret, 'normal' | 'revision' | 'focusToken'>) => void
   requestProjectionCommit: () => void
   commandState: VimCommandState
+  /** `changed` is false for a composition that left the text as it was, such as a cancelled one. */
+  onCompositionFinished: (nodeId: string, input: HTMLElement, changed: boolean) => void
 }
 
 export function createTextEditHandlers(
@@ -24,7 +26,15 @@ export function createTextEditHandlers(
   NodeInputBindings,
   'onTextChange' | 'onContentInput' | 'onContentChange' | 'onCompositionEnd' | 'onCompositionStart'
 > {
-  const { store, composition, pendingLinkDraft, schedulePendingCaret, requestProjectionCommit, commandState } = deps
+  const {
+    store,
+    composition,
+    pendingLinkDraft,
+    schedulePendingCaret,
+    requestProjectionCommit,
+    commandState,
+    onCompositionFinished,
+  } = deps
   return {
     onTextChange: (event) => {
       // Replacing the textarea would cancel a native composition and orphan its compositionend,
@@ -90,7 +100,9 @@ export function createTextEditHandlers(
         // store render, so a later unrelated render cannot replay it over a newer native selection.
         requestProjectionCommit()
       }
+      const changed = composition.initialText(input) !== nodeText(input)
       composition.end(input)
+      onCompositionFinished(node.id, input, changed)
     },
     onCompositionStart: (event) => {
       const input = event.currentTarget

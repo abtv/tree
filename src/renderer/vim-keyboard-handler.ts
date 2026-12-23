@@ -33,7 +33,6 @@ import {
   beginVimCharacter,
   clearCommandAssembly,
   clearPending,
-  clearVisualRange,
   discardUnfinishedCommand,
   recordRepeatChange,
   setVisualRange,
@@ -136,7 +135,6 @@ export function handleVimKey(
 
     const { prefixed } = input
     if (event.key === 'Escape' || event.key === 'V') {
-      vim.nodeVisual.exit()
       vim.setMode('normal')
       vim.syncImageCaretToFocus()
     } else if (event.key === '>' || event.key === '<') {
@@ -448,6 +446,8 @@ export function handleVimKey(
       measured.dispose()
     }
     move(target)
+    // `move` keeps the active end off a line break, and the desired column belongs to that end.
+    target = commandState.visualFocus ?? target
     commandState.verticalGoal = { nodeId: node.id, cursor: target, left, viewportWidth, focusToken, text: node.text }
     vim.revealVerticalCaret({ nodeId: node.id, cursor: target })
   } else if (!visual && (['j', 'k', 'J', 'K'].includes(event.key) || normalArrow)) {
@@ -513,7 +513,6 @@ export function handleVimKey(
     } else if (store.isPersistenceLocked()) {
       return handled()
     }
-    clearVisualRange(commandState)
     vim.setMode('insert')
   } else if (visual && (event.key === 'u' || event.key === 'U' || event.key === '~')) {
     applyVisualCase(
@@ -698,7 +697,6 @@ function leaveVisual(
   cursor: number,
   textLength: number,
 ): void {
-  clearVisualRange(vim.commandState)
   vim.setMode('normal')
   const nextCursor = normalEditCursor(cursor, textLength, node.attachment !== undefined)
   syncImageCaretAtCursor(vim, node, input, nextCursor, textLength, 'after-edit')

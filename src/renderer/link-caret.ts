@@ -1,5 +1,6 @@
 import type { LinkRange } from '../domain/document'
 import { characterStart, moveCharacterOffset } from '../domain/text-characters'
+import { normalLineCursor } from './vim-editing'
 
 /**
  * The selection a Normal-mode caret draws: a block over exactly one text character, or a collapsed
@@ -9,13 +10,14 @@ export type NormalCaretTarget = { kind: 'block'; start: number; end: number } | 
 
 /**
  * Resolve the Normal-mode caret target from a text position. A block is always one character, so a
- * caret on a hyperlink character can never select past the character or the link boundary.
+ * caret on a hyperlink character can never select past the character or the link boundary. The block
+ * never covers the line break that ends a nonempty line (PRODUCT §20.2.33).
  */
 export function normalCaretTarget(text: string, position: number, hasAttachment: boolean): NormalCaretTarget {
   const textLength = text.length
   if (hasAttachment && position === textLength) return { kind: 'collapsed', position: textLength }
   if (textLength === 0) return { kind: 'collapsed', position: 0 }
-  const cursor = characterStart(text, position)
+  const cursor = normalLineCursor(text, characterStart(text, position))
   return { kind: 'block', start: cursor, end: moveCharacterOffset(text, cursor, 1) }
 }
 

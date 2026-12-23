@@ -4,11 +4,13 @@ import {
   editCaretTransition,
   focusCaretTransition,
   horizontalCaretTransition,
+  normalCaretTransition,
   pointerCaretTransition,
   pointerCellTransition,
   pointerSelectionTransition,
   sameNodeImageTransition,
   verticalCaretTransition,
+  visualExitCaret,
 } from './vim-caret-transition'
 
 describe('Vim caret transitions', () => {
@@ -243,6 +245,56 @@ describe('Vim caret transitions', () => {
       expect(pointerCellTransition(text, pressCell, pointerCell)).toEqual(expected)
     },
   )
+
+  // @requirement PRODUCT.md §20.2.33
+  describe('normalCaretTransition', () => {
+    it.each([
+      { place: 'inside the text', text: 'abc', caret: 1, cursor: 1 },
+      { place: 'the end of the text', text: 'ab', caret: 2, cursor: 1 },
+      { place: 'the end of a final emoji', text: 'a🚀', caret: 3, cursor: 1 },
+      { place: 'the end of an inner line', text: 'ab\ncd', caret: 2, cursor: 1 },
+      { place: 'the end of an inner line with a final emoji', text: 'a🚀\ncd', caret: 3, cursor: 1 },
+      { place: 'an empty inner line', text: 'ab\n\ncd', caret: 3, cursor: 3 },
+      { place: 'the end of a text that ends with a line break', text: 'ab\n', caret: 3, cursor: 1 },
+      { place: 'an empty text', text: '', caret: 0, cursor: 0 },
+    ])('rests on a character for a caret at $place', ({ text, caret, cursor }) => {
+      expect(normalCaretTransition({ cursor: caret, imageActive: false }, text)).toEqual({
+        cursor,
+        imageActive: false,
+      })
+    })
+
+    it('keeps an image caret with its return position', () => {
+      const onImage = { cursor: 3, imageActive: true, imageTextReturnCursor: 1 }
+
+      expect(normalCaretTransition(onImage, 'abc')).toBe(onImage)
+    })
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  describe('visualExitCaret', () => {
+    it.each([
+      { at: 'active-end', cursor: 1 },
+      { at: 'start', cursor: 1 },
+    ] as const)('leaves a backward range at its first character for $at', ({ at, cursor }) => {
+      expect(visualExitCaret({ anchor: 3, focus: 1 }, at, 4, true)).toEqual({ cursor, imageActive: false })
+    })
+
+    it.each([
+      { at: 'active-end', cursor: 3 },
+      { at: 'start', cursor: 1 },
+    ] as const)('leaves a forward range on text for $at', ({ at, cursor }) => {
+      expect(visualExitCaret({ anchor: 1, focus: 3 }, at, 4, true)).toEqual({ cursor, imageActive: false })
+    })
+
+    it('returns to the image from a range that never left it', () => {
+      expect(visualExitCaret({ anchor: 4, focus: 4 }, 'active-end', 4, true)).toMatchObject({
+        cursor: 4,
+        imageActive: true,
+      })
+      expect(visualExitCaret({ anchor: 0, focus: 0 }, 'start', 0, false)).toEqual({ cursor: 0, imageActive: false })
+    })
+  })
 
   describe('editCaretTransition', () => {
     it('lands on text after an edit that leaves the caret on text', () => {

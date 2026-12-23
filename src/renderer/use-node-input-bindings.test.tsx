@@ -738,7 +738,8 @@ describe('useNodeInputBindings', () => {
       f.press('k')
 
       expect(f.result.current.imageCaretNodeId).toBeUndefined()
-      expect(getCaret(f.input('upper'))).toBe(Math.min(text.length, upper.text.length - 1))
+      // The Normal caret starts on the last character of the lower text, never after it.
+      expect(getCaret(f.input('upper'))).toBe(Math.min(Math.max(0, text.length - 1), upper.text.length - 1))
 
       f.press('j')
 

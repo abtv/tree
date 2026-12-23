@@ -212,9 +212,7 @@ export function App({
   useLayoutEffect(() => {
     if (!vimEnabled) return
     return store.onViewActivation(() => {
-      if (vimTextCommandState.mode === 'normal') return
-      if (vimTextCommandState.mode === 'visual-node') vimTextCommandState.nodeVisual?.exit()
-      vimTextCommandState.setMode('normal')
+      if (vimTextCommandState.mode !== 'normal') vimTextCommandState.setMode('normal')
     })
   }, [store, vimEnabled, vimTextCommandState])
   const beforeViewChange = useCallback(() => {
@@ -317,13 +315,11 @@ export function App({
   }, [dataOperations, onContentReady, state.status])
   // Reaching another level ends both Visual modes: a whole-node range is relative to the displayed
   // level, and a character range belongs to the node being left (PRODUCT §20.2.6). The mode changes
-  // through the bindings' one writer, which clears the character range with it.
+  // through the bindings' one writer, which clears the range with it.
   const leaveVisualModes = useCallback((): void => {
     const mode = vimTextCommandState.mode
-    if (mode !== 'visual' && mode !== 'visual-node') return
-    setNodeVisualSelection(undefined)
-    vimTextCommandState.setMode('normal')
-  }, [vimTextCommandState, setNodeVisualSelection])
+    if (mode === 'visual' || mode === 'visual-node') vimTextCommandState.setMode('normal')
+  }, [vimTextCommandState])
   const enterNode = useCallback(
     (node: TreeNode): void => {
       const cursor = readEditorCaret()
@@ -348,37 +344,26 @@ export function App({
       if (before.status !== 'ready') return
       const sourceParent = requireNode(before.document, nodeId).ancestors.at(-1)?.id ?? null
       const moved = store.moveNodeToParent(nodeId, target.parentId, target.index)
-      if (moved && sourceParent !== target.parentId && vimTextCommandState.mode === 'visual-node') {
-        setNodeVisualSelection(undefined)
+      if (moved && sourceParent !== target.parentId && vimTextCommandState.mode === 'visual-node')
         vimTextCommandState.setMode('normal')
-      }
     },
-    [store, vimTextCommandState, setNodeVisualSelection],
+    [store, vimTextCommandState],
   )
   const onToggleExpansion = useCallback(
     (node: TreeNode): void => {
       const before = store.getSnapshot()
       // Only a collapse of the displayed folds hides rows: a strict descendant of the collapsing node. The
       // collapsing node's own row stays visible, and an unrelated row's selection, caret, and focus must stay
-      // untouched, so every check runs before the toggle.
-      const isHiddenByCollapse = (nodeId: string): boolean =>
-        before.status === 'ready' && store.foldHidesRow(node.id, nodeId)
-      const hidesSelection = before.status === 'ready' && isHiddenByCollapse(before.location.selectedNodeId)
-      const hidesVisualSelection =
-        nodeVisualSelection !== undefined &&
-        (isHiddenByCollapse(nodeVisualSelection.anchorId) || isHiddenByCollapse(nodeVisualSelection.focusId))
+      // untouched, so the check runs before the toggle.
+      const hidesSelection = before.status === 'ready' && store.foldHidesRow(node.id, before.location.selectedNodeId)
       // Finish a pending edit session before it is hidden, the same way entering or leaving a node
       // does; an unrelated collapse must not blur the currently focused row.
       if (hidesSelection && document.activeElement instanceof HTMLElement) document.activeElement.blur()
-      // A hidden selection takes its character Visual range with it.
-      if (hidesSelection && vimTextCommandState.mode === 'visual') vimTextCommandState.setMode('normal')
+      // A hidden selection takes its Visual range with it: the selected node is an end of a whole-node range.
+      if (hidesSelection) leaveVisualModes()
       store.toggleExpansion(node.id)
-      if (hidesVisualSelection) {
-        setNodeVisualSelection(undefined)
-        vimTextCommandState.setMode('normal')
-      }
     },
-    [store, nodeVisualSelection, setNodeVisualSelection, vimTextCommandState],
+    [store, leaveVisualModes],
   )
   const navigateToAncestor = useCallback(
     (parentId: string | null): void => {

@@ -137,10 +137,28 @@ it('keeps whole-node Visual mode and its range after Cmd+E, so the next command 
   expect(f.snapshot().document.roots.map(({ id }) => id)).toEqual(['four'])
 })
 
-// A same-parent drop or a click on an image-only row selects another node and keeps the range (§20.2.8).
-// @requirement PRODUCT.md §2.4
+// A level change that waits for a clipboard read can arrive after V, and it can select the same node as the heading.
 // @requirement PRODUCT.md §20.2.6
-it('ends whole-node Visual mode when Cmd+E on an ancestor hides the range', async () => {
+it('ends whole-node Visual mode when its node becomes the current parent', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: { roots: [{ id: 'leaf', text: 'Leaf', children: [] }] },
+  })
+  await f.focus(editor(1), 0)
+  await f.press(focused(), 'V')
+  expect(selectedRows()).toEqual(['leaf'])
+
+  act(() => f.store.enter(0, 'leaf'))
+  await settleApp()
+
+  expect(heading()).toHaveFocus()
+  expect(f.snapshot().location).toEqual({ currentParentId: 'leaf', selectedNodeId: 'leaf' })
+  expect(mode()).toBe('NORMAL')
+})
+
+// A collapse that hides the range is covered in src/renderer/inline-expansion.browser.test.tsx.
+// @requirement PRODUCT.md §20.2.6
+it('ends whole-node Visual mode when another node takes the focus from its range', async () => {
   const f = await createAppHarness({
     vimEnabled: true,
     document: {
@@ -151,19 +169,20 @@ it('ends whole-node Visual mode when Cmd+E on an ancestor hides the range', asyn
   await f.press(focused(), 'e', { metaKey: true })
   await f.focus(editor(2), 0)
   await f.press(focused(), 'V')
+  expect(selectedRows()).toEqual(['child'])
+  await f.press(focused(), 'g')
+
   act(() => f.store.selectNode('parent', 0))
   await settleApp()
 
-  expect(mode()).toBe('VISUAL NODE')
-  expect(selectedRows()).toEqual(['child'])
-
-  await f.press(editor(1), 'e', { metaKey: true })
-
-  expect(screen.queryByRole('textbox', { name: 'Node 2' })).toBeNull()
   expect(mode()).toBe('NORMAL')
+  expect(selectedRows()).toEqual([])
+  expect(editor(1)).toHaveFocus()
+  expect(f.selection(editor(1))).toEqual({ start: 0, end: 1 })
 
-  // The hidden child stays: in Normal mode a single d only waits for its motion.
+  // The unfinished g ended with the mode, so d only waits for its motion instead of running gd or deleting the child.
   await f.press(editor(1), 'd')
 
   expect(f.snapshot().document.roots[0]!.children.map(({ id }) => id)).toEqual(['child'])
+  expect(f.snapshot().location.currentParentId).toBeNull()
 })

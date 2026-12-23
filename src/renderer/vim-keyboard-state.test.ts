@@ -284,15 +284,11 @@ describe('session and command ports', () => {
 })
 
 describe('whole-node Visual and structural owners', () => {
-  it('enters a one-node range, then exits', async () => {
+  it('enters a one-node range', async () => {
     const f = await fixture()
 
     expect(f.vim.nodeVisual.enter('node')).toBe(true)
-    expect(f.deps.setNodeVisualSelection).toHaveBeenCalledWith({ anchorId: 'node', focusId: 'node' })
-
-    f.vim.nodeVisual.exit()
-
-    expect(f.deps.setNodeVisualSelection).toHaveBeenLastCalledWith(undefined)
+    expect(f.deps.setNodeVisualSelection).toHaveBeenCalledExactlyOnceWith({ anchorId: 'node', focusId: 'node' })
   })
 
   it('refuses the current-parent heading', async () => {

@@ -30,6 +30,28 @@ it('keeps a focused node editor through a press on a blank area', () => {
   expect(keepsEditorFocusOnPress(press(row), editor)).toBe(true)
 })
 
+it('keeps a focused Archive row and its selection through a press on a blank area', () => {
+  const { shell } = page()
+  const archived = document.createElement('div')
+  archived.className = 'node-text read-only-node'
+  archived.tabIndex = 0
+  archived.textContent = 'alpha'
+  shell.append(archived)
+  archived.focus()
+  getSelection()!.setBaseAndExtent(archived.firstChild!, 1, archived.firstChild!, 3)
+  const focus = createBlankPressFocus()
+  const event = mousedown(shell, 2)
+
+  focus.press(event)
+  focus.contextMenu()
+  getSelection()!.collapse(archived.firstChild!, 0)
+  focus.settle()
+
+  expect(event.preventDefault).toHaveBeenCalledOnce()
+  expect(document.activeElement).toBe(archived)
+  expect(getSelection()!.toString()).toBe('lp')
+})
+
 it('keeps focus through a press on decorative SVG', () => {
   const { editor, shell } = page()
   const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')

@@ -244,7 +244,10 @@ test(
         : null
     }, edge)
     expect(owner).toBe('gamma')
-    await setCursor(editor, 1)
+    // Move with keys: Normal mode redraws its own caret on a focus return, not one placed by script.
+    await expect(editor).toBeFocused()
+    await window.keyboard.press('0')
+    await window.keyboard.press('l')
 
     await window.mouse.move(edge.x, edge.y)
     await window.mouse.down()

@@ -302,6 +302,10 @@ export function useNodeListDrag({
       cancelDrag()
     }
     const onBlur = (): void => cancelDrag()
+    // A Ctrl press on macOS opens a menu, which can keep its release. The press then belongs to the menu.
+    const onContextMenu = (): void => {
+      if (resolved.phase === 'pending') cancelDrag()
+    }
     const onNativeDragStart = (event: DragEvent): void => {
       if (resolved.phase === 'dragging' && event.target instanceof Node && listRef.current?.contains(event.target))
         event.preventDefault()
@@ -316,6 +320,7 @@ export function useNodeListDrag({
     }
     globalThis.addEventListener('keydown', onKeyDown, true)
     globalThis.addEventListener('blur', onBlur)
+    globalThis.addEventListener('contextmenu', onContextMenu, true)
     globalThis.addEventListener('dragstart', onNativeDragStart)
     globalThis.addEventListener('pointermove', onPointerMove)
     const onPointerCancel = (event: PointerEvent): void => {
@@ -328,6 +333,7 @@ export function useNodeListDrag({
     return () => {
       globalThis.removeEventListener('keydown', onKeyDown, true)
       globalThis.removeEventListener('blur', onBlur)
+      globalThis.removeEventListener('contextmenu', onContextMenu, true)
       globalThis.removeEventListener('dragstart', onNativeDragStart)
       globalThis.removeEventListener('pointermove', onPointerMove)
       globalThis.removeEventListener('pointercancel', onPointerCancel)

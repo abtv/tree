@@ -277,6 +277,29 @@ it.each([false, true])(
   },
 )
 
+// @requirement PRODUCT.md §20.2.8
+it.each(['another', 'the selected'])('reorders %s row from whole-node Visual mode', async (dragged) => {
+  await mountSiblings(true)
+  await userEvent.keyboard('V')
+  expect(mode()).toBe('VISUAL NODE')
+  const other = dragged === 'another'
+
+  const from = await hold(editor(other ? '2' : '3'))
+  const top = row('0').getBoundingClientRect()
+  await userEvent.pointer([...path(from, { x: top.left + 10, y: top.top + 4 }, 5), '[/MouseLeft]'])
+
+  await expect.poll(order).toEqual(other ? ['C', 'A', 'B', 'D'] : ['D', 'A', 'B', 'C'])
+  await expect.poll(mode).toBe(other ? 'NORMAL' : 'VISUAL NODE')
+  expect(document.querySelectorAll('.node-row-visual-selected')).toHaveLength(other ? 0 : 1)
+  expect(document.activeElement).toBe(editor(other ? '2' : '3'))
+  if (other) await expect.poll(() => selection(editor('2'))).toEqual([0, 1])
+
+  // The command acts on the row that has the focus, not on a range left behind.
+  await userEvent.keyboard(other ? 'dd' : 'd')
+
+  await expect.poll(order).toEqual(other ? ['A', 'B', 'D'] : ['A', 'B', 'C'])
+})
+
 it.each([false, true])(
   'keeps the selection collapsed while dragging a node across the text (Vim %s)',
   async (vimEnabled) => {

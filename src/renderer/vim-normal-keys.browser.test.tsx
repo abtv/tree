@@ -51,6 +51,53 @@ it('moves with the arrow keys, Space, Home and End and deletes with Delete in No
   expect(editor(1).selectionStart).toBe(2)
 })
 
+// @requirement PRODUCT.md §20.2.27
+it.each([
+  { keys: 'l', mode: 'NORMAL' },
+  { keys: 'lvl', mode: 'VISUAL' },
+  { keys: 'lV', mode: 'VISUAL NODE' },
+])('ignores Option and Cmd with editing and navigation keys in $mode mode', async ({ keys, mode }) => {
+  const { container, snapshot } = await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: ['first', 'foo bar', '', 'last'].map((text, index) => ({ id: 'n' + index, text, children: [] })),
+    },
+    location: { currentParentId: null, selectedNodeId: 'n1' },
+  })
+  await vi.waitFor(() => expect(container.querySelector('textarea[aria-label="Node 2"]')).toBe(document.activeElement))
+  const documentBefore = snapshot().document
+  const state = () => {
+    const input = document.activeElement as HTMLTextAreaElement
+    return [
+      document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim(),
+      input.getAttribute('aria-label'),
+      input.selectionStart,
+      input.selectionEnd,
+    ]
+  }
+  await userEvent.keyboard('0' + keys)
+  await expect.poll(() => state()[0]).toBe(mode)
+  const before = state()
+
+  for (const modifier of ['Alt', 'Meta'])
+    for (const key of [
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End',
+      'Delete',
+      ...(modifier === 'Alt' ? ['Backspace', 'Enter'] : []),
+    ]) {
+      await userEvent.keyboard(`{${modifier}>}{${key}}{/${modifier}}`)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+
+      expect(state(), modifier + '+' + key).toEqual(before)
+      expect(snapshot().document, modifier + '+' + key).toBe(documentBefore)
+    }
+})
+
 // macOS binds Ctrl+D to a forward delete in text fields, and Playwright sends that editing command with the key there,
 // so a Ctrl+d that kept its native default would also delete the character under the Normal block.
 it('moves by half a page with Ctrl+d and Ctrl+u without editing the text', async () => {

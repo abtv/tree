@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import { cdp, userEvent } from 'vitest/browser'
-import { center, path } from './test/drag-pointer'
+import { center, hold, path } from './test/drag-pointer'
 import type { TreeNode } from '../domain/document'
+import { nodeText } from './editor-dom'
 import { HOLD_ACTIVATION_MS } from './node-drag'
 import { editorAt, renderApp } from './test/browser-harness'
 import './test/desktop-layout'
@@ -154,6 +155,29 @@ async function drag(
   }
 }
 
+/** A press that opens the native editor menu, answered with one command, or dismissed without one. */
+async function openMenu({ x, y }: Point, press: 'secondary' | 'Ctrl', command: 'selectAll' | null, readingMs = 0) {
+  // A native menu can keep the release while the user reads it.
+  const showEditorContextMenu = vi.fn(async () => {
+    await new Promise((resolve) => setTimeout(resolve, readingMs))
+    return command
+  })
+  vi.stubGlobal('treeApi', { ...window.treeApi, showEditorContextMenu })
+  const session = cdp()
+  const frame = window.frameElement!.getBoundingClientRect()
+  const event = {
+    x: frame.left + (x * frame.width) / innerWidth,
+    y: frame.top + (y * frame.height) / innerHeight,
+    button: press === 'secondary' ? ('right' as const) : ('left' as const),
+    modifiers: press === 'Ctrl' ? 2 : 0,
+    clickCount: 1,
+  }
+  await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...event })
+  if (readingMs > 0) await showEditorContextMenu.mock.results[0]!.value
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...event })
+  await expect.poll(() => showEditorContextMenu, { interval: 10 }).toHaveBeenCalledOnce()
+}
+
 const note = (id: string, text: string): TreeNode => ({
   id,
   text,
@@ -261,16 +285,17 @@ for (const rich of [false, true]) {
   it(`leaves the Normal block under the pointer when Escape cancels a ${kind} press held in whole-node Visual mode`, async () => {
     const { editor, at } = await mountText(sample, note('second', 'delta epsilon'))
 
-    // The first press is on the focused node; the second is on the range's node the keyboard left.
-    for (const [keys, from, to, character, offset] of [
-      ['llV', at(6), at(8, 0.8), 't', 8],
-      ['Vj', at(13), at(11), 'g', 11],
+    // The first press is on the focused node; the second is on the range's node the keyboard left, so
+    // it moves the focus off the active end, which ends the mode and lets the drag select text.
+    for (const [keys, from, to, character, offset, held] of [
+      ['llV', at(6), at(8, 0.8), 't', 8, 'VISUAL NODE'],
+      ['Vj', at(13), at(11), 'g', 11, 'VISUAL'],
     ] as const) {
       await userEvent.keyboard(keys)
       expect(mode()).toBe('VISUAL NODE')
 
       await drag(from, to, 4, 1, async (pointer) => {
-        expect(mode()).toBe('VISUAL NODE')
+        expect(mode()).toBe(held)
 
         await pointer.key('Escape')
 
@@ -441,6 +466,132 @@ for (const rich of [false, true]) {
     expect(blockStart(editor)).toBe(8)
   })
 
+  it(`acts on the pressed ${kind} node when a key follows a press outside the whole-node range`, async () => {
+    const { editor, at } = await mountText(sample, note('second', 'delta epsilon'))
+    await userEvent.keyboard('jV')
+    expect(mode()).toBe('VISUAL NODE')
+
+    await drag(at(6), at(6, 0.8), 4, 1, async (pointer) => {
+      // The press moved the focus out of the range, which ends the mode before the release.
+      await expect.poll(mode, { interval: 10 }).toBe('NORMAL')
+      expect(editor).toHaveFocus()
+      expect(document.querySelectorAll('.node-row-visual-selected')).toHaveLength(0)
+
+      await pointer.key('x')
+    })
+
+    expect(mode()).toBe('NORMAL')
+    await expect
+      .poll(() => (editor instanceof HTMLTextAreaElement ? editor.value : editor.textContent), { interval: 10 })
+      .toBe(content('alpha eta gamma'))
+    expect(blockStart(editor)).toBe(6)
+    expect(document.querySelectorAll('.node-row')).toHaveLength(2)
+  })
+
+  // @requirement PRODUCT.md §13.2
+  it.each(['secondary', 'Ctrl'] as const)(
+    `runs the menu of a %s click on the ${kind} node under the pointer`,
+    async (press) => {
+      const { editor, container } = await mount(content(sample), note('second', content('delta epsilon')))
+      const second = await editorAt(container, 2)
+      const at = characterPoint(second)
+      const texts = () => [editor, second].map(nodeText)
+      await userEvent.keyboard('vl')
+      expect(mode()).toBe('VISUAL')
+
+      await openMenu(at(6), press, 'selectAll')
+
+      await expect.poll(mode, { interval: 10 }).toBe('VISUAL')
+      await expect.poll(() => selectedText(second), { interval: 10 }).toBe(content('delta epsilon'))
+      expect(second).toHaveFocus()
+
+      await userEvent.keyboard('d')
+
+      await expect.poll(texts, { interval: 10 }).toEqual([content(sample), ''])
+      expect(mode()).toBe('NORMAL')
+    },
+  )
+
+  // @requirement PRODUCT.md §13.2
+  it.each(['secondary', 'Ctrl'] as const)(
+    `leaves the caret under a %s click on a ${kind} node whose menu is dismissed`,
+    async (press) => {
+      const { container } = await mount(content(sample), note('second', content('delta epsilon')))
+      const second = await editorAt(container, 2)
+      const at = characterPoint(second)
+      const expectBlock = async (offset: number) => {
+        await expect.poll(mode, { interval: 10 }).toBe('NORMAL')
+        await expect.poll(() => selectedText(second), { interval: 10 }).toHaveLength(1)
+        expect(second).toHaveFocus()
+        expect(blockStart(second)).toBe(offset)
+        expect(document.querySelectorAll('.node-row-visual-selected')).toHaveLength(0)
+      }
+
+      // The right half of a character still belongs to it.
+      for (const [index, keys] of ['', 'vl', 'V'].entries()) {
+        await userEvent.keyboard('{Escape}gg' + keys)
+
+        await openMenu(at(6 + index, 0.8), press, null)
+
+        await expectBlock(6 + index)
+      }
+
+      await openMenu(at(2, 0.8), press, null)
+
+      await expectBlock(2)
+
+      await userEvent.keyboard('vl')
+      await openMenu(at(3), press, null)
+
+      expect(mode()).toBe('VISUAL')
+      expect(selectedText(second)).toBe('lt')
+
+      await openMenu(at(8, 0.8), press, null)
+
+      await expectBlock(8)
+
+      // The menu stays open past the node-drag hold.
+      await userEvent.keyboard('vl')
+      await openMenu(at(9), press, null, 300)
+
+      expect(mode()).toBe('VISUAL')
+      expect(selectedText(second)).toBe('si')
+      expect(second).toHaveFocus()
+
+      await userEvent.keyboard('{Escape}ggi')
+      await openMenu(at(6), press, null)
+
+      expect(mode()).toBe('INSERT')
+      expect(second).toHaveFocus()
+
+      await userEvent.keyboard('X')
+
+      await expect.poll(() => nodeText(second), { interval: 10 }).toBe(content('delta Xepsilon'))
+    },
+  )
+
+  it.each(['secondary', 'Ctrl'] as const)(
+    `leaves the caret under a %s click on a ${kind} node during a composition elsewhere`,
+    async (press) => {
+      const { container } = await mount(sample, note('second', content('delta epsilon')))
+      const second = await editorAt(container, 2)
+      const at = characterPoint(second)
+      await userEvent.keyboard('wve')
+      await cdp().send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 })
+
+      await openMenu(at(6, 0.8), press, null)
+
+      await expect.poll(() => selectedText(second), { interval: 10 }).toBe('e')
+      expect(second).toHaveFocus()
+      expect(blockStart(second)).toBe(6)
+      expect(mode()).toBe('NORMAL')
+
+      await userEvent.keyboard('x')
+
+      await expect.poll(() => nodeText(second), { interval: 10 }).toBe(content('delta psilon'))
+    },
+  )
+
   it(`places the Normal block on the last character of a wrapped ${kind} line clicked past its end`, async () => {
     const words = Array.from({ length: 40 }, (_, i) => 'word' + i).join(' ')
     const text = 'note ' + words
@@ -552,6 +703,34 @@ it.each([
   expect(editor).toHaveFocus()
   expect(editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)).toBe(true)
   expect(selection.toString()).toBe(text.slice(6))
+})
+
+// @requirement PRODUCT.md §20.2.4
+// @requirement PRODUCT.md §20.2.8
+it('rests on a character after a row drag that ends a backward selection before an image', async () => {
+  const { container, node } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ ...note('image', 'text'), attachment: { id: 'image', mimeType: 'image/png' } }] },
+  })
+  const editor = await editorAt(container, 1)
+  await expect.element(editor).toHaveFocus()
+  await document.fonts.ready
+  await expect.poll(() => selectedText(editor), { interval: 10 }).toBe('t')
+  const at = characterPoint(editor)
+  await drag(at(3), at(1))
+  expect(mode()).toBe('VISUAL')
+  expect(selectedText(editor)).toBe('ext')
+
+  await hold(container.querySelector<HTMLElement>('.node-row')!, 2)
+  await userEvent.keyboard('{Escape}')
+  await userEvent.pointer('[/MouseLeft]')
+
+  await expect.poll(mode).toBe('NORMAL')
+  await expect.poll(() => [blockStart(editor), selectedText(editor)]).toEqual([3, 't'])
+
+  await userEvent.keyboard('x')
+
+  await expect.poll(() => node().text).toBe('tex')
 })
 
 it('places the Normal block by character on lines separated by hard line breaks', async () => {

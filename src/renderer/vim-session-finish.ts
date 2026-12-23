@@ -1,7 +1,13 @@
 import type { EditorStore } from '../application/editor-store'
 import { requireNode } from '../domain/document'
-import { getCaret, hasMultiCharacterSelection, readEditableContent } from './editor-dom'
-import { editCaretTransition, type VimCaretState } from './vim-caret-transition'
+import {
+  getCaret,
+  hasAttachmentCharacter,
+  hasMultiCharacterSelection,
+  nodeText,
+  readEditableContent,
+} from './editor-dom'
+import { editCaretTransition, visualExitCaret, type VimCaretState } from './vim-caret-transition'
 import { clearCommandAssembly, clearPending, recordRepeatChange, type VimCommandState } from './vim-command-state'
 import {
   beginInsertSession,
@@ -12,7 +18,6 @@ import {
   type VimStructuralInsert,
 } from './vim-edit-session'
 import type { VimMode } from './vim-editing'
-import type { NodeVisualSelection } from './node-input-types'
 import type { VimKeyboardState } from './vim-keyboard-types'
 
 type Authority = { nodeId?: string; caret: VimCaretState }
@@ -32,7 +37,6 @@ export interface VimTextCommandState {
   applyCaretState?: VimKeyboardState['applyCaretState']
   revealVerticalCaret?: VimKeyboardState['revealVerticalCaret']
   register?: VimKeyboardState['register']
-  nodeVisual?: Pick<VimKeyboardState['nodeVisual'], 'exit'>
   setMode: VimKeyboardState['setMode']
 }
 
@@ -48,9 +52,7 @@ type VimCommandInterruption =
 
 function leaveCommandAssembly(vim: VimTextCommandState): void {
   clearCommandAssembly(vim.commandState)
-  if (vim.mode !== 'visual-node') return
-  vim.nodeVisual?.exit()
-  vim.setMode('normal')
+  if (vim.mode === 'visual-node') vim.setMode('normal')
 }
 
 /**
@@ -72,7 +74,10 @@ function leaveCharacterVisual(
   const { visualNodeId: nodeId, visualAnchor: anchor, visualFocus: focus } = vim.commandState
   vim.setMode('normal')
   if (input !== undefined && nodeId !== undefined && anchor !== undefined && focus !== undefined)
-    vim.applyCaretState?.(nodeId, { cursor: at === 'start' ? Math.min(anchor, focus) : focus, imageActive: false })
+    vim.applyCaretState?.(
+      nodeId,
+      visualExitCaret({ anchor, focus }, at, nodeText(input).length, hasAttachmentCharacter(input)),
+    )
 }
 
 /**
@@ -128,6 +133,20 @@ export function prepareVimCommand(
     case 'command':
       clearCommandAssembly(vim.commandState)
   }
+}
+
+/**
+ * Prepare a paste and return where it goes: the start of a character Visual range, or the caret. The start
+ * is read before the mode ends, because a range can begin on a line break, where no Normal block rests.
+ */
+export function prepareVimPaste(vim: VimTextCommandState | undefined, input: HTMLElement): number {
+  const { visualAnchor, visualFocus } = vim?.commandState ?? {}
+  const start =
+    vim?.mode === 'visual' && visualAnchor !== undefined && visualFocus !== undefined
+      ? Math.min(visualAnchor, visualFocus)
+      : undefined
+  prepareVimCommand(vim, 'text-edit', input)
+  return start ?? getCaret(input)
 }
 
 interface PointerSession {
@@ -218,20 +237,10 @@ export function switchVimEditing(
     applyCaretState: ApplyCaretState
     finishVimInsert: (input: HTMLElement) => void
     commandState: VimCommandState
-    setNodeVisualSelection: (selection: NodeVisualSelection | undefined) => void
   },
   enabled: boolean,
 ): void {
-  const {
-    store,
-    getInput,
-    readAuthority,
-    changeVimMode,
-    applyCaretState,
-    finishVimInsert,
-    commandState,
-    setNodeVisualSelection,
-  } = deps
+  const { store, getInput, readAuthority, changeVimMode, applyCaretState, finishVimInsert, commandState } = deps
   const state = store.getSnapshot()
   if (state.status !== 'ready') {
     changeVimMode(enabled ? 'normal' : 'insert')
@@ -258,13 +267,14 @@ export function switchVimEditing(
     return
   }
   // Disabling resolves every Vim session the way a focus change would, except that the editor
-  // keeps focus: Insert bookkeeping finishes, and Visual ranges and an unfinished command clear.
+  // keeps focus: Insert bookkeeping finishes, an unfinished command clears, and the mode change
+  // below clears the Visual ranges.
   if (input !== undefined) finishVimInsert(input)
   clearCommandAssembly(commandState)
-  setNodeVisualSelection(undefined)
   const caret = readAuthority().nodeId === node.id ? readAuthority().caret : undefined
   const cursor =
     caret?.imageActive === true ? node.text.length : input === undefined ? (state.focus?.cursor ?? 0) : getCaret(input)
-  applyCaretState(node.id, { cursor, imageActive: false }, false, 'preserve-selection')
+  // Insert mode comes first: its caret can rest after the last character, which Normal mode does not allow.
   changeVimMode('insert')
+  applyCaretState(node.id, { cursor, imageActive: false }, false, 'preserve-selection')
 }

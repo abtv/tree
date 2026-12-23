@@ -141,7 +141,8 @@ describe('useNodeInputBindings', () => {
       fireEvent.pointerMove(input, { pointerType: 'mouse', pointerId: 1, clientX: 3.25 })
       input.setSelectionRange(1, 3, 'forward')
 
-      expect(f.result.current.vimMode).toBe('visual-node')
+      // A press that moves the focus off the active end ends the mode at once and is then followed as in Normal mode.
+      expect(f.result.current.vimMode).toBe(pressedId === 'a' ? 'visual' : 'visual-node')
 
       fireEvent.keyDown(input, { key: 'Escape' })
       f.press('Escape', {}, pressedId)

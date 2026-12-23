@@ -39,6 +39,7 @@ async function fixture(text = 'hello', links?: LinkRange[]) {
     schedulePendingCaret: vi.fn(),
     requestProjectionCommit: vi.fn(),
     commandState: createVimCommandState(),
+    onCompositionFinished: vi.fn(),
   } satisfies Parameters<typeof createTextEditHandlers>[0]
   return { ...harness, deps, handlers: () => createTextEditHandlers(deps, harness.node()) }
 }
@@ -205,6 +206,16 @@ describe('composition transitions', () => {
     },
   )
 
+  it('reports a composition that left the text unchanged', async () => {
+    const f = await fixture()
+    const input = textarea('hello')
+    f.deps.composition.start(input, 'hello')
+
+    f.handlers().onCompositionEnd({ currentTarget: input } as never)
+
+    expect(f.deps.onCompositionFinished).toHaveBeenCalledExactlyOnceWith('node', input, false)
+  })
+
   it.each(['textarea', 'rich'] as const)('ends composition in a %s editor', async (kind) => {
     const f = await fixture()
     const input = kind === 'textarea' ? textarea('composed', 4) : richInput('composed', 4)
@@ -213,6 +224,7 @@ describe('composition transitions', () => {
     f.handlers().onCompositionEnd({ currentTarget: input } as never)
 
     expect(f.deps.composition.owns(input)).toBe(false)
+    expect(f.deps.onCompositionFinished).toHaveBeenCalledExactlyOnceWith('node', input, true)
     // A textarea keeps its own caret; only the rich editor projects one after composition.
     expect(f.deps.schedulePendingCaret).toHaveBeenCalledTimes(kind === 'rich' ? 1 : 0)
   })

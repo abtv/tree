@@ -2218,6 +2218,34 @@ describe('App', () => {
     expect(root).toHaveValue('AX')
   })
 
+  it('ends whole-node Visual mode when Cmd+V moves the focus to a pasted node', async () => {
+    const store = createStore({ kind: 'text', text: 'X\nY' })
+
+    await act(async () => {
+      await store.initialize()
+    })
+    renderReact(<App initialVimEnabled store={store} />)
+    const root = screen.getByRole('textbox', { name: 'Node 1' }) as HTMLTextAreaElement
+    fireEvent.change(root, { target: { value: 'A' } })
+    root.focus()
+    fireEvent.keyDown(root, { key: 'V' })
+
+    fireEvent.keyDown(root, { key: 'v', metaKey: true })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    const pasted = screen.getByRole('textbox', { name: 'Node 2' })
+    expect(pasted).toHaveFocus()
+    expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+    expect(document.querySelectorAll('.node-row-visual-selected')).toHaveLength(0)
+
+    // `d` alone waits for a motion in Normal mode; in whole-node Visual mode it deleted the first node.
+    fireEvent.keyDown(pasted, { key: 'd' })
+
+    expect(screen.getAllByRole('textbox', { name: /^Node \d+$/ })).toHaveLength(2)
+  })
+
   it('exits whole-node Visual mode when the enter control enters the node', async () => {
     const store = createStore()
 

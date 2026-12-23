@@ -18,7 +18,6 @@ function vimSession(mode: VimTextCommandState['mode']) {
   const session = {
     mode,
     commandState: createVimCommandState(),
-    nodeVisual: { exit: vi.fn(), selection: () => ({ anchorId: 'child', focusId: 'child' }) },
     setMode: vi.fn((next: VimTextCommandState['mode']) => {
       session.mode = next
     }),
@@ -57,17 +56,20 @@ describe('quitTree', () => {
 
 describe('toggleSelectedFold', () => {
   // @requirement PRODUCT.md §2.4
-  it('toggles the selected Tree node and clears an unfinished command without leaving its mode', () => {
-    const store = createEditorStoreDouble({ snapshot: treeSnapshot })
-    const vim = vimSession('insert')
-    vim.commandState.pending = { operator: 'd' }
+  it.each(['insert', 'visual-node'] as const)(
+    'toggles the selected Tree node and clears an unfinished command without leaving %s mode',
+    (mode) => {
+      const store = createEditorStoreDouble({ snapshot: treeSnapshot })
+      const vim = vimSession(mode)
+      vim.commandState.pending = { operator: 'd' }
 
-    toggleSelectedFold(store, vim)
+      toggleSelectedFold(store, vim)
 
-    expect(store.applyFold).toHaveBeenCalledExactlyOnceWith('toggle', 'meet')
-    expect(vim.commandState.pending).toBeUndefined()
-    expect(vim.mode).toBe('insert')
-  })
+      expect(store.applyFold).toHaveBeenCalledExactlyOnceWith('toggle', 'meet')
+      expect(vim.commandState.pending).toBeUndefined()
+      expect(vim.mode).toBe(mode)
+    },
+  )
 
   // @requirement PRODUCT.md §2.4
   it('toggles the selected node in standard editing, which has no Vim session', () => {
@@ -76,21 +78,5 @@ describe('toggleSelectedFold', () => {
     toggleSelectedFold(store, undefined)
 
     expect(store.applyFold).toHaveBeenCalledExactlyOnceWith('toggle', 'meet')
-  })
-
-  // @requirement PRODUCT.md §20.2.6
-  it.each([
-    { fold: 'a fold that hides the range', hides: true, currentParentId: null, ends: true },
-    { fold: 'a fold that leaves the range displayed', hides: false, currentParentId: null, ends: false },
-    { fold: 'the current parent, which has no fold', hides: true, currentParentId: 'meet', ends: false },
-  ])('ends whole-node Visual mode only for a fold that hides its range: $fold', ({ hides, currentParentId, ends }) => {
-    const store = createEditorStoreDouble({ snapshot: { ...treeSnapshot, location: { ...location, currentParentId } } })
-    vi.mocked(store.foldHidesRow).mockReturnValue(hides)
-    const vim = vimSession('visual-node')
-
-    toggleSelectedFold(store, vim)
-
-    expect(vim.mode).toBe(ends ? 'normal' : 'visual-node')
-    expect(vim.nodeVisual.exit).toHaveBeenCalledTimes(ends ? 1 : 0)
   })
 })

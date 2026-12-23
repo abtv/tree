@@ -148,7 +148,6 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
         store.selectNode(anchorId, 0)
         syncImageCaretToFocus()
       },
-      exit: () => setNodeVisualSelection(undefined),
       command: commandNodeVisual,
       shift: shiftNodeVisual,
       join: joinNodeVisual,

@@ -41,21 +41,12 @@ interface CommandNodeVisualDeps {
   session: VimEditSessionState
   commandState: VimCommandState
   nodeVisualSelection: NodeVisualSelection | undefined
-  setNodeVisualSelection: (selection: NodeVisualSelection | undefined) => void
   changeVimMode: (mode: VimMode) => void
   syncImageCaretToFocus: () => void
 }
 
 export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisualCommand): void {
-  const {
-    store,
-    session,
-    commandState,
-    nodeVisualSelection,
-    setNodeVisualSelection,
-    changeVimMode,
-    syncImageCaretToFocus,
-  } = deps
+  const { store, session, commandState, nodeVisualSelection, changeVimMode, syncImageCaretToFocus } = deps
   if (nodeVisualSelection === undefined || store.getSnapshot().status !== 'ready') return
   const put = command === 'p' || command === 'P'
   const source = put ? registerSource(session.register) : undefined
@@ -83,7 +74,6 @@ export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisu
   // The command exits whole-node Visual mode, so an unfinished `g` prefix must not survive into
   // the mode the command lands in.
   clearCommandAssembly(commandState)
-  setNodeVisualSelection(undefined)
 }
 
 interface VerticalOperatorDeps {
@@ -150,14 +140,12 @@ interface JoinNodeVisualDeps {
   nodeVisualSelection: NodeVisualSelection | undefined
   changeVimMode: (mode: VimMode) => void
   syncImageCaretToFocus: () => void
-  setNodeVisualSelection: (selection: NodeVisualSelection | undefined) => void
 }
 
 // `gJ` ends whole-node Visual mode only when the join happened; a rejected or impossible
 // join leaves the mode and the selected range alone.
 export function joinNodeVisual(deps: JoinNodeVisualDeps): void {
-  const { store, commandState, nodeVisualSelection, changeVimMode, syncImageCaretToFocus, setNodeVisualSelection } =
-    deps
+  const { store, commandState, nodeVisualSelection, changeVimMode, syncImageCaretToFocus } = deps
   if (nodeVisualSelection === undefined || store.getSnapshot().status !== 'ready') return
   const span = store.joinNodes(nodeVisualSelection)
   if (span === 0) return
@@ -165,7 +153,6 @@ export function joinNodeVisual(deps: JoinNodeVisualDeps): void {
   changeVimMode('normal')
   syncImageCaretToFocus()
   clearCommandAssembly(commandState)
-  setNodeVisualSelection(undefined)
 }
 
 interface ShiftCurrentNodeDeps {

@@ -149,6 +149,8 @@ test.describe('Normal command panel', () => {
       await node(window, 2).click({ button: 'right', position: { x: 8, y: 8 } })
 
       await expect(window.locator('.command-panel')).toHaveCount(0)
+      // The secondary click moves the focus to its node, also after a dismissed menu (PRODUCT §13.2).
+      await expect(node(window, 2)).toBeFocused()
 
       // A right-button dismissal must not consume the next control click.
       await window.getByRole('button', { name: 'Pin window on top' }).click()
@@ -161,7 +163,7 @@ test.describe('Normal command panel', () => {
       await expect(window.locator('.command-panel')).toHaveCount(1)
       await window.keyboard.press('Escape')
       await expect(window.locator('.command-panel')).toHaveCount(0)
-      await expect(editor).toBeFocused()
+      await expect(node(window, 2)).toBeFocused()
     },
   )
 

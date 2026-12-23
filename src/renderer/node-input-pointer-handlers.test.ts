@@ -80,6 +80,7 @@ async function fixture(options: { mode?: VimMode; node?: Partial<TreeNode> } = {
     getMode: () => mode,
     getInput: (id: string) => inputs.get(id),
     readAuthority: () => authority,
+    ownsSelection: vi.fn(() => false),
     applyCaretState: vi.fn(),
     changeVimMode: vi.fn((next: VimMode) => {
       mode = next
@@ -279,15 +280,20 @@ describe('mouse down', () => {
     expect(f.commandState.pending).toBeUndefined()
   })
 
-  it('keeps the visible selection and DOM on a right click', async () => {
-    const f = await fixture()
+  it.each([
+    ['secondary', { button: 2 }],
+    ['Ctrl', { ctrlKey: true }],
+  ])('leaves the selection, the DOM and the caret to the menu of a %s press', async (_press, options) => {
+    const f = await fixture({ mode: 'normal' })
     const input = textarea('hello', 1)
-    const event = mouse(input, { button: 2 })
+    const event = mouse(input, options)
 
     f.handlers().onMouseDown(event)
+    f.handlers().onMouseUp(event)
 
     expect(event.preventDefault).toHaveBeenCalledOnce()
     expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(['hello', 1, 1])
+    expect(f.deps.applyCaretState).not.toHaveBeenCalled()
   })
 
   it('interrupts a structural session even when there is no blur', async () => {
@@ -417,17 +423,38 @@ describe('focus', () => {
     expect(getSelection()?.isCollapsed).toBe(true)
   })
 
+  // @requirement PRODUCT.md §20.2.4
   it.each([
-    ['text without an attachment', 'normal', undefined, 5],
-    ['a caret before the end', 'normal', { id: 'image', mimeType: 'image/png' as const }, 2],
-    ['a non-Normal mode', 'insert', { id: 'image', mimeType: 'image/png' as const }, 5],
-  ] as const)('leaves the caret alone for %s', async (_name, mode, attachment, cursor) => {
-    const f = await fixture({ mode, node: attachment === undefined ? {} : { attachment } })
-    const input = richInput('hello', cursor, attachment !== undefined)
+    { source: 'the native caret', authority: {}, block: { start: 2, end: 3 } },
+    { source: 'the caret authority', authority: { nodeId: 'node' }, block: { start: 1, end: 2 } },
+    {
+      source: 'the native caret for the caret of another node',
+      authority: { nodeId: 'other' },
+      block: { start: 2, end: 3 },
+    },
+  ])('draws the Normal block at $source when the selected node gets the focus', async ({ authority, block }) => {
+    const f = await fixture({ mode: 'normal' })
+    f.setAuthority({ ...authority, caret: { cursor: 1, imageActive: false } })
+    const input = richInput('hello', 2)
 
     f.handlers().onFocus({ currentTarget: input } as never)
 
-    expect(getCaret(input)).toBe(cursor)
+    expect(getSelectionRange(input)).toEqual(block)
+  })
+
+  it.each([
+    { name: 'in Insert mode', mode: 'insert', selection: [2, 2], held: false },
+    { name: 'during a held press', mode: 'normal', selection: [2, 2], held: true },
+    { name: 'with a deliberate selection', mode: 'normal', selection: [1, 4], held: false },
+  ] as const)('leaves the native selection alone $name', async ({ mode, selection: [start, end], held }) => {
+    const f = await fixture({ mode })
+    f.deps.ownsSelection.mockReturnValue(held)
+    const input = richInput('hello')
+    setSelectionRange(input, start, end)
+
+    f.handlers().onFocus({ currentTarget: input } as never)
+
+    expect(getSelectionRange(input)).toEqual({ start, end })
   })
 })
 
@@ -691,6 +718,72 @@ describe('context menu', () => {
     } finally {
       Reflect.deleteProperty(document, 'caretPositionFromPoint')
     }
+  })
+
+  // @requirement PRODUCT.md §20.2.6
+  describe('outside Insert mode', () => {
+    // jsdom has no layout, so a press below the text box names the last character.
+    async function openMenu(options: {
+      mode: VimMode
+      id: 'node' | 'other'
+      selection?: [number, number]
+      at?: number
+    }) {
+      const f = await fixture({ mode: options.mode })
+      window.treeApi = { showEditorContextMenu: vi.fn(async () => null) } as never
+      const input = textarea('hello')
+      const selection = options.selection ?? [1, 2]
+      input.setSelectionRange(...selection)
+      Object.defineProperty(document, 'caretPositionFromPoint', {
+        configurable: true,
+        value: () => ({ offsetNode: input, offset: options.at ?? 0 }),
+      })
+      const handlers = createPointerHandlers(f.deps, f.node(options.id))
+
+      try {
+        handlers.onContextMenu({ ...(menuEvent(input) as MouseEvent<HTMLElement>), button: 2 })
+      } finally {
+        Reflect.deleteProperty(document, 'caretPositionFromPoint')
+      }
+      return { ...f, input }
+    }
+
+    it.each(['normal', 'visual', 'visual-node'] as const)(
+      'moves the focus to another node from %s mode',
+      async (mode) => {
+        const f = await openMenu({ mode, id: 'other' })
+
+        expect(document.activeElement).toBe(f.input)
+        expect(f.deps.getMode()).toBe('normal')
+        expect(f.deps.applyCaretState).toHaveBeenCalledExactlyOnceWith(
+          'other',
+          pointerCaretTransition({ cursor: 0, imageActive: false }, 4, 5, false),
+        )
+      },
+    )
+
+    it.each([
+      { mode: 'visual', place: 'inside its selection', at: 2, keeps: true },
+      { mode: 'visual', place: 'outside its selection', at: 5, keeps: false },
+      { mode: 'visual-node', place: 'anywhere in its node', at: 5, keeps: true },
+    ] as const)('keeps $mode mode only for a menu opened $place', async ({ mode, at, keeps }) => {
+      const f = await openMenu({ mode, id: 'node', selection: [1, 3], at })
+
+      expect(f.deps.getMode()).toBe(keeps ? mode : 'normal')
+      expect(getSelectionRange(f.input)).toEqual({ start: 1, end: 3 })
+      expect(f.deps.applyCaretState).toHaveBeenCalledTimes(keeps ? 0 : 1)
+      expect(document.activeElement).toBe(f.input)
+    })
+
+    it.each([
+      { place: 'the block', selection: [1, 2], at: 1, moves: true },
+      { place: 'a selection', selection: [1, 4], at: 2, moves: false },
+      { place: 'the text outside a selection', selection: [1, 3], at: 5, moves: true },
+    ] as const)('places the Normal caret unless the menu opens inside a selection: $place', async (example) => {
+      const f = await openMenu({ mode: 'normal', id: 'node', selection: [...example.selection], at: example.at })
+
+      expect(f.deps.applyCaretState).toHaveBeenCalledTimes(example.moves ? 1 : 0)
+    })
   })
 
   it('replaces selected rich text on standard desktop context-menu paste', async () => {

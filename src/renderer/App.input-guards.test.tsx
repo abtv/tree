@@ -39,6 +39,31 @@ it('keeps the composing editor focused when Search receives its shortcut or the 
 })
 
 // @requirement PRODUCT.md §20.2.27
+it.each([
+  { key: 'v', text: 'one', mode: 'NORMAL', image: false },
+  { key: 'V', text: 'one', mode: 'VISUAL NODE', image: false },
+  { key: 'i', text: 'one', mode: 'INSERT', image: false },
+  { key: '$', text: 'one', mode: 'NORMAL', image: true },
+  { key: '0', text: '', mode: 'NORMAL', image: true },
+])('leaves $mode mode after "$key" and a composition that changes nothing on "$text"', async (example) => {
+  const attachment = example.image ? { attachment: { id: 'image', mimeType: 'image/png' as const } } : {}
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: { roots: [{ id: 'first', text: example.text, children: [], ...attachment }] },
+  })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input)
+  await f.press(input, example.key, { shiftKey: example.key === 'V' })
+  const onImage = input.classList.contains('node-input-image-caret')
+
+  fireEvent.compositionStart(input)
+  fireEvent.compositionEnd(input)
+
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent(example.mode)
+  expect(input.classList.contains('node-input-image-caret')).toBe(onImage)
+})
+
+// @requirement PRODUCT.md §20.2.27
 // @requirement PRODUCT.md §20.14
 it('does not carry an abandoned composition between focused editors', async () => {
   const f = await createAppHarness({

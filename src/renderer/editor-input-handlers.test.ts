@@ -1098,7 +1098,6 @@ describe('editor keyboard handler', () => {
       move,
       command,
       swap: vi.fn(),
-      exit: vi.fn(),
       shift: vi.fn(),
       join: vi.fn(),
       selection: vi.fn(() => undefined),
@@ -1125,13 +1124,11 @@ describe('editor keyboard handler', () => {
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'node', children: [] }, 'visual-node')
     const move = vi.fn()
     const swap = vi.fn()
-    const exit = vi.fn()
     const command = vi.fn()
     vim.nodeVisual = {
       enter: vi.fn(() => true),
       move,
       swap,
-      exit,
       command,
       shift: vi.fn(),
       join: vi.fn(),
@@ -1155,7 +1152,6 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'Escape'))
 
-    expect(exit).toHaveBeenCalledOnce()
     expect(vim.mode).toBe('normal')
     expect(vim.syncImageCaretToFocus).toHaveBeenCalledOnce()
   })
@@ -1192,7 +1188,6 @@ describe('editor keyboard handler', () => {
       enter: vi.fn(() => true),
       move,
       swap: vi.fn(),
-      exit: vi.fn(),
       command: vi.fn(),
       shift,
       join: vi.fn(),
@@ -2946,17 +2941,6 @@ describe('editor keyboard handler', () => {
     const input = document.createElement('textarea')
     input.value = 'node'
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'node', children: [] }, 'visual-node')
-    const exit = vi.fn()
-    vim.nodeVisual = {
-      enter: vi.fn(() => true),
-      move: vi.fn(),
-      swap: vi.fn(),
-      exit,
-      command: vi.fn(),
-      shift: vi.fn(),
-      join: vi.fn(),
-      selection: vi.fn(() => undefined),
-    }
 
     handle(keyEvent(input, 'g'))
 
@@ -2964,7 +2948,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'Escape'))
 
-    expect(exit).toHaveBeenCalledOnce()
+    expect(vim.mode).toBe('normal')
     expect(vim.commandState.pending).toBeUndefined()
 
     handle(keyEvent(input, 'd'))
@@ -2977,22 +2961,10 @@ describe('editor keyboard handler', () => {
     const input = document.createElement('textarea')
     input.value = 'node'
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'node', children: [] }, 'visual-node')
-    const exit = vi.fn()
-    vim.nodeVisual = {
-      enter: vi.fn(() => true),
-      move: vi.fn(),
-      swap: vi.fn(),
-      exit,
-      command: vi.fn(),
-      shift: vi.fn(),
-      join: vi.fn(),
-      selection: vi.fn(() => undefined),
-    }
 
     handle(keyEvent(input, 'g'))
     handle(keyEvent(input, 'V'))
 
-    expect(exit).toHaveBeenCalledOnce()
     expect(vim.mode).toBe('normal')
     expect(vim.commandState.pending).toBeUndefined()
 
@@ -3172,12 +3144,10 @@ describe('editor keyboard handler', () => {
       const store = createStore()
       const input = textInput()
       const { handle, vim } = vimHandler(store, node, 'visual-node')
-      const exit = vi.fn()
       vim.nodeVisual = {
         enter: vi.fn(() => true),
         move: vi.fn(),
         swap: vi.fn(),
-        exit,
         command: vi.fn(),
         shift: vi.fn(),
         join: vi.fn(),
@@ -3187,7 +3157,6 @@ describe('editor keyboard handler', () => {
       handle(keyEvent(input, 'Enter', { metaKey: true }))
 
       expect(store.toggleStrikethrough).toHaveBeenCalledExactlyOnceWith('first', 'node')
-      expect(exit).toHaveBeenCalledOnce()
       expect(vim.mode).toBe('normal')
     })
 
@@ -3344,23 +3313,11 @@ describe('editor keyboard handler', () => {
     const input = document.createElement('textarea')
     input.value = 'text'
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'visual-node')
-    const exit = vi.fn()
-    vim.nodeVisual = {
-      enter: vi.fn(() => true),
-      move: vi.fn(),
-      swap: vi.fn(),
-      exit,
-      command: vi.fn(),
-      shift: vi.fn(),
-      join: vi.fn(),
-      selection: vi.fn(() => undefined),
-    }
     const event = keyEvent(input, 'z')
 
     handle(event)
 
     expect(vim.fold).not.toHaveBeenCalled()
-    expect(exit).not.toHaveBeenCalled()
     expect(vim.mode).toBe('visual-node')
     expect(vim.commandState.pending).toBeUndefined()
     expect(event.preventDefault).toHaveBeenCalled()
@@ -3669,24 +3626,13 @@ describe('editor keyboard handler', () => {
     const input = document.createElement('textarea')
     input.value = 'text'
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'visual-node')
-    const exit = vi.fn()
-    vim.nodeVisual = {
-      enter: vi.fn(() => true),
-      move: vi.fn(),
-      swap: vi.fn(),
-      exit,
-      command: vi.fn(),
-      shift: vi.fn(),
-      join: vi.fn(),
-      selection: vi.fn(() => undefined),
-    }
     vim.commandState.pending = { prefix: 'g' }
     vim.commandState.visualAnchor = 0
     vim.commandState.visualFocus = 1
 
     handle(keyEvent(input, key, options))
 
-    expect(exit).toHaveBeenCalledOnce()
+    expect(vi.mocked(vim.setMode).mock.calls[0]).toEqual(['normal'])
     expect(vim.commandState.pending).toBeUndefined()
     // Cmd+A then selects the whole text in character Visual mode; the other commands leave Normal mode.
     expect(vim.mode).toBe(key === 'a' ? 'visual' : 'normal')
@@ -3784,23 +3730,12 @@ describe('editor keyboard handler', () => {
     const input = document.createElement('textarea')
     input.value = 'text'
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'visual-node')
-    const exit = vi.fn()
-    vim.nodeVisual = {
-      enter: vi.fn(() => true),
-      move: vi.fn(),
-      swap: vi.fn(),
-      exit,
-      command: vi.fn(),
-      shift: vi.fn(),
-      join: vi.fn(),
-      selection: vi.fn(() => undefined),
-    }
     const pending = { prefix: 'g' as const }
     vim.commandState.pending = pending
 
     handle(keyEvent(input, 'v', { metaKey: true }))
 
-    expect(exit).not.toHaveBeenCalled()
+    expect(vim.setMode).not.toHaveBeenCalled()
     expect(vim.mode).toBe('visual-node')
     expect(vim.commandState.pending).toBe(pending)
     expect(store.paste).toHaveBeenCalledOnce()
@@ -4580,7 +4515,6 @@ describe('editor keyboard handler', () => {
       enter: vi.fn(() => true),
       move: vi.fn(),
       swap: vi.fn(),
-      exit: vi.fn(),
       command,
       shift: vi.fn(),
       join: vi.fn(),

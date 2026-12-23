@@ -169,7 +169,6 @@ describe('command interruption policy', () => {
     const element = input('Xello') as HTMLTextAreaElement
     element.setSelectionRange(1, 3)
     let mode = initialMode
-    let nodeVisual = true
     const previous = { kind: 'delete' as const, motion: 'l' }
     f.commandState.lastChange = previous
     f.commandState.pending = { operator: 'd' }
@@ -183,18 +182,13 @@ describe('command interruption policy', () => {
       finishInsert: (input, completion) =>
         finishInsertSession({ ...f.deps, getInput: () => element }, input, completion),
       applyCaretState: f.applyCaretState,
-      nodeVisual: {
-        exit: () => {
-          nodeVisual = false
-        },
-      },
       // Mirrors the bindings' one mode writer: character Visual mode and its range end together.
       setMode: (next) => {
         if (next !== 'visual') clearVisualRange(f.commandState)
         mode = next
       },
     }
-    return { ...f, element, vim, previous, nodeVisual: () => nodeVisual }
+    return { ...f, element, vim, previous }
   }
 
   // @requirement PRODUCT.md §20.2.6
@@ -269,14 +263,12 @@ describe('command interruption policy', () => {
     { reason: 'select-all', keeps: false },
     { reason: 'selection-command', keeps: false },
     { reason: 'command', keeps: true },
-  ] as const)('ends or keeps whole-node Visual mode with its range for $reason', async ({ reason, keeps }) => {
+  ] as const)('ends or keeps whole-node Visual mode for $reason', async ({ reason, keeps }) => {
     const f = await commandFixture('visual-node')
 
     prepareVimCommand(f.vim, reason, f.element)
 
-    // The mode and its range end together or survive together, as in character Visual mode.
     expect(f.vim.mode).toBe(keeps ? 'visual-node' : 'normal')
-    expect(f.nodeVisual()).toBe(keeps)
     expect(f.commandState.lastChange).toBe(f.previous)
   })
 
@@ -315,7 +307,6 @@ describe('command interruption policy', () => {
     prepareVimCommand(f.vim, 'view-change')
 
     expect(f.vim.mode).toBe('normal')
-    expect(f.nodeVisual()).toBe(false)
     expect(f.commandState.pending).toBeUndefined()
   })
 })
@@ -342,7 +333,6 @@ describe('Vim editing switch', () => {
           finishInsertSession({ ...f.deps, getInput: () => element }, input)
           f.authority.caret = { cursor: 5, imageActive: true }
         },
-        setNodeVisualSelection: () => events.push('visual'),
         applyCaretState: (...args) => {
           events.push('caret')
           f.applyCaretState(...args)
@@ -351,7 +341,7 @@ describe('Vim editing switch', () => {
       false,
     )
 
-    expect(events).toEqual(['insert', 'visual', 'caret', 'mode'])
+    expect(events).toEqual(['insert', 'mode', 'caret'])
     expect(f.commandState.lastChange).toBeUndefined()
     expect(f.applyCaretState).toHaveBeenCalledWith(
       'node',
@@ -365,7 +355,6 @@ describe('Vim editing switch', () => {
     const element = input('hello') as HTMLTextAreaElement
     const changeVimMode = vi.fn()
     const finishVimInsert = vi.fn()
-    const setNodeVisualSelection = vi.fn()
     return {
       ...f,
       element,
@@ -374,7 +363,6 @@ describe('Vim editing switch', () => {
         getInput: (): HTMLElement | undefined => element,
         changeVimMode,
         finishVimInsert,
-        setNodeVisualSelection,
       },
     }
   }
@@ -420,10 +408,7 @@ describe('Vim editing switch', () => {
         false,
         !enabled || !focused || selection ? 'preserve-selection' : 'immediate',
       )
-      if (!enabled) {
-        expect(f.switchDeps.finishVimInsert.mock.calls).toEqual(focused ? [[f.element]] : [])
-        expect(f.switchDeps.setNodeVisualSelection).toHaveBeenCalledWith(undefined)
-      }
+      if (!enabled) expect(f.switchDeps.finishVimInsert.mock.calls).toEqual(focused ? [[f.element]] : [])
     },
   )
 

@@ -4,6 +4,7 @@ import { findVisibleRowIndex } from '../application/visible-rows'
 import { requireNode, type TreeNode } from '../domain/document'
 import { unmountedNodeGeometry, visualLineCursor, visualTextGeometry } from './editor-dom'
 import { focusCaretTransition, verticalCaretTransition, type VimCaretState } from './vim-caret-transition'
+import { normalLineCursor } from './vim-editing'
 import type { VimTextCommandState } from './vim-session-finish'
 
 export interface VimVerticalNavigationStore {
@@ -222,9 +223,10 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
         if (!canMeasureLines) return undefined
         if (resetColumn) preferredLeft = 0
         const measured = geometry(target)
-        return measured === undefined
-          ? undefined
-          : visualLineCursor(target.text, measured.position, offset, direction, preferredLeft ?? 0, entering)
+        if (measured === undefined) return undefined
+        const next = visualLineCursor(target.text, measured.position, offset, direction, preferredLeft ?? 0, entering)
+        // The caret rests before a line break, so the desired column must remember that same position.
+        return next === undefined ? undefined : normalLineCursor(target.text, next)
       },
     })
   })

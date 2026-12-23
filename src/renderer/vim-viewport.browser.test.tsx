@@ -215,6 +215,31 @@ it('H and L choose rows clear of the edge context and do not scroll', async () =
   expect(afterL.scrollTop).toBe(resting.scrollTop)
 })
 
+it.each(['left', 'right'] as const)('keeps the Archive keys after a %s press on empty space', async (button) => {
+  await page.viewport(720, 500)
+  const trash = ['first', 'second', 'third'].map((id) => ({ id, text: 'Archived ' + id, children: [] }))
+  // A linked note is a rich editor, whose text selection stays in the page while Archive is open.
+  const url = 'https://example.com'
+  const root = { id: 'root', text: url, links: [{ start: 0, end: url.length, url }], children: [] }
+  const { store, container } = await renderApp({ vimEnabled: true, document: { roots: [root], trash } })
+  await expect.element(await editorAt(container, 1)).toHaveFocus()
+  store.openArchive(0)
+  const row = () => document.activeElement?.getAttribute('data-read-only-node')
+  await expect.poll(row).toBe('first')
+  await userEvent.keyboard('j')
+  await expect.poll(row).toBe('second')
+  const shell = container.querySelector<HTMLElement>('.editor-shell')!
+  const box = shell.getBoundingClientRect()
+
+  await userEvent.click(shell, { button, position: { x: box.width / 2, y: box.height - 60 } })
+
+  expect(row()).toBe('second')
+
+  await userEvent.keyboard('j')
+
+  await expect.poll(row).toBe('third')
+})
+
 // @requirement PRODUCT.md §20.8
 it('chooses Archive H and L destinations outside the edge context without scrolling', async () => {
   await page.viewport(720, 500)
