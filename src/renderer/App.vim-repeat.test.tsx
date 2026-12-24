@@ -98,6 +98,39 @@ it.each(['create sibling', 'toggle strikethrough'])('ends Insert capture on %s a
   expect(f.node('a').text).toBe('bc')
 })
 
+// @requirement PRODUCT.md §13
+// @requirement PRODUCT.md §20.2.19
+it.each(['o', 'O', 'c', 's'])('repeats the hyperlink of a URL typed after structural %s', async (command) => {
+  const visual = command === 'c' || command === 's'
+  const text = 'see https://example.com/a'
+  const links = [{ start: 4, end: 25, url: 'https://example.com/a' }]
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'a', text: 'first', children: [] },
+        { id: 'b', text: 'second', children: [] },
+      ],
+    },
+  })
+  const active = () => document.activeElement as HTMLElement
+  await f.focus(screen.getByRole('textbox', { name: 'Node 1' }), 0)
+  if (visual) await f.press(active(), 'V', { shiftKey: true })
+  await f.press(active(), command, { shiftKey: command === 'O' })
+  await f.input(active(), text)
+  await f.press(active(), 'Escape')
+  const typedId = f.snapshot().location.selectedNodeId
+
+  expect(f.node(typedId)).toMatchObject({ text, links })
+
+  if (visual) await f.press(active(), 'j')
+  await f.press(active(), '.')
+  const repeatedId = f.snapshot().location.selectedNodeId
+
+  expect(repeatedId).not.toBe(typedId)
+  expect(f.node(repeatedId)).toMatchObject({ text, links })
+})
+
 // @requirement PRODUCT.md §20.2.19
 it.each(['o', 'O', 'c', 's'])(
   'keeps the previous dot change when a pointer interrupts structural %s',

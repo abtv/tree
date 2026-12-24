@@ -9,6 +9,7 @@ import {
   MAX_DOCUMENT_DEPTH_ERROR,
   nodePath,
   releaseMovedNodes,
+  replaceLinkedText,
   replaceSiblingRange,
   requireNode,
   shiftSiblingRange,
@@ -172,7 +173,14 @@ export type NodeVisualTransition =
   | { kind: 'none' }
   | { kind: 'rejected'; message: string }
   | { kind: 'yank'; register: NodeForest }
-  | { kind: 'changed'; register: NodeForest; transition: StructuralTransition; cleanup: boolean }
+  | {
+      kind: 'changed'
+      register: NodeForest
+      transition: StructuralTransition
+      cleanup: boolean
+      /** A repeated change whose text holds a URL inserts a hyperlink, which is saved at once (§16.1.1). */
+      insertsLink: boolean
+    }
 
 export function nodeVisualTransition(
   document: Document,
@@ -218,8 +226,13 @@ export function nodeVisualTransition(
     return { kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR }
   }
   let replacements: readonly TreeNode[] = []
-  if (command === 'c' || command === 's') replacements = [{ id: createId(), text: insertedText, children: [] }]
-  else if (command === 'p' || command === 'P')
+  let insertsLink = false
+  if (command === 'c' || command === 's') {
+    // A URL in the repeated text is a hyperlink, as it was when it was typed (`docs/PRODUCT.md` §13).
+    const { links, createsNewLink } = replaceLinkedText('', [], 0, 0, insertedText)
+    insertsLink = createsNewLink
+    replacements = [{ id: createId(), text: insertedText, ...(links.length === 0 ? {} : { links }), children: [] }]
+  } else if (command === 'p' || command === 'P')
     replacements = source!.nodes.map((node) => cloneNodeWithNewIds(node, createId))
   else if (command === 'u' || command === 'U' || command === '~') {
     // `~` toggles each character's case, as Vim's linewise Visual `~` does.
@@ -268,5 +281,6 @@ export function nodeVisualTransition(
       focus: { nodeId: selectedId, cursor },
     },
     cleanup: deletesNodes,
+    insertsLink,
   }
 }

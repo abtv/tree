@@ -1234,10 +1234,11 @@ export class EditorStore {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return
     const transition = this.openTransition(state, position)
-    // Editing the freshly created empty node to empty text is an identity operation;
-    // malformed default link entries are discarded by domain normalization.
+    // A URL in the repeated text is a hyperlink, as it was when it was typed (`docs/PRODUCT.md` §13).
+    const { links, createsNewLink } = replaceLinkedText('', [], 0, 0, text)
+    // Editing the freshly created empty node to empty text is an identity operation.
     const document =
-      text === '' ? transition.document : editNodeContent(transition.document, transition.focus.nodeId, text, [])
+      text === '' ? transition.document : editNodeContent(transition.document, transition.focus.nodeId, text, links)
     this.applyStructural(
       document,
       transition.location,
@@ -1245,7 +1246,7 @@ export class EditorStore {
       this.expansionAfterOpen(state.expansion, transition),
     )
     // For empty text, noteChange(0, false) only repeats applyStructural's pending idle save.
-    if (text !== '') this.noteChange(countInsertedWords('', text), false)
+    if (text !== '') this.noteChange(countInsertedWords('', text), createsNewLink)
   }
 
   public createChildWithText(text: string): void {
@@ -1256,13 +1257,13 @@ export class EditorStore {
       this.reportError(new Error(transition.message))
       return
     }
-    // As for sibling creation, editing the fresh empty node to empty text is an identity;
-    // normalization also drops malformed default link entries.
+    // As for sibling creation, the repeated text keeps its hyperlinks and empty text is an identity.
+    const { links, createsNewLink } = replaceLinkedText('', [], 0, 0, text)
     const document =
-      text === '' ? transition.document : editNodeContent(transition.document, transition.focus.nodeId, text, [])
+      text === '' ? transition.document : editNodeContent(transition.document, transition.focus.nodeId, text, links)
     this.applyStructural(document, transition.location, this.runtime.newFocus(transition.focus.nodeId, text.length))
     // Empty text adds no words; applyStructural already marks the change pending.
-    if (text !== '') this.noteChange(countInsertedWords('', text), false)
+    if (text !== '') this.noteChange(countInsertedWords('', text), createsNewLink)
   }
 
   public deleteSelected(): boolean {
@@ -1472,6 +1473,7 @@ export class EditorStore {
       this.runtime.newFocus(result.transition.focus.nodeId, result.transition.focus.cursor),
     )
     if (result.cleanup) this.queueAttachmentCleanup()
+    if (result.insertsLink) this.requestImmediateSave()
     return result.register
   }
 

@@ -992,6 +992,32 @@ describe('EditorStore', () => {
       expect(services.saves).toHaveLength(1)
     })
 
+    // @requirement PRODUCT.md §13
+    it.each(['sibling', 'child', 'visual change'] as const)(
+      'links a URL in the repeated text of a %s and saves at once',
+      async (kind) => {
+        const services = loadedState(
+          { roots: [{ id: 'root', text: '', children: [] }] },
+          { currentParentId: null, selectedNodeId: 'root' },
+        )
+        const store = new EditorStore(services, ids('created'), new FakeClock())
+        await store.initialize()
+        const text = 'see https://example.com/a'
+        const links = [{ start: 4, end: 25, url: 'https://example.com/a' }]
+
+        if (kind === 'sibling') store.createSiblingWithText('after', text)
+        else if (kind === 'child') store.createChildWithText(text)
+        else store.applyNodeVisual('c', 'root', 'root', undefined, text)
+        await tick()
+
+        const { roots } = (store.getSnapshot() as ReadySnapshot).document
+        const node = kind === 'sibling' ? roots[1] : kind === 'child' ? roots[0]?.children[0] : roots[0]
+
+        expect(node).toMatchObject({ id: 'created', text, links })
+        expect(services.saves).toHaveLength(1)
+      },
+    )
+
     it.each(['sibling', 'child'] as const)('counts words in a new %s toward the next volume save', async (kind) => {
       const services = loadedState(
         { roots: [{ id: 'root', text: '', children: [] }] },

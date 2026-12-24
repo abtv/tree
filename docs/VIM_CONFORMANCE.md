@@ -139,7 +139,7 @@ In Normal mode, `f`, `F`, `t`, `T` and `r` consume an awaited `:` as their chara
 
 From non-whitespace, `cw` and `cW` stop at the end of the word or WORD (PRODUCT §20.2.16). `src/renderer/vim-text-commands.test.ts` covers a following empty line, punctuation, the end of the node, and dot replay. The Electron case “restores the Normal caret after a Visual change across an empty line” checks the rendered caret and one-step Undo after the edit.
 
-The browser case “preserves an intervening hyperlink and undoes a disjoint dot replay in one step” checks link identity and history (§20.2.19). The Electron case “keeps Normal navigation and unsaved text through a background save lock” checks motions while editing is locked and the text on disk after a failed quit attempt and recovery (§16.2).
+The browser case “preserves an intervening hyperlink and undoes a disjoint dot replay in one step” checks link identity and history (§20.2.19). `src/renderer/App.vim-repeat.test.tsx`: “repeats the hyperlink of a URL typed after structural %s” checks that the node a repeated `o`, `O` or whole-node Visual `c` or `s` creates keeps its typed URL as a hyperlink; `src/application/editor-store.test.ts`: “links a URL in the repeated text of a %s and saves at once” checks the immediate save (§16.1.1). The Electron case “keeps Normal navigation and unsaved text through a background save lock” checks motions while editing is locked and the text on disk after a failed quit attempt and recovery (§16.2).
 
 **Vim divergence:** structural replay operates on actual sibling subtrees, with an exact original span and atomic rejection, rather than text lines. These cases implement PRODUCT §20.2.19. Every successful structural repeat is one undo entry.
 
