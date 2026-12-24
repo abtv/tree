@@ -461,7 +461,7 @@ describe('EditorStore', () => {
     it.each([
       ['split', (store: EditorStore) => store.createSiblingOrFirstChild(1), false],
       ['star', (store: EditorStore) => store.toggleStarNode(), false],
-      ['child', (store: EditorStore) => store.createChild(), false],
+      ['open below', (store: EditorStore) => store.createSibling('after'), false],
       ['add below', (store: EditorStore) => store.addOutlineItem('below'), false],
       ['sibling with text', (store: EditorStore) => store.createSiblingWithText('after', 'Inserted')],
       ['child with text', (store: EditorStore) => store.createChildWithText('Inserted')],
@@ -2674,7 +2674,7 @@ describe('EditorStore', () => {
     expect(snapshot.document.roots[0]?.links).toEqual([{ start: 3, end: 3 + url.length, url }])
   })
 
-  it.each(['split', 'child', 'child with text', 'add child'] as const)(
+  it.each(['split', 'open', 'open with text', 'child with text', 'add child'] as const)(
     'reports maximum depth for %s without changing state',
     async (command) => {
       const deepest: TreeNode = {
@@ -2695,7 +2695,8 @@ describe('EditorStore', () => {
       if (before.status !== 'ready') throw new Error('Expected a ready editor.')
 
       if (command === 'split') expect(store.createSiblingOrFirstChild(0)).toBe(false)
-      else if (command === 'child') expect(store.createChild()).toBe(false)
+      else if (command === 'open') expect(store.createSibling('after')).toBe(false)
+      else if (command === 'open with text') store.createSiblingWithText('after', 'Inserted')
       else if (command === 'add child') expect(store.addOutlineItem('child')).toBe(false)
       else store.createChildWithText('Inserted')
 
@@ -2963,8 +2964,9 @@ describe('EditorStore', () => {
     const store = new EditorStore(createServices(), ids('root', 'child', 'empty-grandchild', 'grandchild'))
 
     await store.initialize()
+    store.enter()
 
-    expect(store.createChild()).toBe(true)
+    expect(store.createSibling('after')).toBe(true)
     expect(store.getSnapshot()).toMatchObject({
       document: { roots: [{ id: 'root', children: [{ id: 'child', text: '' }] }] },
       location: { currentParentId: 'root', selectedNodeId: 'child' },

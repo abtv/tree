@@ -55,10 +55,11 @@ import {
   moveHorizontalTransition,
   moveNodeToParentTransition,
   moveSelectionTransition,
-  openBelowTransition,
+  openTransition,
   type LocationTransition,
+  type OpenTransition,
+  type RejectedTransition,
   type SiblingInsertionPosition,
-  type StructuralTransition,
 } from './editor-command-transitions'
 import { clipboardIntroducesLink, nodeContent, sameNodeContent } from './editor-content-changes'
 import { EditorHistory, type HistoryRestore } from './editor-history'
@@ -1183,87 +1184,53 @@ export class EditorStore {
     )
   }
 
+  /**
+   * Vim `o` (`after`) and `O` (`before`). `openTransition` decides the place, which is a first child on the
+   * current-parent heading and on an expanded branch. Returns whether a node opened.
+   */
   public createSibling(position: 'before' | 'after'): boolean {
-    const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return false
-    const transition = this.openTransition(state, position)
-    this.applyStructural(
-      transition.document,
-      transition.location,
-      this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
-      this.expansionAfterOpen(state.expansion, transition),
-    )
-    return true
+    return this.openNode(position, '')
   }
 
-  private openTransition(
-    state: { document: Document; location: Location; expansion: ExpansionState },
-    position: 'before' | 'after',
-  ): StructuralTransition & { expandId?: NodeId } {
-    return position === 'after'
-      ? openBelowTransition(
-          state.document,
-          state.location,
-          this.createId,
-          isNodeExpanded(state.expansion, state.location.selectedNodeId),
-        )
-      : createSiblingTransition(state.document, state.location, position, this.createId)
-  }
-
-  private expansionAfterOpen(expansion: ExpansionState, transition: { expandId?: NodeId }): ExpansionState {
-    return transition.expandId === undefined ? expansion : expandNode(expansion, transition.expandId)
-  }
-
-  public createChild(): boolean {
-    const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return false
-    const transition = createFirstChildTransition(state.document, state.location, this.createId)
-    if (transition.kind === 'rejected') {
-      this.reportError(new Error(transition.message))
-      return false
-    }
-    this.applyStructural(
-      transition.document,
-      transition.location,
-      this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
-    )
-    return true
-  }
-
+  /** The dot repeat of `createSibling` with the text typed after it. */
   public createSiblingWithText(position: 'before' | 'after', text: string): void {
-    const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return
-    const transition = this.openTransition(state, position)
-    // A URL in the repeated text is a hyperlink, as it was when it was typed (`docs/PRODUCT.md` §13).
-    const { links, createsNewLink } = replaceLinkedText('', [], 0, 0, text)
-    // Editing the freshly created empty node to empty text is an identity operation.
-    const document =
-      text === '' ? transition.document : editNodeContent(transition.document, transition.focus.nodeId, text, links)
-    this.applyStructural(
-      document,
-      transition.location,
-      this.runtime.newFocus(transition.focus.nodeId, text.length),
-      this.expansionAfterOpen(state.expansion, transition),
-    )
-    // For empty text, noteChange(0, false) only repeats applyStructural's pending idle save.
-    if (text !== '') this.noteChange(countInsertedWords('', text), createsNewLink)
+    this.openNode(position, text)
   }
 
   public createChildWithText(text: string): void {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return
-    const transition = createFirstChildTransition(state.document, state.location, this.createId)
+    this.applyOpened(createFirstChildTransition(state.document, state.location, this.createId), text)
+  }
+
+  private openNode(position: 'before' | 'after', text: string): boolean {
+    const { document, location, expansion } = this.runtime.ready()
+    if (this.isPersistenceLocked()) return false
+    const expanded = isNodeExpanded(expansion, location.selectedNodeId)
+    return this.applyOpened(openTransition(document, location, position, this.createId, expanded), text)
+  }
+
+  private applyOpened(transition: OpenTransition | RejectedTransition | undefined, text: string): boolean {
+    if (transition === undefined) return false
     if (transition.kind === 'rejected') {
       this.reportError(new Error(transition.message))
-      return
+      return false
     }
-    // As for sibling creation, the repeated text keeps its hyperlinks and empty text is an identity.
+    // A URL in the repeated text is a hyperlink, as it was when it was typed (`docs/PRODUCT.md` §13).
     const { links, createsNewLink } = replaceLinkedText('', [], 0, 0, text)
+    // Editing the freshly created empty node to empty text is an identity operation.
     const document =
       text === '' ? transition.document : editNodeContent(transition.document, transition.focus.nodeId, text, links)
-    this.applyStructural(document, transition.location, this.runtime.newFocus(transition.focus.nodeId, text.length))
-    // Empty text adds no words; applyStructural already marks the change pending.
+    const { expansion } = this.runtime.ready()
+    this.applyStructural(
+      document,
+      transition.location,
+      this.runtime.newFocus(transition.focus.nodeId, text.length),
+      transition.expandId === undefined ? expansion : expandNode(expansion, transition.expandId),
+    )
+    // For empty text, noteChange(0, false) only repeats applyStructural's pending idle save.
     if (text !== '') this.noteChange(countInsertedWords('', text), createsNewLink)
+    return true
   }
 
   public deleteSelected(): boolean {

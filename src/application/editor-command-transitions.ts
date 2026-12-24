@@ -75,21 +75,43 @@ export function createFirstChildTransition(
   }
 }
 
+/** `expandId` names the node whose fold must open to show the new child. */
+export type OpenTransition = StructuralTransition & { expandId?: NodeId }
+
 /**
- * Vim `o` on a selected node (`docs/PRODUCT.md` §20.2.10): an expanded node with children gets an empty first child
- * in place, without changing the displayed location; a collapsed node, leaf, or current-parent heading keeps the
- * plain sibling-below creation. `expandId` names the node whose fold must open to show the new child.
+ * Where Vim `o` (`after`) and `O` (`before`) open a node, for the key and its dot repeat alike
+ * (`docs/PRODUCT.md` §§20.2.10, 20.2.19). A sibling of the current-parent heading would lie outside the
+ * displayed location, so there `o` opens a first child and `O` opens nothing (`undefined`).
+ */
+export function openTransition(
+  document: Document,
+  location: Location,
+  position: SiblingInsertionPosition,
+  createId: () => NodeId,
+  expanded: boolean,
+): OpenTransition | RejectedTransition | undefined {
+  if (location.currentParentId === location.selectedNodeId)
+    return position === 'before' ? undefined : createFirstChildTransition(document, location, createId)
+  return position === 'before'
+    ? createSiblingTransition(document, location, 'before', createId)
+    : openBelowTransition(document, location, createId, expanded)
+}
+
+/**
+ * `o`, and Enter at the end of the text, on a displayed row: an expanded node with children gets an empty first
+ * child in place, without changing the displayed location; a collapsed node or leaf gets a sibling below. Both
+ * callers handle the current-parent heading, which is not a row, before calling this.
  */
 export function openBelowTransition(
   document: Document,
   location: Location,
   createId: () => NodeId,
   expanded = false,
-): StructuralTransition & { expandId?: NodeId } {
+): OpenTransition {
   const selected = requireNode(document, location.selectedNodeId)
   const outdented = outdentEmptyLeafTransition(document, location, selected)
   if (outdented !== undefined) return outdented
-  if (!expanded || selected.node.children.length === 0 || location.currentParentId === location.selectedNodeId) {
+  if (!expanded || selected.node.children.length === 0) {
     return createSiblingTransition(document, location, 'after', createId)
   }
   // A node with children is above the depth limit, so a new child beside them always fits.

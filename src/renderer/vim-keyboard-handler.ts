@@ -338,24 +338,15 @@ export function handleVimKey(
     vim.setMode('insert')
     setCaret(input, insertPosition(node.text, cursor, entry))
   } else if (!visual && (event.key === 'o' || event.key === 'O')) {
-    const state = store.getSnapshot()
+    const position = event.key === 'o' ? 'after' : 'before'
     const headingSelected =
-      state.status === 'ready' &&
-      state.location.currentParentId === node.id &&
-      state.location.selectedNodeId === node.id
-    if (event.key === 'o') {
-      const created = headingSelected ? store.createChild() : store.createSibling('after')
-      if (created) {
-        if (headingSelected) vim.beginStructuralChildOpen()
-        else vim.beginStructuralOpen('after')
-        vim.setMode('insert')
-      }
-    } else {
-      if (headingSelected) return handled()
-      if (store.createSibling('before')) {
-        vim.beginStructuralOpen('before')
-        vim.setMode('insert')
-      }
+      snapshot.status === 'ready' && snapshot.location.currentParentId === snapshot.location.selectedNodeId
+    // The store decides where the node opens, for this key and its dot repeat alike.
+    if (store.createSibling(position)) {
+      // An `o` from the heading repeats as a first child of any later node (PRODUCT §20.2.19).
+      if (headingSelected) vim.beginStructuralChildOpen()
+      else vim.beginStructuralOpen(position)
+      vim.setMode('insert')
     }
   } else if (!visual && event.key === 'v') {
     setVisualRange(commandState, node.id, cursor, cursor)

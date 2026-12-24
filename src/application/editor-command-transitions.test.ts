@@ -6,6 +6,7 @@ import {
   ancestorNavigationTransition,
   createFirstChildTransition,
   openBelowTransition,
+  openTransition,
   createSiblingTransition,
   createSiblingOrFirstChildTransition,
   deleteEmptySelectedTransition,
@@ -108,11 +109,21 @@ describe('editor command transitions', () => {
     expect(result.document.roots[0]!.children[0]).toBe(input.roots[0]!.children[0])
   })
 
-  it('creates a sibling for an expanded current-parent heading rather than a child', () => {
-    const result = openBelowTransition(document, { currentParentId: 'root', selectedNodeId: 'root' }, () => 'new', true)
+  // @requirement PRODUCT.md §20.2.10
+  it.each([false, true])('opens a first child with o and nothing with O on the heading (expanded: %s)', (expanded) => {
+    const heading = { currentParentId: 'root', selectedNodeId: 'root' }
+    const createId = vi.fn(() => 'new')
 
-    expect(result.document.roots.map((node) => node.id)).toEqual(['root', 'new', 'other-root'])
-    expect(result.document.roots[0]).toBe(document.roots[0])
+    expect(openTransition(document, heading, 'before', createId, expanded)).toBeUndefined()
+    expect(createId).not.toHaveBeenCalled()
+
+    const below = openTransition(document, heading, 'after', createId, expanded)
+    if (below === undefined || below.kind === 'rejected') throw new Error('Expected creation.')
+
+    expect(below.document.roots.map((node) => node.id)).toEqual(['root', 'other-root'])
+    expect(below.document.roots[0]!.children.map((node) => node.id)).toEqual(['new', 'first', 'second'])
+    expect(below.location).toEqual({ currentParentId: 'root', selectedNodeId: 'new' })
+    expect(below.focus).toEqual({ nodeId: 'new', cursor: 0 })
   })
 
   it('removes the preceding empty visible leaf while preserving the current row and caret', () => {

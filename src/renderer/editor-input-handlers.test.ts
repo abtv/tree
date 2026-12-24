@@ -29,7 +29,6 @@ function createStore(): EditorStore {
       status: 'ready',
       location: { currentParentId: null, selectedNodeId: 'node' },
     },
-    createChild: vi.fn(() => true),
     createChildWithText: vi.fn(),
     copy: vi.fn(async () => true),
     createSiblingOrFirstChild: vi.fn(),

@@ -131,6 +131,63 @@ it.each(['o', 'O', 'c', 's'])('repeats the hyperlink of a URL typed after struct
   expect(f.node(repeatedId)).toMatchObject({ text, links })
 })
 
+// @requirement PRODUCT.md §20.2.10
+// @requirement PRODUCT.md §20.2.19
+it.each([
+  { command: 'o', children: [] },
+  { command: 'o', children: ['kept'] },
+  { command: 'O', children: [] },
+  { command: 'O', children: ['kept'] },
+])('repeats $command on the current-parent heading as the direct command (children: $children)', async (example) => {
+  const { command } = example
+  const children = example.children.map((id) => ({ id, text: id, children: [] }))
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'a', text: 'a', children: [] },
+        { id: 'b', text: 'b', children },
+      ],
+    },
+  })
+  const active = () => document.activeElement as HTMLElement
+  await f.focus(screen.getByRole('textbox', { name: 'Node 1' }), 0)
+  await f.press(active(), command, { shiftKey: command === 'O' })
+  await f.input(active(), 'new')
+  for (const key of ['Escape', 'j', ...(command === 'O' ? ['j'] : []), 'g', 'd']) await f.press(active(), key)
+  // `gd` on a node with children selects the first child.
+  if (children.length > 0) await f.press(active(), 'k')
+
+  expect(f.snapshot().location).toEqual({ currentParentId: 'b', selectedNodeId: 'b' })
+
+  const before = f.snapshot()
+
+  await f.press(active(), '.')
+
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+
+  if (command === 'O') expect(f.snapshot()).toBe(before)
+  else {
+    const { currentParentId, selectedNodeId } = f.snapshot().location
+
+    expect(currentParentId).toBe('b')
+    expect(f.node('b').children).toEqual([{ id: selectedNodeId, text: 'new', children: [] }, ...children])
+    expect(f.snapshot().document.roots).toHaveLength(before.document.roots.length)
+    expect(active()).toHaveValue('new')
+  }
+
+  await act(() => f.store.flushPersistence())
+
+  expect(f.snapshot().saveError).toBeUndefined()
+  expect(f.saves.at(-1)).toMatchObject({ location: f.snapshot().location })
+
+  if (command === 'o') {
+    await f.press(active(), 'u')
+
+    expect(f.snapshot().document).toEqual(before.document)
+  }
+})
+
 // @requirement PRODUCT.md §20.2.19
 it.each(['o', 'O', 'c', 's'])(
   'keeps the previous dot change when a pointer interrupts structural %s',

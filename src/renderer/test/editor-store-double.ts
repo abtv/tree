@@ -139,7 +139,6 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     navigateToRoot: vi.fn(),
     createSiblingOrFirstChild: vi.fn(),
     createSibling: vi.fn(() => false),
-    createChild: vi.fn(() => false),
     createSiblingWithText: vi.fn(),
     createChildWithText: vi.fn(),
     deleteSelected: vi.fn(() => false),

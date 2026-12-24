@@ -43,7 +43,6 @@ const exclusions: Record<string, string> = {
   canRedo: 'Read-only availability of history actions.',
   addOutlineItem: 'Generated separately with undo and redo in the standard row property.',
   createSibling: 'Explicit structural opening is covered by Vim properties; this generator uses split.',
-  createChild: 'Explicit structural opening is covered by Vim properties; this generator uses split.',
   createSiblingWithText: 'Structural repeat with supplied text is covered by Vim tests; not generated here.',
   createChildWithText: 'Structural repeat with supplied text is covered by Vim tests; not generated here.',
   deleteSiblingRange: 'Sibling range deletion needs generated sibling spans; covered by dedicated store tests.',

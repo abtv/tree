@@ -1,12 +1,20 @@
 import fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
-import { assertDocument, displayedNodes, locateNode, type Document, type TreeNode } from '../domain/document'
+import {
+  assertDocument,
+  displayedNodes,
+  isValidLocation,
+  locateNode,
+  type Document,
+  type TreeNode,
+} from '../domain/document'
 import { COLLAPSED_EXPANSION_STATE, expandNode } from './expansion-state'
 import {
   moveHorizontalTransition,
   moveSelectionBoundaryTransition,
   moveSelectionTransition,
   openBelowTransition,
+  openTransition,
   createSiblingOrFirstChildTransition,
   deleteEmptySelectedTransition,
   deletePreviousEmptyTransition,
@@ -155,6 +163,49 @@ describe('editor command transition properties', () => {
           expect(locateNode(result.document, 'next')!.node).toBe(siblings[1])
           expect(result.location).toEqual({ ...location, selectedNodeId: 'new' })
           expect(result.focus).toEqual({ nodeId: 'new', cursor: 0 })
+        },
+      ),
+    )
+  })
+
+  it('opens with o and O only inside the displayed location, from its heading and every row', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.string(), { minLength: 1, maxLength: 6 }),
+        fc.nat(),
+        fc.nat(),
+        fc.boolean(),
+        fc.constantFrom('before' as const, 'after' as const),
+        (texts, parentSeed, selectedSeed, expanded, position) => {
+          // A chain with a leaf after every level; the selection is the current parent or any node below it.
+          const children = texts.reduceRight<TreeNode[]>(
+            (below, text, index) => [
+              { id: `node-${index}`, text, children: below },
+              { id: `next-${index}`, text, children: [] },
+            ],
+            [],
+          )
+          const document: Document = { roots: children }
+          const parent = parentSeed % (texts.length + 1)
+          const currentParentId = parent === texts.length ? null : `node-${parent}`
+          const candidates = currentParentId === null ? [] : [currentParentId]
+          for (let index = currentParentId === null ? 0 : parent + 1; index < texts.length; index += 1)
+            candidates.push(`node-${index}`, `next-${index}`)
+          const selectedNodeId = candidates[selectedSeed % candidates.length]!
+          const location = { currentParentId, selectedNodeId }
+
+          const result = openTransition(document, location, position, () => 'new', expanded)
+
+          if (result === undefined) {
+            expect({ selectedNodeId, position }).toEqual({ selectedNodeId: currentParentId, position: 'before' })
+            return
+          }
+          if (result.kind === 'rejected') throw new Error(result.message)
+
+          assertDocument(result.document)
+          expect(result.location.currentParentId).toBe(currentParentId)
+          expect(result.location.selectedNodeId).not.toBe(currentParentId)
+          expect(isValidLocation(result.document, result.location)).toBe(true)
         },
       ),
     )
