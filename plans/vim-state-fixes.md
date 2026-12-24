@@ -42,7 +42,7 @@ Every task is defect-first: its regression test fails on the unchanged code. The
 
 On 2026-12-23 the Product Owner accepted F1–F9 as delivered in `16955d5a`, `b8640fde` and `648626a2`.
 
-Exact next task: R7 of the remainder.
+Exact next task: R8 of the remainder.
 
 ## Remainder
 
@@ -54,7 +54,7 @@ The audit and the reviews also found smaller defects outside groups 1–7. On 20
 * R4. Done, together with `W`, `E` and the vertical motions of a one-line node, which failed in the same way. `v` on an image followed by `l`, `w`, `e` or `$` selects the last letter.
 * R5. Done, together with a `Shift` click. A `Shift` drag that begins on another node leaves a selection in Normal mode. Chromium extends the selection of the focused node and keeps the focus there, so the mode now follows that node.
 * R6. Done, also for `Option+Shift+Tab` and without Vim editing. `Option+Tab` moves the focus out of the editor.
-* R7. `Home`, `End` or `PageUp` followed by an arrow within about 100 ms leaves the selected node outside the viewport, also without Vim editing.
+* R7. Done, also for `PageDown`. `Home`, `End` or `PageUp` followed by an arrow within about 100 ms leaves the selected node outside the viewport, also without Vim editing. Chromium went on with its scroll animation after the reveal.
 * R8. Switching Vim Editing from the menu while Search is open brings back the selection of the old mode when Search closes. This was found by reading the code and has not been reproduced. Start at `captureFocusRestoration` in `src/renderer/editor-dom.ts` and reproduce it first.
 
 Every task is defect-first and Moderate, like F1–F9.
@@ -63,6 +63,10 @@ Observed during R2, outside the approved scope:
 
 * Undo of a replacement whose result begins with the whole old text (`new` to `newew`) puts the caret at the end of the old text, not at the start of the change. `nodeChangeSite` in `src/application/editor-undo-focus.ts` compares snapshots, which are ambiguous here.
 * A repeated `o` or whole-node Visual `c` whose typed text holds a URL appears to insert it without the link. This was found by reading the code and has not been reproduced.
+
+Observed during R7, outside the approved scope:
+
+* A click while `Home`, `End`, `PageUp` or `PageDown` still scrolls the content often leaves the selection on the old node, because the press and the release land on different rows.
 
 ## Owner involvement
 

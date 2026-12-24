@@ -71,6 +71,21 @@ function fixture() {
   return { viewport, content, row, reveal }
 }
 
+/** A native End scroll whose animation has just started. */
+function keyScroll() {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+  const mounted = fixture()
+  const { viewport } = mounted
+  const scrollTo = vi.fn()
+  viewport.scrollTo = scrollTo
+  const move = (top: number) => {
+    viewport.scrollTop = top
+    viewport.dispatchEvent(new Event('scroll'))
+  }
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+  return { ...mounted, move, scrollTo }
+}
+
 describe('viewport reveal lifecycle', () => {
   it('reveals new text focus after the matching mouse release settles', () => {
     vi.useFakeTimers()
@@ -419,6 +434,108 @@ describe('viewport reveal lifecycle', () => {
     notify()
 
     expect(revealInViewport).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §20.8
+  it('stops a native key scroll and reveals the latest destination once the content rests', () => {
+    const { move, row, content, reveal, scrollTo } = keyScroll()
+    const next = document.createElement('div')
+    content.append(next)
+
+    reveal.begin(row, true, () => true)
+
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 1000, behavior: 'smooth' })
+
+    move(1400)
+    vi.advanceTimersToNextFrame()
+
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 1400, behavior: 'smooth' })
+
+    vi.advanceTimersToNextFrame()
+    // A focus change drops the old destination before it sets its own.
+    reveal.cancel()
+    reveal.begin(next, true, () => true)
+
+    expect(revealInViewport).not.toHaveBeenCalled()
+
+    vi.advanceTimersToNextFrame()
+
+    expect(revealInViewport).toHaveBeenCalledExactlyOnceWith(next, true)
+
+    // The scroll belongs to the user again.
+    move(2000)
+
+    expect(revealInViewport).toHaveBeenCalledOnce()
+    expect(observed.size).toBe(0)
+
+    reveal.begin(row, true, () => true)
+
+    expect(revealInViewport).toHaveBeenCalledTimes(2)
+    expect(scrollTo).toHaveBeenCalledTimes(2)
+  })
+
+  // @requirement PRODUCT.md §20.8
+  it('reveals at once when a key scroll has already ended', () => {
+    const { move, row, reveal, scrollTo } = keyScroll()
+    vi.advanceTimersByTime(150)
+    move(1400)
+    vi.advanceTimersByTime(150)
+    reveal.begin(row, true, () => true)
+
+    // The content moved recently enough for the animation to go on.
+    expect(scrollTo).toHaveBeenCalledOnce()
+    expect(revealInViewport).not.toHaveBeenCalled()
+
+    for (let frame = 0; frame < 3; frame += 1) vi.advanceTimersToNextFrame()
+    vi.clearAllMocks()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    vi.advanceTimersByTime(250)
+    reveal.begin(row, true, () => true)
+
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(revealInViewport).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §20.8
+  it('holds a visible node only while a key scrolls the content', () => {
+    const { row, reveal } = keyScroll()
+    reveal.holdDuringKeyScroll(row, () => true)
+    for (let frame = 0; frame < 3; frame += 1) vi.advanceTimersToNextFrame()
+
+    expect(revealInViewport).toHaveBeenCalledExactlyOnceWith(row, false)
+
+    // Later geometry changes and an idle viewport leave the content in place.
+    notifyViewportLayout()
+    reveal.holdDuringKeyScroll(row, () => true)
+
+    expect(observed.size).toBe(0)
+    expect(revealInViewport).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §20.8
+  it.each(['wheel', 'touchstart', 'PageDown'])('drops a reveal that waits for a key scroll after %s', (input) => {
+    const { row, reveal } = keyScroll()
+    reveal.begin(row, true, () => true)
+
+    document.dispatchEvent(
+      input === 'PageDown' ? new KeyboardEvent('keydown', { key: input, bubbles: true }) : new Event(input),
+    )
+    for (let frame = 0; frame < 5; frame += 1) vi.advanceTimersToNextFrame()
+
+    expect(revealInViewport).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.8
+  it('leaves the scroll alone after a scrolling key that Tree handled', () => {
+    const { viewport, row, reveal } = fixture()
+    const scrollTo = vi.fn()
+    viewport.scrollTo = scrollTo
+    row.addEventListener('keydown', (event) => event.preventDefault())
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
+
+    reveal.begin(row, true, () => true)
+
+    expect(scrollTo).not.toHaveBeenCalled()
   })
 
   it('does not cancel geometry settlement for a text key', () => {

@@ -94,7 +94,7 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 | `AttachmentPreview.tsx`, `use-image-preview-transform.ts` | document capture and window bubble, while open | Escape, Tab trap, zoom and pan unless a native dialog covers the preview |
 | `use-popup-navigation.ts` | document capture | Escape on a focused activity message, yielding to an open branch menu or blocking surface; with Vim editing, `h`/`l` on popup buttons |
 
-`use-node-input-bindings.ts` (two listeners), `active-line-highlight.ts`, `viewport-reveal.ts`, `use-left-command-key.ts` and `use-scroll-restoration.ts` observe keys and never consume them.
+`use-node-input-bindings.ts` and `viewport-reveal.ts` (two listeners each), `active-line-highlight.ts`, `use-left-command-key.ts` and `use-scroll-restoration.ts` observe keys and never consume them.
 
 `key-precedence.browser.test.tsx` declares every registration with its role and fails when a module adds or removes one, in either form. It runs Escape, `Cmd+F` and `/` in Vim editing against the notes, the command panel, Search, the image preview, the quit prompt and About with real key events. The other owned keys (Ctrl+L, `Cmd+W`, a drag's Escape, popup navigation, preview zoom and pan, the input lock) are tested in their own module tests and specs.
 

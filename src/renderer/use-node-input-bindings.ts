@@ -738,8 +738,10 @@ export function useNodeInputBindings({
         if (input === undefined) return
         // Suppress native scrolling; the reveal policy decides how far to scroll.
         input.focus({ preventScroll: true })
-        if (!preserve) {
-          const row = input.closest('.node-row') ?? input
+        const row = input.closest('.node-row') ?? input
+        if (preserve) {
+          if (firstPass) viewportReveal.holdDuringKeyScroll(row, isCurrent)
+        } else {
           if (firstPass && focus.revealLine === 'history') {
             const attachment = hasAttachmentCharacter(input) && focus.cursor === nodeText(input).length
             viewportReveal.beginLine(() => inputs.current.get(focus.nodeId), focus.cursor, isCurrentLine, {

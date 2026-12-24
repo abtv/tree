@@ -6,12 +6,22 @@ import {
   refreshViewportContext,
   revealInViewport,
   revealRectInViewport,
+  stopAnimatedScroll,
   centerRectInViewport,
   viewportBounds,
   viewportContent,
   viewportScroller,
 } from './scroll-viewport'
 import { caretLineRect, getSelectionEndpoints } from './editor-dom'
+
+/** Chromium on macOS scrolls for these keys in a text field, with an animation, and leaves the caret. */
+const SCROLL_KEYS = ['PageUp', 'PageDown', 'Home', 'End']
+
+/** The frames without movement that show the compositor has ended a scroll animation. */
+const STILL_FRAMES = 2
+
+/** An animation that has not moved the content for this long has ended; it moves it every frame. */
+const KEY_SCROLL_IDLE_MS = 200
 
 function fitsWithContext(rect: DOMRect): boolean {
   const { top, bottom } = viewportBounds()
@@ -37,6 +47,8 @@ interface RevealIntent {
   attachment?: boolean
   region?: () => DOMRect | undefined
   clickedInput?: HTMLElement
+  /** Reveal a single time and leave the content alone when geometry changes later. */
+  once?: boolean
   /** A remembered distance of the row from the top of the window (`docs/PRODUCT.md` §7.1). */
   top?: number
 }
@@ -50,7 +62,16 @@ export function createViewportReveal() {
   let observedElement: Element | undefined
   let pressedText: { pointerId: number; input: HTMLElement } | undefined
   let releaseFrame: number | undefined
+  /**
+   * When a native scrolling key after the last reveal was pressed or last moved the content. Idle time
+   * ends it and not `scrollend`, because Chromium can also send one while the animation goes on.
+   */
+  let keyScrollAt: number | undefined
+  /** While set, that animation is being stopped and a reveal waits for it. */
+  let stopFrame: number | undefined
 
+  const keyScrollRuns = (): boolean =>
+    stopFrame !== undefined || (keyScrollAt !== undefined && performance.now() - keyScrollAt < KEY_SCROLL_IDLE_MS)
   const deferringForTextPress = (): boolean => pressedText !== undefined || releaseFrame !== undefined
   const clearTextPress = (): void => {
     pressedText = undefined
@@ -66,10 +87,21 @@ export function createViewportReveal() {
       max: viewport === undefined ? 0 : viewport.scrollHeight - viewport.clientHeight,
     }
   }
-  const cancel = (): void => {
+  /** Drops the destination. The wait for a stopping animation goes on for the next one. */
+  const relinquish = (): void => {
     intent = undefined
     observer?.disconnect()
     observedElement = undefined
+  }
+  /** The user took over the scroll, so nothing may stop or correct it until the next reveal. */
+  const cancel = (): void => {
+    if (stopFrame !== undefined) {
+      globalThis.cancelAnimationFrame(stopFrame)
+      stopFrame = undefined
+      // The animation may not have ended yet.
+      keyScrollAt = performance.now()
+    }
+    relinquish()
   }
   const rememberScroll = (): void => {
     const { top, max } = metrics()
@@ -85,7 +117,7 @@ export function createViewportReveal() {
     return growth !== 0 && delta >= Math.min(0, growth) - 1 && delta <= Math.max(0, growth) + 1
   }
   const correct = (): void => {
-    if (intent === undefined) return
+    if (intent === undefined || stopFrame !== undefined) return
     // Resize/layout can arrive before the scroll event that relinquishes an older reveal.
     if (!intent.isCurrent() || !scrollIsCurrent()) return cancel()
     // New focus can request a reveal during the press that gave it focus. Scrolling now moves
@@ -120,6 +152,7 @@ export function createViewportReveal() {
         revealRectInViewport(rect, intent.keepContext, element)
       }
     }
+    if (intent.once) return relinquish()
     rememberScroll()
     if (typeof ResizeObserver === 'undefined' || observedElement === element) return
     observer ??= new ResizeObserver(correct)
@@ -131,39 +164,59 @@ export function createViewportReveal() {
       if (target !== undefined) observer.observe(target)
     }
   }
-  const begin = (element: Element, keepContext: boolean, isCurrent: () => boolean): void => {
-    cancel()
-    intent = { element: () => element, keepContext, isCurrent }
+  /**
+   * Stops the animation of a native scrolling key, whose rest would carry the destination away, and
+   * then reveals. The reveal waits, because its instant scroll would withdraw the requested stop. A
+   * layout correction in between can do that too, so the stop is requested again after any movement.
+   */
+  const revealAfterKeyScroll = (): void => {
+    let { top } = metrics()
+    let still = 0
+    const next = (): void => {
+      const now = metrics().top
+      still = now === top ? still + 1 : 0
+      top = now
+      if (still === 0) stopAnimatedScroll(currentViewport())
+      stopFrame = still < STILL_FRAMES ? globalThis.requestAnimationFrame(next) : undefined
+      if (stopFrame !== undefined) return
+      rememberScroll()
+      correct()
+    }
+    stopAnimatedScroll(currentViewport())
+    stopFrame = globalThis.requestAnimationFrame(next)
+  }
+  const start = (next: RevealIntent): void => {
+    relinquish()
+    intent = next
+    // A repeated arrow replaces the destination of a reveal that still waits for the animation.
+    if (stopFrame !== undefined) return
+    const runs = keyScrollRuns()
+    keyScrollAt = undefined
+    if (runs) return revealAfterKeyScroll()
     rememberScroll()
     correct()
   }
+  const begin = (element: Element, keepContext: boolean, isCurrent: () => boolean): void =>
+    start({ element: () => element, keepContext, isCurrent })
   const beginLine = (
     element: () => HTMLElement | undefined,
     cursor: number,
     isCurrent: () => boolean,
     options?: { rowIfFits: string; keepContext: boolean; attachment?: boolean } | { scroller: HTMLElement },
-  ): void => {
-    cancel()
-    intent = { element, cursor, keepContext: true, isCurrent, ...options }
-    rememberScroll()
-    correct()
-  }
-  const beginAt = (element: Element, top: number, isCurrent: () => boolean): void => {
-    cancel()
-    intent = { element: () => element, top, keepContext: false, isCurrent }
-    rememberScroll()
-    correct()
-  }
-  const beginRegion = (element: Element, region: () => DOMRect | undefined, isCurrent: () => boolean): void => {
-    cancel()
-    intent = { element: () => element, region, keepContext: false, isCurrent }
-    rememberScroll()
-    correct()
+  ): void => start({ element, cursor, keepContext: true, isCurrent, ...options })
+  const beginAt = (element: Element, top: number, isCurrent: () => boolean): void =>
+    start({ element: () => element, top, keepContext: false, isCurrent })
+  const beginRegion = (element: Element, region: () => DOMRect | undefined, isCurrent: () => boolean): void =>
+    start({ element: () => element, region, keepContext: false, isCurrent })
+  /** For a command that selects a visible node and leaves the content in place, unless a key still scrolls it. */
+  const holdDuringKeyScroll = (element: Element, isCurrent: () => boolean): void => {
+    if (keyScrollRuns()) start({ element: () => element, keepContext: false, isCurrent, once: true })
   }
   const hasLine = (): boolean => intent?.cursor !== undefined && intent.isCurrent()
   const mount = (): (() => void) => {
     refreshViewportContext()
     const onScroll = (): void => {
+      if (keyScrollAt !== undefined) keyScrollAt = keyScrollRuns() ? performance.now() : undefined
       if (intent === undefined) return
       if (metrics().top !== expectedScroll) correct()
     }
@@ -207,17 +260,22 @@ export function createViewportReveal() {
         clearTextPress()
         cancel()
       }
+      if (SCROLL_KEYS.includes(event.key)) return cancel()
       if (intent === undefined) return
       if (
         intent.region !== undefined ||
-        ['PageUp', 'PageDown', 'Home', 'End'].includes(event.key) ||
         (intent.rowIfFits !== undefined &&
           event.key.startsWith('Arrow') &&
           event.target instanceof Element &&
           event.target.closest('.node-input'))
       ) {
-        cancel()
+        // The key can select the next destination, which still waits for a stopping animation.
+        relinquish()
       }
+    }
+    // After every handler: a key that Tree took for a command does not scroll natively.
+    const onHandledKey = (event: KeyboardEvent): void => {
+      if (SCROLL_KEYS.includes(event.key) && !event.defaultPrevented) keyScrollAt = performance.now()
     }
     const onResize = (): void => {
       refreshViewportContext()
@@ -229,6 +287,7 @@ export function createViewportReveal() {
       document.addEventListener(type, cancel, { capture: true, passive: true })
     document.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true })
     document.addEventListener('keydown', onKey, true)
+    globalThis.addEventListener('keydown', onHandledKey)
     document.addEventListener('focusout', onFocusOut, true)
     document.addEventListener('contextmenu', interruptTextPress, true)
     globalThis.addEventListener('pointerup', onPointerUp, true)
@@ -243,6 +302,8 @@ export function createViewportReveal() {
       for (const type of ['wheel', 'touchstart']) document.removeEventListener(type, cancel, true)
       document.removeEventListener('pointerdown', onPointerDown, true)
       document.removeEventListener('keydown', onKey, true)
+      globalThis.removeEventListener('keydown', onHandledKey)
+      keyScrollAt = undefined
       document.removeEventListener('focusout', onFocusOut, true)
       document.removeEventListener('contextmenu', interruptTextPress, true)
       globalThis.removeEventListener('pointerup', onPointerUp, true)
@@ -251,5 +312,15 @@ export function createViewportReveal() {
       globalThis.removeEventListener('resize', onResize)
     }
   }
-  return { begin, beginAt, beginLine, beginRegion, hasLine, correct, cancel, mount }
+  return {
+    begin,
+    beginAt,
+    beginLine,
+    beginRegion,
+    holdDuringKeyScroll,
+    hasLine,
+    correct,
+    cancel: relinquish,
+    mount,
+  }
 }

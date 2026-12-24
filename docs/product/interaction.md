@@ -157,6 +157,7 @@ Undo and redo reveal the change site as specified in §10. An opened Search resu
 * After a keyboard command that reveals a node, the selected node lies at least one context away from the top and bottom edge of the content area, so a node that fits between those contexts never sits in the scroll-edge fades (§20.6) and the next `j` or `k` does not have to scroll first.
 * The context is the height of one single-line node at the current note size (25 px by default), not the height of the selected node, so a node that wraps over several lines does not enlarge it. It is capped at a quarter of the content area.
 * A keyboard command moves the content by the smallest distance that restores the context, so `j` and `k` at the edge of the window move it by about one node instead of re-centering it, and the stop positions at the top and at the bottom are mirror images.
+* `Home`, `End`, `Page Up` and `Page Down` can scroll the content natively and leave the selection where it is. A command that then selects a node, `H`, `M` and `L` included, ends a scroll still in progress and shows that node.
 * A node already clear of both edges never causes scrolling.
 * A node taller than the content area minus both contexts shows its start below the top context; its bottom may clip and enter the bottom fade. A node whose start is already at that position does not scroll again.
 
@@ -183,7 +184,7 @@ A click or press that selects a node does not move a node that is fully visible,
 
 #### `H`, `M`, and `L`
 
-**`H`, `M`, and `L`** (§20.2) choose among the nodes that lie wholly outside the contexts, except at an edge where the content is scrolled to its start or end, which keeps no context. They do not scroll, including during later geometry changes. When no node lies outside the contexts, they choose among the nodes in the whole content area as §20.2 describes; this fallback may select a node within a context or a clipped node and preserves the scroll position.
+**`H`, `M`, and `L`** (§20.2) choose among the nodes that lie wholly outside the contexts, except at an edge where the content is scrolled to its start or end, which keeps no context. They do not scroll, including during later geometry changes, except to show the node once when they end a native scroll still in progress. When no node lies outside the contexts, they choose among the nodes in the whole content area as §20.2 describes; this fallback may select a node within a context or a clipped node and preserves the scroll position.
 
 ### 20.15 Operation Errors
 

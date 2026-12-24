@@ -41,6 +41,15 @@ export function scrollViewportBy(deltaY: number, element = viewportScroller()): 
 }
 
 /**
+ * Ends a scroll that Chromium still animates for a key, at the position it has reached. A smooth
+ * scroll to that position replaces the animation; an instant one only shifts it, and it runs on.
+ */
+export function stopAnimatedScroll(element = viewportScroller()): void {
+  if (element === undefined || typeof element.scrollTo !== 'function') return
+  element.scrollTo({ top: element.scrollTop, behavior: 'smooth' })
+}
+
+/**
  * Clamps a distance from the top of the window so the whole row fits in the current content area; a
  * row taller than the area keeps its start at the top. A remembered distance is clamped again when it
  * is used, because the window may now be shorter (`docs/PRODUCT.md` §7.1, §16.1).

@@ -30,7 +30,7 @@ const LISTENERS: { module: string; registrations: number; role: Role; covers: st
   { module: 'renderer/use-popup-navigation.ts', registrations: 1, role: 'owner', covers: 'popup buttons' },
   { module: 'renderer/use-node-input-bindings.ts', registrations: 2, role: 'observer', covers: 'pointer state' },
   { module: 'renderer/active-line-highlight.ts', registrations: 1, role: 'observer', covers: 'the typed caret' },
-  { module: 'renderer/viewport-reveal.ts', registrations: 1, role: 'observer', covers: 'a deferred reveal' },
+  { module: 'renderer/viewport-reveal.ts', registrations: 2, role: 'observer', covers: 'reveals and native scrolls' },
   { module: 'renderer/use-left-command-key.ts', registrations: 1, role: 'observer', covers: 'the left Cmd key' },
   { module: 'renderer/use-scroll-restoration.ts', registrations: 1, role: 'observer', covers: 'user scrolling' },
 ]
