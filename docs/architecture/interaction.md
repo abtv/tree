@@ -151,6 +151,6 @@ The hook's `applyCaretState` publishes a complete resolved Normal caret and proj
 
 ### 9.4 Vim Repeat State
 
-Vim repeat descriptors live in `VimCommandState.lastChange`. A join descriptor records the sibling span. A shift also records its direction. A put retains its immutable incoming payload. Replay resolves that exact span against the current node's actual siblings before invoking the atomic store command once, and uses the ordinary history and autosave path. Replay never derives incoming content from the live register.
+Vim repeat descriptors live in `VimCommandState.lastChange`. A structural delete, a shift or a whole-node Visual descriptor records the sibling span. A shift also records its direction. A put retains its immutable incoming payload. Replay resolves that exact span against the current node's actual siblings before invoking the atomic store command once, and uses the ordinary history and autosave path. Replay never derives incoming content from the live register.
 
 Insert interruption consumes renderer-local plain and structural repeat bookkeeping through `vim-session-finish.ts`. Text commands share that rule across keyboard, context-menu, and native-paste adapters. Escape alone captures the completed session. Consuming the bookkeeping causes no document edit, disk write, sync, or history entry; it clears bounded session references in constant time and retains the previous repeat payload. The typing, clipboard, and structural-repeat performance guards cover the command work at scale (PRODUCT.md §22.1).
