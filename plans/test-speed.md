@@ -6,6 +6,8 @@ On 2026-12-12 the Product Owner requested a plan for later. Only this document a
 
 **First task after activation** — W1, measure the complete hidden Electron suite with 4, 6, 8 and 10 workers. Before starting, record the owner's authorization for W1 alone or the whole proposed scope, the agreed budget, the actual starting revision and the next task in this plan and the index. Use Codex. Check for intervening changes since the planning reference `66a287b4`.
 
+On 2026-12-25 [ADR 0053](../docs/decisions/0053-macos-tests-run-locally.md) removed the hosted macOS shards. Task L and the hosted Mac figures below no longer apply as written; revise them with the owner before activation.
+
 ## Outcomes and starting evidence
 
 Preserve regression detection and a usable desktop first. Reduce elapsed time for the full local runs, then reduce demand for macOS runners. The owner has more Linux runners available. A slower Linux job can be worthwhile if it releases Mac capacity. Measure the effect on the last required job separately. The earlier goals of 250–350 Electron cases and 100–150 Mac-only cases are exploratory. This initiative preserves the scenario set.

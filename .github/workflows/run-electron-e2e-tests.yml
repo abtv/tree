@@ -20,55 +20,7 @@ jobs:
     uses: ./.github/workflows/audit-dependencies.yml
     with:
       caller: e2e
-  macos:
-    needs: audit
-    if: ${{ !cancelled() && (needs.audit.result == 'success' || needs.audit.result == 'skipped') }}
-    name: Run macOS Electron E2E tests (shard ${{ matrix.shard }}/2)
-    runs-on: macos-15
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build application
-        run: npm run build
-
-      # Each shard runs on its own machine, so the machine-global clipboard lock and the stubbed
-      # global shortcut never contend across shards.
-      # Screenshot baselines are compared only on the machine that captured them: the hosted runner
-      # rasterizes glyphs differently, so it runs every case without its pixel comparisons.
-      - name: Run Electron end-to-end tests
-        run: npx playwright test -c config/testing/playwright.macos.config.ts --grep-invert @native-focus --shard=${{ matrix.shard }}/2 --workers=3 --ignore-snapshots
-
-      # Give visible windows exclusive use of the desktop after the parallel Electron launches.
-      - name: Run native focus tests
-        if: matrix.shard == 1
-        run: npx playwright test -c config/testing/playwright.macos.config.ts --grep @native-focus --workers=1 --ignore-snapshots --output=test-results/focus
-
-      - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: playwright-report-macos-${{ matrix.shard }}-${{ github.run_attempt }}
-          path: |
-            playwright-report/
-            test-results/
-          if-no-files-found: ignore
-
+  # The macOS suite runs only on the Product Owner's Mac (docs/decisions/0053-macos-tests-run-locally.md).
   linux:
     needs: audit
     if: ${{ !cancelled() && (needs.audit.result == 'success' || needs.audit.result == 'skipped') }}
@@ -117,15 +69,12 @@ jobs:
   e2e:
     name: Require all Electron E2E shards to pass
     if: always()
-    needs: [macos, linux]
+    needs: linux
     runs-on: ubuntu-24.04
     timeout-minutes: 2
 
     steps:
       - name: Require every shard to pass
         env:
-          MACOS_RESULT: ${{ needs.macos.result }}
           LINUX_RESULT: ${{ needs.linux.result }}
-        run: |
-          test "$MACOS_RESULT" = "success"
-          test "$LINUX_RESULT" = "success"
+        run: test "$LINUX_RESULT" = "success"

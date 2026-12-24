@@ -7,6 +7,9 @@ import { checkRelease, git } from './check-release.mts'
 import { prepareRelease } from './prepare-release.mts'
 import { packageVersion } from './release-version.mts'
 
+// Every release step takes several real Git snapshots, so a complete pass exceeds the default 5 s on a loaded machine.
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })
+
 const fixture = mkdtempSync(join(tmpdir(), 'tree-release-fixture-'))
 let cwd: string
 const write = (file: string, text: string) => writeFileSync(join(cwd, file), text)
@@ -58,7 +61,7 @@ it('stops on a failed check, resumes the missing work and waits for an available
 
   expect(() => checkRelease(cwd, [], record, notes)).toThrow('test:browser:linux')
   expect(() => prepareRelease(cwd, ['patch'])).toThrow('Missing check')
-  expect(() => checkRelease(cwd, ['--resume'], record, notes)).toThrow('System checks pending')
+  expect(() => checkRelease(cwd, ['--resume'], record, notes)).toThrow('Desktop checks pending')
   expect(() => prepareRelease(cwd, ['patch'])).toThrow('Missing check')
   expect(version()).toBe('1.2.3')
 
@@ -75,9 +78,26 @@ it('stops on a failed check, resumes the missing work and waits for an available
     'test:e2e',
     'test:e2e:linux',
     'test:e2e:memory',
+    'test:property',
+    'test:performance',
     'test:e2e -- --config=config/testing/playwright.system.config.ts',
+    'test:perf -- --project=electron',
   ])
 })
+
+it.each(['test:property', 'test:performance', 'test:perf -- --project=electron'])(
+  'refuses a version while %s has not passed',
+  (key) => {
+    const file = '.scratch/release/checks.json'
+    const data = JSON.parse(readFileSync(join(cwd, file), 'utf8'))
+
+    data.results[key].status = 'failed'
+    write(file, JSON.stringify(data))
+
+    expect(() => prepareRelease(cwd, ['patch'])).toThrow(`Missing check: ${key.split(' ')[0]}`)
+    expect(version()).toBe('1.2.3')
+  },
+)
 
 it.each([
   ['patch', '1.2.4'],

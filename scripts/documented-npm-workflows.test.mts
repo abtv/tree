@@ -29,15 +29,4 @@ describe('documented npm workflows', () => {
 
     expect(issues).toEqual(['Codex: documented workflow npm run test:e2e:linux must run without a new approval'])
   })
-
-  it('accepts only a denial for the owner-only release workflow', () => {
-    const workflows = documentedNpmWorkflows(['Run `npm run release`.'])
-
-    expect(findWorkflowApprovalIssues('Claude Code', workflows, () => 'denied')).toEqual([])
-    for (const decision of ['prompt', 'permitted'] as const) {
-      expect(findWorkflowApprovalIssues('Claude Code', workflows, () => decision)).toEqual([
-        'Claude Code: owner-only workflow npm run release must be denied to agents',
-      ])
-    }
-  })
 })

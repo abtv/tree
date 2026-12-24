@@ -33,7 +33,7 @@ concurrency:
 jobs:
   generate:
     name: Generate video and screenshots
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - name: Check out repository
@@ -51,10 +51,14 @@ jobs:
         run: node scripts/publication.mts verify
       - name: Install dependencies
         run: npm ci
+      # Electron is installed by npm; only its display/system dependencies and fonts are needed.
+      - name: Install Linux display dependencies
+        run: npx playwright install-deps chromium
+      # The virtual screen must hold the largest window at its capture scale.
       - name: Record demo video
-        run: npm run demo:video
+        run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24" npm run demo:video
       - name: Capture README screenshots
-        run: node scripts/readme-screenshots.mts
+        run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24" node scripts/readme-screenshots.mts
       # Pages replaces the whole site on each deployment, so the video and screenshots publish together.
       - name: Assemble Pages content
         run: |

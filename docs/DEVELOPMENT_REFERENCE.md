@@ -58,8 +58,7 @@ assertions to move a case.
 The complete hidden local command is `npm run test:e2e`. Run the hidden macOS
 complement with `npm run test:e2e -- --config=config/testing/playwright.macos.config.ts`.
 Both commands keep native focus, clipboard shortcuts and global registration off
-the local desktop. Hosted macOS configurations run the native cases on their
-own desktops. For explicit system verification, see the
+the local desktop. For explicit system verification, see the
 [Development Guide](DEVELOPMENT.md#8-tests). Discovery verifies the union of
 the private and system selections, the intentional clipboard/snapshot overlap,
 the hidden reset probes and the three real focus cases.
@@ -95,14 +94,13 @@ The container's network restriction applies to test execution. It does not disab
 On each PR and push to main, `Test and build app` runs three independent Ubuntu jobs in parallel:
 static checks and documentation, unit tests with coverage, and browser component tests in
 Playwright's Chromium. Each job installs locked dependencies. The existing `Check code and documentation`
-job requires success from all three, including when a job is skipped or cancelled. Linux/macOS
+job requires success from all three, including when a job is skipped or cancelled. Linux
 smoke starts only after that aggregate and the parallel dependency audit succeed.
-On the disposable Mac, smoke also requires the serial `playwright.system.config.ts`
-selection. The ordinary developer run cannot verify real focus, clipboard and
-global registration without disturbing the desktop.
-After both platform smoke jobs succeed, eligible main pushes run the Linux and
-macOS Electron E2E suite in parallel with the Linux Electron memory tests.
-A failed smoke job prevents these release suites from starting.
+After it succeeds, eligible main pushes run the Linux Electron E2E subset in parallel
+with the Linux Electron memory tests. A failed smoke job prevents these release suites from starting.
+GitHub runs no macOS smoke, system or E2E tests
+([ADR 0053](decisions/0053-macos-tests-run-locally.md)); [release preparation](RELEASE_PREPARATION.md)
+requires them locally. Hosted Macs only sign and verify the release.
 Release eligibility follows the tag rules in [macOS releases](releasing.md#create-a-release).
 An ineligible push still runs ordinary checks and smoke.
 The final `Check release version` job (`node scripts/publication.mts gate`)
@@ -127,18 +125,11 @@ Timing suites stay local. New source validation cancels superseded validation, b
 publication is serialized without canceling in-flight work. Required checks
 must remain available; a changed validation attempt fails closed.
 
-Full Electron CI runs weekly on Sunday at 02:00 UTC, manually, and for release
-candidates. Two `macos-15` shards run `playwright.macos.config.ts` with
-`--ignore-snapshots`; screenshot baselines are compared only locally
-([Development Guide §9](DEVELOPMENT.md#screenshot-rendering-scale)). Two
-`ubuntu-24.04` shards run `playwright.linux.config.ts` under Xvfb. Each macOS shard uses
-three workers for hidden windows. After its parallel run, the first Mac runs all
-`@native-focus` tests serially so no other Electron launch competes for desktop focus.
-Each Linux shard uses four workers. macOS has a 20-minute job limit; Linux has a
-12-minute limit. Linux retains zero retries; macOS retains the regression
-configuration's single CI retry. The stable
-`Require all Electron E2E shards to pass` check requires both platform groups to
-succeed, including both shards on each platform. Failure, cancellation and unexpected skips
+Electron CI runs weekly on Sunday at 02:00 UTC, manually, and for release
+candidates. Two `ubuntu-24.04` shards run `playwright.linux.config.ts` under Xvfb
+with four workers, a 12-minute job limit and zero retries. The stable
+`Require all Electron E2E shards to pass` check requires both shards to
+succeed. Failure, cancellation and unexpected skips
 fail the gate. Failure artifacts include the platform, shard and run attempt.
 The separate Linux memory workflow also gates release candidates; its scope and
 limitations are described under [What the memory suite can detect](DEVELOPMENT.md#what-the-memory-suite-can-detect).
@@ -163,14 +154,15 @@ validated the allocation: its macOS jobs totaled 17.25 runner-minutes and Linux
 4.33, compared with 22.78 macOS runner-minutes in the earlier six-shard run.
 Those runs used different source snapshots, so this observation does not establish
 a controlled savings percentage. [ADR 0034](decisions/0034-macos-electron-e2e-shards.md)
-records the subsequent reduction to two macOS shards.
+records the subsequent reduction to two macOS shards, and
+[ADR 0053](decisions/0053-macos-tests-run-locally.md) their removal.
 
 #### Scroll rendering regressions
 
 `tree-scroll-rendering.spec.ts`, `scroll-frames.spec.ts` and the search selection case in `global-search.spec.ts`
 belong to the ordinary Electron E2E suite. Run them through `npm run test:e2e`
 or `make test-e2e`, or select a spec with `npm run test:e2e -- <spec>`.
-The existing full Electron CI workflow includes them for release candidates,
+The Electron CI workflow includes the Linux cases for release candidates,
 weekly runs and manual dispatch. They have no separate PR/main invocation and
 are not included in `make test-smoke` or the `test:smoke:*` commands.
 Linux runs the Tree coverage check and the Search selection walk. macOS runs
@@ -214,10 +206,10 @@ Electron launch uses the test timeout rather than a shorter startup deadline, so
 CI startup can use the available scenario budget without extending the overall smoke limit.
 
 `Run smoke tests` is reusable and runs inside `Test and build app` after code checks
-and audit pass. Its Linux and macOS jobs run in parallel with each other;
-the release Electron E2E and memory suites start only after both succeed.
-Linux checks Electron under Xvfb; macOS checks Electron and Apple Vision OCR.
-Both platform results gate publication. They supplement, rather than replace, full E2E.
+and audit pass. It checks Linux Electron under Xvfb; the release Electron E2E and memory
+suites start only after it succeeds, and its result gates publication.
+The macOS smoke check with Apple Vision OCR runs locally, including during release preparation.
+Smoke supplements, rather than replaces, full E2E.
 
 The happy path opens the production build with isolated synthetic data, types a parent, creates a sibling with Enter, and indents it with Tab. In the child it types `today`, checks that the text stays literal and no suggestion appears. It then types ` :cat`, checks the selected emoji suggestion, and accepts 🐱 with Tab without changing the child's depth. Acceptance closes the popup and retains editor focus. Additional text crosses the normal word-volume save threshold; the checks verify the persisted text and parent/child relationship through the real platform adapter without waiting for the idle timer or mocking persistence. It enables Vim through the menu and checks Quit/reopen as described below, including the restored text, hierarchy and Normal mode. It enters Insert with `i`, types a prefix, and returns to Normal with Escape, asserting both the text and mode transitions. Vim `k` then moves from the child to its parent. The check opens the command panel with `:`, types `line-numbers`, verifies that `toggle-line-numbers` is the single selected result, and executes it with Enter; line numbers must appear and focus must return to the parent. Electron uses the existing test entry for hidden windows and a stubbed global shortcut; its production main, preload, renderer and file storage still run.
 
@@ -231,7 +223,7 @@ Build first with `npm run build`, then run `npm run test:smoke:electron`. The sm
 
 The same scenario also checks standard ArrowUp/ArrowDown selection, empty-node Backspace deletion, structural undo/redo, and Shift+Tab outdent followed by reindent. Structural history assertions require the deleted row to reappear and disappear, so native Chromium text undo cannot satisfy them. In Vim Normal, `k`/`j` move between the parent and child, `za` hides and restores the child, and `gd`/`Ctrl+o` enter the parent and return with its selection restored. Each transition asserts the resulting focus, row count or depth. Playwright polls the resolved condition value, including asynchronous persistence reads; a truthy Promise is not a successful assertion. Keep these representative editing and navigation checks in one small document and one application session (plus the required persistence reopen); detailed command matrices, clipboard/attachments, failure paths and visual regressions belong to the focused suites.
 
-Linux Electron smoke has a 30-second budget including application startup and successful cleanup, with a 25-second Playwright test timeout. macOS Electron uses a 55-second test timeout and a 70-second global timeout to accommodate hosted-runner startup, restart and native OCR. `config/testing/playwright.smoke.config.ts` selects these limits by platform. Dependency installation, builds, runner allocation and the prerequisite audit are outside these budgets; the entire CI job therefore takes longer. The smoke command does not capture screenshots, traces, videos or performance measurements, and does not retry application checks. It keeps its page-error and renderer-crash checks.
+Linux Electron smoke has a 30-second budget including application startup and successful cleanup, with a 25-second Playwright test timeout. macOS Electron uses a 55-second test timeout and a 70-second global timeout to accommodate slow startup, restart and native OCR. `config/testing/playwright.smoke.config.ts` selects these limits by platform. Dependency installation, builds, runner allocation and the prerequisite audit are outside these budgets; the entire CI job therefore takes longer. The smoke command does not capture screenshots, traces, videos or performance measurements, and does not retry application checks. It keeps its page-error and renderer-crash checks.
 
 Release checks are isolated from standalone manual and scheduled check cancellation:
 the release workflow's concurrency group serializes publication without canceling in-flight work.
@@ -280,10 +272,10 @@ Filenames below are relative to `.github/workflows/`.
 
 Give every job an explicit display name. Name reusable-workflow calling jobs by
 the work they invoke, and execution jobs by the stage they perform. For example,
-`Run smoke tests / Run macOS smoke tests` explains both the suite
+`Run smoke tests / Run Linux smoke tests` explains both the suite
 and the execution stage. Avoid generic names such as `Check` or `generate`, and avoid repeating the entire workflow name at every nesting level.
 Matrix jobs include the distinguishing shard or layer, such as
-`Run macOS Electron E2E tests (shard 1/2)` or `Run mutation testing (renderer)`; aggregate
+`Run Linux Electron E2E tests (shard 1/2)` or `Run mutation testing (renderer)`; aggregate
 jobs state their role, such as `Require all Electron E2E shards to pass`.
 
 Review the complete set of names together, including PR checks and nested
@@ -318,15 +310,17 @@ Their test, setup and output paths must continue to resolve to the existing repo
 
 The README gallery uses [the synthetic demo document](images/demo-document.json). It is a documentation resource, not a copy of a user's application data. Preserve its contents across captures; changes to the example itself should be deliberate and reviewed. The capture script launches the built Electron application with a newly created temporary profile and never opens the normal profile. It captures the overview and then enters the meetup branch in the same running application without editing the document or changing that branch's expanded state. In the dark appearance with Vim enabled, it captures the focused branch, Search results for `book` across all live notes with matches highlighted, and the unfiltered command panel.
 
-The `Publish demo video and screenshots` workflow described below captures the images after recording the video and publishes them to GitHub Pages with it. The README shows the latest successful capture, refreshed after successful validation of each push to `main`; publication can lag while the workflow runs or if it fails. The images are not stored in Git. The script refuses to write any image when the focused branch's nodes differ from the overview or when the capture changed the document. Like the E2E fixture, it passes `-AppleShowScrollBars WhenScrolling` so CI runners without a trackpad draw overlay scrollbars.
+The `Publish demo video and screenshots` workflow described below captures the images after recording the video and publishes them to GitHub Pages with it. The README shows the latest successful capture, refreshed after successful validation of each push to `main`; publication can lag while the workflow runs or if it fails. The images are not stored in Git. The script refuses to write any image when the focused branch's nodes differ from the overview or when the capture changed the document. Scrollbars must not narrow the outline: on macOS it passes `-AppleShowScrollBars WhenScrolling` like the E2E fixture, and on Linux both capture scripts pass `--hide-scrollbars` (`scripts/capture-arguments.mts`).
 
-Run `npm run screenshots:readme` on macOS to build and capture the images locally, for example after changing the capture script. It writes `tree-overview.png`, `tree-focus-dark.png`, `tree-search.png`, and `tree-commands.png` to ignored `reports/readme/`, replacing that directory only after every capture succeeds. Capture uses a verified device scale factor of 2 and lossless PNG output; README images keep their logical width of 860 pixels so high-density displays receive sharp text. Inspect all images, including matching node text and order, before relying on a script change. The command never stages or commits files.
+The workflow captures both outputs on `ubuntu-24.04` under Xvfb, with a virtual screen that holds the largest window at its capture scale. The bundled JetBrains Mono is the same as on macOS; text in the system interface font uses the Linux fonts that Playwright's `install-deps` provides, so it differs slightly from the macOS application.
+
+Run `npm run screenshots:readme` to build and capture the images locally, for example after changing the capture script. It writes `tree-overview.png`, `tree-focus-dark.png`, `tree-search.png`, and `tree-commands.png` to ignored `reports/readme/`, replacing that directory only after every capture succeeds. Capture uses a verified device scale factor of 2 and lossless PNG output; README images keep their logical width of 860 pixels so high-density displays receive sharp text. Inspect all images, including matching node text and order, before relying on a script change. The command never stages or commits files.
 
 The README maintenance rules are in [Agent Workflow Procedures §11](AGENT_WORKFLOW.md#readme-screenshots). This documentation gallery is separate from visual regression baselines: it is not a pixel acceptance test.
 
 ### Demo Video Generation
 
-Run `npm run demo:video` on macOS to build the app, install Playwright's recording encoder, and record the predefined sequence in `scripts/record-demo.mts`. The script uses the committed synthetic screenshot document in a fresh temporary profile and opens a visible window so native keyboard input reaches the editor. The entire demo must use dark appearance, including window creation and closing, regardless of the machine's system appearance. Vim editing must remain enabled throughout the demo. The sequence uses the keyboard for the Tree walkthrough: `zo` opens the root fold, three presses of `j` select the meetup branch, `zO` opens its nested folds, `gd` enters the branch, and three more select the note. `A` appends in Insert mode and Escape returns to Normal mode. `0vw` demonstrates character Visual selection; `Vj` selects two sibling nodes; `>` and `<` move the selected nodes into and out of a parent; `u` and `Ctrl+r` demonstrate undo and redo of a move. No mouse clicks are used. Pauses are brief so the demo shows these actions within its duration budget. The original fixture and normal application profile are never edited.
+Run `npm run demo:video` to build the app, install Playwright's recording encoder, and record the predefined sequence in `scripts/record-demo.mts`. The script uses the committed synthetic screenshot document in a fresh temporary profile and opens a visible window so native keyboard input reaches the editor. The entire demo must use dark appearance, including window creation and closing, regardless of the machine's system appearance. Vim editing must remain enabled throughout the demo. The sequence uses the keyboard for the Tree walkthrough: `zo` opens the root fold, three presses of `j` select the meetup branch, `zO` opens its nested folds, `gd` enters the branch, and three more select the note. `A` appends in Insert mode and Escape returns to Normal mode. `0vw` demonstrates character Visual selection; `Vj` selects two sibling nodes; `>` and `<` move the selected nodes into and out of a parent; `u` and `Ctrl+r` demonstrate undo and redo of a move. No mouse clicks are used. Pauses are brief so the demo shows these actions within its duration budget. The original fixture and normal application profile are never edited.
 
 `npm install` or `npm ci` installs Playwright. The command downloads Playwright's recording encoder when needed; no Homebrew installation or additional conversion encoder is required. Dependency installation and the first recording-encoder download require network access.
 
@@ -367,7 +361,7 @@ The diagnostic and changed-spec workflows are shared entry points for Codex and 
 
 The root `CLAUDE.md` imports `AGENTS.md` so Claude Code sessions load the same repository policy as Codex, including versions that do not load `AGENTS.md` directly. Keep the shared policy in `AGENTS.md`; the import is only a compatibility adapter.
 
-`npm run check:permissions` (`scripts/check-agent-permissions.mts`) checks the declared configuration of both tools. Every `npm run` workflow named in the Development Guide or this document must be a `package.json` script. Claude Code and Codex must run every standalone package workflow without a new approval; lifecycle hooks are exempt. Agents can [prepare a release for review](RELEASE_PREPARATION.md). Both tools deny the owner-only immediate commit through `npm run release` with any arguments, direct runs of the release and publication scripts, `gh release` and the dispatch of `Release new app version`. Claude Code denies them in `.claude/settings.json` (and denies every `node` invocation); Codex forbids them in `.codex/rules/release.rules`. A prefix rule matches the command as typed, so another spelling, such as a different runner or working directory, is not covered. For Claude Code the check applies deny, ask and allow rules in that precedence, then the sandbox exclusions and the sandbox auto-allow; for Codex it uses the literal `.codex/rules/` declarations and the sandbox-tooling exemptions in `scripts/codex-rules.mts`. It also checks the Claude Code mutation host allowance and the shell-editing deny category below. It establishes declared configuration, not live prompt behavior.
+`npm run check:permissions` (`scripts/check-agent-permissions.mts`) checks the declared configuration of both tools. Every `npm run` workflow named in the Development Guide or this document must be a `package.json` script. Claude Code and Codex must run every standalone package workflow without a new approval; lifecycle hooks are exempt. Agents can [prepare a release for review](RELEASE_PREPARATION.md). Both tools deny direct runs of the release and publication scripts, `gh release` and the dispatch of `Release new app version`. The rules also keep the removed immediate version commit denied. Claude Code denies them in `.claude/settings.json` (and denies every `node` invocation); Codex forbids them in `.codex/rules/release.rules`. A prefix rule matches the command as typed, so another spelling, such as a different runner or working directory, is not covered. For Claude Code the check applies deny, ask and allow rules in that precedence, then the sandbox exclusions and the sandbox auto-allow; for Codex it uses the literal `.codex/rules/` declarations and the sandbox-tooling exemptions in `scripts/codex-rules.mts`. It also checks the Claude Code mutation host allowance and the shell-editing deny category below. It establishes declared configuration, not live prompt behavior.
 
 Codex's tracked `.codex/rules/` files allow the named host workflows independently of saved personal approvals. `scripts/codex-permissions.test.mts` checks package-script coverage against literal repository declarations, with explicit exemptions for sandbox tooling and lifecycle hooks. The coverage test is not a Starlark evaluator: validate effective matching with `codex execpolicy check` when changing rules. Project rules load only from a trusted project configuration layer at startup; restart Codex before checking live prompt behavior. A native policy match establishes rule matching, not whether an existing session loaded the updated files.
 
@@ -384,7 +378,7 @@ Claude Code is configured in `.claude/settings.json` for sessions that run with 
 * **No sandbox override.** Do not request the sandbox override for a command in `sandbox.excludedCommands`, and do not use it to run a check that fails only because of the sandbox; it prompts the Product Owner. Run the excluded workflow that covers the check instead.
 * **npm cache.** Commands that write the npm cache under the home directory, such as `npm view` or `npm install`, fail inside the sandbox with an `EPERM` error. That error is the sandbox boundary, not a broken cache.
 * **Denied operations.** Replaceable operations are denied outright so the agent switches to the dedicated tool: `cat`, `tee`, `curl`, `wget`, `env`, interpreter wrappers, and history rewrites. `PreToolUse` hooks also deny `&&` and `||` chains, shell loops, file redirection and heredocs, `find` with `-exec` or `-delete`, and `npm` or `npx` with `--prefix`, which would defeat the permission prefixes. The chain and redirection hooks ignore quoted text unless the command contains a substitution, `$'` quoting or a line break. Redirection to `/dev/null` and `2>&1` stays allowed.
-* **Release commands.** Agents can prepare a candidate and wait for approval. The immediate commit and publication entry points above remain denied.
+* **Release commands.** Agents can prepare a candidate and wait for approval. The publication entry points above remain denied.
 * **Prompts that remain.** Pushing, dependency changes, and recursive deletion keep a prompt.
 * **Agent self-modification.** In auto mode, the auto-mode classifier refuses an agent's attempt to edit Claude Code's own permission settings. The sandbox also denies Bash writes to the settings files. A change to this policy therefore needs the Product Owner to leave auto mode and approve the edit.
 

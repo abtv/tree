@@ -25,7 +25,7 @@ While implementing the change, an additional latent defect surfaced: the suite's
 
 ## Decision
 
-The initial hidden end-to-end runs distributed spec files across three workers. A later change increased the worker count to five. See [Development §8](../DEVELOPMENT.md#8-tests) for the current defaults and [ADR 0034](0034-macos-electron-e2e-shards.md) for the hosted macOS configuration. Visible runs stay serial because they observe the real desktop UI. `fullyParallel` stays false as the safe global default. Reviewed long-running suites whose tests are independent call `configureHiddenParallelTests()` to distribute tests across the configured workers only during hidden runs. Playwright's `--workers` option remains the tuning escape hatch for environments that need a different concurrency limit.
+The initial hidden end-to-end runs distributed spec files across three workers. A later change increased the worker count to five. See [Development §8](../DEVELOPMENT.md#8-tests) for the current defaults. Visible runs stay serial because they observe the real desktop UI. `fullyParallel` stays false as the safe global default. Reviewed long-running suites whose tests are independent call `configureHiddenParallelTests()` to distribute tests across the configured workers only during hidden runs. Playwright's `--workers` option remains the tuning escape hatch for environments that need a different concurrency limit.
 
 Worker isolation:
 

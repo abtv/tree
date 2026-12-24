@@ -305,7 +305,7 @@ For a local run, identify a concrete affected cost: interactive or startup laten
 
 Performance scenarios also contain functional setup and assertions. A behavior change that invalidates these requires updating and running the affected scenarios even when no timing regression is expected. This alone does not require the full performance suite.
 
-Run the full Electron performance suite when the performance impact spans the application and cannot be bounded to affected scenarios, such as an Electron or React upgrade or a broad change to rendering, state, persistence, or shared performance fixtures. A tooling-only dependency update or a correctness-only boundary fix does not automatically require Electron performance tests. Inspect the changed paths before selecting the scope. Preparing a release does not require another timing or full Electron performance run; use the affected-cost rules above. The local version command and main-driven draft workflow are described in `docs/DEVELOPMENT.md` §12. CI does not run these timing suites.
+Run the full Electron performance suite when the performance impact spans the application and cannot be bounded to affected scenarios, such as an Electron or React upgrade or a broad change to rendering, state, persistence, or shared performance fixtures. A tooling-only dependency update or a correctness-only boundary fix does not automatically require Electron performance tests. Inspect the changed paths before selecting the scope. Release preparation always runs the timing guards and the full Electron performance suite through `npm run check:release` (`docs/DEVELOPMENT.md` §12). CI does not run these timing suites.
 
 Record the affected cost and selected scenarios, or a brief reason why no Electron performance run is needed, in the task's validation evidence. Use same-machine before/after measurements for performance fixes and changes expected to affect measured costs; interpret timing noise using `docs/DEVELOPMENT.md` §12. Reuse valid measurements, and rerun only invalidated scenarios. Use the all-suites command only when its full performance stage is justified by these rules or explicitly requested.
 
@@ -347,7 +347,7 @@ Directory locations, placeholders, and documented command examples may mention s
 
 ### README Screenshots
 
-README screenshots are generated and published by the `Publish demo video and screenshots` workflow after successful validation of a push to `main`; they are not committed. Keep the capture script working: when a change alters a label, control, or flow the script relies on, update `scripts/readme-screenshots.mts` in the same change, run `npm run screenshots:readme`, and inspect its output. Improvements within an already illustrated interface keep the existing images rather than add images.
+README screenshots are generated and published by the `Publish demo video and screenshots` workflow on Linux after successful validation of a push to `main`; they are not committed. Keep the capture script working: when a change alters a label, control, or flow the script relies on, update `scripts/readme-screenshots.mts` in the same change, run `npm run screenshots:readme`, and inspect its output. Improvements within an already illustrated interface keep the existing images rather than add images.
 
 For a major new capability or a separate screen, ask the Product Owner during initial task discussion whether it should appear in the README. Do not ask this for ordinary interface changes or expand the screenshot gallery without authorization.
 

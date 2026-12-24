@@ -1,6 +1,6 @@
 # Two macOS Shards for Electron E2E
 
-Status: Accepted
+Status: Superseded by ADR 0053
 Date: 2026-12-01
 
 ## Context

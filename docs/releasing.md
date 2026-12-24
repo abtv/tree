@@ -10,7 +10,7 @@ explicitly increasing the version; ordinary commits do not release a new desktop
 
 Ask the agent to [prepare a release](RELEASE_PREPARATION.md) with `prepare release patch`, `prepare release minor` or `prepare release major`. It runs the local checks, repairs clear failures within scope, prepares the version and waits for review. An explicit `approve and commit` authorizes only the reviewed local commits. The owner pushes or merges to `main`.
 
-For manual use only, the owner can still run `npm run release` (patch), `npm run release -- minor` or `npm run release -- major` on a clean branch. This immediate version commit bypasses local tests and the agent review. It updates `package.json` and both root version fields in `package-lock.json` and creates `chore(release): bump version to <version>`. It never tags, pushes or contacts GitHub. If a hook rejects the commit, inspect the staged changes and finish with an ordinary commit. Do not increment again. Both tools deny agents this shortcut.
+There is no command that commits a version without the local checks. `npm run prepare:release` refuses to change the version until every step of `npm run check:release` has passed on the current source. GitHub runs no macOS functional tests and cannot tell whether the local checks ran ([ADR 0053](decisions/0053-macos-tests-run-locally.md)), so do not edit the version by hand.
 
 The `Test and build app` main workflow runs the release gate listed under
 [GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions). After success it dispatches the versioned release, whose
@@ -114,7 +114,7 @@ dependencies, builds the checked source and verifies the newly packaged artifact
 The source workflow's release gate is listed under [GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions).
 The memory suite enforces sampled memory-growth and footprint budgets and verifies its detector with retained allocations.
 See [memory detection limits](DEVELOPMENT.md#what-the-memory-suite-can-detect).
-Local E2E and timing suites follow the development change-risk rules. No dependency upgrades are automatic.
+Release preparation runs every local E2E and timing suite; other work follows the development change-risk rules. No dependency upgrades are automatic.
 
 If E2E or another validation prerequisite fails, select **Re-run failed jobs** in `Test and build app`.
 Successful prerequisite results and their outputs are reused for the same source SHA.

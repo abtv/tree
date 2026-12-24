@@ -3,10 +3,8 @@ import { expect, it } from 'vitest'
 
 import {
   CODEX_LIFECYCLE_SCRIPTS,
-  CODEX_OWNER_ONLY_SCRIPTS,
   CODEX_SANDBOX_SCRIPTS,
   codexExplicitlyAllows,
-  codexForbids,
   codexScriptArguments,
   declaredCodexRules,
 } from './codex-rules.mts'
@@ -24,17 +22,9 @@ it('covers every package workflow with repository approval or an explicit exempt
     scripts: Record<string, string>
   }
   const rules = declaredCodexRules()
-  const exemptions = new Set<string>([
-    ...CODEX_LIFECYCLE_SCRIPTS,
-    ...CODEX_SANDBOX_SCRIPTS,
-    ...CODEX_OWNER_ONLY_SCRIPTS,
-  ])
+  const exemptions = new Set<string>([...CODEX_LIFECYCLE_SCRIPTS, ...CODEX_SANDBOX_SCRIPTS])
 
   for (const name of exemptions) expect(name in scripts, `Stale permission exemption: ${name}`).toBe(true)
-  for (const name of CODEX_OWNER_ONLY_SCRIPTS) {
-    expect(codexExplicitlyAllows(rules, ['npm', 'run', name]), `Owner-only workflow is allowed: ${name}`).toBe(false)
-    expect(codexForbids(rules, ['npm', 'run', name]), `Owner-only workflow must be forbidden: ${name}`).toBe(true)
-  }
 
   for (const name of Object.keys(scripts)) {
     if (exemptions.has(name)) continue

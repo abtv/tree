@@ -42,7 +42,6 @@
     "check:e2e-reasons": "node scripts/check-e2e-reasons.mts",
     "check:permissions": "node scripts/check-agent-permissions.mts",
     "doctor": "node scripts/doctor.mts",
-    "release": "node scripts/release-tag.mts",
     "check:release": "node scripts/check-release.mts",
     "prepare:release": "node scripts/prepare-release.mts",
     "audit": "npm audit",

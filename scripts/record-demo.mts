@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron, expect } from '@playwright/test'
+import { linuxCaptureArguments } from './capture-arguments.mts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const output = join(root, 'reports/demo')
@@ -169,7 +170,6 @@ function videoDurationMs(bytes: Buffer) {
 }
 
 async function record() {
-  if (process.platform !== 'darwin') throw new Error('The Tree demo requires macOS.')
   const bytes = readFileSync(join(root, 'docs/images/demo-document.json'))
   const profile = mkdtempSync(join(tmpdir(), 'tree-demo-'))
   // Clean only this command's fixed, ignored output directory; never touch the normal app profile.
@@ -188,6 +188,7 @@ async function record() {
     delete env.ELECTRON_RENDERER_URL
     app = await electron.launch({
       args: [
+        ...linuxCaptureArguments(),
         '--force-device-scale-factor=1.5',
         `--user-data-dir=${profile}`,
         join(root, 'e2e/electron/electron-entry.cjs'),

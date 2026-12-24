@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron, expect } from '@playwright/test'
+import { linuxCaptureArguments } from './capture-arguments.mts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const output = join(root, 'reports/readme')
 const imageNames = ['tree-overview.png', 'tree-focus-dark.png', 'tree-search.png', 'tree-commands.png']
 
 async function capture() {
-  if (process.platform !== 'darwin') throw new Error('README capture requires macOS.')
   const demoBytes = readFileSync(join(root, 'docs/images/demo-document.json'))
   const demo = JSON.parse(demoBytes.toString('utf8'))
   const dataDirectory = mkdtempSync(join(tmpdir(), 'tree-readme-capture-'))
@@ -23,13 +23,13 @@ async function capture() {
   try {
     app = await electron.launch({
       args: [
+        ...linuxCaptureArguments(),
         '--force-device-scale-factor=2',
         `--user-data-dir=${dataDirectory}`,
         join(root, 'e2e/electron/electron-entry.cjs'),
-        // CI runners have no trackpad, so macOS would draw classic scrollbars that narrow the outline.
+        // Without a trackpad macOS draws classic scrollbars that narrow the outline.
         // The user-defaults argument follows the entry, or Electron takes it for the application path.
-        '-AppleShowScrollBars',
-        'WhenScrolling',
+        ...(process.platform === 'darwin' ? ['-AppleShowScrollBars', 'WhenScrolling'] : []),
         '--tree-test-appearance=light',
       ],
       cwd: root,

@@ -14,5 +14,7 @@ export default defineConfig({
     include: ['src/**/*.performance.test.ts'],
     exclude: [...configDefaults.exclude],
     fileParallelism: false,
+    // Release preparation gates on this suite, so a stray .only must not shrink it.
+    allowOnly: false,
   },
 })

@@ -21,6 +21,8 @@ Alternatives considered:
 - Capture screenshots in the Linux container locally and in CI. Both sides would match, but Linux text rendering is not what a macOS user sees, and all baselines would need recapturing through Docker.
 - Use the owner's Mac as a self-hosted runner. It requires that machine to be available and exposes it to the repository's workflow runs.
 
+Since [ADR 0053](0053-macos-tests-run-locally.md) no hosted macOS E2E job exists; the local comparison rule stands.
+
 ## Consequences
 
 One baseline set exists, and the hosted run no longer fails on rasterization differences.

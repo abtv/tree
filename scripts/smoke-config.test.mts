@@ -7,7 +7,7 @@ afterEach(() => {
   vi.resetModules()
 })
 
-it.each(['darwin', 'linux'])('gives hosted macOS the longer Electron budget on %s', async (target) => {
+it.each(['darwin', 'linux'])('gives macOS the longer Electron budget on %s', async (target) => {
   Object.defineProperty(process, 'platform', { value: target })
   vi.resetModules()
 

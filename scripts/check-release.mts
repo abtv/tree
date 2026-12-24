@@ -6,7 +6,12 @@ import { checkReleaseNoteRange } from './check-release-notes.mts'
 import { packageVersion } from './release-version.mts'
 import { createValidationSnapshot } from './validation-snapshot.mts'
 
-const system = ['test:e2e', 'runtime', '--', '--config=config/testing/playwright.system.config.ts'] as const
+// These show windows on the real desktop, so they run last and only with --free-desktop.
+const desktop = [
+  ['test:e2e', 'runtime', '--', '--config=config/testing/playwright.system.config.ts'],
+  ['test:perf', 'runtime', '--', '--project=electron'],
+] as const
+// Every local suite except mutation testing. GitHub runs no macOS functional tests, so this is their only gate.
 const steps = [
   ['check', 'all'],
   ['test:browser:linux', 'browser'],
@@ -16,7 +21,9 @@ const steps = [
   ['test:e2e', 'runtime'],
   ['test:e2e:linux', 'runtime'],
   ['test:e2e:memory', 'runtime'],
-  system,
+  ['test:property', 'runtime'],
+  ['test:performance', 'runtime'],
+  ...desktop,
 ] as const
 const about = ['test:e2e', '--', 'e2e/electron/about-window.spec.ts']
 const report = '.scratch/release/checks.json'
@@ -108,7 +115,7 @@ export function checkedCandidate(cwd: string) {
 }
 
 function run(cwd: string, args: string[]) {
-  // Only the explicit system configuration can use the real desktop.
+  // Only the desktop steps, which select it themselves, can use the real desktop.
   const env: NodeJS.ProcessEnv = { ...process.env, TREE_E2E_VISIBLE: '0' }
   delete env.PWDEBUG
   const result = spawnSync('npm', ['run', ...args], { cwd, stdio: 'inherit', env })
@@ -153,8 +160,8 @@ export function checkRelease(cwd: string, args: string[], execute = run, notes =
       console.log(`Reusing npm run ${key}`)
       continue
     }
-    if (step === system && !args.includes('--free-desktop'))
-      throw new Error('System checks pending. On a free Mac run npm run check:release -- --resume --free-desktop')
+    if (desktop.some((item) => item === step) && !args.includes('--free-desktop'))
+      throw new Error('Desktop checks pending. On a free Mac run npm run check:release -- --resume --free-desktop')
 
     // Smoke consumes out/. A resumed run may follow a different build in the same checkout.
     if (name === 'test:smoke:electron' && !built && !execute(cwd, ['build'])) throw new Error('Rebuild failed')

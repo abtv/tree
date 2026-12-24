@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { expect, it } from 'vitest'
+import { linuxCaptureArguments } from './capture-arguments.mts'
 
 interface Step {
   run?: string
@@ -61,7 +62,7 @@ it('runs reusable memory measurements on Linux with display dependencies and ret
   expect(memorySource).not.toContain('continue-on-error')
 })
 
-it('runs complementary Electron configurations without adding automatic suite executions', () => {
+it('runs the Linux Electron configuration without adding automatic suite executions', () => {
   expect(workflow.on).toEqual({
     workflow_call: null,
     schedule: [{ cron: '0 2 * * 0' }],
@@ -69,22 +70,8 @@ it('runs complementary Electron configurations without adding automatic suite ex
   })
   expect(workflow.permissions).toEqual({ contents: 'read' })
   expect(source).not.toContain('continue-on-error')
-  const macos = workflow.jobs.macos!
   const linux = workflow.jobs.linux!
 
-  expect(macos['runs-on']).toBe('macos-15')
-  expect(macos['timeout-minutes']).toBe(20)
-  expect(macos.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
-  const macTests = 'npx playwright test -c config/testing/playwright.macos.config.ts'
-  expect(macos.steps.filter((step) => step.run?.startsWith(macTests))).toEqual([
-    expect.objectContaining({
-      run: macTests + ' --grep-invert @native-focus --shard=${{ matrix.shard }}/2 --workers=3 --ignore-snapshots',
-    }),
-    expect.objectContaining({
-      if: 'matrix.shard == 1',
-      run: macTests + ' --grep @native-focus --workers=1 --ignore-snapshots --output=test-results/focus',
-    }),
-  ])
   expect(linux['runs-on']).toBe('ubuntu-24.04')
   expect(linux['timeout-minutes']).toBe(12)
   expect(linux.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
@@ -95,54 +82,66 @@ it('runs complementary Electron configurations without adding automatic suite ex
     }),
   )
 
-  for (const [platform, job] of [
-    ['macos', macos],
-    ['linux', linux],
-  ] as const) {
-    expect(job.needs).toBe('audit')
-    expect(job.if).toBe("${{ !cancelled() && (needs.audit.result == 'success' || needs.audit.result == 'skipped') }}")
-    expect(job.steps).toContainEqual(expect.objectContaining({ run: 'npm ci' }))
-    expect(job.steps).toContainEqual(expect.objectContaining({ run: 'npm run build' }))
-    const artifact = job.steps.find((step) => step.with?.name?.toString().startsWith('playwright-report-'))!
-    expect(artifact.if).toBe('always()')
-    expect(artifact.with!.name).toBe(`playwright-report-${platform}-` + '${{ matrix.shard }}-${{ github.run_attempt }}')
-  }
+  expect(linux.needs).toBe('audit')
+  expect(linux.if).toBe("${{ !cancelled() && (needs.audit.result == 'success' || needs.audit.result == 'skipped') }}")
+  expect(linux.steps).toContainEqual(expect.objectContaining({ run: 'npm ci' }))
+  expect(linux.steps).toContainEqual(expect.objectContaining({ run: 'npm run build' }))
+  const artifact = linux.steps.find((step) => step.with?.name?.toString().startsWith('playwright-report-'))!
+  expect(artifact.if).toBe('always()')
+  expect(artifact.with!.name).toBe('playwright-report-linux-${{ matrix.shard }}-${{ github.run_attempt }}')
 })
 
-it('checks native Electron integration on the disposable Mac after building on PRs and pushes', () => {
+it('checks the Linux Electron happy path after building on PRs and pushes', () => {
   const smokeSource = readFileSync('.github/workflows/run-smoke-tests.yml', 'utf8')
   const smoke = load(smokeSource).jobs.smoke!
   const build = smoke.steps.findIndex((step) => step.run === 'npm run build')
-  const system = smoke.steps.findIndex(
-    (step) => step.run === 'npx playwright test -c config/testing/playwright.system.config.ts',
-  )
+  const check = smoke.steps.findIndex((step) => step.run === 'xvfb-run --auto-servernum npm run test:smoke:electron')
 
+  expect(smoke['runs-on']).toBe('ubuntu-24.04')
   expect(build).toBeGreaterThanOrEqual(0)
-  expect(system).toBeGreaterThan(build)
-  expect(smoke.steps[system]!.if).toBe("runner.os == 'macOS'")
+  expect(check).toBeGreaterThan(build)
   expect(smokeSource).not.toContain('continue-on-error')
 })
 
-it('executes the actual aggregate gate and rejects either platform failing, cancelling or skipping', () => {
+it('requests hosted Macs only to sign and verify a release', () => {
+  // A matrix can name the runner too. CodeQL's Swift branch stays unused while its matrix has no Swift entry.
+  const macJobs = readdirSync('.github/workflows').flatMap((file) =>
+    Object.entries(load(readFileSync(`.github/workflows/${file}`, 'utf8')).jobs)
+      .filter(([, job]) => job['runs-on']?.startsWith('macos') || /macos|"swift"/.test(JSON.stringify(job.strategy)))
+      .map(([id]) => `${file}: ${id}`),
+  )
+
+  expect(macJobs.sort()).toEqual(['publish-macos-release.yml: sign', 'publish-macos-release.yml: verify'])
+})
+
+it('captures the README media on a Linux virtual screen that holds the largest scaled window', () => {
+  const generate = load(readFileSync('.github/workflows/publish-demo-video-and-screenshots.yml', 'utf8')).jobs.generate!
+  const screen = 'xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24"'
+
+  expect(generate['runs-on']).toBe('ubuntu-24.04')
+  expect(generate.steps).toContainEqual(expect.objectContaining({ run: 'npx playwright install-deps chromium' }))
+  expect(generate.steps).toContainEqual(expect.objectContaining({ run: `${screen} npm run demo:video` }))
+  expect(generate.steps).toContainEqual(
+    expect.objectContaining({ run: `${screen} node scripts/readme-screenshots.mts` }),
+  )
+  expect(linuxCaptureArguments('linux', 'true')).toEqual(['--no-sandbox', '--hide-scrollbars'])
+  expect(linuxCaptureArguments('linux', '')).toEqual(['--hide-scrollbars'])
+  expect(linuxCaptureArguments('darwin', 'true')).toEqual([])
+})
+
+it('executes the actual aggregate gate and rejects failed, cancelled or skipped shards', () => {
   const gate = workflow.jobs.e2e!
   expect(gate.name).toBe('Require all Electron E2E shards to pass')
   expect(gate.if).toBe('always()')
-  expect(gate.needs).toEqual(['macos', 'linux'])
+  expect(gate.needs).toBe('linux')
   const step = gate.steps[0]!
-  expect(step.env).toEqual({
-    MACOS_RESULT: '${{ needs.macos.result }}',
-    LINUX_RESULT: '${{ needs.linux.result }}',
-  })
+  expect(step.env).toEqual({ LINUX_RESULT: '${{ needs.linux.result }}' })
 
-  for (const macos of ['success', 'failure', 'cancelled', 'skipped']) {
-    for (const linux of ['success', 'failure', 'cancelled', 'skipped']) {
-      // GitHub's default Bash runner exits on the first failed command.
-      const result = spawnSync('bash', ['-e', '-c', step.run!], {
-        env: { ...process.env, MACOS_RESULT: macos, LINUX_RESULT: linux },
-      })
+  for (const linux of ['success', 'failure', 'cancelled', 'skipped']) {
+    // GitHub's default Bash runner exits on the first failed command.
+    const result = spawnSync('bash', ['-e', '-c', step.run!], { env: { ...process.env, LINUX_RESULT: linux } })
 
-      expect(result.error).toBeUndefined()
-      expect(result.status === 0, `macOS=${macos}, Linux=${linux}`).toBe(macos === 'success' && linux === 'success')
-    }
+    expect(result.error).toBeUndefined()
+    expect(result.status === 0, linux).toBe(linux === 'success')
   }
 })

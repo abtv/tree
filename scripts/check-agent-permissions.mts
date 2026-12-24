@@ -57,7 +57,7 @@ issues.push(...findWorkflowApprovalIssues('Claude Code', packageWorkflows, claud
 issues.push(...findWorkflowApprovalIssues('Codex', packageWorkflows, codexDecide))
 checked += documentedWorkflows.length + packageWorkflows.length * 2
 
-// Keep immediate commits and publication owner-only, including the retired Make spelling.
+// Keep publication owner-only and keep the retired immediate version commit denied under every former spelling.
 const ownerOnlyCommands = [
   'npm run release',
   'npm run release -- minor',

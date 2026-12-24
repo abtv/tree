@@ -37,7 +37,7 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0031](0031-remove-on-device-summarization.md) | Remove On-Device Summarization | Accepted | 2026-11-21 |
 | [0032](0032-document-keywords-in-schema-version-7.md) | Document Keywords in Schema Version 7 | Accepted | 2026-11-28 |
 | [0033](0033-browser-component-test-tier.md) | Browser Component Test Tier | Accepted | 2026-11-30 |
-| [0034](0034-macos-electron-e2e-shards.md) | Two macOS Shards for Electron E2E | Accepted | 2026-12-01 |
+| [0034](0034-macos-electron-e2e-shards.md) | Two macOS Shards for Electron E2E | Superseded by ADR 0053 | 2026-12-01 |
 | [0035](0035-persist-agenda-day-subtrees.md) | Persist Agenda Day Subtrees | Superseded by ADR 0040 | 2026-12-03 |
 | [0036](0036-claude-code-answers-through-the-local-cli.md) | Claude Code Answers Through the Local CLI | Superseded by ADR 0050 | 2026-12-05 |
 | [0037](0037-fixed-allow-list-for-claude-answers.md) | Fixed Allow List for Claude Answers (amends ADR 0036) | Superseded by ADR 0050 | 2026-12-05 |
@@ -56,5 +56,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0050](0050-remove-claude-answers.md) | Remove Claude Answers | Accepted | 2026-12-19 |
 | [0051](0051-remove-replace-mode-gv-and-counts.md) | Remove Replace Mode, gv and Command Counts | Accepted | 2026-12-22 |
 | [0052](0052-remove-rarely-used-g-commands.md) | Remove Rarely Used g Commands | Accepted | 2026-12-24 |
+| [0053](0053-macos-tests-run-locally.md) | Run macOS Functional Tests Locally | Accepted | 2026-12-25 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.
