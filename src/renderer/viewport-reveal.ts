@@ -231,7 +231,13 @@ export function createViewportReveal() {
       clearTextPress()
       if (event.metaKey || event.ctrlKey || event.altKey || !(event.target instanceof Element)) return
       const input = event.target.closest<HTMLElement>('.node-input')
-      if (input !== null) pressedText = { pointerId: event.pointerId, input }
+      if (input === null) return
+      pressedText = { pointerId: event.pointerId, input }
+      // A press on another node moves the focus, whose reveal ends a key scroll. The focused node gets
+      // no new focus, so its press ends the scroll here (docs/PRODUCT.md §20.8).
+      if (input !== document.activeElement) return
+      const row = input.closest('.node-row, .current-parent') ?? input
+      holdDuringKeyScroll(row, () => input === document.activeElement)
     }
     const onPointerUp = (event: PointerEvent): void => {
       if (pressedText === undefined || event.pointerId !== pressedText.pointerId) return

@@ -513,6 +513,72 @@ describe('viewport reveal lifecycle', () => {
   })
 
   // @requirement PRODUCT.md §20.8
+  it('ends a key scroll and shows the focused node when a press lands on its text', () => {
+    const { row, scrollTo } = keyScroll()
+    row.className = 'node-row'
+    const input = document.createElement('div')
+    input.className = 'node-input'
+    input.tabIndex = 0
+    row.append(input)
+    input.focus()
+
+    input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', pointerId: 1 }))
+
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 1000, behavior: 'smooth' })
+
+    for (let frame = 0; frame < 3; frame += 1) vi.advanceTimersToNextFrame()
+
+    // The node is shown after the release, as after any press on text.
+    expect(revealInViewport).not.toHaveBeenCalled()
+
+    input.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }))
+    vi.advanceTimersToNextFrame()
+
+    expect(revealInViewport).toHaveBeenCalledOnce()
+    expect(vi.mocked(revealInViewport).mock.calls[0]!.slice(0, 2)).toEqual([row, false])
+
+    // The scroll belongs to the user again.
+    notifyViewportLayout()
+
+    expect(revealInViewport).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §20.8
+  it.each(['focused', 'other'])('leaves the content alone for a press on the %s node without a key scroll', (node) => {
+    vi.useFakeTimers()
+    const { viewport, row } = fixture()
+    const scrollTo = vi.fn()
+    viewport.scrollTo = scrollTo
+    const input = document.createElement('div')
+    input.className = 'node-input'
+    input.tabIndex = 0
+    row.append(input)
+    if (node === 'focused') input.focus()
+
+    input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', pointerId: 1 }))
+    input.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }))
+    for (let frame = 0; frame < 3; frame += 1) vi.advanceTimersToNextFrame()
+
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(revealInViewport).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.8
+  it('leaves a press on another node during a key scroll to the focus that follows it', () => {
+    const { row, scrollTo } = keyScroll()
+    const input = document.createElement('div')
+    input.className = 'node-input'
+    input.tabIndex = 0
+    row.append(input)
+
+    input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', pointerId: 1 }))
+    for (let frame = 0; frame < 3; frame += 1) vi.advanceTimersToNextFrame()
+
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(revealInViewport).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.8
   it.each(['wheel', 'touchstart', 'PageDown'])('drops a reveal that waits for a key scroll after %s', (input) => {
     const { row, reveal } = keyScroll()
     reveal.begin(row, true, () => true)

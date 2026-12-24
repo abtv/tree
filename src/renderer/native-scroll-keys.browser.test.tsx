@@ -108,6 +108,29 @@ it.each([
 })
 
 // @requirement PRODUCT.md §20.8
+it.each([
+  { key: 'End', vimEnabled: false },
+  { key: 'PageDown', vimEnabled: true },
+  { key: 'Home', vimEnabled: true },
+  { key: 'PageUp', vimEnabled: false },
+] as const)(
+  'keeps the selected node shown after a press on it during the native $key scroll (Vim $vimEnabled)',
+  async ({ key, vimEnabled }) => {
+    const viewport = await mount(vimEnabled)
+    const input = document.activeElement as HTMLElement
+
+    await press(key)
+    // The reveal listens only to pointer events, and the mouse handlers bring no new focus to the focused node.
+    for (const type of ['pointerdown', 'pointerup'])
+      input.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', pointerId: 1, button: 0 }))
+    await wait(SETTLED)
+
+    expect(focusedId()).toBe('n100')
+    expectFocusShown(viewport)
+  },
+)
+
+// @requirement PRODUCT.md §20.8
 it.each([false, true])('lets the native scroll of an uninterrupted End finish (Vim %s)', async (vimEnabled) => {
   const viewport = await mount(vimEnabled)
 
