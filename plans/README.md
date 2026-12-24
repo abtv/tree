@@ -5,7 +5,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 | Plan | Status | Next task |
 | --- | --- | --- |
 | [Vim state fixes](vim-state-fixes.md) | Accepted on 2026-12-24 | Retire the plan in the closure commit of the plan below |
-| [Vim command subset and state-fix leftovers](vim-command-subset.md) | In progress | D1, the list of every Vim command |
+| [Vim command subset and state-fix leftovers](vim-command-subset.md) | In progress | The closure commit |
 | [Faster local checks and Electron CI](test-speed.md) | Deferred | No execution authorized. Start W1 only after explicit owner activation |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.

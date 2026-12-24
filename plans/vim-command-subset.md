@@ -38,9 +38,9 @@ The tier is Moderate: `npm run check`, the full hidden Electron suite (`npm run 
 | L1 | A press on the text of the selected node while `Home`, `End`, `PageUp` or `PageDown` still scrolls ends the scroll and shows that node | `src/renderer/viewport-reveal.ts` | In real Electron a primary press on the selected node right after each of the four keys, held 0 ms and 90 ms, in Vim Insert and standard editing, leaves the node focused and shown; an uninterrupted `End` still scrolls to the end. The recorded cause was wrong, see Findings | Done |
 | L2 | Undo of a replacement whose result begins with the whole old text puts the caret at the start of the change | `src/application/editor-undo-focus.ts` (`nodeChangeSite` compares snapshots, which are ambiguous here) | After `new` becomes `newew` and one undo, the caret is where the change began, not at the end of the old text | Left for the owner: the repair reverses ADR 0015, see Findings |
 | L3 | A repeated `o`, `O` or whole-node Visual `c` or `s` whose typed text holds a URL keeps the link | `src/application/editor-store.ts`, `editor-node-visual-transitions.ts` | Reproduced for all four commands. `.` now creates a node whose text carries the hyperlink range, and the inserted hyperlink is saved at once (`PRODUCT.md` §16.1.1) | Done |
-| D1 | A list of every Vim command with what removing it would save | This plan | The section “Command inventory” below names each command family, where it is implemented and what depends on it | Ready |
+| D1 | A list of every Vim command with what removing it would save | This plan | The section “Command inventory” below names each command family, where it is implemented and what depends on it | Done |
 
-Exact next task: D1.
+Exact next task: the closure commit, which retires Vim state fixes and sets this plan to `Awaiting owner acceptance`.
 
 ## Findings
 
@@ -58,7 +58,65 @@ Exact next task: D1.
 
 ## Command inventory
 
-Not written yet (D1).
+Written on 2026-12-24 from `docs/product/vim.md` §20.2 and the handlers named below. It decides nothing: removing any row needs a new owner decision.
+
+Line counts are production lines, estimated from the size of the functions and branches that serve only that family. They are not measured by removal. Tests are several times larger and leave with the code. Every motion and yank is implemented twice, once for node editors (`src/renderer/vim-keyboard-handler.ts`, 687 lines) and once for Archive rows (`src/renderer/read-only-outline-navigation.ts`, 384 lines, and `row-text-keys.ts`, 182 lines), so a removed motion saves in both.
+
+“Core” marks a family the rest depends on. “Cheap” marks one whose removal saves little because it is a few lines over shared code. “Candidate” marks a family that is self-contained and saves real code or rules, if the owner does not use it.
+
+### Modes and entry
+
+| Keys | Where | Removal saves | Note |
+| --- | --- | --- | --- |
+| Normal, Insert, `Escape`, `i`, `a`, `I`, `A` | `vim-keyboard-handler.ts`, `vim-session-finish.ts`, `use-node-input-bindings.ts` | Nothing separable | Core |
+| `o`, `O` | `vim-keyboard-handler.ts`, `vim-keyboard-state.ts`, store `createSibling` and `createChild` | About 40 lines plus their dot repeat | Core for an outliner |
+| `v` character Visual with `o`, `y`, `d`, `x`, `c`, `s`, `u`, `U`, `~`, `p`, `P`, `>`, `<` | `vim-keyboard-handler.ts`, `vim-command-state.ts` | About 150 lines for the whole mode. A pointer selection also enters it (§20.2.6), so the mode cannot leave without a new pointer rule | Core; its single commands are cheap |
+| `V` whole-node Visual with `j`, `k`, `J`, `K`, `gg`, `G`, `o`, `y`, `d`, `x`, `c`, `s`, `u`, `U`, `~`, `p`, `P`, `>`, `<` | `vim-node-visual-commands.ts` (160), `src/application/editor-node-visual-transitions.ts` (286), the highlight and drop rules of §20.2.8 and §20.2.23 | About 450 lines for the whole mode | Core for moving and deleting several nodes |
+| Whole-node Visual aliases `D`, `X`, `Y`, `C`, `S`, `R` | `NODE_VISUAL_ALIASES` | About 10 lines | Cheap |
+
+### Motions
+
+| Keys | Where | Removal saves | Note |
+| --- | --- | --- | --- |
+| `h`, `l`, `0`, `^`, `$` | `vim-horizontal-navigation.ts` (93), `vim-text-commands.ts` | Nothing separable | Core |
+| `j`, `k`, arrows, the desired column, the image step | `vim-vertical-navigation.ts` (234), `editor-dom.ts` | Nothing separable | Core |
+| `J`, `K` as ten steps | Three branches in the two handlers | About 10 lines | Cheap; Tree's own binding |
+| `w`, `b`, `e` | `wordMotionTarget` and `wordScanner` in `vim-editing.ts` | Nothing separable | Core |
+| `W`, `B`, `E` | A flag on the same scanner | About 10 lines and one bullet of §20.2.9 | Cheap |
+| `f`, `F`, `t`, `T`, `;`, `,` | `findCharacter` in `vim-editing.ts`, the awaited-character state in `vim-command-state.ts`, `repeatedFindMotion` | About 90 lines in both handlers and the rule that a digit or `u` after `f` is the character | Candidate |
+| `gg`, `G` | `moveBoundary` | About 15 lines | `gg` kept by the owner on 2026-12-24 |
+| `H`, `M`, `L` | `vim-viewport-motion.ts` (101), a special case in `viewport-reveal.ts`, a subsection of §20.8 | About 120 lines and the reveal exception for commands that must not scroll | Candidate |
+| `Ctrl+d`, `Ctrl+u` | The same module, `editor-input-handlers.ts` | About 30 of those lines | Cheap while `H`, `M`, `L` stay |
+| `gd`, `Ctrl+o`, Normal `Enter` | One branch each over application commands | About 10 lines | Cheap; `gd` kept by the owner |
+| Special keys as motions: arrows, `Shift` with an arrow, `Home`, `End`, `Backspace`, `Space`, `Delete` | `vim-key-aliases.ts` (82) | About 50 lines and the alias rule of §20.2.33 | Cheap |
+
+### Editing
+
+| Keys | Where | Removal saves | Note |
+| --- | --- | --- | --- |
+| `d`, `y`, `c` with a motion; `dd`, `yy`, `cc`; `x`, `s`; `p`, `P`; `u`, `Ctrl+r` | `calculateTextChange` in `vim-text-commands.ts` (306 in the module), `vim-keyboard-handler.ts` | Nothing separable | Core |
+| `D`, `C`, `Y`, `S`, `X` | One branch each | About 15 lines together | Cheap |
+| `r{character}` | A branch in `calculateTextChange` and the awaited-character state | About 20 lines. With `f`, `F`, `t`, `T` gone too, the awaited-character state leaves, about 40 more | Cheap alone |
+| `~` in Normal; `u`, `U`, `~` in both Visual modes | `caseEdits` and `changeCaseOutsideLinks` in `src/domain/document-links.ts`, the `case` change and its dot repeat | About 90 lines and the hyperlink-case rule of §20.2.11 | Candidate; the operators `gu`, `gU`, `g~` already left |
+| `dj`, `dk`, `yj`, `yk`, `cj`, `ck` | `verticalOperator` in `vim-node-visual-commands.ts` | About 50 lines. `Vjd` does the same with one more key | Candidate |
+| Text objects `iw`, `aw`, `iW`, `aW`, quotes, brackets | `textObjectRange`, `quoteObjectRange`, `wordObjectRange` in `vim-editing.ts`, the `i` and `a` prefixes | About 160 lines and §20.2.17. Quote and bracket objects alone are about 90 | Candidate in part: quotes and brackets |
+| `Ctrl+A`, `Ctrl+X` | `src/domain/vim-number.ts` (63), `handleVimNumberKey`, the `number` change | About 90 lines, two test files and two bullets of §20.2.10 | Candidate; fully self-contained |
+| `>` and `<` in both Visual modes | `shiftNodeVisual`, `shiftCurrentNode` | About 40 lines in the renderer. The store command stays because `Tab` and `Shift+Tab` use it | Cheap |
+| Folds `zc`, `zo`, `za`, `zC`, `zO`, `zM`, `zR` | `FOLD_COMMANDS`, `vim.fold`, store `applyFold`, `src/application/expansion-state.ts` | About 25 lines for the keys. The recursive and all-fold commands have no other caller and would take about 60 more | Candidate in part: `zC`, `zO`, `zM`, `zR` |
+
+### Repeat, registers and clipboard
+
+| Keys | Where | Removal saves | Note |
+| --- | --- | --- | --- |
+| `.` for text changes | Recording in `vim-session-finish.ts` (282) and `vim-edit-session.ts` (121), the replay paths of `calculateTextChange`, `replayLinkedTextSplices` | About 250 lines and most of §20.2.19 | Core for a Vim user; the largest single block |
+| `.` for structural changes: `dd`, puts, shifts, `o`, `O`, whole-node Visual mutations | `vim-structural-repeat.ts` (85), the `structural-*` changes, store `createSiblingWithText` and `createChildWithText` | About 180 lines, two store commands and the interruption rules of §20.2.19 | Candidate; R2 and L3 were defects in this part |
+| The local register and the system clipboard copies | `vim-edit-session.ts`, `src/application/vim-clipboard-content.ts` (41), §20.2.22 | Nothing separable from yank and delete | Core |
+
+### Observations
+
+* The `g` prefix now serves only `gg` and `gd`. If both moved to other keys, the prefix and its pending state would leave both handlers: about 40 lines, the six “has no command” bullets of §20.2.27 and the whole-node Visual `g` finding above.
+* The three largest separable blocks are structural dot repeat, text objects, and `H`, `M`, `L` with the half-page keys: about 460 production lines together.
+* The least used candidates are probably `Ctrl+A` and `Ctrl+X`, the quote and bracket objects, `zC`, `zO`, `zM`, `zR`, and `dj`, `dk`, `yj`, `yk`, `cj`, `ck`. That is a guess about use, not a measurement.
 
 ## Owner involvement
 
