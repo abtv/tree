@@ -228,8 +228,7 @@ export function calculateTextChange(
     start = vimPastePosition(text, cursor, change.after)
     end = start
     inserted = change.text
-    // `gp` and `gP` leave the caret on the character after the text; the Normal caret clamps it.
-    nextCursor = start + inserted.length - (change.past === true ? 0 : 1)
+    nextCursor = start + inserted.length - 1
   } else if (change.kind === 'overwrite') {
     // `replaced` counts whole characters, so a repeat never splits an emoji it overwrites.
     end = change.replaced > 0 ? moveCharacterOffset(text, cursor, 1, change.replaced) : cursor

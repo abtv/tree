@@ -1407,7 +1407,6 @@ export class EditorStore {
     requestedId: NodeId,
     requestedPosition: SiblingInsertionPosition,
     source: NodeForest,
-    selectAfter = false,
   ): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked() || source.nodes.length === 0) return false
@@ -1430,7 +1429,6 @@ export class EditorStore {
       position,
       source,
       this.createId,
-      selectAfter,
     )
     if (transition.kind === 'rejected') {
       this.reportError(new Error(transition.message))

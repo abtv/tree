@@ -2689,7 +2689,7 @@ describe('editor keyboard handler', () => {
       expect(snapshot().document.roots[1]!.children).toHaveLength(2)
     })
 
-    it('puts a forest as first children and gp leaves the selection on the old first child', async () => {
+    it('puts a forest as first children and selects its first node', async () => {
       const { store, snapshot, press, vim } = await textFixture(parent())
 
       store.applyFold('open', 'parent')
@@ -2704,11 +2704,11 @@ describe('editor keyboard handler', () => {
         },
       }
 
-      press('g', 'p')
+      press('p')
       const children = snapshot().document.roots[0]!.children
 
       expect(children.map(({ text }) => text)).toEqual(['S1', 'S2', 'one', 'two'])
-      expect(snapshot().location.selectedNodeId).toBe('c1')
+      expect(snapshot().location.selectedNodeId).toBe(children[0]!.id)
     })
 
     it('leaves a text register to the text put', async () => {
@@ -3993,88 +3993,44 @@ describe('editor keyboard handler', () => {
     expect(node().text).toBe('abcd')
   })
 
-  it('puts with gp and gP and leaves the caret after the inserted text', async () => {
-    const { node, input, press, store, vim, caretRequests } = await textFixture({
-      id: 'node',
-      text: 'abcd',
-      children: [],
-    })
+  // @requirement PRODUCT.md §20.2.27
+  it.each(['text', 'subtree'])('gives gp and gP no command with a %s register', async (kind) => {
+    const { input, press, snapshot, vim, caretRequests } = await textFixture({ id: 'node', text: 'abcd', children: [] })
     input.setSelectionRange(1, 1)
-    vim.register.current = { kind: 'text', value: 'XY' }
+    const register: typeof vim.register.current =
+      kind === 'text'
+        ? { kind: 'text', value: 'XY' }
+        : { kind: 'nodes', value: { nodes: [{ id: 'src', text: 'Put', children: [] }], sourceIds: ['src'] } }
+    vim.register.current = register
+    const original = snapshot()
 
-    press('g', 'p')
+    press('g', 'p', 'g', 'P')
 
-    expect(node().text).toBe('abXYcd')
-    expect(caretRequests).toEqual([4])
+    expect(snapshot().document).toBe(original.document)
+    expect(snapshot().location).toEqual(original.location)
+    expect(caretRequests).toEqual([])
+    expect(vim.commandState.pending).toBeUndefined()
+    expect(vim.commandState.lastChange).toBeUndefined()
+    expect(vim.register.current).toBe(register)
 
-    input.setSelectionRange(3, 3)
+    // The next `p` is a plain put.
+    press('p')
 
-    press('g', 'P')
-
-    expect(node().text).toBe('abXXYYcd')
-    expect(caretRequests).toEqual([4, 5])
-
-    input.setSelectionRange(0, 0)
-
-    press('g', 'P')
-    press('g', 'p')
-
-    expect(node().text).toBe('XYaXYbXXYYcd')
-    // The insertion point was after `a` (index 3), and two characters went in.
-    expect(caretRequests.at(-1)).toBe(5)
-    expect(vim.mode).toBe('normal')
-
-    store.undo()
-
-    expect(node().text).toBe('XYabXXYYcd')
-    expect(vim.register.current).toEqual({ kind: 'text', value: 'XY' })
+    expect(snapshot().document).not.toBe(original.document)
   })
 
-  it('repeats gp with the same caret destination on dot', async () => {
-    const { node, input, press, vim, caretRequests } = await textFixture({ id: 'node', text: 'abcd', children: [] })
-    input.setSelectionRange(0, 0)
-    vim.register.current = { kind: 'text', value: 'X' }
+  it.each(['p', 'P'])('leaves the caret and the document alone for %s with an empty register', async (key) => {
+    const { input, press, snapshot, caretRequests } = await textFixture({ id: 'node', text: 'abc', children: [] })
+    input.setSelectionRange(1, 1)
+    const original = snapshot()
 
-    press('g', 'p')
+    press(key)
 
-    expect(node().text).toBe('aXbcd')
-
-    input.setSelectionRange(3, 3)
-
-    press('.')
-
-    expect(node().text).toBe('aXbcXd')
-    expect(caretRequests.at(-1)).toBe(5)
+    expect(snapshot().document).toBe(original.document)
+    expect(caretRequests).toEqual([])
   })
 
-  it('clamps the gp caret to the last character at the end of the text', async () => {
-    const { node, input, press, vim, caretRequests } = await textFixture({ id: 'node', text: 'abc', children: [] })
-    input.setSelectionRange(2, 2)
-    vim.register.current = { kind: 'text', value: 'XY' }
-
-    press('g', 'p')
-
-    expect(node().text).toBe('abcXY')
-    expect(caretRequests).toEqual([4])
-  })
-
-  it('moves the gp caret onto an attached image when the put ends the text', async () => {
-    const { node, input, press, vim, caretNodeId, caret } = await textFixture({
-      id: 'node',
-      text: 'abc',
-      attachment: { id: 'png', mimeType: 'image/png' },
-      children: [],
-    })
-    input.setSelectionRange(2, 2)
-    vim.register.current = { kind: 'text', value: 'XY' }
-
-    press('g', 'p')
-
-    expect(node().text).toBe('abcXY')
-    expectImageCaret(caretNodeId, caret, 'node', true)
-  })
-
-  it('makes gp and gP select the node after the put forest, or the last copy', async () => {
+  it('selects the first copy of a forest put with p and P', async () => {
     const treeDocument = {
       roots: [
         {
@@ -4097,25 +4053,22 @@ describe('editor keyboard handler', () => {
       value: { nodes: [{ id: 'src', text: 'Put', children: [] }], sourceIds: ['src'] },
     }
 
-    press('g', 'p')
+    press('p')
 
-    // `second` follows the inserted copy.
     expect(snapshot().document.roots[0]!.children.map(({ text }) => text)).toEqual(['First', 'Put', 'Second'])
-    expect(snapshot().location.selectedNodeId).toBe('second')
+    expect(snapshot().location.selectedNodeId).toBe(snapshot().document.roots[0]!.children[1]!.id)
 
     store.undo()
 
     expect(snapshot().document).toEqual(treeDocument)
 
-    // `gP` puts before `first`, which then follows the copy.
     store.selectNode('first', 0)
-    press('g', 'P')
+    press('P')
 
     expect(snapshot().document.roots[0]!.children.map(({ text }) => text)).toEqual(['Put', 'First', 'Second'])
-    expect(snapshot().location.selectedNodeId).toBe('first')
+    expect(snapshot().location.selectedNodeId).toBe(snapshot().document.roots[0]!.children[0]!.id)
 
     store.undo()
-    // A forest put after the last sibling selects the last inserted node.
     vim.register.current = {
       kind: 'nodes',
       value: {
@@ -4128,29 +4081,18 @@ describe('editor keyboard handler', () => {
     }
 
     store.selectNode('second', 0)
-    press('g', 'p')
+    press('p')
     const children = snapshot().document.roots[0]!.children
 
     expect(children.map(({ text }) => text)).toEqual(['First', 'Second', 'X', 'Y'])
-    expect(snapshot().location.selectedNodeId).toBe(children[3]!.id)
+    expect(snapshot().location.selectedNodeId).toBe(children[2]!.id)
 
     store.undo()
 
     expect(snapshot().document).toEqual(treeDocument)
   })
 
-  it('leaves the caret and the document alone for gp with an empty register', async () => {
-    const { input, press, snapshot, caretRequests } = await textFixture({ id: 'node', text: 'abc', children: [] })
-    input.setSelectionRange(1, 1)
-    const original = snapshot()
-
-    press('g', 'p')
-
-    expect(snapshot().document).toEqual(original.document)
-    expect(caretRequests).toEqual([])
-  })
-
-  it('puts first children with gp on the editable current-parent heading and selects the former first child', async () => {
+  it('puts first children with p on the editable current-parent heading and selects the copy', async () => {
     const treeDocument = {
       roots: [{ id: 'root', text: 'Root', children: [{ id: 'child', text: 'Child', children: [] }] }],
     }
@@ -4163,10 +4105,12 @@ describe('editor keyboard handler', () => {
       value: { nodes: [{ id: 'src', text: 'Put', children: [] }], sourceIds: ['src'] },
     }
 
-    press('g', 'p')
+    press('p')
+
+    const copy = snapshot().document.roots[0]!.children[0]!
 
     expect(snapshot().document.roots[0]!.children.map((node) => node.text)).toEqual(['Put', 'Child'])
-    expect(snapshot().location).toEqual({ currentParentId: 'root', selectedNodeId: 'child' })
+    expect(snapshot().location).toEqual({ currentParentId: 'root', selectedNodeId: copy.id })
   })
 
   describe('fast vertical motions', () => {

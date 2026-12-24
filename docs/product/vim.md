@@ -157,9 +157,7 @@ Normal mode also supports:
 * A node or sibling-forest put with `p` follows the same visible-outline rule as `o`: on an expanded selected node with children, it puts the content as the first children; on a collapsed node or a leaf, it puts after the node's entire subtree as siblings. The displayed location and existing folds stay unchanged, and the first inserted node is selected. `P` puts siblings before the selected node, like `O`.
 * On the current-parent heading, `p` puts first children even when it has no children; `P` does nothing because a sibling of the heading would lie outside the displayed location. Putting a node into its own children is rejected with the descendant error below, because the target lies inside the source. A text put is unchanged by this rule.
 * A plain-text put from an image caret inserts the text before that image and leaves the Normal caret on the final inserted text character, with the image caret hidden.
-* `gp` and `gP` put like `p` and `P`, with the same rejections, but leave the caret immediately after the inserted content. For text, the Normal caret is on the character after the inserted text, clamped to the final text character, or to the attached image when the inserted text ends immediately before it. For a node put, the node that follows the inserted forest is selected, or the last inserted node when none follows; after a put into the children of a node, that is the node's former first child.
-* In Visual modes `gp` and `gP` are not commands.
-* `gp` and `gP` with an empty register change nothing.
+* `p` and `P` with an empty register change nothing.
 
 #### 20.2.14 Join Commands
 
@@ -217,7 +215,7 @@ Normal mode also supports:
 * Each press of `.` repeats the change once, as a separate undoable command. A repeated subtree put assigns fresh IDs.
 * A repeated whole-node mutation applies to the original number of siblings starting at the current node; if that many siblings are unavailable, it makes no change.
 * A repeated `p` applies the put rule above to the current node, so it goes into the first children of an expanded branch or the current-parent heading, and after a collapsed branch or a leaf.
-* A repeated put uses the originally incoming value even if a Visual `p` has since exchanged the register; a repeated `gp` or `gP` uses the post-put destination of §20.2.13.
+* A repeated put uses the originally incoming value even if a Visual `p` has since exchanged the register.
 * Motions, yanks, and failed changes do not replace the saved change.
 * Every individual command and repetition is atomic: when it cannot complete in full, it changes neither the document, the register, the history, the focus, nor the saved change for `.`.
 
@@ -241,7 +239,7 @@ Normal mode also supports:
 * When the register holds plain text, `p` and `P` insert that text after or before the current character.
 * When the register holds a subtree or sibling forest, `p` and `P` insert copies of its nodes and descendants at the positions defined in §20.2.13.
 * Subtree puts preserve text, hyperlinks, and attachments and assign fresh node IDs to every pasted node.
-* On desktop, putting a Normal `dd` cut also updates Archive (§27.6). This applies to repeated puts, `gp` and `gP`, and whole-node Visual puts. Further puts insert copies. Undoing the put restores the previous contents of Archive.
+* On desktop, putting a Normal `dd` cut also updates Archive (§27.6). This applies to repeated puts and whole-node Visual puts. Further puts insert copies. Undoing the put restores the previous contents of Archive.
 * Yank, delete, case and successful plain-text put commands keep Normal mode active. A successful change command enters Insert mode (§20.2.11).
 
 #### 20.2.22 System Clipboard
@@ -302,6 +300,7 @@ Normal mode also supports:
 * `gv` has no command. `v` ends the pending `g`, and no earlier selection returns.
 * `ge` has no command, in a node editor and on an Archive row (§27.6). `e` ends the pending `g`, also after an operator, and leaves the text, caret, selection and register unchanged.
 * `gj` and `gk` have no command, in a node editor and on an Archive row, in Normal and both Visual modes. `j` or `k` ends the pending `g` and moves nothing. Like any command other than a vertical motion, the `g` resets the desired horizontal position.
+* `gp` and `gP` have no command, in a node editor and on an Archive row, in Normal and both Visual modes. `p` or `P` ends the pending `g` and puts nothing.
 * Native editing commands do not change text in Normal or Visual mode. Examples are word deletion with Option+Backspace or Option+Delete and a character that Option types directly. Two cases are exceptions: a text composition, which includes a dead-key sequence such as Option+E, and Cut from a native menu. Insert mode and standard editing keep these commands.
 * In a node editor and on an Archive row (§27.6), in Normal, character Visual and whole-node Visual mode, `Option` or `Cmd` with an arrow key, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Backspace` or `Delete` does nothing unless it is an application shortcut, such as `Cmd+Enter` or `Cmd+Backspace`. Like an unmapped `Ctrl` key, it cancels an unfinished command.
 * Native text formatting, such as `Cmd+B` and `Cmd+I`, never changes how a node looks, with or without Vim editing.

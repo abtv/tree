@@ -29,13 +29,7 @@ export type VimTextChange =
       insertOffset?: number
       deleteCount?: number
     }
-  | {
-      kind: 'paste'
-      after: boolean
-      text: string
-      /** Set for `gp` and `gP`: the caret goes to the character after the inserted text. */
-      past?: boolean
-    }
+  | { kind: 'paste'; after: boolean; text: string }
   /** A character Visual put. `replaced` counts whole characters (grapheme clusters), not UTF-16 code units. */
   | { kind: 'overwrite'; text: string; replaced: number }
   | {
@@ -49,13 +43,7 @@ export type VimTextChange =
 
 export type VimStructuralChange =
   | { kind: 'structural-delete'; span: number }
-  | {
-      kind: 'structural-forest-put'
-      position: 'before' | 'after'
-      source: NodeForest
-      /** Set for `gp` and `gP`: the node after the inserted nodes is selected. */
-      past?: boolean
-    }
+  | { kind: 'structural-forest-put'; position: 'before' | 'after'; source: NodeForest }
   | { kind: 'structural-shift'; direction: 'in' | 'out'; span: number }
   | { kind: 'structural-join'; span: number }
   | { kind: 'structural-open'; position: 'before' | 'after'; text: string }

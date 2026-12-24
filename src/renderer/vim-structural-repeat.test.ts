@@ -272,21 +272,6 @@ describe('structural repeat replay', () => {
     expect(deps.snapshot().location.selectedNodeId).toBe(roots[1]?.id)
   })
 
-  it('replays a put that selects the node past the inserted nodes', async () => {
-    const deps = await setup()
-    const change = {
-      kind: 'structural-forest-put',
-      position: 'before',
-      source: { nodes: [node('source', 'incoming')], sourceIds: ['source'] },
-      past: true,
-    } as const
-
-    repeatStructural(deps, change, 0, false)
-
-    expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['incoming', 'a', 'b', 'c'])
-    expect(deps.snapshot().location.selectedNodeId).toBe('a')
-  })
-
   it('rejects a Visual span without an ending sibling', async () => {
     const deps = await setup()
 

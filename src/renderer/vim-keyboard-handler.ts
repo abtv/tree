@@ -217,25 +217,15 @@ export function handleVimKey(
 
   const snapshot = store.getSnapshot()
 
-  /** `p`/`P`, or `gp`/`gP` when `past`: put the register and leave the caret after the inserted content. */
-  const putRegister = (key: 'p' | 'P', past: boolean): void => {
+  /** `p` and `P`: put the register. */
+  const putRegister = (key: 'p' | 'P'): void => {
     const register = vim.register.current
     const position = key === 'p' ? 'after' : 'before'
     if (register.kind === 'nodes') {
-      if (store.pasteNodeForest(node.id, position, register.value, past))
-        recordRepeatChange(commandState, {
-          kind: 'structural-forest-put',
-          position,
-          source: register.value,
-          ...(past ? { past } : {}),
-        })
+      if (store.pasteNodeForest(node.id, position, register.value))
+        recordRepeatChange(commandState, { kind: 'structural-forest-put', position, source: register.value })
     } else if (register.kind === 'text' && register.value !== '') {
-      applyTextChange(store, node, input, cursor, vim, {
-        kind: 'paste',
-        after: key === 'p',
-        text: register.value,
-        ...(past ? { past } : {}),
-      })
+      applyTextChange(store, node, input, cursor, vim, { kind: 'paste', after: key === 'p', text: register.value })
     }
   }
 
@@ -250,9 +240,7 @@ export function handleVimKey(
 
   if (pending?.prefix === 'g') {
     clearPending(commandState)
-    if (!visual && pending.operator === undefined && (event.key === 'p' || event.key === 'P')) {
-      putRegister(event.key, true)
-    } else if (!visual && pending.operator === undefined && event.key === 'J') {
+    if (!visual && pending.operator === undefined && event.key === 'J') {
       joinNodes()
     } else if (
       !visual &&
@@ -564,7 +552,7 @@ export function handleVimKey(
   } else if (!visual && event.key === '~') {
     applyTextChange(store, node, input, cursor, vim, { kind: 'case', mode: 'toggle' })
   } else if (!visual && (event.key === 'p' || event.key === 'P')) {
-    putRegister(event.key, false)
+    putRegister(event.key)
   } else if (!visual && event.key === '.') {
     const last = commandState.lastChange
     if (last?.kind.startsWith('structural-') === true) {

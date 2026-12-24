@@ -299,7 +299,7 @@ export function navigateReadOnlyOutline({
     if (!normal) return
     if (key === 'g') boundary('first')
     else if (key === 'd') visit()
-    else if (key === 'J' || key === 'p' || key === 'P') onBlockedEdit()
+    else if (key === 'J') onBlockedEdit()
     return
   }
   clearPending(commands)

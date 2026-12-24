@@ -848,7 +848,7 @@ describe('Archive operators', () => {
 
   it.each([
     ...['dw', 'c$', 'd;', 'c,', 'cj', 'ck', 'cc', 'diw', 'dfz', 'guu', 'gUU', 'g~~', 'guw', 'r!'],
-    ...['i', 'a', 'I', 'A', 'o', 'O', 'x', 'X', 's', 'D', 'C', 'S', '~', 'p', 'P', 'gJ', 'gp', 'gP'],
+    ...['i', 'a', 'I', 'A', 'o', 'O', 'x', 'X', 's', 'D', 'C', 'S', '~', 'p', 'P', 'gJ'],
   ])('explains the blocked edit %s once', async (keys) => {
     const f = await words()
 
@@ -873,7 +873,7 @@ describe('Archive operators', () => {
     },
   )
 
-  it.each(['q', 'R', '2q', 'dq', 'cq', 'cd', 'dz', 'diz', 'dgx', 'guq', 'gq', 'u', 'zz'])(
+  it.each(['q', 'R', '2q', 'dq', 'cq', 'cd', 'dz', 'diz', 'dgx', 'guq', 'gq', 'gp', 'gP', 'u', 'zz'])(
     'keeps the unknown command %s silent',
     async (keys) => {
       const f = await words()

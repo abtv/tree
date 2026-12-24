@@ -689,24 +689,9 @@ it('keeps the image end of a Visual range after o and T, and leaves the image up
   expect((input as HTMLTextAreaElement).selectionEnd).toBe(7)
 })
 
-it('replays gp onto an image and a Visual shift without losing the image caret', async () => {
+it('replays a Visual shift on an image without losing the image caret', async () => {
   await mount([plain('a', 'A'), plain('b', 'B'), picture('picture', 'ab')])
-  await userEvent.keyboard('0{Shift>}Y{/Shift}')
   field('picture').focus()
-
-  await userEvent.keyboard('$gp')
-
-  expect(field('picture')).toHaveValue('abA')
-  imageCaret(field('picture'))
-
-  await userEvent.keyboard('u$.')
-
-  expect(field('picture')).toHaveValue('abA')
-  imageCaret(field('picture'))
-
-  await userEvent.keyboard('k')
-
-  expect(field('picture')).not.toHaveClass('node-input-image-caret')
 
   setCaret(field('picture'), 0)
   await userEvent.keyboard('v{Shift>}>{/Shift}{Escape}u')

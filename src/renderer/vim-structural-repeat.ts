@@ -68,7 +68,7 @@ export function repeatStructural(
   } else if (change.kind === 'structural-open') store.createSiblingWithText(change.position, change.text)
   else if (change.kind === 'structural-child-open') store.createChildWithText(change.text)
   else if (change.kind === 'structural-forest-put')
-    store.pasteNodeForest(state.location.selectedNodeId, change.position, change.source, change.past === true)
+    store.pasteNodeForest(state.location.selectedNodeId, change.position, change.source)
   else {
     // A repeated whole-node Visual mutation applies to the current node's own actual siblings.
     const located = locateNode(state.document, state.location.selectedNodeId)

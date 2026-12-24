@@ -75,8 +75,7 @@ describe('editor command transition properties', () => {
       fc.property(
         fc.array(fc.string(), { maxLength: 5 }),
         fc.array(fc.string(), { minLength: 1, maxLength: 5 }),
-        fc.boolean(),
-        (existing, incoming, past) => {
+        (existing, incoming) => {
           const children = existing.map((text, index) => ({ id: `child-${index}`, text, children: [] }))
           const parent = { id: 'parent', text: 'Parent', children }
           const document = { roots: [parent] }
@@ -97,7 +96,6 @@ describe('editor command transition properties', () => {
             'after',
             { nodes: source, sourceIds: [] },
             () => `copy-${++sequence}`,
-            past,
           )
           if (result.kind === 'rejected') throw new Error(result.message)
 
@@ -110,7 +108,7 @@ describe('editor command transition properties', () => {
           expect(sequence).toBe(incoming.length * 2)
           expect(result.location).toEqual({
             currentParentId: 'parent',
-            selectedNodeId: past ? (children[0] ?? copies[incoming.length - 1]!).id : copies[0]!.id,
+            selectedNodeId: copies[0]!.id,
           })
           expect(result.focus).toEqual({ nodeId: result.location.selectedNodeId, cursor: 0 })
           expect(document.roots[0]).toBe(parent)

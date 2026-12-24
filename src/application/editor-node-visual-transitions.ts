@@ -46,20 +46,19 @@ export function pasteNodeForestTransition(
   position: 'before' | 'after',
   source: NodeForest,
   createId: () => NodeId,
-  selectAfter = false,
 ): StructuralTransition | RejectedTransition {
   if (nodeId === location.currentParentId && position === 'after') {
     const located = requireNode(document, nodeId)
     const firstChild = located.node.children[0]
     if (firstChild !== undefined) {
-      return pasteNodeForestTransition(document, location, firstChild.id, 'before', source, createId, selectAfter)
+      return pasteNodeForestTransition(document, location, firstChild.id, 'before', source, createId)
     }
     // An empty heading has no sibling target; validate child depth before allocating IDs.
     if (source.nodes.some((node) => located.ancestors.length + 1 + subtreeHeight(node) > MAX_DOCUMENT_DEPTH)) {
       return { kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR }
     }
     const copies = source.nodes.map((node) => cloneNodeWithNewIds(node, createId))
-    const selectedId = (selectAfter ? copies[copies.length - 1]! : copies[0]!).id
+    const selectedId = copies[0]!.id
     return {
       document: replaceSiblingRange(document, nodeId, 1, [{ ...located.node, children: copies }]),
       location: { ...location, selectedNodeId: selectedId },
@@ -70,13 +69,10 @@ export function pasteNodeForestTransition(
     return { kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR }
   }
   const copies = source.nodes.map((node) => cloneNodeWithNewIds(node, createId))
-  const located = requireNode(document, nodeId)
-  const target = located.node
+  const target = requireNode(document, nodeId).node
   const replacements = position === 'before' ? copies : [target, ...copies]
   const nextDocument = replaceSiblingRange(document, nodeId, position === 'before' ? 0 : 1, replacements)
-  // `gp`/`gP` select the node that follows the inserted forest, or the last copy when none follows.
-  const following = position === 'before' ? target : located.siblings[located.index + 1]
-  const selectedId = selectAfter ? (following ?? copies[copies.length - 1]!).id : copies[0]!.id
+  const selectedId = copies[0]!.id
   return {
     document: nextDocument,
     location: { ...location, selectedNodeId: selectedId },

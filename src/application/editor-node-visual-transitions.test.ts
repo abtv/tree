@@ -287,42 +287,33 @@ describe('whole-node Visual transitions', () => {
     expect(transition.location.selectedNodeId).toBe('new-1')
   })
 
-  it('selects the node after the inserted forest, or its last node when none follows', () => {
+  it('selects the first node of a forest put after a node that has a following sibling', () => {
     const document: Document = {
       roots: [
         { id: 'a', text: 'A', children: [] },
         { id: 'b', text: 'B', children: [] },
       ],
     }
-    const forest = {
-      nodes: [
-        { id: 'x', text: 'X', children: [] },
-        { id: 'y', text: 'Y', children: [] },
-      ],
-      sourceIds: [],
-    }
-    const run = (nodeId: string, position: 'before' | 'after') => {
-      let nextId = 0
-      const transition = pasteNodeForestTransition(
-        document,
-        location,
-        nodeId,
-        position,
-        forest,
-        () => `new-${++nextId}`,
-        true,
-      )
-      if (!('document' in transition)) throw new Error('Expected an accepted transition.')
-      return transition
-    }
+    let nextId = 0
+    const transition = pasteNodeForestTransition(
+      document,
+      location,
+      'a',
+      'after',
+      {
+        nodes: [
+          { id: 'x', text: 'X', children: [] },
+          { id: 'y', text: 'Y', children: [] },
+        ],
+        sourceIds: [],
+      },
+      () => `new-${++nextId}`,
+    )
+    if (!('document' in transition)) throw new Error('Expected an accepted transition.')
 
-    // After `a`, `b` follows the forest; after `b`, nothing does, so its last node is selected.
-    expect(run('a', 'after').location.selectedNodeId).toBe('b')
-    expect(run('b', 'after').location.selectedNodeId).toBe('new-2')
-    expect(run('b', 'after').focus).toEqual({ nodeId: 'new-2', cursor: 0 })
-    // Before `b`, the target itself follows the forest.
-    expect(run('b', 'before').location.selectedNodeId).toBe('b')
-    expect(run('a', 'before').document.roots.map((node) => node.id)).toEqual(['new-1', 'new-2', 'a', 'b'])
+    expect(transition.document.roots.map((node) => node.id)).toEqual(['a', 'new-1', 'new-2', 'b'])
+    expect(transition.location.selectedNodeId).toBe('new-1')
+    expect(transition.focus).toEqual({ nodeId: 'new-1', cursor: 0 })
   })
 
   it('creates fresh forest IDs and preserves attachments', () => {

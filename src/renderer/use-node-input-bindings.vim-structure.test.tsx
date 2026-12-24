@@ -599,7 +599,7 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A'])
   })
 
-  it.each(['p', 'P', 'gp', 'gP'])('replays the original subtree %s in one history entry', async (key) => {
+  it.each(['p', 'P'])('replays the original subtree %s in one history entry', async (key) => {
     const f = await fixture({ document: { roots: [node('a', 'A'), node('b', 'B')] } })
 
     f.press('y')
@@ -892,23 +892,22 @@ describe('useNodeInputBindings', () => {
     expect(f.node('parent').children.map((item) => item.id)).toEqual(['a', 'b'])
   })
 
-  it('replays the post-put destination of a captured multi-node forest', async () => {
+  it('replays a captured multi-node forest put and selects its first node', async () => {
     const f = await fixture({ document: { roots: ['a', 'b', 'c'].map((id) => node(id, id)) } })
 
     f.press('y')
     f.press('j')
     act(() => f.store.selectNode('c', 0))
-    f.press('g')
     f.press('P')
 
-    expect(f.snapshot().location.selectedNodeId).toBe('c')
+    expect(f.snapshot().location.selectedNodeId).toBe(f.snapshot().document.roots[2]!.id)
 
     f.press('y')
     f.press('y')
     f.press('.')
     f.press('.')
 
-    expect(f.snapshot().location.selectedNodeId).toBe('c')
+    expect(f.snapshot().location.selectedNodeId).toBe(f.snapshot().document.roots[2]!.id)
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual([
       'a',
       'b',

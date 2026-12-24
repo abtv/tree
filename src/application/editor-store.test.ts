@@ -2217,7 +2217,7 @@ describe('EditorStore', () => {
           expect(
             kind === 'subtree'
               ? store.pasteNodeForest('parent', 'after', { nodes: [source], sourceIds: [] })
-              : store.pasteNodeForest('parent', 'after', { nodes: [source, source], sourceIds: [] }, true),
+              : store.pasteNodeForest('parent', 'after', { nodes: [source, source], sourceIds: [] }),
           ).toBe(true)
 
           const state = store.getSnapshot() as ReadySnapshot
@@ -2227,10 +2227,7 @@ describe('EditorStore', () => {
             ...(kind === 'forest' ? ['copy-2'] : []),
             ...children.map((node) => node.id),
           ])
-          expect(state.location).toEqual({
-            currentParentId: 'parent',
-            selectedNodeId: kind === 'subtree' ? 'copy' : (children[0]?.id ?? 'copy-2'),
-          })
+          expect(state.location).toEqual({ currentParentId: 'parent', selectedNodeId: 'copy' })
           expect(state.focus).toMatchObject({ nodeId: state.location.selectedNodeId, cursor: 0 })
 
           store.undo()
@@ -2508,17 +2505,6 @@ describe('EditorStore', () => {
       expect(ready(store).expansion).toBe(before.expansion)
     })
 
-    it('selects the next sibling after gp on a folded branch', async () => {
-      const store = await setup(['c1', 'c2'])
-
-      store.applyFold('close', 'a')
-
-      expect(store.pasteNodeForest('a', 'after', forest, true)).toBe(true)
-      expect(ready(store).document.roots.map((node) => node.id)).toEqual(['a', 'c1', 'b'])
-      expect(ready(store).location.selectedNodeId).toBe('b')
-      expect(ready(store).expansion.expandedIds.has('a')).toBe(false)
-    })
-
     it('puts a subtree as the first child, keeps the location, and keeps the fold open', async () => {
       const store = await setup(['c1', 'c2'])
 
@@ -2547,15 +2533,6 @@ describe('EditorStore', () => {
       store.undo()
 
       expect(ready(store).document.roots[0]!.children.map((node) => node.id)).toEqual(['a1', 'a2'])
-    })
-
-    it('selects the old first child after a put that leaves the caret after the content', async () => {
-      const store = await setup(['c1', 'c2'])
-
-      expect(store.pasteNodeForest('a', 'after', forest, true)).toBe(true)
-      expect(ready(store).document.roots[0]!.children.map((node) => node.id)).toEqual(['c1', 'a1', 'a2'])
-      expect(ready(store).location.selectedNodeId).toBe('a1')
-      expect(ready(store).expansion.expandedIds.has('a')).toBe(true)
     })
 
     it('keeps the sibling-before put and the sibling put on a leaf', async () => {

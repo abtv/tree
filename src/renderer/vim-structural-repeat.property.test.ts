@@ -129,14 +129,13 @@ describe('structural dot replay invariants', () => {
 
   it('puts capture the original forest and allocate unique identities across replay and history', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.integer({ min: 1, max: 6 }), fc.boolean(), async (repetitions, past) => {
+      fc.asyncProperty(fc.integer({ min: 1, max: 6 }), async (repetitions) => {
         const initial = nodes(2)
         const f = await harness(initial)
         try {
           f.press('y')
           f.press('y')
           act(() => f.store.selectNode('n1', 0))
-          if (past) f.press('g')
 
           // `P`: every generated node has children, and `p` on such a node puts into them.
           f.press('P')

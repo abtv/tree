@@ -57,7 +57,6 @@ it.each([
   },
   { name: 'Search opened at a line end', keys: 'A{Meta>}f{/Meta}', escape: true, start: 6, block: 'o' },
   { name: 'undo of text typed at a line end', keys: 'Axy{Escape}u', start: 6, block: 'o' },
-  { name: 'gp at a line end', keys: 'yw$gp', start: 10, block: ' ' },
   { name: 'a paste on an emptied line', keys: 'D{Meta>}v{/Meta}', start: 1, block: 'z' },
   { name: 'k into a row that ends with a line break', from: 'image', keys: '$k', start: 3, block: 'l' },
   { name: 'h into a row that ends with a line break', from: 'image', keys: 'h', start: 3, block: 'l' },
