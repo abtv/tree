@@ -313,20 +313,20 @@ it('copies the replaced word to the register when a completed change repeats wit
 })
 
 // @requirement PRODUCT.md §20.2.20
-it('extends character Visual mode back to the previous word end with ge', async () => {
+it('extends character Visual mode back to the previous word start with b', async () => {
   const f = await textFixture({ id: 'node', text: 'one two', children: [] })
   f.input.setSelectionRange(4, 4)
 
-  f.press('v', 'g', 'e')
+  f.press('v', 'b')
 
   expect(f.vim.mode).toBe('visual')
-  expect([f.input.selectionStart, f.input.selectionEnd]).toEqual([2, 5])
-  expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual([4, 2])
+  expect([f.input.selectionStart, f.input.selectionEnd]).toEqual([0, 5])
+  expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual([4, 0])
 
   f.press('g', 'v')
 
   expect(f.vim.mode).toBe('visual')
-  expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual([4, 2])
+  expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual([4, 0])
 })
 
 // @requirement PRODUCT.md §20.2.20
@@ -4376,7 +4376,7 @@ describe('editor keyboard handler', () => {
     expect(before!.preventDefault).toHaveBeenCalledOnce()
   })
 
-  it('supports WORD and backward word-end motions with operators', async () => {
+  it('supports WORD motions with operators', async () => {
     const { input, press, node, store } = await textFixture({ id: 'node', text: 'foo.bar  baz qux', children: [] })
     input.setSelectionRange(0, 0)
 
@@ -4388,17 +4388,39 @@ describe('editor keyboard handler', () => {
 
     expect(input.selectionStart).toBe(11)
 
-    press('g', 'e')
-
-    expect(input.selectionStart).toBe(6)
-
     press('d', 'W')
 
-    expect(node().text).toBe('foo.babaz qux')
+    expect(node().text).toBe('foo.bar  baqux')
 
     store.undo()
 
     expect(node().text).toBe('foo.bar  baz qux')
+  })
+
+  // @requirement PRODUCT.md §20.2.27
+  it('gives ge no command in Normal mode, after an operator and in character Visual mode', async () => {
+    const { input, press, node, vim } = await textFixture({ id: 'node', text: 'one two', children: [] })
+    input.setSelectionRange(5, 5)
+
+    press('g', 'e')
+
+    expect(input.selectionStart).toBe(5)
+    expect(vim.commandState.pending).toBeUndefined()
+
+    press('d', 'g', 'e')
+
+    expect(node().text).toBe('one two')
+    expect(vim.commandState.pending).toBeUndefined()
+
+    press('v', 'g', 'e')
+
+    expect(vim.mode).toBe('visual')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([5, 6])
+
+    // The next key starts a new command.
+    press('d')
+
+    expect(node().text).toBe('one to')
   })
 
   it('repeats and reverses the latest character find', () => {
@@ -4630,7 +4652,6 @@ describe('editor keyboard handler', () => {
     { keys: ['g', 'U', 'i', 'w'], cursor: 5, text: 'foo bar baz', expected: 'foo BAR baz', caret: 4 },
     { keys: ['g', 'u', 'a', '"'], cursor: 2, text: 'x "AB" y', expected: 'x "ab" y', caret: 2 },
     { keys: ['g', 'U', 'f', 'r'], cursor: 0, text: 'foo bar', expected: 'FOO BAR', caret: 0 },
-    { keys: ['g', 'U', 'g', 'e'], cursor: 4, text: 'foo bar', expected: 'foO Bar', caret: 2 },
     { keys: ['g', 'U', 'U'], cursor: 3, text: 'foo bar', expected: 'FOO BAR', caret: 0 },
     { keys: ['g', 'u', 'u'], cursor: 3, text: 'Foo BAR', expected: 'foo bar', caret: 0 },
     { keys: ['g', '~', '~'], cursor: 3, text: 'Foo bAR', expected: 'fOO Bar', caret: 0 },

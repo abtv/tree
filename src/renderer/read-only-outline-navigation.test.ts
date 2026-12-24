@@ -388,8 +388,23 @@ describe('Archive row motions', () => {
     expect(f.at()).toEqual(['a', 10, 'normal'])
     f.press('Home')
     expect(f.at()).toEqual(['a', 0, 'normal'])
+  })
+
+  // @requirement PRODUCT.md §20.2.27
+  it('gives ge no command, alone and after an operator', async () => {
+    const f = await archive({ trash: [row('a', 'first words')] })
+
     f.type('$ge')
-    expect(f.at()).toEqual(['a', 4, 'normal'])
+
+    expect(f.at()).toEqual(['a', 10, 'normal'])
+    expect(f.pending()).toBeUndefined()
+
+    f.type('ygedge')
+
+    expect(f.yanked()).toBeUndefined()
+    expect(f.blocked).not.toHaveBeenCalled()
+    expect(f.pending()).toBeUndefined()
+    expect(f.at()).toEqual(['a', 10, 'normal'])
   })
 
   it('stops on the image of a row and returns to the character it left', async () => {
@@ -678,7 +693,6 @@ describe('Archive operators', () => {
     ['Y', 'one two-three two', 0],
     ['wyiw', 'two', 4],
     ['wlyiw', 'two', 4],
-    ['$yge', 'e two', 12],
     ['yft', 'one t', 0],
     ['ft0y;', 'one t', 0],
     ['ft$y,', 'tw', 14],
@@ -788,7 +802,7 @@ describe('Archive operators', () => {
   })
 
   it.each([
-    ...['dw', 'c$', 'd;', 'c,', 'cj', 'ck', 'cc', 'diw', 'dge', 'dfz', 'guu', 'gUU', 'g~~', 'guw', 'r!'],
+    ...['dw', 'c$', 'd;', 'c,', 'cj', 'ck', 'cc', 'diw', 'dfz', 'guu', 'gUU', 'g~~', 'guw', 'r!'],
     ...['i', 'a', 'I', 'A', 'o', 'O', 'x', 'X', 's', 'D', 'C', 'S', '~', 'p', 'P', 'gJ', 'gp', 'gP'],
   ])('explains the blocked edit %s once', async (keys) => {
     const f = await words()

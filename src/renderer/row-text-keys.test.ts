@@ -176,7 +176,6 @@ describe('Vim text keys of a read-only row', () => {
     [';', [2, 2], {}, [2, 2, 'normal']],
     ['f-', [0, 0], { mode: 'visual' }, [0, 1, 'visual']],
     ['l', [0, 0], {}, [1, 1, 'normal']],
-    ['e', [4, 4], { text: 'one two', pending: { prefix: 'g' } }, [2, 2, 'normal']],
     ['v', [2, 2], {}, [2, 2, 'visual']],
     ['v', [1, 4], { mode: 'visual' }, [4, 4, 'normal']],
     ['o', [1, 4], { mode: 'visual' }, [4, 1, 'visual']],
@@ -191,6 +190,7 @@ describe('Vim text keys of a read-only row', () => {
 
   it.each<[string, VimPendingCommand]>([
     ['u', { prefix: 'g' }],
+    ['e', { prefix: 'g' }],
     ['l', { prefix: 'z' }],
     ['l', { operator: 'd' }],
   ])('leaves %s to the owner of the unfinished command %j', (key, pending) => {

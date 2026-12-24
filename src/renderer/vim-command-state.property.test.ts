@@ -62,7 +62,7 @@ const pendingArbitrary: fc.Arbitrary<VimPendingCommand | undefined> = fc.option(
 const repeatChangeArbitrary: fc.Arbitrary<VimRepeatChange> = fc.oneof(
   fc.record({
     kind: fc.constant('delete' as const),
-    motion: fc.constantFrom('w', 'x', '$', 'ge'),
+    motion: fc.constantFrom('w', 'x', '$', 'b'),
     characters: fc.integer({ min: 1, max: 9 }),
   }),
   fc.record({ kind: fc.constant('overwrite' as const), text: fc.string({ maxLength: 10 }), replaced: fc.nat(10) }),

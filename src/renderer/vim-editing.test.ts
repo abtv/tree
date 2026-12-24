@@ -142,12 +142,10 @@ describe('Vim text motions', () => {
     expect(findCharacter('aba', 0, 'a', 'forward')).toBe(2)
   })
 
-  it('moves by whitespace-delimited WORDs and backward word ends', () => {
+  it('moves by whitespace-delimited WORDs', () => {
     expect(wordMotionTarget('foo.bar  baz', 0, 'W')).toBe(9)
     expect(wordMotionTarget('foo.bar  baz', 12, 'B')).toBe(9)
     expect(wordMotionTarget('foo.bar  baz', 0, 'E')).toBe(6)
-    expect(wordMotionTarget('one two.three', 13, 'ge')).toBe(7)
-    expect(wordMotionTarget('one two', 4, 'ge')).toBe(2)
   })
 })
 
@@ -241,8 +239,8 @@ describe('Vim image text return cursor', () => {
 
 describe('Vim word motions at boundaries', () => {
   it('recognizes each word motion key and no other key', () => {
-    expect(['w', 'W', 'b', 'B', 'e', 'E', 'ge'].every(isWordMotion)).toBe(true)
-    expect(['', 'g', 'x', 'eE', 'Enter'].some(isWordMotion)).toBe(false)
+    expect(['w', 'W', 'b', 'B', 'e', 'E'].every(isWordMotion)).toBe(true)
+    expect(['', 'g', 'ge', 'x', 'eE', 'Enter'].some(isWordMotion)).toBe(false)
   })
 
   it('moves across whitespace runs and stops at the next word start', () => {
@@ -272,9 +270,6 @@ describe('Vim word motions at boundaries', () => {
     expect(wordMotionTarget('', 0, 'B')).toBe(0)
     expect(wordMotionTarget('foo.bar  baz', 9, 'E')).toBe(11)
     expect(wordMotionTarget('', 0, 'E')).toBe(0)
-    expect(wordMotionTarget('one two', 0, 'ge')).toBe(0)
-    expect(wordMotionTarget('', 0, 'ge')).toBe(0)
-    expect(wordMotionTarget('one two', 4, 'ge')).toBe(2)
   })
 
   it('finds the current word end and handles the empty node', () => {
@@ -449,19 +444,13 @@ describe('Vim word motions at clamped boundaries', () => {
       expect(wordMotionTarget(text, 4, motion)).toBe(5)
       expect(wordMotionTarget(indented, 0, motion)).toBe(6)
     }
-    for (const motion of ['b', 'B', 'ge'] as const) {
+    for (const motion of ['b', 'B'] as const) {
       expect(wordMotionTarget(text, 5, motion)).toBe(4)
     }
     expect(normalLineCursor(text, 3)).toBe(2)
     expect(normalLineCursor(text, 4)).toBe(4)
     expect(lineLastCharacter(text, 4)).toBe(4)
     expect(vimPastePosition(text, 4, true)).toBe(4)
-  })
-
-  it('moves ge from within indentation to the preceding empty line', () => {
-    const text = 'abc\n\n  def'
-
-    expect(wordMotionTarget(text, 6, 'ge')).toBe(4)
   })
 
   it('uses the start of a whitespace-only middle line as its first nonblank position', () => {
@@ -475,16 +464,10 @@ describe('Vim word motions at clamped boundaries', () => {
     expect(wordMotionTarget('...', 0, 'e')).toBe(2)
   })
 
-  it('stops a backward word-end motion at the beginning of a punctuation-only prefix', () => {
-    expect(wordMotionTarget('... word', 2, 'ge')).toBe(0)
-    expect(wordMotionTarget('...', 2, 'ge')).toBe(0)
-  })
-
   it('clamps a cursor beyond the text for the end motions', () => {
     expect(wordMotionTarget('one two', 99, 'e')).toBe(6)
     expect(wordMotionTarget('one two', 99, 'E')).toBe(6)
     expect(wordMotionTarget('ab', 99, 'w', true)).toBe(1)
-    expect(wordMotionTarget('ab', 5, 'ge')).toBe(0)
   })
 
   it('does not move a backward word motion below the start', () => {

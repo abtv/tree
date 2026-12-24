@@ -1,5 +1,5 @@
 import type { VimTextCommandState } from './vim-session-finish'
-import { beginVimCharacter, clearPending, takeVimCharacter } from './vim-command-state'
+import { beginVimCharacter, takeVimCharacter } from './vim-command-state'
 import { wordMotionTarget } from './vim-editing'
 import { copyRange, clampCaret, selectionRange, type RowCaret, type RowCaretMode } from './row-caret'
 import { isTextMotion, repeatedFindMotion, textMotion } from './vim-text-commands'
@@ -97,12 +97,6 @@ export function handleRowTextKey(context: RowTextKeyContext): boolean {
   const character = takeVimCharacter(commandState, key)
   if (character !== undefined) {
     if (character.kind === 'find') motion(character.motion)
-    return true
-  }
-  if (pending?.prefix === 'g') {
-    if (key !== 'e') return false
-    clearPending(commandState)
-    motion('ge')
     return true
   }
   if (pending !== undefined) return false

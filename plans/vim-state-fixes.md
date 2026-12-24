@@ -1,6 +1,6 @@
 # Vim state fixes
 
-Status: Awaiting owner acceptance. F1–F9 are accepted; the remainder R1–R8 is implemented
+Status: Accepted. F1–F9 were accepted on 2026-12-23 and the remainder R1–R8 on 2026-12-24. The closure commit of [Vim command subset and state-fix leftovers](vim-command-subset.md) retires this plan; that plan now owns the three observations below as L1–L3
 
 ## Objective
 
@@ -42,7 +42,7 @@ Every task is defect-first: its regression test fails on the unchanged code. The
 
 On 2026-12-23 the Product Owner accepted F1–F9 as delivered in `16955d5a`, `b8640fde` and `648626a2`.
 
-Exact next task: final owner acceptance of the remainder R1–R8.
+Exact next task: none. The plan is retired with the closure of the plan named in the status line.
 
 ## Remainder
 

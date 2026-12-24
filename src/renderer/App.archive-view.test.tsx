@@ -366,7 +366,6 @@ it.each([
   ['yiw', 'First'],
   ['yf ', 'First '],
   ['wY', 'match'],
-  ['wyge', 't m'],
 ])('shares deleted text copied with %s with the notes register', async (keys, text) => {
   const f = await openDeletedNodes()
 

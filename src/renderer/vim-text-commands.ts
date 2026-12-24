@@ -103,11 +103,11 @@ export function textMotion(
     const changeToEnd = changeWord && (motion === 'w' || motion === 'W') && /\S/u.test(text[cursor] ?? '')
     target = wordMotionTarget(text, cursor, motion, changeToEnd)
     // A backward word motion that cannot move must not start a change at the same position.
-    if (target === cursor && (motion === 'ge' || (operator && (motion === 'b' || motion === 'B')))) return undefined
+    if (target === cursor && operator && (motion === 'b' || motion === 'B')) return undefined
     start = Math.min(cursor, target)
     end = Math.max(cursor, target)
-    // `e`, `E`, and `ge` are inclusive: the range also covers the character at its far end.
-    if (motion === 'e' || motion === 'E' || motion === 'ge' || changeToEnd) end = moveCharacterOffset(text, end, 1)
+    // `e` and `E` are inclusive: the range also covers the character at its far end.
+    if (motion === 'e' || motion === 'E' || changeToEnd) end = moveCharacterOffset(text, end, 1)
     else if (operator && (motion === 'w' || motion === 'W')) {
       // Vim: an operator `w` whose last word ends a line stops at that word's end, not on the next line.
       const boundaries = characterBoundaries(text)

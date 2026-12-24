@@ -98,7 +98,7 @@ Normal mode supports:
 * `Ctrl+d` and `Ctrl+u` to move down or up by half the currently visible node rows.
 * `u` to undo and `Ctrl+r` to redo the most recent undoable change.
 * `w` and `b` to move between word starts, and `e` to move to a word end; letters, numbers, and underscores form words, while adjacent punctuation forms separate words.
-* `W` and `B` to move between whitespace-delimited WORD starts, `E` to move to a WORD end, and `ge` to move backward to a word end.
+* `W` and `B` to move between whitespace-delimited WORD starts, and `E` to move to a WORD end.
 * Word and WORD motions stop at the beginning and end of the current node and never cross to another node.
 * Word and WORD motions and objects use complete visible characters (§4.3). A combining sign stays with its base character, including at the end of an operator or Visual range.
 * `f{character}` and `F{character}` to find the next or previous occurrence of a character within the current node, and `t{character}` and `T{character}` to stop immediately before or after that occurrence; a failed search leaves the caret in place.
@@ -124,7 +124,7 @@ Normal mode also supports:
 
 Normal mode also supports:
 
-* `d`, `y`, and `c` followed by an in-node motion (`h`, `l`, `w`, `W`, `b`, `B`, `e`, `E`, `ge`, `0`, `^`, `$`, `f`, `F`, `t`, `T`, `;`, or `,`) to delete, copy, or change the covered text; `dw`, `d$`, `cw`, `c$`, and `yw` are supported examples; `c` enters Insert mode after changing text.
+* `d`, `y`, and `c` followed by an in-node motion (`h`, `l`, `w`, `W`, `b`, `B`, `e`, `E`, `0`, `^`, `$`, `f`, `F`, `t`, `T`, `;`, or `,`) to delete, copy, or change the covered text; `dw`, `d$`, `cw`, `c$`, and `yw` are supported examples; `c` enters Insert mode after changing text.
 * `d`, `y`, and `c` followed by `j` or `k` to operate on whole subtrees: `dj` covers the current node and the next sibling, and `dk` the previous sibling and the current node, each including every descendant.
 * These commands clamp at the first and last sibling, so at a boundary the range is the current node alone; expanded descendant rows never count as separate members, and the range never includes the editable current-parent heading, on which these commands do nothing. `y` copies the ordered forest into the local Vim register, `d` copies and removes it as one undoable command, and `c` copies it, replaces the whole range with one fresh empty node at its first position as one undoable command, and enters Insert mode in that node. A command that cannot complete changes neither the document nor the register.
 * `D` as `d$` and `C` as `c$`, operating from the caret through the end of the caret's line, and `Y` as `y$`, copying that text into the local Vim register without changing the document or the saved change for `.`.
@@ -187,7 +187,7 @@ Normal mode also supports:
 * A `dd` that changes nothing (for example on the current-parent heading) leaves the register unchanged.
 * `p` and `P` insert one copy of a subtree register, with fresh IDs, as one undoable command; a put rejected by the depth limit (§2.3) or by ancestry inserts nothing.
 * In editable rows and in the rows of Archive (§27.6), `u`, `Ctrl+r`, `Ctrl+o`, `Ctrl+d`, and `Ctrl+u` each discard a command that is still being assembled — a pending operator, prefix, or a command awaiting a character — without scrolling, moving the caret, or applying undo or redo. A command awaiting a character takes plain `u` as that character instead. In both views, a pending `g` takes plain `u` as the `gu` operator. Another `u` completes `guu`. In Archive this shows the read-only message and leaves undo history untouched.
-* Word-motion deletion and yanking stop at the next word start. From non-whitespace, `cw` and `cW` change through the word or WORD end. The `$`, `e`, and `E` ranges include the character at their far end. The `ge` range also includes the character under the caret, as in Vim, and `ge` from the first character makes no change.
+* Word-motion deletion and yanking stop at the next word start. From non-whitespace, `cw` and `cW` change through the word or WORD end. The `$`, `e`, and `E` ranges include the character at their far end.
 * A yank leaves the caret on the first yanked character, as in Vim, so `yiw`, `yb`, `y0`, and `yF{character}` move it back while `yw` and `y$` leave it in place.
 * Text operators affect only the current node's text, preserving the node, children, hyperlinks outside the edited range, and attachment.
 
@@ -301,6 +301,7 @@ Normal mode also supports:
 
 * Unsupported unmodified keys do not edit text in Normal or Visual mode.
 * `gv` has no command. `v` ends the pending `g`, and no earlier selection returns.
+* `ge` has no command, in a node editor and on an Archive row (§27.6). `e` ends the pending `g`, also after an operator, and leaves the text, caret, selection and register unchanged.
 * Native editing commands do not change text in Normal or Visual mode. Examples are word deletion with Option+Backspace or Option+Delete and a character that Option types directly. Two cases are exceptions: a text composition, which includes a dead-key sequence such as Option+E, and Cut from a native menu. Insert mode and standard editing keep these commands.
 * In a node editor and on an Archive row (§27.6), in Normal, character Visual and whole-node Visual mode, `Option` or `Cmd` with an arrow key, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Backspace` or `Delete` does nothing unless it is an application shortcut, such as `Cmd+Enter` or `Cmd+Backspace`. Like an unmapped `Ctrl` key, it cancels an unfinished command.
 * Native text formatting, such as `Cmd+B` and `Cmd+I`, never changes how a node looks, with or without Vim editing.
@@ -317,7 +318,7 @@ Normal mode also supports:
 * A node's text can hold line breaks. As in Vim, line-wise commands then act on the caret's logical line: `0`, `^`, `$`, `I`, `A`, `D`, `C`, `Y`, `cc`, `S`, `guu`, `gUU`, and `g~~` use that line, and `f`, `F`, `t`, `T`, `;` and `,` search only within it.
 * `x`, `X`, `s`, `r` and `~` never delete or replace a line break.
 * A text that ends with a line break has no Normal position on its empty final line: the caret stays on the last character of the line before it, as on any line break.
-* `w`, `W`, `b`, `B` and `ge` stop on an empty line, an operator `w` that reaches the next line ends at the last word of the caret's line, and word objects stay on the caret's line.
+* `w`, `W`, `b` and `B` stop on an empty line, an operator `w` that reaches the next line ends at the last word of the caret's line, and word objects stay on the caret's line.
 * The Normal caret never rests on the line break that ends a nonempty line. `h` and `l` cross it like Vim's `whichwrap+=h,l`, `Escape` from Insert at a line start stays on that line, and `p` on an empty line puts its text on that line.
 * As in Vim, in Normal and character Visual mode in a node editor `ArrowLeft` and `ArrowRight` act as `h` and `l`, `Shift+ArrowLeft` and `Shift+ArrowRight` as `b` and `w`, `Home` as `0`, `End` as `$`, and `Backspace` as `h` and `Space` as `l`, including after an operator. Tree has no Leader key.
 * `Delete` acts as `x`. A key awaited after `f`, `t`, or `r`, and a key after a `g`, `z` or text-object prefix, keeps its own meaning, so an arrow there cancels the command and `f` followed by `Space` finds a space.

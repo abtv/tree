@@ -144,7 +144,7 @@ describe('Vim word-motion invariants', () => {
           for (const character of characters) boundaries.push(boundaries.at(-1)! + character.length)
           const cursor = boundaries[arbitraryCursor % characters.length]!
 
-          for (const motion of ['w', 'W', 'b', 'B', 'e', 'E', 'ge', 'iw', 'iW', 'aw', 'aW']) {
+          for (const motion of ['w', 'W', 'b', 'B', 'e', 'E', 'iw', 'iW', 'aw', 'aW']) {
             const range = textMotion(text, cursor, motion, 1, false, true)
             if (range === undefined) continue
             expect(boundaries).toContain(range.target)
@@ -169,7 +169,6 @@ describe('Vim word-motion invariants', () => {
         const wordForward = wordMotionTarget(text, cursor, 'W')
         const wordBackward = wordMotionTarget(text, cursor, 'B')
         const wordEnd = wordMotionTarget(text, cursor, 'E')
-        const previousEnd = wordMotionTarget(text, cursor, 'ge')
 
         expect(forward).toBeGreaterThanOrEqual(cursor)
         expect(forward).toBeLessThanOrEqual(text.length)
@@ -183,8 +182,6 @@ describe('Vim word-motion invariants', () => {
         expect(wordBackward).toBeLessThanOrEqual(cursor)
         expect(wordEnd).toBeGreaterThanOrEqual(0)
         expect(wordEnd).toBeLessThanOrEqual(Math.max(0, text.length - 1))
-        expect(previousEnd).toBeGreaterThanOrEqual(0)
-        expect(previousEnd).toBeLessThanOrEqual(cursor)
       }),
     )
   })

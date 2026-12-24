@@ -318,7 +318,6 @@ describe('Vim motion ranges', () => {
     expect(textMotion('one.two baz', 0, 'W')).toEqual({ target: 8, start: 0, end: 8 })
     expect(textMotion('one two', 4, 'B')).toEqual({ target: 0, start: 0, end: 4 })
     expect(textMotion('one.two baz', 0, 'E')).toEqual({ target: 6, start: 0, end: 7 })
-    expect(textMotion('one two', 2, 'ge')).toEqual({ target: 0, start: 0, end: 3 })
     expect(textMotion('one two', 0, 'w', 1, true)).toEqual({ target: 2, start: 0, end: 3 })
     expect(textMotion('one two', 3, 'w', 1, true)).toEqual({ target: 4, start: 3, end: 4 })
     expect(textMotion('one two', 0, 'w')).toEqual({ target: 4, start: 0, end: 4 })
@@ -478,8 +477,6 @@ describe('Vim operator ranges', () => {
 
   // @requirement PRODUCT.md §20.2.11
   it.each([
-    ['dge includes the character under the caret', 'foo bar', 5, 'delete', 'ge', 'for'],
-    ['dge from inside the first word reaches its start', 'foo bar', 2, 'delete', 'ge', ' bar'],
     ['cW changes through the end of the WORD', 'a.b c', 0, 'change', 'W', ' c'],
     ['cW on whitespace changes the whitespace like dW', 'a  b', 1, 'change', 'W', 'ab'],
     ['dW preserves the line break after a punctuated WORD', 'go foo.bar\n  baz', 3, 'delete', 'W', 'go \n  baz'],
@@ -518,9 +515,11 @@ describe('Vim operator ranges', () => {
     expect(result).toMatchObject({ kind: 'edit', nextText: 'go ', registerText: '👩‍💻' })
   })
 
-  it('makes no change for ge at the first character', () => {
-    expect(calculateTextChange('foo', 0, { kind: 'delete', motion: 'ge' })).toBeUndefined()
-    expect(calculateTextChange('foo', 0, { kind: 'case', mode: 'upper', motion: 'ge' })).toBeUndefined()
+  // @requirement PRODUCT.md §20.2.27
+  it('has no ge motion, for a caret or for an operator', () => {
+    expect(textMotion('one two', 5, 'ge')).toBeUndefined()
+    expect(calculateTextChange('foo bar', 5, { kind: 'delete', motion: 'ge' })).toBeUndefined()
+    expect(calculateTextChange('foo bar', 5, { kind: 'case', mode: 'upper', motion: 'ge' })).toBeUndefined()
   })
 
   it('reports where a yank starts', () => {

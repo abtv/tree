@@ -233,7 +233,7 @@ export function navigateReadOnlyOutline({
     }
     if (prefix) {
       clearPending(commands)
-      if (prefix === 'g' ? key === 'e' : isTextObjectKey(key)) {
+      if (prefix !== 'g' && isTextObjectKey(key)) {
         if (operator === 'y') yankText(prefix + key)
         else onBlockedEdit()
       }
@@ -290,7 +290,6 @@ export function navigateReadOnlyOutline({
     return
   }
   if (pending?.prefix === 'g' && key !== 'j' && key !== 'k') {
-    if (key === 'e' && textKey()) return
     clearPending(commands)
     if (key === 'u' || key === 'U' || key === '~') {
       if (normal) commands.pending = { operator: key }

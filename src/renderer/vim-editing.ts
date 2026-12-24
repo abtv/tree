@@ -210,10 +210,10 @@ function isEmptyLine(text: string, position: number): boolean {
   return text[position] === '\n' && (position === 0 || text[position - 1] === '\n')
 }
 
-type WordMotion = 'w' | 'W' | 'b' | 'B' | 'e' | 'E' | 'ge'
+type WordMotion = 'w' | 'W' | 'b' | 'B' | 'e' | 'E'
 
 export function isWordMotion(key: string): key is WordMotion {
-  return key === 'ge' || (key.length === 1 && 'wWbBeE'.includes(key))
+  return key.length === 1 && 'wWbBeE'.includes(key)
 }
 
 /** Resolve the motion in character indexes, then convert the result back to an editor offset. */
@@ -235,13 +235,6 @@ export function wordMotionTarget(text: string, cursor: number, motion: WordMotio
     target = Math.max(target - 1, 0)
     while (target > 0 && kindAt(target) === 'space' && !emptyLine(target)) target -= 1
     if (!emptyLine(target)) target = startOfRun(target, 0)
-  } else if (motion === 'ge') {
-    if (target === 0) return 0
-    const current = Math.min(target, last - 1)
-    target -= 1
-    if (kindAt(current) !== 'space' && kindAt(target) === kindAt(current)) target = startOfRun(target, 0) - 1
-    while (target > 0 && kindAt(target) === 'space' && !emptyLine(target)) target -= 1
-    target = Math.max(0, target)
   } else {
     target = Math.min(target, last - 1)
     // `cw` and `cW` stay on the current word, so they do not step off its last character first.

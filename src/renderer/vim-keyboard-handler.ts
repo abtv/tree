@@ -258,9 +258,6 @@ export function handleVimKey(
       putRegister(event.key, true)
     } else if (!visual && pending.operator === undefined && event.key === 'J') {
       joinNodes()
-    } else if (event.key === 'e') {
-      if (pending.operator !== undefined && !visual) applyOperatorMotion(pending.operator, 'ge')
-      else moveBy('ge')
     } else if (
       !visual &&
       pending.operator === undefined &&

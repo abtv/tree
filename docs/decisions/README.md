@@ -55,5 +55,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0049](0049-remove-marks.md) | Remove Marks | Accepted | 2026-12-19 |
 | [0050](0050-remove-claude-answers.md) | Remove Claude Answers | Accepted | 2026-12-19 |
 | [0051](0051-remove-replace-mode-gv-and-counts.md) | Remove Replace Mode, gv and Command Counts | Accepted | 2026-12-22 |
+| [0052](0052-remove-rarely-used-g-commands.md) | Remove Rarely Used g Commands | Accepted | 2026-12-24 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

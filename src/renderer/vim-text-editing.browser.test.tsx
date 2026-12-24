@@ -289,6 +289,6 @@ it('projects word and text-object ranges into a native rich-text selection', asy
   await userEvent.keyboard('{Escape}')
 
   setCaret(editor(), text.indexOf('two'))
-  await userEvent.keyboard('vge')
-  await expect.poll(() => document.getSelection()?.toString()).toBe('e t')
+  await userEvent.keyboard('vb')
+  await expect.poll(() => document.getSelection()?.toString()).toBe('one t')
 })
