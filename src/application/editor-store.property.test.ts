@@ -19,7 +19,6 @@ import {
 } from './test/editor-store-arbitraries'
 import {
   assertDocument,
-  attachmentSummary,
   cloneNode,
   isValidLocation,
   locateNode,
@@ -97,16 +96,6 @@ function assertTransition(
       ).toBe(true)
 
       return
-    }
-    case 'join': {
-      // A join only merges siblings into the first one: it creates no node, and every attachment
-      // reference survives (only one participating node may carry one, and it moves to the first).
-      const beforeIds = new Set(allIds(before.document))
-
-      for (const id of allIds(after.document)) expect(beforeIds.has(id)).toBe(true)
-      expect([...attachmentSummary(after.document)]).toEqual([...attachmentSummary(before.document)])
-
-      break
     }
     case 'undo':
     case 'redo':

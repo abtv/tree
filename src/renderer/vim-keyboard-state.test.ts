@@ -63,7 +63,6 @@ async function fixture(selection?: NodeVisualSelection, text = 'hello', unavaila
     moveNodeVisual: vi.fn(),
     commandNodeVisual: vi.fn(),
     shiftNodeVisual: vi.fn(),
-    joinNodeVisual: vi.fn(),
     shiftCurrentNode: vi.fn(),
     verticalOperator: vi.fn(),
     repeatStructural: vi.fn(() => true),
@@ -258,10 +257,6 @@ describe('session and command ports', () => {
     f.vim.nodeVisual.shift('in', true)
 
     expect(f.deps.shiftNodeVisual).toHaveBeenCalledWith('in', true)
-
-    f.vim.nodeVisual.join()
-
-    expect(f.deps.joinNodeVisual).toHaveBeenCalledWith()
 
     f.vim.shiftCurrentNode('node', 'out', { start: 1, end: 3 })
 

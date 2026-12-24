@@ -558,24 +558,6 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd'])
   })
 
-  it('replays a Visual gJ join span and stops before a partial join', async () => {
-    const f = await fixture({
-      document: { roots: [node('a', ' A '), node('b', ' B '), node('c', ' C '), node('d', ' D ')] },
-      location: { currentParentId: null, selectedNodeId: 'b' },
-    })
-
-    for (const key of 'VjjgJu') f.press(key)
-    act(() => f.store.selectNode('a', 0))
-    f.press('.')
-    f.press('.')
-
-    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual([' A  B  C ', ' D '])
-
-    f.press('u')
-
-    expect(f.snapshot().document.roots.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd'])
-  })
-
   it('ignores gp and gP in whole-node Visual mode and consumes their prefix', async () => {
     const f = await fixture({ document: { roots: [node('a', 'A'), node('b', 'B', [node('c', 'Child')])] } })
     f.press('y')
@@ -698,7 +680,7 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.text)).not.toContain('D')
   })
 
-  it('keeps a case descriptor through yank, motion, unchanged case, and a rejected join', async () => {
+  it('keeps a case descriptor through yank, motion, unchanged case, and a gJ without a command', async () => {
     const f = await fixture({ document: { roots: [node('a', 'one two'), node('b', 'THREE four')] } })
     const upperWord = (): void => {
       for (const key of ['0', 'v', 'e', 'U']) f.press(key)
@@ -766,43 +748,6 @@ describe('useNodeInputBindings', () => {
     expect(f.node('a').children.map((item) => item.id)).toEqual(['x', 'node'])
     expect(f.result.current.imageCaretNodeId).toBe('node')
     expect(getCaret(f.input())).toBe(2)
-  })
-
-  it('replays a reverse Visual join span after undo and rejects multiple attachments atomically', async () => {
-    const attachment = { id: 'image', mimeType: 'image/png' as const }
-    const f = await fixture({
-      document: {
-        roots: [
-          node('a', 'a'),
-          node('b', 'b'),
-          node('c', 'c'),
-          { ...node('d', 'd'), attachment },
-          { ...node('e', 'e'), attachment },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'c' },
-    })
-
-    f.press('V')
-    f.press('k')
-    f.press('g')
-    f.press('J')
-    f.press('u')
-    act(() => f.store.selectNode('d', 0))
-    const before = f.snapshot()
-    const join = vi.spyOn(f.store, 'joinNodes')
-
-    f.press('.')
-
-    expect(join).toHaveBeenCalledTimes(1)
-    expect(f.snapshot().document).toBe(before.document)
-    expect(f.snapshot().focus).toBe(before.focus)
-    expect(f.snapshot().operationError).toBe('Cannot join nodes that both have attachments')
-
-    act(() => f.store.selectNode('a', 0))
-    f.press('.')
-
-    expect(f.node('a').text).toBe('ab')
   })
 
   it('keeps captured incoming node content for Visual p replay after the register exchange', async () => {
@@ -972,7 +917,7 @@ describe('useNodeInputBindings', () => {
     expect(f.node().text).toBe('captured')
   })
 
-  it('extends the range instead of joining after an arrow cancels whole-node Visual g', async () => {
+  it('extends the range with J after an arrow cancels whole-node Visual g', async () => {
     const roots = Array.from({ length: 13 }, (_, index) => node(String(index), `Node ${index}`))
     const f = await fixture({ document: { roots } })
 
@@ -988,8 +933,10 @@ describe('useNodeInputBindings', () => {
     expect(f.result.current.vimMode).toBe('visual-node')
   })
 
-  it('joins a whole-node Visual range with gJ and returns to Normal mode', async () => {
+  // @requirement PRODUCT.md §20.2.27
+  it('gives gJ no command in whole-node Visual mode and keeps the range', async () => {
     const f = await fixture({ document: { roots: [node('a', 'alpha '), node('b', ' beta'), node('c', 'gamma')] } })
+    const before = f.snapshot().document
 
     f.press('V')
     f.press('j')
@@ -997,50 +944,14 @@ describe('useNodeInputBindings', () => {
     f.press('Shift', { shiftKey: true })
     f.press('J', { shiftKey: true })
 
-    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['alpha  beta', 'gamma'])
-    expect(f.result.current.vimMode).toBe('normal')
-    expect(f.snapshot().location.selectedNodeId).toBe('a')
-    expect(f.snapshot().focus).toMatchObject({ nodeId: 'a', cursor: 6 })
-
-    f.press('u')
-
-    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['alpha ', ' beta', 'gamma'])
-
-    // After the undo, the same range joins without touching its whitespace for gJ.
-    f.press('V')
-    f.press('j')
-    f.press('g')
-    f.press('J')
-
-    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['alpha  beta', 'gamma'])
-    expect(f.result.current.vimMode).toBe('normal')
-  })
-
-  it('keeps whole-node Visual active when a one-node range cannot join or two attachments conflict', async () => {
-    const image = { id: 'image', mimeType: 'image/png' as const }
-    const f = await fixture({
-      document: {
-        roots: [
-          { ...node('a', 'A'), attachment: image },
-          { ...node('b', 'B'), attachment: image },
-        ],
-      },
-    })
-    const before = f.snapshot().document
-
-    f.press('V')
-    f.press('g')
-    f.press('J')
-
-    expect(f.result.current.vimMode).toBe('visual-node')
-
-    f.press('j')
-    f.press('g')
-    f.press('J')
-
-    expect(f.result.current.vimMode).toBe('visual-node')
     expect(f.snapshot().document).toBe(before)
-    expect(f.snapshot().operationError).toBe('Cannot join nodes that both have attachments')
+    expect(f.result.current.vimMode).toBe('visual-node')
+    expect(f.result.current.selection).toEqual({ anchorId: 'a', focusId: 'b' })
+
+    // The next key is a new command: `d` deletes the range.
+    f.press('d')
+
+    expect(f.snapshot().document.roots.map((item) => item.id)).toEqual(['c'])
   })
 
   it('keeps whole-node Visual active when an empty register cannot replace the range', async () => {

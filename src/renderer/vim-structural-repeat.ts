@@ -76,7 +76,6 @@ export function repeatStructural(
     const end = located.siblings[located.index + change.span - 1]
     if (end === undefined) return
     if (change.kind === 'structural-shift') store.shiftNodeVisual(change.direction, located.node.id, end.id, cursor)
-    else if (change.kind === 'structural-join') store.joinNodes({ anchorId: located.node.id, focusId: end.id })
     else {
       const result = store.applyNodeVisual(change.command, located.node.id, end.id, change.source, change.text)
       const nextRegister = result === undefined ? undefined : visualCommandRegister(change.command, result)

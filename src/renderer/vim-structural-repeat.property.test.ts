@@ -73,7 +73,7 @@ const nodes = (size: number): TreeNode[] =>
   }))
 
 describe('structural dot replay invariants', () => {
-  it('joins only complete original spans, retains every child identity, and undoes each iteration', async () => {
+  it('deletes only complete original spans, keeps every other node, and undoes each iteration', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.integer({ min: 2, max: 30 }),
@@ -85,31 +85,21 @@ describe('structural dot replay invariants', () => {
           try {
             const span = Math.min(size, requestedSpan)
 
-            // `gJ` over a whole-node Visual range records the span that each dot joins.
+            // `d` over a whole-node Visual range records the span that each dot deletes.
             f.press('V')
             for (let index = 1; index < span; index += 1) f.press('j')
-            f.press('g')
-            f.press('J')
+            f.press('d')
             f.press('u')
             act(() => f.store.selectNode('n0', 0))
-            const completed = Math.min(repetitions, Math.floor((size - 1) / (span - 1)))
+            const completed = Math.min(repetitions, Math.floor(size / span))
 
             for (let index = 0; index < repetitions; index += 1) f.press('.')
-            const joined = 1 + completed * (span - 1)
+            const remaining = initial.slice(completed * span)
             const result = f.snapshot().document.roots
 
-            expect(result).toHaveLength(size - completed * (span - 1))
-            expect(result[0]!.id).toBe('n0')
-            expect(result[0]!.children.map((child) => child.id)).toEqual(
-              initial.slice(0, joined).map((item) => item.children[0]!.id),
-            )
-            expect(result[0]!.text).toBe(
-              initial
-                .slice(0, joined)
-                .map((item) => item.text)
-                .join(''),
-            )
-            expect(result.slice(1)).toEqual(initial.slice(joined))
+            // Deleting every node leaves the one empty node an empty list always holds.
+            if (remaining.length === 0) expect(result.map((item) => [item.text, item.children])).toEqual([['', []]])
+            else expect(result).toEqual(remaining)
 
             for (let index = 0; index < completed; index += 1) f.press('u')
 

@@ -134,27 +134,6 @@ export function shiftNodeVisual(
   if (span > 0) recordRepeatChange(commandState, { kind: 'structural-shift', direction, span })
 }
 
-interface JoinNodeVisualDeps {
-  store: EditorStore
-  commandState: VimCommandState
-  nodeVisualSelection: NodeVisualSelection | undefined
-  changeVimMode: (mode: VimMode) => void
-  syncImageCaretToFocus: () => void
-}
-
-// `gJ` ends whole-node Visual mode only when the join happened; a rejected or impossible
-// join leaves the mode and the selected range alone.
-export function joinNodeVisual(deps: JoinNodeVisualDeps): void {
-  const { store, commandState, nodeVisualSelection, changeVimMode, syncImageCaretToFocus } = deps
-  if (nodeVisualSelection === undefined || store.getSnapshot().status !== 'ready') return
-  const span = store.joinNodes(nodeVisualSelection)
-  if (span === 0) return
-  recordRepeatChange(commandState, { kind: 'structural-join', span })
-  changeVimMode('normal')
-  syncImageCaretToFocus()
-  clearCommandAssembly(commandState)
-}
-
 interface ShiftCurrentNodeDeps {
   store: EditorStore
   session: VimEditSessionState

@@ -119,8 +119,6 @@ describe('repeating a change in Archive', () => {
 
     expect(f.commands.repeat(false)).toBeUndefined()
 
-    f.vim.commandState.lastChange = { kind: 'structural-join', span: 2 }
-    expect(f.commands.repeat(false)).toBe('read-only')
     f.vim.commandState.lastChange = { kind: 'structural-visual', command: 'U', span: 1 }
     expect(f.commands.repeat(false)).toBe('read-only')
     f.vim.commandState.lastChange = { kind: 'structural-shift', direction: 'in', span: 1 }

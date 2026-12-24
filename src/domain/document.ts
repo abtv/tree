@@ -14,7 +14,7 @@ export type {
   TreeNode,
 } from './document-types'
 
-export { JOIN_ATTACHMENTS_ERROR, MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
+export { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 
 export {
   caseEdits,

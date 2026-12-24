@@ -3,7 +3,6 @@ import type { TreeNode } from '../domain/document'
 import { createVimCommandState } from './vim-command-state'
 import {
   commandNodeVisual,
-  joinNodeVisual,
   moveNodeVisual,
   shiftCurrentNode,
   shiftNodeVisual,
@@ -252,13 +251,12 @@ describe('whole-node Visual mutations', () => {
     { anchorId: 'missing', focusId: 'c' },
     { anchorId: 'a', focusId: 'missing' },
     { anchorId: 'a', focusId: 'child' },
-  ])('rejects invalid ranges in command, shift and join', async (nodeVisualSelection) => {
+  ])('rejects invalid ranges in command and shift', async (nodeVisualSelection) => {
     const deps = { ...(await setup()), nodeVisualSelection }
     const document = deps.snapshot().document
 
     commandNodeVisual(deps, 'd')
     shiftNodeVisual(deps, 'in')
-    joinNodeVisual(deps)
 
     expect(deps.snapshot().document).toBe(document)
     expect(deps.changeVimMode).not.toHaveBeenCalled()
@@ -272,7 +270,6 @@ describe('whole-node Visual mutations', () => {
     commandNodeVisual(deps, 'd')
     verticalOperator(deps, 'a', 'd', 'down')
     shiftNodeVisual(deps, 'in')
-    joinNodeVisual(deps)
 
     expect(deps.changeVimMode).not.toHaveBeenCalled()
     expect(deps.commandState.lastChange).toBeUndefined()
@@ -324,31 +321,6 @@ describe('whole-node Visual mutations', () => {
 
     expect(deps.commandState.lastChange).toBeUndefined()
     expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
-  })
-
-  it('joins a reversed span and ends Visual', async () => {
-    const deps = await setup()
-    deps.nodeVisualSelection = { anchorId: 'c', focusId: 'b' }
-    deps.commandState.pending = { prefix: 'g' }
-
-    joinNodeVisual(deps)
-
-    expect(deps.commandState.pending).toBeUndefined()
-    expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['a', 'bcharlie'])
-    expect(deps.commandState.lastChange).toEqual({ kind: 'structural-join', span: 2 })
-    expect(deps.changeVimMode).toHaveBeenCalledWith('normal')
-    expect(deps.syncImageCaretToFocus).toHaveBeenCalledOnce()
-  })
-
-  it('keeps Visual and endpoints when a join is impossible', async () => {
-    const deps = await setup()
-    deps.nodeVisualSelection = { anchorId: 'c', focusId: 'c' }
-
-    joinNodeVisual(deps)
-
-    expect(deps.changeVimMode).not.toHaveBeenCalled()
-    expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
-    expect(deps.commandState.lastChange).toBeUndefined()
   })
 
   it.each(['d', 'y', 'c'] as const)(

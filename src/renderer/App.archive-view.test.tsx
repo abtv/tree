@@ -109,7 +109,7 @@ it('explains blocked Insert for five seconds from the last attempt without movin
   expect(f.snapshot().document).toBe(original)
 })
 
-it.each(['x', 'p', 'dw', 'ciw', 'df.', 'r.', 'gJ'])('explains the blocked edit %s', async (keys) => {
+it.each(['x', 'p', 'dw', 'ciw', 'df.', 'r.'])('explains the blocked edit %s', async (keys) => {
   const f = await openDeletedNodes()
   const original = f.snapshot().document
 

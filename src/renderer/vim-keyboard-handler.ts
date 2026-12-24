@@ -135,7 +135,6 @@ export function handleVimKey(
       if (!prefixed) vim.nodeVisual.move(event.key === 'j' ? 'down' : 'up')
     } else if (event.key === 'J' || event.key === 'K') {
       if (!prefixed) vim.nodeVisual.move(event.key === 'J' ? 'down' : 'up', 10)
-      else if (event.key === 'J') vim.nodeVisual.join()
     } else if (event.key === 'G') vim.nodeVisual.move('last')
     else if (event.key === 'g') vim.nodeVisual.move('first')
     else if (event.key === 'o') vim.nodeVisual.swap()
@@ -221,20 +220,10 @@ export function handleVimKey(
     }
   }
 
-  /** Normal `gJ`: join this node with the next sibling. */
-  const joinNodes = (): void => {
-    const span = store.joinNodes()
-    if (span > 0) {
-      recordRepeatChange(commandState, { kind: 'structural-join', span })
-      vim.syncImageCaretToFocus()
-    }
-  }
-
   if (pending?.prefix === 'g') {
     clearPending(commandState)
     if (!visual && pending.operator === undefined) {
-      if (event.key === 'J') joinNodes()
-      else if (event.key === 'g') vim.moveBoundary('parent')
+      if (event.key === 'g') vim.moveBoundary('parent')
       else if (event.key === 'd') {
         store.enter(cursor)
         vim.syncImageCaretToFocus()

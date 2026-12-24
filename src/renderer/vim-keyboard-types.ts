@@ -43,7 +43,6 @@ export type VimStructuralChange =
   | { kind: 'structural-delete'; span: number }
   | { kind: 'structural-forest-put'; position: 'before' | 'after'; source: NodeForest }
   | { kind: 'structural-shift'; direction: 'in' | 'out'; span: number }
-  | { kind: 'structural-join'; span: number }
   | { kind: 'structural-open'; position: 'before' | 'after'; text: string }
   | { kind: 'structural-child-open'; text: string }
   | {
@@ -61,7 +60,6 @@ export interface VimFindCommand {
   character: string
 }
 
-/** `u`, `U`, and `~` are the case operators `gu`, `gU`, and `g~`. */
 type VimPendingOperator = 'd' | 'y' | 'c'
 
 type VimOperatorPending = {
@@ -128,8 +126,6 @@ export interface VimKeyboardState {
     command: (command: NodeVisualCommand) => void
     /** `>` (`in`) or `<` (`out`) over the selected sibling range. */
     shift: (direction: 'in' | 'out', confineOutdentToCurrentParent?: boolean) => void
-    /** `gJ` over the selected sibling range; leaves whole-node Visual mode on success. */
-    join: () => void
     /** The selected whole-node range, for application commands such as `Cmd+Enter` that act on all of it. */
     selection: () => { anchorId: string; focusId: string } | undefined
   }

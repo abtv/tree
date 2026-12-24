@@ -2,8 +2,6 @@ export const MAX_DOCUMENT_DEPTH_ERROR = 'Nodes cannot be nested deeper than 20 l
 
 export const INVALID_ARCHIVE_ERROR = 'The saved archive is invalid.'
 
-export const JOIN_ATTACHMENTS_ERROR = 'Cannot join nodes that both have attachments'
-
 export const CUT_CONFLICT_ERROR = 'The cut could not finish because the text changed.'
 
 export const PASTE_CONFLICT_ERROR = 'The paste could not finish because editing continued.'

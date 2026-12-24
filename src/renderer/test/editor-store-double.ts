@@ -151,7 +151,6 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     applyNodeVisual: vi.fn(() => undefined),
     shiftNodeVisual: vi.fn(() => 0),
     canShiftNodeVisualOutWithinCurrentParent: vi.fn(() => true),
-    joinNodes: vi.fn(() => 0),
     toggleStrikethrough: vi.fn(() => false),
     deleteEmptySelected: vi.fn(),
     moveNodeToParent: vi.fn(() => false),

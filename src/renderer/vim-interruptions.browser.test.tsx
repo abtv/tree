@@ -355,7 +355,7 @@ it('exits whole-node Visual on a focus-changing shortcut', async () => {
   expect(mode()).toBe('VISUAL NODE')
   expect(selected()).toHaveLength(2)
 
-  // ArrowRight cancels g, so Shift+J must extend the range instead of joining it.
+  // ArrowRight cancels g, so Shift+J extends the range as a plain J does.
   await userEvent.keyboard('g{ArrowRight}{Shift>}J{/Shift}')
 
   expect(selected()).toHaveLength(3)

@@ -535,7 +535,7 @@ export type SiblingRangeJoin =
 
 /**
  * Joins `count` consecutive siblings starting at `firstId` into the first one (`docs/PRODUCT.md`
- * §20.2.14). The first node keeps its ID, attachment, and links; the texts are concatenated, with
+ * §8.3). The first node keeps its ID, attachment, and links; the texts are concatenated, with
  * hyperlink ranges moving with their text, and the children of every joined node follow in sibling
  * order with their IDs and subtrees intact. No whitespace is added or removed. `cursor` is the
  * offset of the first join point. `impossible` means fewer than two nodes are available;

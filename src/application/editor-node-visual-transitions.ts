@@ -4,8 +4,6 @@ import {
   cloneNodeWithNewIds,
   displayedNodes,
   ensureRoot,
-  JOIN_ATTACHMENTS_ERROR,
-  joinSiblingRange,
   locateNode,
   MAX_DOCUMENT_DEPTH,
   MAX_DOCUMENT_DEPTH_ERROR,
@@ -168,58 +166,6 @@ export function nodeVisualShiftTransition(
     expandIds,
     span,
   }
-}
-
-export type NodeJoinTransition =
-  | { kind: 'none' }
-  | { kind: 'rejected'; message: string }
-  | { kind: 'joined'; transition: StructuralTransition; span: number }
-
-function joinTransition(document: Document, location: Location, firstId: NodeId, span: number): NodeJoinTransition {
-  const result = joinSiblingRange(document, firstId, span)
-  if (result.kind === 'impossible') return { kind: 'none' }
-  if (result.kind === 'attachments') return { kind: 'rejected', message: JOIN_ATTACHMENTS_ERROR }
-  return {
-    kind: 'joined',
-    transition: {
-      document: result.document,
-      location: { ...location, selectedNodeId: firstId },
-      focus: { nodeId: firstId, cursor: result.cursor },
-    },
-    span,
-  }
-}
-
-/**
- * Normal `gJ`: joins the selected node with the next sibling. A node with no following sibling and
- * the current-parent heading change nothing (`docs/PRODUCT.md` §20.2.14).
- */
-export function forwardJoinTransition(document: Document, location: Location, nodeId: NodeId): NodeJoinTransition {
-  if (nodeId === location.currentParentId) return { kind: 'none' }
-  const located = locateNode(document, nodeId)
-  if (located === undefined || located.index + 1 >= located.siblings.length) return { kind: 'none' }
-  return joinTransition(document, location, nodeId, 2)
-}
-
-/** Whole-node Visual `gJ`: joins the sibling range between `anchorId` and `focusId`. */
-export function nodeVisualJoinTransition(
-  document: Document,
-  location: Location,
-  anchorId: NodeId,
-  focusId: NodeId,
-): NodeJoinTransition {
-  if (anchorId === location.currentParentId || focusId === location.currentParentId) return { kind: 'none' }
-  const anchorLocated = locateNode(document, anchorId)
-  if (anchorLocated === undefined) return { kind: 'none' }
-  const focusIndex = anchorLocated.siblings.findIndex((node) => node.id === focusId)
-  if (focusIndex < 0) return { kind: 'none' }
-  const start = Math.min(anchorLocated.index, focusIndex)
-  return joinTransition(
-    document,
-    location,
-    anchorLocated.siblings[start]!.id,
-    Math.abs(anchorLocated.index - focusIndex) + 1,
-  )
 }
 
 export type NodeVisualTransition =

@@ -60,7 +60,6 @@ export const command = fc.record({
     'toggleExpansion',
     'foldAll',
     'shift',
-    'join',
     'moveToParent',
     'strike',
     'workspaceView',
@@ -92,7 +91,6 @@ export type CommandAction = {
     | 'toggleExpansion'
     | 'foldAll'
     | 'shift'
-    | 'join'
     | 'moveToParent'
     | 'strike'
     | 'star'
@@ -309,14 +307,6 @@ export async function applyCommand(
         const anchor = siblings[action.b % siblings.length]!
         store.shiftNodeVisual(action.a % 2 === 0 ? 'in' : 'out', anchor.id, state.location.selectedNodeId)
       }
-      break
-    }
-    case 'join': {
-      // Either Normal `gJ` with the next sibling, or a Visual range ending at the selection.
-      const siblings = locateNode(state.document, state.location.selectedNodeId)?.siblings ?? []
-      if (action.a % 2 === 0) store.joinNodes()
-      else if (siblings.length > 0)
-        store.joinNodes({ anchorId: siblings[action.b % siblings.length]!.id, focusId: state.location.selectedNodeId })
       break
     }
     case 'strike': {

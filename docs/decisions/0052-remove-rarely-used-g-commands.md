@@ -15,7 +15,7 @@ These key sequences have no command, in notes and in Archive:
 * `gj` and `gk`; `j` and `k` already move by displayed line;
 * `gp` and `gP`; `p` and `P` stay;
 * the case operators `gu`, `gU` and `g~` with a motion or a text object, their line forms `guu`, `gUU` and `g~~`, and their aliases in character Visual mode; Normal `~` and Visual `u`, `U` and `~` stay;
-* `gJ` in Normal and whole-node Visual mode. No other command joins nodes, so the join operation leaves the application with it.
+* `gJ` in Normal and whole-node Visual mode. The store's join command, its transitions, its dot repeat and its error message leave with it. `Backspace` at the start of a node still merges two plain nodes (`PRODUCT.md` §8.3) through the same domain operation.
 
 The key after `g` ends the pending command like any unknown continuation and changes nothing. A removed editing command shows no read-only message in Archive, because it is no longer a command there.
 

@@ -4,8 +4,6 @@ import { assertDocument, MAX_DOCUMENT_DEPTH, MAX_DOCUMENT_DEPTH_ERROR } from '..
 import { buildVisibleRows } from './visible-rows'
 import {
   isPasteIntoSourceDescendant,
-  forwardJoinTransition,
-  nodeVisualJoinTransition,
   nodeVisualShiftIsAtCurrentParentBoundary,
   nodeVisualShiftTransition,
   nodeVisualTransition,
@@ -15,18 +13,6 @@ import {
 const location: Location = { currentParentId: null, selectedNodeId: 'a' }
 
 describe('whole-node Visual transitions', () => {
-  it('returns a joined transition with the first node and join-point focus for a reverse range', () => {
-    const input: Document = { roots: ['a', 'b'].map((id) => ({ id, text: id, children: [] })) }
-
-    const result = nodeVisualJoinTransition(input, location, 'b', 'a')
-
-    expect(result.kind).toBe('joined')
-    if (result.kind !== 'joined') throw new Error('Expected join')
-    expect(result.transition.document.roots).toEqual([{ id: 'a', text: 'ab', children: [] }])
-    expect(result.transition.focus).toEqual({ nodeId: 'a', cursor: 1 })
-    expect(result.transition.location).toEqual(location)
-  })
-
   it('distinguishes direct children from deeper ranges and the root view boundary', () => {
     const input: Document = {
       roots: [
@@ -44,14 +30,13 @@ describe('whole-node Visual transitions', () => {
     expect(nodeVisualShiftIsAtCurrentParentBoundary(input, location, 'parent', 'parent')).toBe(false)
   })
 
-  it('keeps the displayed heading unchanged by Visual shift and join', () => {
+  it('keeps the displayed heading unchanged by Visual shift', () => {
     const input: Document = {
       roots: ['before', 'heading', 'after'].map((id) => ({ id, text: id, children: [] })),
     }
     const at = { currentParentId: 'heading', selectedNodeId: 'heading' }
 
     expect(nodeVisualShiftTransition(input, at, 'in', 'heading', 'heading', 0)).toEqual({ kind: 'none' })
-    expect(nodeVisualJoinTransition(input, at, 'heading', 'heading')).toEqual({ kind: 'none' })
   })
 
   it('allows indent with outdent confinement enabled', () => {
@@ -155,17 +140,13 @@ describe('whole-node Visual transitions', () => {
     expect(nodeVisualShiftTransition(input, at, 'out', 'a', 'a', 1, true)).toEqual({ kind: 'none' })
   })
 
-  it('returns a no-op for stale join and shift endpoints and for a forward join on the final sibling', () => {
+  it('returns a no-op for stale shift endpoints', () => {
     const input: Document = { roots: [{ id: 'a', text: 'A', children: [] }] }
 
-    expect(forwardJoinTransition(input, location, 'a')).toEqual({ kind: 'none' })
-    expect(nodeVisualJoinTransition(input, location, 'a', 'a')).toEqual({ kind: 'none' })
-    expect(forwardJoinTransition(input, location, 'missing')).toEqual({ kind: 'none' })
     for (const [anchor, focus] of [
       ['missing', 'a'],
       ['a', 'missing'],
     ] as const) {
-      expect(nodeVisualJoinTransition(input, location, anchor, focus)).toEqual({ kind: 'none' })
       expect(nodeVisualShiftTransition(input, location, 'in', anchor, focus, 0)).toEqual({ kind: 'none' })
     }
   })

@@ -84,7 +84,7 @@ Normal mode supports:
 * Consecutive vertical motions remember the desired horizontal position relative to the text column, temporarily clamping at the final character of a short line and restoring the position on a longer line. Another command, pointer placement, a new focus intent, changed text, or a changed window width starts a new desired position; an ignored digit (§20.2.10) keeps it. Each motion uses the current wrapping, including after resizing and in windowed lists. Empty text has one position. This deliberately replaces logical-line `j`/`k` with display-line navigation so wrapped text is traversed one visible line at a time (§2).
 * A node's attached image remains a separate vertical step after its final text line. `j` enters it after traversing the text; `k` returns to the saved text position. Upward entry from another node selects the image and saves a position on the final text line at the desired horizontal position.
 * A downward motion starting on an image starts the next node at text position zero, including when `J` reached the image during its steps. After crossing from an image to text, the actual destination position becomes the desired horizontal position for subsequent vertical steps. `k` on an image-only node moves to the previous visible node. Whole-node Visual and vertical operators use sibling ranges (§20.2.11, §20.2.16, §20.2.23); character Visual follows §20.2.20.
-* **Vim divergence:** `J` and `K` are fast vertical motions: they behave as ten presses of `j` and `k` in Normal and Visual modes. They preserve the corresponding motion's caret, image, range and boundary rules and never join nodes. Whole-node Visual extends its sibling range; Tree character Visual extends its text selection within the node. These aliases do not apply after operators or prefixes; `gJ` remains the join command. Awaited characters and Insert text remain literal. This deliberately replaces Vim's join/help bindings with faster navigation.
+* **Vim divergence:** `J` and `K` are fast vertical motions: they behave as ten presses of `j` and `k` in Normal and Visual modes. They preserve the corresponding motion's caret, image, range and boundary rules and never join nodes. Whole-node Visual extends its sibling range; Tree character Visual extends its text selection within the node. These aliases do not apply after operators or prefixes. Awaited characters and Insert text remain literal. This deliberately replaces Vim's join/help bindings with faster navigation.
 * When no previous visible row exists and there is no current parent, `k` on an image-only node leaves it selected with its image caret active.
 * Only one caret is visible at a time: the text caret is hidden while the image caret is active.
 * `l` or `j` from text into the image saves the text position it left; `h` from the image restores that position.
@@ -155,17 +155,6 @@ Normal mode also supports:
 * A plain-text put from an image caret inserts the text before that image and leaves the Normal caret on the final inserted text character, with the image caret hidden.
 * `p` and `P` with an empty register change nothing.
 
-#### 20.2.14 Join Commands
-
-Normal mode also supports:
-
-* `gJ` to join the current node with the next sibling; a node with no following sibling, or the editable current-parent heading, makes no change.
-* `gJ` concatenates the texts unchanged, without trimming or inserting spaces.
-* The first node keeps its ID, hyperlink ranges move with their text, and the children of every joined node follow in sibling order with their IDs intact; children keep their depth, so a join never exceeds the maximum depth (§2.3).
-* If only one participating node has an attachment, the result keeps it; if two or more have attachments, even the same one, the whole join is rejected with the operation error `Cannot join nodes that both have attachments` and changes nothing.
-* A join is one undoable command, leaves the local Vim register unchanged, and puts the Normal caret at the first character of the appended text, clamped to the final text character or the attached image.
-* Whole-node Visual `gJ` joins the selected range the same way and returns to Normal mode; a range that cannot join keeps whole-node Visual mode and its selection. Character Visual `gJ` is not a command.
-
 #### 20.2.15 Fold Commands
 
 Normal mode also supports:
@@ -198,7 +187,7 @@ Normal mode also supports:
 
 #### 20.2.19 Dot Repeat
 
-* `.` repeats the last completed Vim change at the current caret or node, including text changes, `dd`, subtree puts, shifts, joins, case commands, `o` and `O` with text typed before Escape, and whole-node Visual mutations.
+* `.` repeats the last completed Vim change at the current caret or node, including text changes, `dd`, subtree puts, shifts, case commands, `o` and `O` with text typed before Escape, and whole-node Visual mutations.
 * A completed Insert, change, or substitute session that ended with Escape is recorded as a text change and repeats at the current caret in any node, including a different one.
 * Character Visual `c` or `s` on empty text or on an image acts as Normal `s` there, so `.` replaces one character with the typed text, as in Vim. A repeated whole-node Visual `c` or `s` leaves the caret on the last character of its text.
 * When a repeated change edits two separate ranges, it preserves hyperlinks between them. One undo restores both ranges.
@@ -276,7 +265,7 @@ Normal mode also supports:
 * A node put whose target is a descendant of any source node reports an operation error and leaves the document unchanged.
 * Empty or plain-text registers cannot be put in whole-node Visual mode.
 * A whole-node Visual put that is rejected, or blocked while persistence is locked, changes neither the mode nor the selection.
-* A pending `g` applies only to the command being entered. An unsupported key such as `ArrowRight` cancels it (§20.2.33). A completed or rejected command also consumes it. A modifier key alone keeps it, so `g` followed by `Shift` and `J` still joins.
+* A pending `g` applies only to the command being entered. An unsupported key such as `ArrowRight` cancels it (§20.2.33). A completed or rejected command also consumes it. A modifier key alone keeps it, so `g` followed by `Shift` and `J` is still the `gJ` that has no command (§20.2.27) and does not extend the range.
 * Leaving whole-node Visual mode with `Escape`, or by a mutation command that ends it, clears an unfinished `g` prefix, so a later Normal-mode `d` starts a delete instead of running `gd`.
 * `V` also leaves whole-node Visual mode for Normal mode, clearing an unfinished `g` prefix the same way.
 
@@ -298,6 +287,7 @@ Normal mode also supports:
 * `gj` and `gk` have no command, in a node editor and on an Archive row, in Normal and both Visual modes. `j` or `k` ends the pending `g` and moves nothing. Like any command other than a vertical motion, the `g` resets the desired horizontal position.
 * `gp` and `gP` have no command, in a node editor and on an Archive row, in Normal and both Visual modes. `p` or `P` ends the pending `g` and puts nothing.
 * The case operators `gu`, `gU` and `g~` have no command, in a node editor and on an Archive row, in Normal and both Visual modes. `u`, `U` or `~` ends the pending `g`, changes no text and applies no undo, and the next key starts a new command. Archive shows no read-only message for them.
+* `gJ` has no command, in a node editor and on an Archive row, in Normal and both Visual modes. `J` ends the pending `g`, joins no nodes and moves nothing, and the next key starts a new command. Archive shows no read-only message for it. `Backspace` at the start of a node still joins two plain nodes (§8.3).
 * Native editing commands do not change text in Normal or Visual mode. Examples are word deletion with Option+Backspace or Option+Delete and a character that Option types directly. Two cases are exceptions: a text composition, which includes a dead-key sequence such as Option+E, and Cut from a native menu. Insert mode and standard editing keep these commands.
 * In a node editor and on an Archive row (§27.6), in Normal, character Visual and whole-node Visual mode, `Option` or `Cmd` with an arrow key, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Backspace` or `Delete` does nothing unless it is an application shortcut, such as `Cmd+Enter` or `Cmd+Backspace`. Like an unmapped `Ctrl` key, it cancels an unfinished command.
 * Native text formatting, such as `Cmd+B` and `Cmd+I`, never changes how a node looks, with or without Vim editing.

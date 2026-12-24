@@ -677,14 +677,12 @@ describe('Archive branch selection', () => {
 
     for (const key of [...'csCSRpPuU~><']) f.type(key)
     expect(f.blocked).toHaveBeenCalledTimes(12)
-    f.type('gJ')
-    expect(f.blocked).toHaveBeenCalledTimes(13)
 
-    f.type('qgpgogygx')
+    f.type('qgJgpgogygx')
     f.press('ArrowLeft')
     f.press('Delete')
 
-    expect(f.blocked).toHaveBeenCalledTimes(13)
+    expect(f.blocked).toHaveBeenCalledTimes(12)
     expect(f.nodeRange()).toEqual(['r0', 'r1'])
     expect(f.archived()).toHaveLength(4)
   })
@@ -848,7 +846,7 @@ describe('Archive operators', () => {
 
   it.each([
     ...['dw', 'c$', 'd;', 'c,', 'cj', 'ck', 'cc', 'diw', 'dfz', 'r!'],
-    ...['i', 'a', 'I', 'A', 'o', 'O', 'x', 'X', 's', 'D', 'C', 'S', '~', 'p', 'P', 'gJ'],
+    ...['i', 'a', 'I', 'A', 'o', 'O', 'x', 'X', 's', 'D', 'C', 'S', '~', 'p', 'P'],
   ])('explains the blocked edit %s once', async (keys) => {
     const f = await words()
 
@@ -880,6 +878,18 @@ describe('Archive operators', () => {
     f.type(keys[1]!)
 
     expect(f.blocked).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §20.2.27
+  it('gives gJ no command on an Archive row and shows no read-only message', async () => {
+    const f = await words()
+
+    f.type('gJ')
+
+    expect(f.blocked).not.toHaveBeenCalled()
+    expect(f.pending()).toBeUndefined()
+    expect(f.at()).toEqual(['a', 0, 'normal'])
+    expect(f.archived()).toHaveLength(4)
   })
 
   it.each(['d', 'x', 'c', 's', 'u', 'U', '~', 'p', 'P', '>', '<'])(
@@ -927,7 +937,7 @@ describe('Archive operators', () => {
 
     f.type('.')
     expect(f.blocked).not.toHaveBeenCalled()
-    f.shared.commandState.lastChange = { kind: 'structural-join', span: 2 }
+    f.shared.commandState.lastChange = { kind: 'structural-shift', direction: 'in', span: 2 }
     f.type('.')
     expect(f.blocked).toHaveBeenCalledOnce()
     f.shared.commandState.lastChange = { kind: 'structural-delete', span: 1 }

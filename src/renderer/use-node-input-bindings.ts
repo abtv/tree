@@ -543,16 +543,6 @@ export function useNodeInputBindings({
     [store, nodeVisualSelection],
   )
 
-  const joinNodeVisual = useCallback((): void => {
-    nodeVisualCommands.joinNodeVisual({
-      store,
-      commandState: vimCommandState.current,
-      nodeVisualSelection,
-      changeVimMode,
-      syncImageCaretToFocus,
-    })
-  }, [store, nodeVisualSelection, changeVimMode, syncImageCaretToFocus, vimCommandState])
-
   const shiftCurrentNode = useCallback(
     (
       nodeId: string,
@@ -1144,7 +1134,6 @@ export function useNodeInputBindings({
                   moveNodeVisual,
                   commandNodeVisual,
                   shiftNodeVisual,
-                  joinNodeVisual,
                   shiftCurrentNode,
                   verticalOperator,
                   repeatStructural,
@@ -1161,7 +1150,6 @@ export function useNodeInputBindings({
       applyCaretState,
       commandNodeVisual,
       shiftNodeVisual,
-      joinNodeVisual,
       shiftCurrentNode,
       verticalOperator,
       finishVimInsert,

@@ -686,7 +686,7 @@ it('selects around a word in character Visual mode and ignores an object without
 })
 
 // @requirement PRODUCT.md §20.2.16
-it.each(['dgp', 'dgP', 'dgJ', 'dgg', 'dgj', 'dgk', 'dgu', 'gq', 'gu', 'gU', 'g~', 'vgp', 'vgJ', 'vgg'])(
+it.each(['dgp', 'dgP', 'dgJ', 'dgg', 'dgj', 'dgk', 'dgu', 'gq', 'gu', 'gU', 'g~', 'gJ', 'vgp', 'vgJ', 'vgg'])(
   'leaves the notes and the selected node alone for %s',
   async (keys) => {
     const nodes = ['a', 'b', 'c'].map((id): TreeNode => ({ id, text: id + id, children: [] }))
@@ -1140,7 +1140,6 @@ describe('editor keyboard handler', () => {
       command,
       swap: vi.fn(),
       shift: vi.fn(),
-      join: vi.fn(),
       selection: vi.fn(() => undefined),
     }
 
@@ -1172,7 +1171,6 @@ describe('editor keyboard handler', () => {
       swap,
       command,
       shift: vi.fn(),
-      join: vi.fn(),
       selection: vi.fn(() => undefined),
     }
 
@@ -1231,7 +1229,6 @@ describe('editor keyboard handler', () => {
       swap: vi.fn(),
       command: vi.fn(),
       shift,
-      join: vi.fn(),
       selection: vi.fn(() => undefined),
     }
     const press = (key: string): ReturnType<typeof keyEvent> => {
@@ -1321,7 +1318,8 @@ describe('editor keyboard handler', () => {
     expect(vi.mocked(vim.nodeVisual.move).mock.calls).toEqual([['down'], ['up']])
   })
 
-  it('routes whole-node Visual J and K as ten-node motions and keeps gJ as joining', () => {
+  // @requirement PRODUCT.md §20.2.27
+  it('routes whole-node Visual J and K as ten-node motions and gives gJ and gK no command', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     input.value = 'node'
@@ -1332,22 +1330,14 @@ describe('editor keyboard handler', () => {
 
     press('J', 'K', 'g', 'Shift', 'J', 'g', 'Shift', 'K')
 
-    expect(vi.mocked(vim.nodeVisual.join).mock.calls).toEqual([[]])
     expect(vi.mocked(vim.nodeVisual.move).mock.calls).toEqual([
       ['down', 10],
       ['up', 10],
     ])
+    expect(vim.nodeVisual.command).not.toHaveBeenCalled()
+    expect(vim.nodeVisual.shift).not.toHaveBeenCalled()
     expect(vim.commandState.pending).toBeUndefined()
-
-    // Character Visual mode has no join: `J` neither joins nor edits there.
-    const character = vimHandler(store, { id: 'node', text: 'node', children: [] }, 'visual')
-
-    character.handle(keyEvent(input, 'J'))
-    character.handle(keyEvent(input, 'g'))
-    character.handle(keyEvent(input, 'J'))
-
-    expect(character.vim.nodeVisual.join).not.toHaveBeenCalled()
-    expect(store.joinNodes).not.toHaveBeenCalled()
+    expect(vim.mode).toBe('visual-node')
   })
 
   it('moves the current subtree for character Visual > and < and keeps the selection and mode', () => {
@@ -3191,7 +3181,7 @@ describe('editor keyboard handler', () => {
       const store = createStore()
       const input = textInput()
       const { handle, vim } = vimHandler(store, node)
-      const saved = { kind: 'structural-join', span: 2 } as const
+      const saved = { kind: 'structural-shift', direction: 'in', span: 2 } as const
       vim.commandState.lastChange = saved
 
       handle(keyEvent(input, 'Enter', { metaKey: true }))
@@ -3235,7 +3225,6 @@ describe('editor keyboard handler', () => {
         swap: vi.fn(),
         command: vi.fn(),
         shift: vi.fn(),
-        join: vi.fn(),
         selection: vi.fn(() => ({ anchorId: 'first', focusId: 'node' })),
       }
 
@@ -4194,6 +4183,7 @@ describe('editor keyboard handler', () => {
     })
   })
 
+  // @requirement PRODUCT.md §20.2.27
   describe('Normal gJ', () => {
     const siblings = {
       roots: [
@@ -4202,73 +4192,26 @@ describe('editor keyboard handler', () => {
         { id: 'c', text: 'gamma', children: [] },
       ],
     }
-    const fixture = (
-      selected: string,
-      location: { currentParentId: string | null; selectedNodeId: string } = {
-        currentParentId: null,
-        selectedNodeId: selected,
-      },
-    ) =>
-      textFixture(
-        siblings.roots.find((entry) => entry.id === selected)!,
-        'normal',
-        { document: siblings, location },
-      )
 
-    it('joins with the next sibling without changing whitespace for gJ', async () => {
-      const { press, snapshot, vim } = await fixture('a')
-      vim.register.current = { kind: 'text', value: 'kept' }
-
-      press('g', 'J')
-
-      expect(snapshot().document.roots.map((root) => root.text)).toEqual(['alpha    beta', 'gamma'])
-      expect(snapshot().location.selectedNodeId).toBe('a')
-      expect(vim.register.current).toEqual({ kind: 'text', value: 'kept' })
-      expect(vim.mode).toBe('normal')
-      expect(vim.syncImageCaretToFocus).toHaveBeenCalled()
-    })
-
-    it('joins two nodes even after a digit', async () => {
-      const f = await fixture('a')
-
-      f.press('3', 'g', 'J')
-
-      expect(f.snapshot().document.roots.map((root) => root.text)).toEqual(['alpha    beta', 'gamma'])
-    })
-
-    it('does nothing on the last sibling or the current-parent heading, and discards the pending prefix', async () => {
-      const last = await fixture('c')
-      const before = last.snapshot().document
-
-      last.press('J')
-      last.press('g', 'J')
-
-      expect(last.snapshot().document).toBe(before)
-      expect(last.vim.commandState.pending).toBeUndefined()
-
-      const heading = await fixture('a', { currentParentId: 'a', selectedNodeId: 'a' })
-      const headingBefore = heading.snapshot().document
-
-      heading.press('g', 'J')
-
-      expect(heading.snapshot().document).toBe(headingBefore)
-    })
-
-    it('is not a continuation of an operator and records only a successful join', async () => {
-      const { press, snapshot, vim } = await fixture('a')
+    it.each(['gJ', '3gJ', 'dgJ'])('gives %s no command: no nodes join and the saved change stays', async (keys) => {
+      const f = await textFixture(siblings.roots[0]!, 'normal', { document: siblings })
       const saved = { kind: 'delete', motion: 'w' } as const
-      vim.commandState.lastChange = saved
+      f.vim.commandState.lastChange = saved
+      f.vim.register.current = { kind: 'text', value: 'kept' }
+      f.input.setSelectionRange(0, 0)
+      const before = f.snapshot().document
 
-      press('d', 'J')
+      f.press(...keys)
 
-      expect(snapshot().document.roots).toHaveLength(3)
-      expect(vim.commandState.pending).toBeUndefined()
-      expect(vim.commandState.lastChange).toBe(saved)
+      expect(f.snapshot().document).toBe(before)
+      expect(f.vim.commandState.pending).toBeUndefined()
+      expect(f.vim.commandState.lastChange).toBe(saved)
+      expect(f.vim.register.current).toEqual({ kind: 'text', value: 'kept' })
 
-      press('g', 'J')
+      // The next key starts a new command.
+      f.press('x')
 
-      expect(snapshot().document.roots.length).toBeLessThan(3)
-      expect(vim.commandState.lastChange).toEqual({ kind: 'structural-join', span: 2 })
+      expect(f.snapshot().document.roots.map((root) => root.text)).toEqual(['lpha  ', '  beta', 'gamma'])
     })
   })
 
@@ -4568,7 +4511,6 @@ describe('editor keyboard handler', () => {
       swap: vi.fn(),
       command,
       shift: vi.fn(),
-      join: vi.fn(),
       selection: vi.fn(() => undefined),
     }
     for (const key of ['3', 'p', '2', 'P', '4', 'd', 'p']) handle(keyEvent(input, key))

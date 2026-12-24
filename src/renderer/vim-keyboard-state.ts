@@ -30,7 +30,6 @@ interface VimKeyboardStateDeps {
   moveNodeVisual: VimKeyboardState['nodeVisual']['move']
   commandNodeVisual: VimKeyboardState['nodeVisual']['command']
   shiftNodeVisual: VimKeyboardState['nodeVisual']['shift']
-  joinNodeVisual: VimKeyboardState['nodeVisual']['join']
   shiftCurrentNode: VimKeyboardState['shiftCurrentNode']
   verticalOperator: VimKeyboardState['verticalOperator']
   repeatStructural: VimKeyboardState['repeatStructural']
@@ -58,7 +57,6 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
     moveNodeVisual,
     commandNodeVisual,
     shiftNodeVisual,
-    joinNodeVisual,
     shiftCurrentNode,
     verticalOperator,
     repeatStructural,
@@ -150,7 +148,6 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       },
       command: commandNodeVisual,
       shift: shiftNodeVisual,
-      join: joinNodeVisual,
       selection: () => nodeVisualSelection,
     },
     shiftCurrentNode,

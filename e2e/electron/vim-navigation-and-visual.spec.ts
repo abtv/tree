@@ -148,7 +148,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
   })
 
   test(
-    'replays shifts and joins with exact sibling spans and rejects a dot that cannot apply',
+    'replays a shift with its exact sibling span and rejects a dot that cannot apply',
     {
       tag: ['@boundary', '@render'],
     },
@@ -191,28 +191,9 @@ test.describe('Vim editing: navigation and Visual modes', () => {
 
       await expect.poll(() => outline(window)).toEqual(['A', 'B', 'C', 'D'])
 
-      // The original join covers three siblings. Dot requires all three, rather than a partial join.
-      await node(window, 2).focus()
-
-      await pressShifted(window, 'V')
-      await window.keyboard.type('jjg')
-      await pressShifted(window, 'J')
-      await window.keyboard.press('u')
-      await node(window, 1).focus()
-
-      await window.keyboard.type('..')
-
-      await expect.poll(() => outline(window)).toEqual(['ABC', 'D'])
-      await expect(node(window, 1)).toBeFocused()
-      await expect(node(window, 1)).toHaveJSProperty('selectionStart', 1)
-
-      await window.keyboard.press('u')
-
-      await expect.poll(() => outline(window)).toEqual(['A', 'B', 'C', 'D'])
-
       await window.keyboard.press('Control+r')
 
-      await expect.poll(() => outline(window)).toEqual(['ABC', 'D'])
+      await expect.poll(() => outline(window)).toEqual(['A', '  B', '  C', 'D'])
     },
   )
 

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { EditorStore } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
 
-it.each(['indent', 'join', 'strikethrough', 'move', 'backspace'] as const)(
+it.each(['indent', 'strikethrough', 'move', 'backspace'] as const)(
   'keeps typing after %s in a separate undo entry when the edited node ID stays the same',
   async (command) => {
     const store = new EditorStore(
@@ -33,7 +33,6 @@ it.each(['indent', 'join', 'strikethrough', 'move', 'backspace'] as const)(
     const typed = document()
 
     if (command === 'indent') store.shiftNodeVisual('in', 'root', 'root')
-    else if (command === 'join') store.joinNodes()
     else if (command === 'strikethrough') store.toggleStrikethrough('root', 'root')
     else if (command === 'move') store.moveNodeToParent('root', 'before', 0)
     else store.backspaceAtStart(0)

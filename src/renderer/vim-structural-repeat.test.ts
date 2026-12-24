@@ -24,7 +24,7 @@ describe('cutting from Archive', () => {
     const outline = createEditorStoreDouble()
     const register = { current: createVimEditSessionState().register }
     const vim = { register, commandState: createVimCommandState() }
-    vim.commandState.lastChange = { kind: 'structural-join', span: 2 }
+    vim.commandState.lastChange = { kind: 'structural-shift', direction: 'in', span: 2 }
     vi.mocked(store.deleteFromTrash).mockReturnValueOnce([node('a'), node('b')])
 
     expect(cutDeletedNodes(store, outline, vim, 4, false)).toBe(true)
@@ -96,7 +96,10 @@ describe('structural repeat replay', () => {
     expect(session.register).toEqual({ kind: 'empty' })
   })
 
-  it.each(['structural-delete', 'structural-join'] as const)('rejects %s with a missing selected node', (kind) => {
+  it.each([
+    { kind: 'structural-delete', span: 1 },
+    { kind: 'structural-shift', direction: 'in', span: 1 },
+  ] as const)('rejects $kind with a missing selected node', (change) => {
     const store = createEditorStoreDouble({
       snapshot: {
         status: 'ready',
@@ -105,10 +108,10 @@ describe('structural repeat replay', () => {
       },
     })
 
-    repeatStructural({ store, session: createVimEditSessionState() }, { kind, span: 1 }, 0, false)
+    repeatStructural({ store, session: createVimEditSessionState() }, change, 0, false)
 
     expect(store.deleteSiblingRange).not.toHaveBeenCalled()
-    expect(store.joinNodes).not.toHaveBeenCalled()
+    expect(store.shiftNodeVisual).not.toHaveBeenCalled()
   })
 
   it('rejects deletion when the store refuses the mutation and preserves the register', () => {
@@ -137,16 +140,16 @@ describe('structural repeat replay', () => {
       clock: { setTimeout: () => 0, clearTimeout: () => undefined },
     })
 
-    const join = vi.spyOn(real.store, 'joinNodes')
+    const shift = vi.spyOn(real.store, 'shiftNodeVisual')
 
     repeatStructural(
       { store: real.store, session: createVimEditSessionState() },
-      { kind: 'structural-join', span: 1 },
+      { kind: 'structural-shift', direction: 'in', span: 1 },
       0,
       false,
     )
 
-    expect(join).not.toHaveBeenCalled()
+    expect(shift).not.toHaveBeenCalled()
   })
 
   it('rejects opening a child beyond the depth limit', async () => {
@@ -277,17 +280,9 @@ describe('structural repeat replay', () => {
 
     const before = deps.snapshot().document
 
-    repeatStructural(deps, { kind: 'structural-join', span: 4 }, 0, false)
+    repeatStructural(deps, { kind: 'structural-visual', command: 'd', span: 4 }, 0, false)
 
     expect(deps.snapshot().document).toBe(before)
-  })
-
-  it('joins the exact sibling span', async () => {
-    const deps = await setup()
-
-    repeatStructural(deps, { kind: 'structural-join', span: 2 }, 0, false)
-
-    expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['ab', 'c'])
   })
 
   it('keeps the register when a shift is unavailable', async () => {

@@ -64,10 +64,8 @@ import { clipboardIntroducesLink, nodeContent, sameNodeContent } from './editor-
 import { EditorHistory, type HistoryRestore } from './editor-history'
 import { EditorRuntimeState, type ReadySnapshot } from './editor-runtime-state'
 import {
-  forwardJoinTransition,
   isPasteIntoSourceDescendant,
   nodeVisualShiftIsAtCurrentParentBoundary,
-  nodeVisualJoinTransition,
   nodeVisualShiftTransition,
   nodeVisualTransition,
   pasteNodeForestTransition,
@@ -1521,32 +1519,6 @@ export class EditorStore {
   public canShiftNodeVisualOutWithinCurrentParent(anchorId: NodeId, focusId: NodeId): boolean {
     const state = this.runtime.ready()
     return !nodeVisualShiftIsAtCurrentParentBoundary(state.document, state.location, anchorId, focusId)
-  }
-
-  /**
-   * Normal `gJ` (`docs/PRODUCT.md` §20.2.14) joins the selected node with the next sibling, and
-   * whole-node Visual `gJ` joins the range between `range.anchorId` and `range.focusId`. Either is
-   * one undoable command; returns the number of sibling nodes it joined, or 0 when it changed
-   * nothing. A range with two attached nodes is reported and changes nothing.
-   */
-  public joinNodes(range?: { anchorId: NodeId; focusId: NodeId }): number {
-    const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return 0
-    const result =
-      range === undefined
-        ? forwardJoinTransition(state.document, state.location, state.location.selectedNodeId)
-        : nodeVisualJoinTransition(state.document, state.location, range.anchorId, range.focusId)
-    if (result.kind === 'none') return 0
-    if (result.kind === 'rejected') {
-      this.reportError(new Error(result.message))
-      return 0
-    }
-    this.applyStructural(
-      result.transition.document,
-      result.transition.location,
-      this.runtime.newFocus(result.transition.focus.nodeId, result.transition.focus.cursor),
-    )
-    return result.span
   }
 
   /**

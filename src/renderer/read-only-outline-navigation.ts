@@ -215,7 +215,7 @@ export function navigateReadOnlyOutline({
         if (command === 'y') exit()
         else vim.setMode('normal')
       }
-    } else if (input.prefixed ? key === 'J' : key.length === 1 && 'csCSRpPuU~><'.includes(key)) onBlockedEdit()
+    } else if (!input.prefixed && key.length === 1 && 'csCSRpPuU~><'.includes(key)) onBlockedEdit()
     return
   }
   if (pending?.operator !== undefined) {
@@ -294,7 +294,6 @@ export function navigateReadOnlyOutline({
     if (!normal) return
     if (key === 'g') boundary('first')
     else if (key === 'd') visit()
-    else if (key === 'J') onBlockedEdit()
     return
   }
   clearPending(commands)
