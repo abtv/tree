@@ -4,6 +4,7 @@ import type { EditorStore, FocusIntent, NodeVisualCommand } from '../application
 import { requireNode, type LinkRange, type TreeNode } from '../domain/document'
 import type { NodeVisualSelection, PendingCaret, PendingVisualSelection } from './node-input-types'
 import {
+  captureFocusRestoration,
   collapseSelectionToAnchor,
   contextMenuCaret,
   hasMultiCharacterSelection,
@@ -68,6 +69,12 @@ import {
   type ReleaseEvent,
 } from './held-press'
 
+/** How Vim editing was switched while a popup covered the editor whose selection it captured. */
+interface CoveredEditor {
+  /** In order. A switch out of a mode that shows a block or a range collapses the selection. */
+  switches: { enabled: boolean; collapse: boolean }[]
+}
+
 interface UseNodeInputBindingsOptions {
   standardActions?: boolean
   store: EditorStore
@@ -110,6 +117,8 @@ export interface NodeInputBindingsResult {
    * switch lands in. The caller owns the enabled flag itself and must update it in the same batch.
    */
   setVimEditing: (enabled: boolean) => void
+  /** Captures the focus and selection for a popup's return, which follows a switch of Vim editing meanwhile. */
+  captureEditorReturn: (scope?: 'editor' | 'native') => () => void
 }
 
 export function useNodeInputBindings({
@@ -130,6 +139,7 @@ export function useNodeInputBindings({
   const inputs = useRef(new Map<string, HTMLElement>())
   const viewportReveal = useMemo(() => createViewportReveal(), [])
   const preserveViewport = useRef(false)
+  const coveredEditor = useRef<CoveredEditor | undefined>(undefined)
   const initialFocusApplied = useRef(false)
   const normalCaretResizeObserver = useRef<ResizeObserver | undefined>(undefined)
   const caretProjection = useRef(new CaretProjectionState<HTMLElement>(focus, vimMode))
@@ -1181,6 +1191,10 @@ export function useNodeInputBindings({
 
   const setVimEditing = useCallback(
     (enabled: boolean): void => {
+      const covered = coveredEditor.current
+      if (covered !== undefined) {
+        covered.switches.push({ enabled, collapse: caretProjection.current.mode !== 'insert' })
+      }
       sessionFinish.switchVimEditing(
         {
           store,
@@ -1195,6 +1209,29 @@ export function useNodeInputBindings({
       )
     },
     [store, changeVimMode, applyCaretState, finishVimInsert],
+  )
+
+  // The menu can switch Vim editing while a popup covers the editor. The captured selection then belongs
+  // to the old mode, so the return repeats the switches on it (docs/PRODUCT.md §20.2.3).
+  const captureEditorReturn = useCallback(
+    (scope: 'editor' | 'native' = 'editor'): (() => void) => {
+      const editor = document.activeElement
+      const restore = captureFocusRestoration(editor, scope)
+      const covered: CoveredEditor = { switches: [] }
+      coveredEditor.current = covered
+      return () => {
+        if (coveredEditor.current === covered) coveredEditor.current = undefined
+        restore()
+        if (covered.switches.length === 0 || !(editor instanceof HTMLElement)) return
+        if (document.activeElement !== editor || !editor.matches('.node-input')) return
+        // Taking the switches out leaves a second call of this return with only the focus to restore.
+        for (const { enabled, collapse } of covered.switches.splice(0)) {
+          if (collapse) setCaret(editor, getCaret(editor))
+          setVimEditing(enabled)
+        }
+      }
+    },
+    [setVimEditing],
   )
 
   const dragFreeze = useMemo<NodeDragCaretFreeze>(
@@ -1223,6 +1260,7 @@ export function useNodeInputBindings({
     bindings,
     dragFreeze,
     setVimEditing,
+    captureEditorReturn,
     isEditorComposing: composition.owns,
     vimTextCommandState,
     completionPopup: completion.presentation,

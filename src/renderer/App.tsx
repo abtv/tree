@@ -171,6 +171,7 @@ export function App({
     setSelectAllNodeId,
     dragFreeze,
     setVimEditing,
+    captureEditorReturn,
     isEditorComposing,
     vimTextCommandState,
     completionPopup,
@@ -275,6 +276,7 @@ export function App({
     applyVimEnabled,
     lineNumbers,
     applyLineNumbers,
+    captureReturn: () => captureEditorReturn('native'),
     beforeOpen: () => {
       updateFeedback?.dismissError()
       dataOperations?.dismissTransientStatus()
@@ -570,6 +572,7 @@ export function App({
         isEditorComposing={isEditorComposing}
         vimEnabled={vimEnabled}
         getVimState={() => (trashOpen ? outlineControls.current?.vim : vimTextCommandState)}
+        captureReturn={captureEditorReturn}
         beforeOpen={() => {
           commandPanel.dismissMessage()
           if (trashOpen) {

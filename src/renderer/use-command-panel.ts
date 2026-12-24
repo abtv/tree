@@ -43,6 +43,8 @@ export function useCommandPanel(options: {
   lineNumbers: boolean
   applyLineNumbers(value: boolean): Promise<void>
   beforeOpen?: () => void
+  /** Captures the focus and selection that closing the panel returns to. */
+  captureReturn?: () => () => void
   shortcuts?: ShortcutProfile
   menuCommands?: MenuCommandSource | undefined
   /** Whether the workspace accepts its commands (`docs/PRODUCT.md` §27), such as Show Archive. */
@@ -51,7 +53,7 @@ export function useCommandPanel(options: {
   const { store, vimEnabled, getVimState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
   const { lineNumbers, applyLineNumbers, alwaysOnTopLocked } = options
-  const beforeOpen = options.beforeOpen
+  const { beforeOpen, captureReturn } = options
   const { isEditorComposing } = options
   const openSearch = options.openSearch
   const showAbout = options.showAbout
@@ -134,7 +136,10 @@ export function useCommandPanel(options: {
 
   const close = useCallback(() => {
     setOpen(false)
-    restore.current()
+    // Returning the focus moves it out of the panel, which asks to close again.
+    const returnFocus = restore.current
+    restore.current = () => undefined
+    returnFocus()
   }, [])
 
   const applyAppearance = useCallback(
@@ -222,12 +227,12 @@ export function useCommandPanel(options: {
     const vim = getVimState()
     if (vim !== undefined) clearPending(vim.commandState)
     beforeOpen?.()
-    restore.current = captureFocusRestoration(document.activeElement, 'native')
+    restore.current = captureReturn?.() ?? captureFocusRestoration(document.activeElement, 'native')
     setInput('')
     setSelectedName(undefined)
     panelAccepted.current = false
     setOpen(true)
-  }, [open, store, getVimState, beforeOpen])
+  }, [open, store, getVimState, beforeOpen, captureReturn])
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent): void => {

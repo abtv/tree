@@ -225,6 +225,7 @@ export function GlobalSearchPopup({
   attachmentImages,
   vimEnabled = false,
   getVimState,
+  captureReturn = captureFocusRestoration,
 }: {
   store: EditorStore
   shortcuts: ShortcutProfile
@@ -232,6 +233,8 @@ export function GlobalSearchPopup({
   vimEnabled?: boolean
   /** The Vim state of the surface that has the keyboard: the editor's, or Archive's. */
   getVimState?(): Pick<VimTextCommandState, 'mode' | 'commandState'> | undefined
+  /** Captures the focus and selection that closing Search returns to. */
+  captureReturn?(): () => void
   isEditorComposing(target: EventTarget | null): boolean
   beforeOpen(): void
   onOpenChange?: ((open: boolean) => void) | undefined
@@ -366,7 +369,7 @@ export function GlobalSearchPopup({
       openingCaret.current =
         active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined
       beforeOpen()
-      restore.current = captureFocusRestoration()
+      restore.current = captureReturn()
       session.open()
     }
     if (openRef !== undefined) openRef.current = show

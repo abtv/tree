@@ -2426,6 +2426,48 @@ describe('App', () => {
       expect(setVimEnabled).not.toHaveBeenCalled()
     })
 
+    // @requirement PRODUCT.md §20.2.3
+    it.each([
+      { name: 'collapses a Visual range', vim: true, keys: ['0', 'v', 'l'], choices: [false], selection: [0, 0] },
+      {
+        name: 'moves an image caret to the text end',
+        vim: true,
+        keys: ['$', 'l'],
+        choices: [false],
+        selection: [3, 3],
+      },
+      { name: 'draws the Normal block', vim: false, keys: [], choices: [true], selection: [1, 2] },
+      {
+        name: 'returns to the image after switching off and on',
+        vim: true,
+        keys: ['$', 'l'],
+        choices: [false, true],
+        selection: [3, 3],
+      },
+    ])('$name when Search closes after the menu switched Vim editing', async ({ vim, keys, choices, selection }) => {
+      const store = await createSeededStore(
+        {
+          roots: [{ id: 'root', text: 'abc', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
+        },
+        { currentParentId: null, selectedNodeId: 'root' },
+      )
+      const menu = captureMenuListeners()
+      renderReact(<App initialVimEnabled={vim} store={store} />)
+      const root = screen.getByRole('textbox', { name: 'Node 1' }) as HTMLTextAreaElement
+      root.focus()
+      if (!vim) root.setSelectionRange(1, 1)
+      for (const key of keys) fireEvent.keyDown(root, { key })
+      fireEvent.keyDown(root, { key: 'f', metaKey: true })
+
+      expect(root).not.toHaveFocus()
+
+      for (const choice of choices) menu.vimEnabled(choice)
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+
+      expect(root).toHaveFocus()
+      expect([root.selectionStart, root.selectionEnd]).toEqual(selection)
+    })
+
     // @requirement PRODUCT.md §9.3
     it('stops listening to the menu when unmounted', async () => {
       const store = await createSeededStore(
