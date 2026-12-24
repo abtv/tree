@@ -45,7 +45,6 @@ import { navigateNormalRows } from './vim-vertical-navigation'
 import { navigateHorizontalRows } from './vim-horizontal-navigation'
 import { normalLineCursor } from './vim-editing'
 import { isIgnoredDigit, isNeutralKeydown } from './vim-key-aliases'
-import type { ShortcutProfile } from './shortcut-profile'
 import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
 
 /** The seven Normal-mode fold keys after the `z` prefix (`docs/PRODUCT.md` §20.2.15). */
@@ -69,8 +68,6 @@ const NODE_VISUAL_ALIASES: Readonly<Record<string, NodeVisualCommand>> = {
   R: 'c',
 }
 
-/** The case operators after the `g` prefix: `gu`, `gU`, and `g~` (`docs/PRODUCT.md` §20.2.11). */
-const CASE_OPERATOR_MODES = { u: 'lower', U: 'upper', '~': 'toggle' } as const
 function syncImageCaretAtCursor(
   vim: VimKeyboardState,
   node: TreeNode,
@@ -110,7 +107,6 @@ export function handleVimKey(
   store: EditorStore,
   node: TreeNode,
   vim: VimKeyboardState,
-  shortcuts?: ShortcutProfile,
 ): boolean {
   const commandState = vim.commandState
   // A modifier, lock, dead-key, or IME keydown stays pending-command-neutral; it is not the command
@@ -146,7 +142,8 @@ export function handleVimKey(
     else if ('ydxcspPuU~DXYCSR'.includes(event.key) && event.key.length === 1) {
       // As in Vim's linewise Visual mode, `D` and `X` delete, `Y` yanks, and `C`, `S` and `R` change.
       const command = (NODE_VISUAL_ALIASES[event.key] ?? event.key) as NodeVisualCommand
-      if (!prefixed || (command !== 'p' && command !== 'P')) vim.nodeVisual.command(command)
+      // After `g`, a put and a case command have no command.
+      if (!prefixed || !'pPuU~'.includes(command)) vim.nodeVisual.command(command)
     }
     return true
   }
@@ -178,15 +175,10 @@ export function handleVimKey(
     event.preventDefault()
     return true
   }
-  const operatorChangeKind = (operator: 'd' | 'y' | 'c'): 'delete' | 'yank' | 'change' =>
-    operator === 'd' ? 'delete' : operator === 'c' ? 'change' : 'yank'
-  /** Finish a `d`, `y`, `c`, `gu`, `gU`, or `g~` operator once its motion is known. */
+  /** Finish a `d`, `y` or `c` operator once its motion is known. */
   const applyOperatorMotion = (operator: NonNullable<VimPendingCommand['operator']>, motion: string): void => {
-    if (operator === 'u' || operator === 'U' || operator === '~') {
-      applyTextChange(store, node, input, cursor, vim, { kind: 'case', mode: CASE_OPERATOR_MODES[operator], motion })
-      return
-    }
-    applyTextChange(store, node, input, cursor, vim, { kind: operatorChangeKind(operator), motion })
+    const kind = operator === 'd' ? 'delete' : operator === 'c' ? 'change' : 'yank'
+    applyTextChange(store, node, input, cursor, vim, { kind, motion })
   }
   const moveBy = (motion: string): void => {
     if (visualOnImage && ['l', 'w', 'W', 'e', 'E', '$'].includes(motion)) return
@@ -240,23 +232,13 @@ export function handleVimKey(
 
   if (pending?.prefix === 'g') {
     clearPending(commandState)
-    if (!visual && pending.operator === undefined && event.key === 'J') {
-      joinNodes()
-    } else if (
-      !visual &&
-      pending.operator === undefined &&
-      (event.key === 'u' || event.key === 'U' || event.key === '~')
-    ) {
-      // `gu`, `gU`, and `g~` wait for a motion.
-      commandState.pending = { operator: event.key }
-    } else if (!visual && pending.operator === undefined && event.key === 'g') {
-      vim.moveBoundary('parent')
-    } else if (pending.operator === undefined && visual && ['u', 'U', '~'].includes(event.key)) {
-      // Reuse the direct Visual case commands.
-      return handleVimKey(event, store, node, vim, shortcuts)
-    } else if (!visual && pending.operator === undefined && event.key === 'd') {
-      store.enter(cursor)
-      vim.syncImageCaretToFocus()
+    if (!visual && pending.operator === undefined) {
+      if (event.key === 'J') joinNodes()
+      else if (event.key === 'g') vim.moveBoundary('parent')
+      else if (event.key === 'd') {
+        store.enter(cursor)
+        vim.syncImageCaretToFocus()
+      }
     }
     return handled()
   }
@@ -309,7 +291,7 @@ export function handleVimKey(
         ).imageActive
         yankBranch(store, node, vim.register, imageCaret)
       } else {
-        // `cc`, `guu`, `gUU`, and `g~~` act on the caret's line.
+        // `cc` acts on the caret's line.
         applyOperatorMotion(pending.operator, 'all')
       }
       return handled()
@@ -326,10 +308,7 @@ export function handleVimKey(
       return handled()
     }
     clearPending(commandState)
-    if (
-      (event.key === 'j' || event.key === 'k') &&
-      (pending.operator === 'd' || pending.operator === 'y' || pending.operator === 'c')
-    ) {
+    if (event.key === 'j' || event.key === 'k') {
       vim.verticalOperator(node.id, pending.operator, event.key === 'j' ? 'down' : 'up')
       return handled()
     }
@@ -705,13 +684,12 @@ function applyVisualCase(
   if (!store.replaceTextRanges(node.id, edits)) return
   const recasedLength = applyTextEdits(node.text, edits).length
   vim.imageTextCursor.current = undefined
-  // A case change that alters nothing keeps the saved change for `.`, like the operator forms.
+  // A case change that alters nothing keeps the saved change for `.`.
   if (edits.length > 0)
-    // The unclamped character motion `x` repeats over the same characters, line breaks included.
+    // The repeat covers the same number of characters, line breaks included.
     recordRepeatChange(vim.commandState, {
       kind: 'case',
       mode,
-      motion: 'x',
       characters: characterCount(node.text, selection.start, selection.end),
     })
   // Vim leaves the cursor at the start of the operated range for a Visual-mode operator,

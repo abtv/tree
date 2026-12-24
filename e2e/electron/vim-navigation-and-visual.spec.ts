@@ -1069,7 +1069,6 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       await window.keyboard.press('v')
       await window.keyboard.press('l')
       await window.keyboard.press('o')
-      await window.keyboard.press('g')
       await window.keyboard.press('u')
 
       await expect(editor).toHaveValue('abCd')

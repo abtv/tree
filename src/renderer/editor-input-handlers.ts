@@ -255,7 +255,7 @@ export function createEditorKeyDownHandler({
       }
       if (vim.mode !== 'insert') {
         const vimEvent = aliasVimKeyEvent(event, vim.mode, vim.commandState)
-        if (handleVimKey(vimEvent, store, node, vim, shortcuts)) return
+        if (handleVimKey(vimEvent, store, node, vim)) return
         event.preventDefault()
         return
       }

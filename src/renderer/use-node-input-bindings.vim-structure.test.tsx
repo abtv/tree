@@ -599,6 +599,27 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['A', 'A'])
   })
 
+  // @requirement PRODUCT.md §20.2.27
+  it('gives gu, gU and g~ no command in whole-node Visual mode', async () => {
+    const f = await fixture({ document: { roots: [node('a', 'aB'), node('b', 'cD')] } })
+    f.press('V')
+    f.press('j')
+    const before = f.snapshot()
+
+    for (const key of ['u', 'U', '~']) {
+      f.press('g')
+      f.press(key)
+
+      expect(f.snapshot().document).toBe(before.document)
+      expect(f.result.current.vimMode).toBe('visual-node')
+      expect(f.result.current.selection).toEqual({ anchorId: 'a', focusId: 'b' })
+    }
+
+    f.press('U')
+
+    expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['AB', 'CD'])
+  })
+
   it.each(['p', 'P'])('replays the original subtree %s in one history entry', async (key) => {
     const f = await fixture({ document: { roots: [node('a', 'A'), node('b', 'B')] } })
 
@@ -679,23 +700,22 @@ describe('useNodeInputBindings', () => {
 
   it('keeps a case descriptor through yank, motion, unchanged case, and a rejected join', async () => {
     const f = await fixture({ document: { roots: [node('a', 'one two'), node('b', 'THREE four')] } })
+    const upperWord = (): void => {
+      for (const key of ['0', 'v', 'e', 'U']) f.press(key)
+    }
 
-    f.press('0')
-    f.press('g')
-    f.press('U')
-    f.press('w')
+    upperWord()
     act(() => f.store.selectNode('b', 0))
-    f.press('0')
-    f.press('g')
-    f.press('U')
-    f.press('w')
+    upperWord()
     f.press('Y')
     f.press('g')
     f.press('J')
     f.press('w')
     f.press('.')
 
-    expect(f.node('b').text).toBe('THREE FOUR')
+    // The dot repeats the three characters of the first change.
+    expect(f.node('a').text).toBe('ONE two')
+    expect(f.node('b').text).toBe('THREE FOUr')
   })
 
   it.each(['p', 'P'])(

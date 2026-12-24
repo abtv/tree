@@ -127,11 +127,7 @@ Normal mode also supports:
 * `d`, `y`, and `c` followed by `j` or `k` to operate on whole subtrees: `dj` covers the current node and the next sibling, and `dk` the previous sibling and the current node, each including every descendant.
 * These commands clamp at the first and last sibling, so at a boundary the range is the current node alone; expanded descendant rows never count as separate members, and the range never includes the editable current-parent heading, on which these commands do nothing. `y` copies the ordered forest into the local Vim register, `d` copies and removes it as one undoable command, and `c` copies it, replaces the whole range with one fresh empty node at its first position as one undoable command, and enters Insert mode in that node. A command that cannot complete changes neither the document nor the register.
 * `D` as `d$` and `C` as `c$`, operating from the caret through the end of the caret's line, and `Y` as `y$`, copying that text into the local Vim register without changing the document or the saved change for `.`.
-* `gu`, `gU`, and `g~` followed by an in-node motion or text object to lowercase, uppercase, or toggle the case of the covered text, and `guu`, `gUU`, and `g~~` for the caret's line.
-* After a case operator the caret moves to the start of the covered range, and a range that matches nothing, or whose case does not change, changes nothing.
-* A hyperlink's text is its address, so these commands, like Visual `u`, `U`, and `~`, change the case of the text around a hyperlink and leave the hyperlink's own text and link intact; children and attachments are preserved.
-* `gu` takes the `u` key after the `g` prefix as its continuation instead of discarding the prefix.
-* A case operator followed by `j` or `k` changes nothing.
+* A hyperlink's text is its address, so the case commands (`~`, and Visual `u`, `U`, and `~`) change the case of the text around a hyperlink and leave the hyperlink's own text and link intact; children and attachments are preserved. A case command whose text does not change changes nothing and keeps the saved change for `.`.
 * `cc` and `S` to clear the caret's line of the node's text (the whole text of a single-line node) and enter Insert mode without deleting its subtree or metadata.
 * As in Vim, a change command (`c` with a motion or text object, `cc`, `C`, `s`, `S`, and character Visual `c` and `s`) and the text typed in the Insert session it starts are one Undo step while that step is still open (§10): `cw`, typed text, `Escape`, then `u` restores the text before `cw`. A change command with no typed text after it is one Undo step of its own.
 * The previous rule also holds for `o` and `O`, for `cj` and `ck`, and for whole-node Visual `c`, `C`, `s`, `S` and `R`: one `u` removes the typed text and restores the nodes as they were before the command.
@@ -183,7 +179,7 @@ Normal mode also supports:
 * `dd` and `yy` cover every descendant, whether or not it is expanded.
 * A `dd` that changes nothing (for example on the current-parent heading) leaves the register unchanged.
 * `p` and `P` insert one copy of a subtree register, with fresh IDs, as one undoable command; a put rejected by the depth limit (§2.3) or by ancestry inserts nothing.
-* In editable rows and in the rows of Archive (§27.6), `u`, `Ctrl+r`, `Ctrl+o`, `Ctrl+d`, and `Ctrl+u` each discard a command that is still being assembled — a pending operator, prefix, or a command awaiting a character — without scrolling, moving the caret, or applying undo or redo. A command awaiting a character takes plain `u` as that character instead. In both views, a pending `g` takes plain `u` as the `gu` operator. Another `u` completes `guu`. In Archive this shows the read-only message and leaves undo history untouched.
+* In editable rows and in the rows of Archive (§27.6), `u`, `Ctrl+r`, `Ctrl+o`, `Ctrl+d`, and `Ctrl+u` each discard a command that is still being assembled — a pending operator, prefix, or a command awaiting a character — without scrolling, moving the caret, or applying undo or redo. A command awaiting a character takes plain `u` as that character instead.
 * Word-motion deletion and yanking stop at the next word start. From non-whitespace, `cw` and `cW` change through the word or WORD end. The `$`, `e`, and `E` ranges include the character at their far end.
 * A yank leaves the caret on the first yanked character, as in Vim, so `yiw`, `yb`, `y0`, and `yF{character}` move it back while `yw` and `y$` leave it in place.
 * Text operators affect only the current node's text, preserving the node, children, hyperlinks outside the edited range, and attachment.
@@ -229,7 +225,7 @@ Normal mode also supports:
 * `o` exchanges the active and anchored ends. `v` and `Esc` return to Normal mode with the caret at the active endpoint, in either selection direction and after exchanging ends. When an image selection's active endpoint is on text, exiting leaves the image caret hidden and clears the saved image return position.
 * `y` copies the selection into an application-local plain-text register; `d` and `x` copy and delete it; and `c` and `s` copy and delete it before entering Insert mode.
 * When Visual deletion removes the final text character before an attached image, the Normal caret lands on the image.
-* Visual `u`, `U`, and `~` lowercase, uppercase, or toggle the case of the selection and return to Normal mode with the caret at the start of the operated range. The `gu`, `gU`, and `g~` forms do the same.
+* Visual `u`, `U`, and `~` lowercase, uppercase, or toggle the case of the selection and return to Normal mode with the caret at the start of the operated range.
 * Visual `p` replaces the selection with a non-empty plain-text register and then stores the removed selection as the new register; Visual `P` performs the same replacement and keeps the incoming register. A successful put returns to Normal mode with the caret on the final inserted character.
 * A Visual put with an empty or structured subtree register, or one the application cannot apply, does nothing, leaves the register unchanged, and remains in Visual mode.
 
@@ -301,6 +297,7 @@ Normal mode also supports:
 * `ge` has no command, in a node editor and on an Archive row (§27.6). `e` ends the pending `g`, also after an operator, and leaves the text, caret, selection and register unchanged.
 * `gj` and `gk` have no command, in a node editor and on an Archive row, in Normal and both Visual modes. `j` or `k` ends the pending `g` and moves nothing. Like any command other than a vertical motion, the `g` resets the desired horizontal position.
 * `gp` and `gP` have no command, in a node editor and on an Archive row, in Normal and both Visual modes. `p` or `P` ends the pending `g` and puts nothing.
+* The case operators `gu`, `gU` and `g~` have no command, in a node editor and on an Archive row, in Normal and both Visual modes. `u`, `U` or `~` ends the pending `g`, changes no text and applies no undo, and the next key starts a new command. Archive shows no read-only message for them.
 * Native editing commands do not change text in Normal or Visual mode. Examples are word deletion with Option+Backspace or Option+Delete and a character that Option types directly. Two cases are exceptions: a text composition, which includes a dead-key sequence such as Option+E, and Cut from a native menu. Insert mode and standard editing keep these commands.
 * In a node editor and on an Archive row (§27.6), in Normal, character Visual and whole-node Visual mode, `Option` or `Cmd` with an arrow key, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Backspace` or `Delete` does nothing unless it is an application shortcut, such as `Cmd+Enter` or `Cmd+Backspace`. Like an unmapped `Ctrl` key, it cancels an unfinished command.
 * Native text formatting, such as `Cmd+B` and `Cmd+I`, never changes how a node looks, with or without Vim editing.
@@ -314,7 +311,7 @@ Normal mode also supports:
 
 #### 20.2.33 Lines Inside a Node and Special Keys
 
-* A node's text can hold line breaks. As in Vim, line-wise commands then act on the caret's logical line: `0`, `^`, `$`, `I`, `A`, `D`, `C`, `Y`, `cc`, `S`, `guu`, `gUU`, and `g~~` use that line, and `f`, `F`, `t`, `T`, `;` and `,` search only within it.
+* A node's text can hold line breaks. As in Vim, line-wise commands then act on the caret's logical line: `0`, `^`, `$`, `I`, `A`, `D`, `C`, `Y`, `cc` and `S` use that line, and `f`, `F`, `t`, `T`, `;` and `,` search only within it.
 * `x`, `X`, `s`, `r` and `~` never delete or replace a line break.
 * A text that ends with a line break has no Normal position on its empty final line: the caret stays on the last character of the line before it, as on any line break.
 * `w`, `W`, `b` and `B` stop on an empty line, an operator `w` that reaches the next line ends at the last word of the caret's line, and word objects stay on the caret's line.

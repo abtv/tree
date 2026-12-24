@@ -78,7 +78,7 @@ export function textMotion(
     end = cursor
     target = start
   } else if (motion === 'all') {
-    // `cc`, `S` and `guu` cover the caret's line.
+    // `cc` and `S` cover the caret's line.
     start = first
     end = lineEnd(text, cursor)
     target = start
@@ -236,19 +236,17 @@ export function calculateTextChange(
     nextCursor = cursor + (inserted === '' ? 0 : characterStart(inserted, inserted.length - 1))
     // Mutation triage: `case` is the last arm of an exhaustive union, so only `case` reaches it.
   } else if (change.kind === 'case') {
-    if (change.motion === undefined) end = Math.min(lineEnd(text, cursor), moveCharacterOffset(text, cursor, 1))
-    else {
-      const range = textMotion(text, cursor, change.motion, change.characters, false, true)
-      if (range === undefined) return undefined
-      start = range.start
-      end = range.end
-    }
+    // `~` stays on the caret's line. A repeated Visual change covers its characters, line breaks included.
+    end =
+      change.characters === undefined
+        ? Math.min(lineEnd(text, cursor), moveCharacterOffset(text, cursor, 1))
+        : moveCharacterOffset(text, cursor, 1, change.characters)
     if (start === end) return undefined
     edits = caseEdits(text, links, start, end, change.mode)
     projectedText = applyTextEdits(text, edits)
     inserted = projectedText.slice(start, projectedText.length - (text.length - end))
-    // `~` advances past the changed text; an operator leaves the caret at the start of its range.
-    nextCursor = change.motion === undefined ? start + inserted.length : start
+    // `~` advances past the changed text; a repeated Visual change leaves the caret at the start of its range.
+    nextCursor = change.characters === undefined ? start + inserted.length : start
   }
   const registerText =
     start !== end && (change.kind === 'delete' || change.kind === 'change' || change.kind === 'substitute')

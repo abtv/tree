@@ -43,7 +43,7 @@ type WriteOp =
   | { slot: 'clearVisualRange' }
   | { slot: 'clearCommandAssembly' }
 
-const operator = fc.constantFrom('d' as const, 'y' as const, 'c' as const, 'u' as const, 'U' as const, '~' as const)
+const operator = fc.constantFrom('d' as const, 'y' as const, 'c' as const)
 const pendingArbitrary: fc.Arbitrary<VimPendingCommand | undefined> = fc.option(
   fc.oneof(
     fc.record({ operator }),

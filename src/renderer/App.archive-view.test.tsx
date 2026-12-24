@@ -149,16 +149,18 @@ it('keeps unknown keys, motion arguments, yanks, folds and branch cuts silent', 
   expect(screen.queryByText(readOnlyMessage)).toBeNull()
 })
 
-it('waits for a complete command and never runs undo for the u in guu', async () => {
+// @requirement PRODUCT.md §20.2.27
+it('never runs undo or explains an edit for gu, and the u after it is a plain undo', async () => {
   const f = await openDeletedNodes()
   await f.keys('ddgu')
   expect(screen.queryByText(readOnlyMessage)).toBeNull()
+  expect(f.snapshot().document.trash).toHaveLength(1)
 
   await f.keys('u')
 
-  expect(screen.getByText(readOnlyMessage)).toBeVisible()
-  expect(f.snapshot().document.trash).toHaveLength(1)
-  await f.keys('ddia')
+  expect(screen.queryByText(readOnlyMessage)).toBeNull()
+  expect(f.snapshot().document.trash).toHaveLength(2)
+  await f.keys('ddddia')
   expect(screen.getByText('Archive is empty')).toHaveFocus()
   expect(screen.queryByText(readOnlyMessage)).toBeNull()
 })

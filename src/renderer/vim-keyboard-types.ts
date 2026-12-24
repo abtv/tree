@@ -35,9 +35,7 @@ export type VimTextChange =
   | {
       kind: 'case'
       mode: 'toggle' | 'lower' | 'upper'
-      /** Set for `gu`, `gU`, and `g~`: the in-node motion or text object that selects the range. */
-      motion?: string
-      /** Set with the motion `x` of a character Visual change: the characters its dot repeat covers. */
+      /** Set for a character Visual change: the characters its dot repeat covers. Normal `~` leaves it unset. */
       characters?: number
     }
 
@@ -64,7 +62,7 @@ export interface VimFindCommand {
 }
 
 /** `u`, `U`, and `~` are the case operators `gu`, `gU`, and `g~`. */
-type VimPendingOperator = 'd' | 'y' | 'c' | 'u' | 'U' | '~'
+type VimPendingOperator = 'd' | 'y' | 'c'
 
 type VimOperatorPending = {
   operator: VimPendingOperator

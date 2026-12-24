@@ -215,7 +215,7 @@ describe('Vim text commands rejected by the persistence lock', () => {
   }
 
   // @requirement PRODUCT.md §20.2.19
-  it.each(['x', 'cw', 'rz', 'gUw', '.', 'o', 'O'])('leaves Normal edit %s unapplied', async (keys) => {
+  it.each(['x', 'cw', 'rz', '~', '.', 'o', 'O'])('leaves Normal edit %s unapplied', async (keys) => {
     const f = await lockedTextFixture()
     const prior = editState(f)
     f.caretRequests.length = 0
@@ -232,7 +232,7 @@ describe('Vim text commands rejected by the persistence lock', () => {
 
   // @requirement PRODUCT.md §20.2.19
   // @requirement PRODUCT.md §20.2.20
-  it.each(['d', 'x', 'c', 's', 'U', 'gU'])('keeps the character Visual selection when %s is rejected', async (keys) => {
+  it.each(['d', 'x', 'c', 's', 'U'])('keeps the character Visual selection when %s is rejected', async (keys) => {
     const f = await lockedTextFixture()
     f.press('v', 'l')
     expect(f.vim.mode).toBe('visual')
@@ -329,16 +329,23 @@ it('extends character Visual mode back to the previous word start with b', async
   expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual([4, 0])
 })
 
-// @requirement PRODUCT.md §20.2.20
+// @requirement PRODUCT.md §20.2.27
 it.each([
-  ['u', 'aBC', 'abc'],
-  ['U', 'aBC', 'ABC'],
-  ['~', 'aBC', 'Abc'],
-])('keeps the Visual case alias g%s', async (key, text, expected) => {
-  const f = await textFixture({ id: 'node', text, children: [] })
+  ['u', 'abc'],
+  ['U', 'ABC'],
+  ['~', 'Abc'],
+])('gives character Visual g%s no command, and %s alone still changes the case', async (key, expected) => {
+  const f = await textFixture({ id: 'node', text: 'aBC', children: [] })
   f.input.setSelectionRange(0, 0)
 
   f.press('v', 'i', 'w', 'g', key)
+
+  expect(f.node().text).toBe('aBC')
+  expect(f.vim.mode).toBe('visual')
+  expect(f.commandState.pending).toBeUndefined()
+  expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual([0, 2])
+
+  f.press(key)
 
   expect(f.node().text).toBe(expected)
   expect(f.vim.mode).toBe('normal')
@@ -679,7 +686,7 @@ it('selects around a word in character Visual mode and ignores an object without
 })
 
 // @requirement PRODUCT.md §20.2.16
-it.each(['dgp', 'dgP', 'dgJ', 'dgg', 'dgj', 'dgk', 'dgu', 'gq', 'guj', 'gUk', 'vgp', 'vgJ', 'vgg'])(
+it.each(['dgp', 'dgP', 'dgJ', 'dgg', 'dgj', 'dgk', 'dgu', 'gq', 'gu', 'gU', 'g~', 'vgp', 'vgJ', 'vgg'])(
   'leaves the notes and the selected node alone for %s',
   async (keys) => {
     const nodes = ['a', 'b', 'c'].map((id): TreeNode => ({ id, text: id + id, children: [] }))
@@ -838,7 +845,7 @@ it('records toggled case for repeat', async () => {
 
   f.press('v', 'l', '~')
   expect(f.node().text).toBe('ABcd')
-  expect(f.commandState.lastChange).toEqual({ kind: 'case', mode: 'toggle', motion: 'x', characters: 2 })
+  expect(f.commandState.lastChange).toEqual({ kind: 'case', mode: 'toggle', characters: 2 })
 
   f.press('~')
   expect(f.commandState.lastChange).toEqual({ kind: 'case', mode: 'toggle' })
@@ -4627,84 +4634,27 @@ describe('editor keyboard handler', () => {
     expect(fixture.node().text).toBe('aBcDe')
   })
 
-  it.each([
-    { keys: ['g', 'u', 'w'], cursor: 0, text: 'foo BAR baz', expected: 'foo BAR baz', caret: 0 },
-    { keys: ['g', 'U', 'w'], cursor: 0, text: 'foo bar baz', expected: 'FOO bar baz', caret: 0 },
-    { keys: ['g', 'u', 'w'], cursor: 4, text: 'FOO BAR BAZ', expected: 'FOO bar BAZ', caret: 4 },
-    { keys: ['g', '~', '$'], cursor: 4, text: 'foo bAr', expected: 'foo BaR', caret: 4 },
-    { keys: ['g', 'U', 'b'], cursor: 4, text: 'foo bar', expected: 'FOO bar', caret: 0 },
-    { keys: ['g', 'U', 'i', 'w'], cursor: 5, text: 'foo bar baz', expected: 'foo BAR baz', caret: 4 },
-    { keys: ['g', 'u', 'a', '"'], cursor: 2, text: 'x "AB" y', expected: 'x "ab" y', caret: 2 },
-    { keys: ['g', 'U', 'f', 'r'], cursor: 0, text: 'foo bar', expected: 'FOO BAR', caret: 0 },
-    { keys: ['g', 'U', 'U'], cursor: 3, text: 'foo bar', expected: 'FOO BAR', caret: 0 },
-    { keys: ['g', 'u', 'u'], cursor: 3, text: 'Foo BAR', expected: 'foo bar', caret: 0 },
-    { keys: ['g', '~', '~'], cursor: 3, text: 'Foo bAR', expected: 'fOO Bar', caret: 0 },
-    // `ß` uppercases to two characters: the range grows, the node keeps its other text.
-    { keys: ['g', 'U', 'w'], cursor: 0, text: 'straße x', expected: 'STRASSE x', caret: 0 },
-  ])('applies $keys to $text as one undoable case change', async ({ keys, cursor, text, expected, caret }) => {
-    const fixture = await textFixture({ id: 'node', text, children: [] })
-    fixture.input.setSelectionRange(cursor, cursor)
-    fixture.vim.register.current = { kind: 'text', value: 'keep' }
-
-    fixture.press(...keys)
-
-    expect(fixture.node().text).toBe(expected)
-    expect(fixture.vim.mode).toBe('normal')
-    expect(fixture.vim.register.current).toEqual({ kind: 'text', value: 'keep' })
-    expect(fixture.vim.commandState.pending).toBeUndefined()
-    if (expected !== text) expect(fixture.caretRequests.at(-1)).toBe(caret)
-
-    fixture.store.undo()
-
-    expect(fixture.node().text).toBe(text)
-  })
-
-  it('leaves the document and the repeatable change alone for a case operator that matches nothing', async () => {
-    const fixture = await textFixture({ id: 'node', text: 'ABC', children: [] })
+  // @requirement PRODUCT.md §20.2.27
+  it.each(['u', 'U', '~'])('gives g%s no command in Normal mode, and the next key is a new command', async (key) => {
+    const fixture = await textFixture({ id: 'node', text: 'Foo bAR', children: [] })
     fixture.input.setSelectionRange(0, 0)
-
+    fixture.vim.register.current = { kind: 'text', value: 'keep' }
     fixture.press('x')
     const last = fixture.vim.commandState.lastChange
     fixture.input.setSelectionRange(0, 0)
-    for (const keys of [
-      ['g', 'U', 'w'],
-      ['g', 'U', 'f', 'z'],
-      ['g', 'U', 'i', '('],
-      ['g', 'U', 'j'],
-      ['g', 'U', 's'],
-      ['g', 'U', 'x'],
-    ])
-      fixture.press(...keys)
 
-    expect(fixture.node().text).toBe('BC')
+    fixture.press('g', key)
+
+    // The `u` of `gu` neither changes the case nor undoes the `x`.
+    expect(fixture.node().text).toBe('oo bAR')
+    expect(fixture.vim.commandState.pending).toBeUndefined()
     expect(fixture.vim.commandState.lastChange).toBe(last)
-    expect(fixture.vim.commandState.pending).toBeUndefined()
+    expect(fixture.vim.mode).toBe('normal')
 
-    const empty = await textFixture({ id: 'node', text: '', children: [] })
+    fixture.press('w')
 
-    empty.press('g', 'U', 'U')
-
-    expect(empty.node().text).toBe('')
-  })
-
-  it('cancels a case operator instead of reading the next g as a prefix command', async () => {
-    const fixture = await textFixture({ id: 'node', text: 'ab cd', children: [] })
-    fixture.input.setSelectionRange(3, 3)
-
-    fixture.press('g', 'U', 'g', 'g')
-
-    expect(fixture.node().text).toBe('ab cd')
-    expect(fixture.vim.commandState.pending).toBeUndefined()
-
-    for (const operator of ['U', 'u', '~']) {
-      vi.spyOn(fixture.store, 'enter')
-
-      fixture.press('g', operator, 'g', 'd')
-
-      expect(fixture.store.enter).not.toHaveBeenCalled()
-      expect(fixture.node().text).toBe('ab cd')
-      expect(fixture.vim.commandState.pending).toBeUndefined()
-    }
+    expect(fixture.node().text).toBe('oo bAR')
+    expect(fixture.input.selectionStart).toBe(3)
   })
 
   it('keeps the repeatable change when a Visual case command changes nothing', async () => {
@@ -4726,22 +4676,7 @@ describe('editor keyboard handler', () => {
     expect(fixture.vim.commandState.lastChange).toBe(last)
   })
 
-  it('records a case operator for repeat and replays it at the caret', async () => {
-    const fixture = await textFixture({ id: 'node', text: 'ab cd ef', children: [] })
-    fixture.input.setSelectionRange(0, 0)
-
-    fixture.press('g', 'U', 'w')
-
-    expect(fixture.node().text).toBe('AB cd ef')
-
-    fixture.input.setSelectionRange(3, 3)
-
-    fixture.press('.')
-
-    expect(fixture.node().text).toBe('AB CD ef')
-  })
-
-  it('preserves hyperlinks, children, and the attachment through a case operator', async () => {
+  it('preserves hyperlinks, children, and the attachment through a Visual case command', async () => {
     const original: TreeNode = {
       id: 'node',
       text: 'ß see https://Example.test/Path now',
@@ -4755,11 +4690,17 @@ describe('editor keyboard handler', () => {
       links: [{ start: 7, end: 32, url: 'https://Example.test/Path' }],
     }
     const fixture = await textFixture(original)
-    fixture.input.setSelectionRange(0, 0)
+    const selectText = (): void => {
+      fixture.vim.setMode('visual')
+      fixture.vim.commandState.visualAnchor = 0
+      fixture.vim.commandState.visualFocus = original.text.length - 1
+      fixture.input.setSelectionRange(0, original.text.length)
+    }
+    selectText()
 
     // A link's text is its URL, so the case command rewrites around it and shifts the link when
     // an earlier character grows (`ß` to `SS`).
-    fixture.press('g', 'U', 'U')
+    fixture.press('U')
 
     expect(fixture.node()).toEqual(upper)
 
@@ -4767,26 +4708,11 @@ describe('editor keyboard handler', () => {
 
     expect(fixture.node()).toEqual(original)
 
-    fixture.input.setSelectionRange(0, 0)
+    selectText()
 
-    fixture.press('g', '~', '~')
+    fixture.press('~')
 
     expect(fixture.node()).toEqual({ ...upper, text: 'SS SEE https://Example.test/Path NOW' })
-  })
-
-  it('does not run a case operator from the image caret', async () => {
-    const original: TreeNode = {
-      id: 'node',
-      text: 'ab',
-      attachment: { id: 'image', mimeType: 'image/png' },
-      children: [],
-    }
-    const fixture = await textFixture(original)
-    fixture.input.setSelectionRange(2, 2)
-
-    fixture.press('g', 'U', 'w')
-
-    expect(fixture.node().text).toBe('ab')
   })
 
   it('yanks to the end of the text with Y without replacing the repeatable change', async () => {

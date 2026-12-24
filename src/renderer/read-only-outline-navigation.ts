@@ -291,11 +291,6 @@ export function navigateReadOnlyOutline({
   }
   if (pending?.prefix === 'g') {
     clearPending(commands)
-    if (key === 'u' || key === 'U' || key === '~') {
-      if (normal) commands.pending = { operator: key }
-      else onBlockedEdit()
-      return
-    }
     if (!normal) return
     if (key === 'g') boundary('first')
     else if (key === 'd') visit()

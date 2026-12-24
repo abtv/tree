@@ -31,7 +31,7 @@ describe('Vim text command calculations', () => {
     ['r', { kind: 'replace', character: 'z' }, 1, 'azb', 1],
     ['s', { kind: 'substitute', insertedText: 'z' }, 1, 'azb', 1],
     ['~', { kind: 'case', mode: 'toggle' }, 1, 'a👩‍💻b', 6],
-    ['a Visual ~ repeat', { kind: 'case', mode: 'toggle', motion: 'x', characters: 2 }, 1, 'a👩‍💻B', 1],
+    ['a Visual ~ repeat', { kind: 'case', mode: 'toggle', characters: 2 }, 1, 'a👩‍💻B', 1],
     ['p', { kind: 'paste', text: 'z', after: true }, 1, 'a👩‍💻zb', 6],
     ['a Visual put repeat', { kind: 'overwrite', text: 'z', replaced: 1 }, 1, 'azb', 1],
   ] as const)('keeps a joined emoji whole for %s', (_name, change, cursor, nextText, nextCursor) => {
@@ -424,7 +424,6 @@ describe('Vim logical lines in a multiline node', () => {
     ['cc', 9, { kind: 'change', motion: 'all' }, 'ab cd\n\n\nij'],
     ['dw on the last word of a line', 11, { kind: 'delete', motion: 'w' }, 'ab cd\n  ef \n\nij'],
     ['~ at the line end', 12, { kind: 'case', mode: 'toggle' }, 'ab cd\n  ef gH\n\nij'],
-    ['guu', 9, { kind: 'case', mode: 'upper', motion: 'all' }, 'ab cd\n  EF GH\n\nij'],
     ['p on an empty line', 14, { kind: 'paste', after: true, text: 'z' }, 'ab cd\n  ef gh\nz\nij'],
     ['a on an empty line', 14, { kind: 'insert', entry: 'a', insertedText: '!' }, 'ab cd\n  ef gh\n!\nij'],
     ['A text after the line', 8, { kind: 'insert', entry: 'A', insertedText: '!' }, 'ab cd\n  ef gh!\n\nij'],
@@ -519,7 +518,6 @@ describe('Vim operator ranges', () => {
   it('has no ge motion, for a caret or for an operator', () => {
     expect(textMotion('one two', 5, 'ge')).toBeUndefined()
     expect(calculateTextChange('foo bar', 5, { kind: 'delete', motion: 'ge' })).toBeUndefined()
-    expect(calculateTextChange('foo bar', 5, { kind: 'case', mode: 'upper', motion: 'ge' })).toBeUndefined()
   })
 
   it('reports where a yank starts', () => {
@@ -690,50 +688,32 @@ describe('Vim text changes beyond deletion', () => {
       nextCursor: 1,
       edits: [{ start: 0, end: 1, inserted: 'A' }],
     })
-    const span = { kind: 'case', motion: 'x', characters: 2 } as const
+    const span = { kind: 'case', characters: 2 } as const
     expect(calculateTextChange('aBc', 0, { ...span, mode: 'upper' })).toMatchObject({ inserted: 'AB', nextCursor: 0 })
     expect(calculateTextChange('aBc', 0, { ...span, mode: 'lower' })).toMatchObject({ inserted: 'ab', nextCursor: 0 })
     expect(calculateTextChange('abc', 3, { kind: 'case', mode: 'toggle' })).toBeUndefined()
   })
 
-  it('changes case over a motion range and leaves the caret at its start', () => {
-    expect(calculateTextChange('foo bar baz', 4, { kind: 'case', mode: 'upper', motion: 'w' })).toMatchObject({
+  it('changes the case of a repeated Visual range and leaves the caret at its start', () => {
+    const span = { kind: 'case', mode: 'upper' } as const
+
+    expect(calculateTextChange('foo bar baz', 4, { ...span, characters: 4 })).toMatchObject({
       start: 4,
       end: 8,
       inserted: 'BAR ',
       nextText: 'foo BAR baz',
       nextCursor: 4,
     })
-    expect(calculateTextChange('foo bar', 4, { kind: 'case', mode: 'upper', motion: 'b' })).toMatchObject({
-      nextText: 'FOO bar',
-      nextCursor: 0,
-    })
-    expect(calculateTextChange('foo bar', 0, { kind: 'case', mode: 'toggle', motion: 'all' })).toMatchObject({
-      nextText: 'FOO BAR',
-      nextCursor: 0,
-    })
-    expect(calculateTextChange('foo', 0, { kind: 'case', mode: 'upper', motion: 'fz' })).toBeUndefined()
-    expect(calculateTextChange('', 0, { kind: 'case', mode: 'upper', motion: 'all' })).toBeUndefined()
-  })
-
-  it('ends a case change with w at the last word of its line, as an operator range', () => {
-    expect(calculateTextChange('one\ntwo', 0, { kind: 'case', mode: 'upper', motion: 'w' })).toEqual({
-      kind: 'edit',
-      start: 0,
-      end: 3,
-      inserted: 'ONE',
-      nextText: 'ONE\ntwo',
-      nextCursor: 0,
-      edits: [{ start: 0, end: 3, inserted: 'ONE' }],
-    })
+    expect(calculateTextChange('', 0, { ...span, characters: 3 })).toBeUndefined()
   })
 
   it('rewrites case around hyperlinks and across a length change', () => {
     const url = 'https://Example.test'
     const links = [{ start: 2, end: 2 + url.length, url }]
     const text = `ß ${url} ß`
+    const change = { kind: 'case', mode: 'upper', characters: text.length } as const
 
-    expect(calculateTextChange(text, 0, { kind: 'case', mode: 'upper', motion: 'all' }, false, links)).toMatchObject({
+    expect(calculateTextChange(text, 0, change, false, links)).toMatchObject({
       nextText: `SS ${url} SS`,
       nextCursor: 0,
     })
@@ -752,7 +732,7 @@ describe('Vim text changes beyond deletion', () => {
       { start: secondStart, end: secondStart + second.length, url: second },
     ]
 
-    const change = { kind: 'case', mode: 'upper', motion: 'x', characters: 5 } as const
+    const change = { kind: 'case', mode: 'upper', characters: 5 } as const
     expect(calculateTextChange(text, start, change, false, links)).toMatchObject({
       nextText: `${first} ALPHA beta ${second} tail`,
       edits: [{ start, end, inserted: 'ALPHA' }],
@@ -775,7 +755,7 @@ describe('Vim text changes beyond deletion', () => {
     const change = calculateTextChange(
       text,
       start,
-      { kind: 'case', mode: 'upper', motion: 'x', characters: end - start },
+      { kind: 'case', mode: 'upper', characters: end - start },
       false,
       links,
     )

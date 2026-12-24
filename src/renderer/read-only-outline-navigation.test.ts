@@ -847,7 +847,7 @@ describe('Archive operators', () => {
   })
 
   it.each([
-    ...['dw', 'c$', 'd;', 'c,', 'cj', 'ck', 'cc', 'diw', 'dfz', 'guu', 'gUU', 'g~~', 'guw', 'r!'],
+    ...['dw', 'c$', 'd;', 'c,', 'cj', 'ck', 'cc', 'diw', 'dfz', 'r!'],
     ...['i', 'a', 'I', 'A', 'o', 'O', 'x', 'X', 's', 'D', 'C', 'S', '~', 'p', 'P', 'gJ'],
   ])('explains the blocked edit %s once', async (keys) => {
     const f = await words()
@@ -860,7 +860,29 @@ describe('Archive operators', () => {
     expect(f.archived()).toHaveLength(4)
   })
 
-  it.each(['d', 'x', 'c', 's', 'u', 'U', '~', 'p', 'P', '>', '<', 'gu', 'gU', 'g~'])(
+  // @requirement PRODUCT.md §20.2.27
+  it.each(['gu', 'gU', 'g~'])('gives %s no command, in Normal and character Visual mode', async (keys) => {
+    const f = await words()
+
+    f.type(keys)
+
+    expect(f.blocked).not.toHaveBeenCalled()
+    expect(f.pending()).toBeUndefined()
+    expect(f.at()).toEqual(['a', 0, 'normal'])
+
+    f.type('vl' + keys)
+
+    expect(f.blocked).not.toHaveBeenCalled()
+    expect(f.pending()).toBeUndefined()
+    expect(f.at()).toEqual(['a', [0, 1], 'visual'])
+
+    // The key alone is still an edit, which Archive explains.
+    f.type(keys[1]!)
+
+    expect(f.blocked).toHaveBeenCalledOnce()
+  })
+
+  it.each(['d', 'x', 'c', 's', 'u', 'U', '~', 'p', 'P', '>', '<'])(
     'explains the blocked Visual edit %s and keeps the range',
     async (keys) => {
       const f = await words()
@@ -873,7 +895,7 @@ describe('Archive operators', () => {
     },
   )
 
-  it.each(['q', 'R', '2q', 'dq', 'cq', 'cd', 'dz', 'diz', 'dgx', 'guq', 'gq', 'gp', 'gP', 'u', 'zz'])(
+  it.each(['q', 'R', '2q', 'dq', 'cq', 'cd', 'dz', 'diz', 'dgx', 'gq', 'gp', 'gP', 'u', 'zz'])(
     'keeps the unknown command %s silent',
     async (keys) => {
       const f = await words()
