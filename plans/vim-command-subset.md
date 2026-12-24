@@ -1,10 +1,10 @@
 # Vim command subset and state-fix leftovers
 
-Status: In progress
+Status: Awaiting owner acceptance
 
 ## Objective
 
-Reduce the commands behind the `g` prefix to those the Product Owner uses, repair the three defects left over from [Vim state fixes](vim-state-fixes.md), and list every Vim command for a later decision about a smaller set.
+Reduce the commands behind the `g` prefix to those the Product Owner uses, repair the three defects left over from the Vim state fixes plan, and list every Vim command for a later decision about a smaller set.
 
 Requirements: [Vim-Inspired Editing](../docs/product/vim.md), [Interaction](../docs/product/interaction.md) and [Editing](../docs/product/editing.md). Decision: [ADR 0052](../docs/decisions/0052-remove-rarely-used-g-commands.md). Test inventory: [Vim conformance](../docs/VIM_CONFORMANCE.md).
 
@@ -15,7 +15,7 @@ On 2026-12-24 the Product Owner, in one conversation:
 1. decided to remove `ge` instead of repairing its motion from an attached image;
 2. chose to remove `gj` and `gk`, `gp` and `gP`, the case operators `gu`, `gU` and `g~`, and `gJ`, and to keep `gg` and `gd`;
 3. chose to repair the three leftovers below, each in its own commit and defect-first; a leftover that cannot be reproduced, or that resists two fix cycles, is recorded here and left to the owner;
-4. accepted R1–R8 of Vim state fixes and approved retiring that plan when this night's work ends;
+4. accepted R1–R8 of Vim state fixes and approved retiring that plan when this night's work ends. The closure commit of this plan removed `plans/vim-state-fixes.md`; Git history keeps its record;
 5. asked for a list of every Vim command with notes on what could be removed. Removing anything beyond item 2 needs a new decision.
 
 The approval covers the whole plan. Commits are local on `main`. Pushing is reserved for the Product Owner.
@@ -40,7 +40,7 @@ The tier is Moderate: `npm run check`, the full hidden Electron suite (`npm run 
 | L3 | A repeated `o`, `O` or whole-node Visual `c` or `s` whose typed text holds a URL keeps the link | `src/application/editor-store.ts`, `editor-node-visual-transitions.ts` | Reproduced for all four commands. `.` now creates a node whose text carries the hyperlink range, and the inserted hyperlink is saved at once (`PRODUCT.md` §16.1.1) | Done |
 | D1 | A list of every Vim command with what removing it would save | This plan | The section “Command inventory” below names each command family, where it is implemented and what depends on it | Done |
 
-Exact next task: the closure commit, which retires Vim state fixes and sets this plan to `Awaiting owner acceptance`.
+Exact next task: none. P1–P5, L1, L3 and D1 are delivered as local commits on `main`, and L2 waits for the owner's choice. The owner reads the delivery report, accepts or returns the result, decides L2 and decides which further commands from the inventory to remove.
 
 ## Findings
 
