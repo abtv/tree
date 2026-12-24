@@ -194,8 +194,8 @@ export function navigateReadOnlyOutline({
   event.preventDefault()
   // Holding a destructive key must not start or complete another cut.
   if (event.repeat && (pending?.operator === 'd' || ['d', 'D', 'x', 'X', '.'].includes(key))) return
-  const startsG = key === 'g' && pending === undefined
-  if (!vertical && !startsG && !isIgnoredDigit(key)) commands.verticalGoal = undefined
+  // No vertical motion follows a `g`, so the prefix and its next key end the desired column.
+  if (!(vertical && pending?.prefix !== 'g') && !isIgnoredDigit(key)) commands.verticalGoal = undefined
   if (caret.nodeAnchorId !== undefined && branches) {
     const input = takeNodeVisualKey(commands, key)
     if (!input) return
@@ -205,7 +205,7 @@ export function navigateReadOnlyOutline({
       place(caret)
     }
     if (key === 'V') exit()
-    else if (key === 'j' || key === 'k' || key === 'g' || (!input.prefixed && ['J', 'K', 'G'].includes(key))) {
+    else if (key === 'g' || (!input.prefixed && ['j', 'k', 'J', 'K', 'G'].includes(key))) {
       const target = sibling(key, key === 'J' || key === 'K' ? 10 : 1)
       if (target !== node.id) selectNodes(anchor, target)
     } else if (!input.prefixed && key === 'o') selectNodes(node.id, anchor)
@@ -289,7 +289,7 @@ export function navigateReadOnlyOutline({
     if (fold !== undefined) store.applyFold(fold, node.id)
     return
   }
-  if (pending?.prefix === 'g' && key !== 'j' && key !== 'k') {
+  if (pending?.prefix === 'g') {
     clearPending(commands)
     if (key === 'u' || key === 'U' || key === '~') {
       if (normal) commands.pending = { operator: key }
@@ -302,7 +302,6 @@ export function navigateReadOnlyOutline({
     else if (key === 'J' || key === 'p' || key === 'P') onBlockedEdit()
     return
   }
-  // `gj` and `gk` move like `j` and `k`.
   clearPending(commands)
   if (normal && key === 'V') selectNodes(node.id, node.id)
   else if (normal && key === '.') {

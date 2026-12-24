@@ -121,12 +121,8 @@ export function handleVimKey(
   }
   const assembly = commandState.pending
   const normalArrow = vim.mode === 'normal' && (event.key === 'ArrowDown' || event.key === 'ArrowUp')
-  // Keep the desired column while assembling gj/gk. Only an actual j/k continues a pending g.
-  const startsG = event.key === 'g' && assembly === undefined
-  const keepsVerticalGoal =
-    assembly?.prefix === 'g'
-      ? assembly.operator === undefined && (event.key === 'j' || event.key === 'k')
-      : startsG || ['j', 'k', 'J', 'K'].includes(event.key) || normalArrow
+  // No vertical motion follows a `g`, so the prefix and its next key end the desired column.
+  const keepsVerticalGoal = assembly?.prefix !== 'g' && (['j', 'k', 'J', 'K'].includes(event.key) || normalArrow)
   if (!keepsVerticalGoal && !isIgnoredDigit(event.key)) commandState.verticalGoal = undefined
   if (vim.mode === 'visual-node') {
     event.preventDefault()
@@ -140,7 +136,7 @@ export function handleVimKey(
     } else if (event.key === '>' || event.key === '<') {
       if (!prefixed) vim.nodeVisual.shift(event.key === '>' ? 'in' : 'out')
     } else if (event.key === 'j' || event.key === 'k') {
-      vim.nodeVisual.move(event.key === 'j' ? 'down' : 'up')
+      if (!prefixed) vim.nodeVisual.move(event.key === 'j' ? 'down' : 'up')
     } else if (event.key === 'J' || event.key === 'K') {
       if (!prefixed) vim.nodeVisual.move(event.key === 'J' ? 'down' : 'up', 10)
       else if (event.key === 'J') vim.nodeVisual.join()
@@ -267,11 +263,8 @@ export function handleVimKey(
       commandState.pending = { operator: event.key }
     } else if (!visual && pending.operator === undefined && event.key === 'g') {
       vim.moveBoundary('parent')
-    } else if (
-      pending.operator === undefined &&
-      (event.key === 'j' || event.key === 'k' || (visual && ['u', 'U', '~'].includes(event.key)))
-    ) {
-      // Reuse the display-line motions and the direct Visual case commands.
+    } else if (pending.operator === undefined && visual && ['u', 'U', '~'].includes(event.key)) {
+      // Reuse the direct Visual case commands.
       return handleVimKey(event, store, node, vim, shortcuts)
     } else if (!visual && pending.operator === undefined && event.key === 'd') {
       store.enter(cursor)

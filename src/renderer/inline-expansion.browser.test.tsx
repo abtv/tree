@@ -282,7 +282,12 @@ it('keeps gg on the first displayed root while G reaches the last visible row', 
 
   await focusedOn(3)
 
+  // `gk` has no command, so the row stays.
   await userEvent.keyboard('gk')
+
+  await focusedOn(3)
+
+  await userEvent.keyboard('k')
 
   await focusedOn(2)
 })

@@ -308,7 +308,7 @@ it('retains a reversed branch selection through folds and Search cancellation un
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
   await f.press(await searchFor(f, 'Second'), 'Escape')
   await settleApp()
-  await f.keys('gj')
+  await f.keys('j')
 
   expect(selectedRows()).toEqual(['second', 'extra-0'])
   await f.keys('G')

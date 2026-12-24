@@ -73,17 +73,47 @@ function shortMiddleLine() {
 
 // @requirement PRODUCT.md §20.2.9
 // @requirement PRODUCT.md §20.2.33
-it('clamps Normal gj to the final character before a line break and restores its column', () => {
+it('clamps Normal j to the final character before a line break and restores its column', () => {
   const { press, place } = shortMiddleLine()
 
-  for (const key of 'llllgj') press(key)
+  for (const key of 'llllj') press(key)
 
   expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 7, focus: 7 }, 'normal')
   // An ignored digit keeps the column too.
-  for (const key of '5gj') press(key)
+  for (const key of '5j') press(key)
   expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 13, focus: 13 }, 'normal')
-  for (const key of 'gkgk') press(key)
+  for (const key of 'kk') press(key)
   expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 4, focus: 4 }, 'normal')
+})
+
+// @requirement PRODUCT.md §20.2.27
+it.each(['gj', 'gk'])('gives Normal %s no command and forgets the column', (keys) => {
+  const { press, place } = shortMiddleLine()
+  for (const key of 'llllj') press(key)
+  place.mockClear()
+
+  for (const key of keys) press(key)
+
+  expect(place).not.toHaveBeenCalled()
+
+  press('j')
+
+  expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 9, focus: 9 }, 'normal')
+})
+
+// @requirement PRODUCT.md §20.2.27
+it.each(['gj', 'gk'])('gives character Visual %s no command', (keys) => {
+  const { press, place } = shortMiddleLine()
+  for (const key of 'llllvj') press(key)
+  place.mockClear()
+
+  for (const key of keys) press(key)
+
+  expect(place).not.toHaveBeenCalled()
+
+  press('h')
+
+  expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 4, focus: 7 }, 'visual')
 })
 
 // @requirement PRODUCT.md §20.2.20
@@ -100,7 +130,7 @@ it.each([
 })
 
 // @requirement PRODUCT.md §20.2.20
-it.each(['jj', 'J', 'jgj', 'gjgj', 'gjj', 'j5j'])('keeps the Visual column across a short line with %s', (keys) => {
+it.each(['jj', 'J', 'j5j'])('keeps the Visual column across a short line with %s', (keys) => {
   const { press, place } = shortMiddleLine()
 
   for (const key of 'llllv' + keys) press(key)
@@ -550,7 +580,7 @@ describe('Archive vertical column', () => {
   it('forgets the column after a command that leaves the caret in place', () => {
     const { press, place } = shortMiddleLine()
 
-    for (const key of 'llllgj0gj') press(key)
+    for (const key of 'llllj0j') press(key)
 
     expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 9, focus: 9 }, 'normal')
   })
@@ -558,9 +588,9 @@ describe('Archive vertical column', () => {
   it('measures the column again when the window width changes', () => {
     const { press, place, viewport } = shortMiddleLine()
 
-    for (const key of 'llllgj') press(key)
+    for (const key of 'llllj') press(key)
     Object.defineProperty(viewport, 'clientWidth', { value: 300 })
-    for (const key of 'gj') press(key)
+    press('j')
 
     expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 9, focus: 9 }, 'normal')
   })
@@ -657,6 +687,21 @@ describe('Archive branch selection', () => {
     expect(f.blocked).toHaveBeenCalledTimes(13)
     expect(f.nodeRange()).toEqual(['r0', 'r1'])
     expect(f.archived()).toHaveLength(4)
+  })
+
+  // @requirement PRODUCT.md §20.2.27
+  it('gives gj and gk no command in a whole-node selection', async () => {
+    const f = await archive()
+    f.type('jVj')
+
+    f.type('gjgk')
+
+    expect(f.nodeRange()).toEqual(['r1', 'r2'])
+    expect(f.pending()).toBeUndefined()
+
+    f.type('j')
+
+    expect(f.nodeRange()).toEqual(['r1', 'r3'])
   })
 
   it('never selects the heading', async () => {

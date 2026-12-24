@@ -479,7 +479,7 @@ it('keeps the Visual anchor and desired column across short lines and reversed e
     expect(f.commandState.visualAnchor).toBe(5)
     expect(f.commandState.visualFocus).toBe(9)
 
-    f.press('g', 'j')
+    f.press('j')
 
     expect(f.commandState.visualFocus).toBe(15)
     expect(f.input.value.slice(f.input.selectionStart, f.input.selectionEnd)).toBe('fghijklmnop')
@@ -495,19 +495,51 @@ it('keeps the Visual anchor and desired column across short lines and reversed e
     expect(dispose).toHaveBeenCalledTimes(5)
     expect(f.node().text).toBe('abcdefghijklmnopqr')
 
-    f.press('g', 'j', 'g', 'j')
+    f.press('j', 'j')
 
     expect(f.commandState.visualAnchor).toBe(5)
     expect(f.commandState.visualFocus).toBe(15)
 
-    f.press('g', 'k')
+    f.press('k')
 
     expect(f.commandState.visualAnchor).toBe(5)
     expect(f.commandState.visualFocus).toBe(9)
+    expect(f.commandState.verticalGoal).toBeDefined()
 
-    f.press('g', '0')
+    f.press('g')
 
     expect(f.commandState.verticalGoal).toBeUndefined()
+  } finally {
+    geometry.mockRestore()
+  }
+})
+
+// @requirement PRODUCT.md §20.2.27
+it.each(['j', 'k'])('gives g%s no command in character Visual mode', async (key) => {
+  const f = await textFixture({ id: 'node', text: 'abcdefghijklmnopqr', children: [] })
+  vi.spyOn(f.input, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 60))
+  const geometry = vi.spyOn(editorDom, 'visualTextGeometry').mockReturnValue({
+    position: (offset) => {
+      const start = offset < 8 ? 0 : offset < 10 ? 8 : 10
+      return { top: start === 0 ? 0 : start === 8 ? 20 : 40, left: (offset - start) * 10 }
+    },
+    dispose: vi.fn(),
+  })
+  try {
+    f.input.setSelectionRange(5, 5)
+    f.press('v', 'j')
+
+    f.press('g', key)
+
+    expect(f.commandState.visualAnchor).toBe(5)
+    expect(f.commandState.visualFocus).toBe(9)
+    expect(f.commandState.pending).toBeUndefined()
+    expect(f.vim.mode).toBe('visual')
+
+    // The column is forgotten, so the next line is entered at the caret's own column.
+    f.press('j')
+
+    expect(f.commandState.visualFocus).toBe(11)
   } finally {
     geometry.mockRestore()
   }
@@ -557,7 +589,7 @@ it('moves the character Visual end by ten display lines with J and K and reveals
 })
 
 // @requirement PRODUCT.md §20.2.9
-it('keeps the desired column across a short line with gk', async () => {
+it('keeps the desired column across a short line with k', async () => {
   const f = await textFixture({ id: 'node', text: 'abcdefghijklmnopqr', children: [] })
   vi.spyOn(f.input, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 60))
   const geometry = vi.spyOn(editorDom, 'visualTextGeometry').mockReturnValue({
@@ -569,7 +601,7 @@ it('keeps the desired column across a short line with gk', async () => {
   })
   try {
     f.input.setSelectionRange(15, 15)
-    f.press('g', 'k', 'g', 'k')
+    f.press('k', 'k')
 
     expect(f.input.selectionStart).toBe(5)
   } finally {
@@ -579,7 +611,9 @@ it('keeps the desired column across a short line with gk', async () => {
 
 // @requirement PRODUCT.md §20.2.9
 it.each([
-  ['g', true],
+  ['g', false],
+  ['gj', false],
+  ['gk', false],
   ['2', true],
   ['d2', false],
   ['J', true],
@@ -1228,11 +1262,12 @@ describe('editor keyboard handler', () => {
 
     move.mockClear()
 
+    // `gj` has no command.
     press('k')
     press('g')
     press('j')
 
-    expect(move.mock.calls).toEqual([['up'], ['down']])
+    expect(move.mock.calls).toEqual([['up']])
   })
 
   it('routes d, y, and c with j or k to the vertical operator', () => {
@@ -1262,7 +1297,8 @@ describe('editor keyboard handler', () => {
   })
 
   // @requirement PRODUCT.md §20.2.23
-  it('moves a whole-node Visual range with gj and gk like j and k', () => {
+  // @requirement PRODUCT.md §20.2.27
+  it('gives gj and gk no command in whole-node Visual mode', () => {
     const store = createStore()
     const input = document.createElement('textarea')
     input.value = 'node'
@@ -1270,8 +1306,12 @@ describe('editor keyboard handler', () => {
 
     for (const key of ['g', 'j', 'g', 'k']) handle(keyEvent(input, key))
 
-    expect(vi.mocked(vim.nodeVisual.move).mock.calls).toEqual([['down'], ['up']])
+    expect(vim.nodeVisual.move).not.toHaveBeenCalled()
     expect(vim.commandState.pending).toBeUndefined()
+
+    for (const key of ['j', 'k']) handle(keyEvent(input, key))
+
+    expect(vi.mocked(vim.nodeVisual.move).mock.calls).toEqual([['down'], ['up']])
   })
 
   it('routes whole-node Visual J and K as ten-node motions and keeps gJ as joining', () => {
@@ -4871,14 +4911,19 @@ describe('editor keyboard handler', () => {
   })
 
   // @requirement PRODUCT.md §20.2.9
-  it.each(['j', 'k'] as const)('runs g%s as the vertical motion %s', async (key) => {
+  // @requirement PRODUCT.md §20.2.27
+  it.each(['j', 'k'] as const)('gives g%s no command in Normal mode, and %s alone still moves', async (key) => {
     const fixture = await textFixture({ id: 'node', text: 'foo', children: [] })
     const reveal = vi.spyOn(fixture.vim, 'revealVerticalCaret')
 
     fixture.press('g', key)
 
-    expect(reveal).toHaveBeenCalledOnce()
+    expect(reveal).not.toHaveBeenCalled()
     expect(fixture.vim.commandState.pending).toBeUndefined()
+
+    fixture.press(key)
+
+    expect(reveal).toHaveBeenCalledOnce()
   })
 
   // @requirement PRODUCT.md §20.2.9

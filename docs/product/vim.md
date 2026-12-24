@@ -76,7 +76,6 @@
 Normal mode supports:
 
 * `gg` to focus the current parent when one exists, or the first displayed root node at the root level, and `G` to select the last visible row of the location.
-* `gj` and `gk` are the same motions as `j` and `k`, which already move by displayed line, in Normal mode and whole-node Visual mode.
 * `gt` and `gT` end the pending command and do nothing: Tree has no tabs (§27).
 * `gg`, `G`, `H`, `M`, `L`, `Ctrl+d`, and `Ctrl+u` place the caret on the destination's first non-whitespace text character. An attached image is the destination only when the node has no text; an empty node without an image uses its sole insertion position. These commands clear any saved image return position.
 * `h` and `l` to move by character, continuing across visible nodes (§4.3) at either end. When the node has an image, it acts as a final character after the text, and an image-only node's sole character is its image. **Vim divergence:** crossing row boundaries keeps navigation continuous.
@@ -228,7 +227,7 @@ Normal mode also supports:
 * The Normal-mode character and word motions extend the selection.
 * While the active end is on the attached image, `l`, `w`, `W`, `e`, `E` and `$` leave the selection unchanged, because the image follows the text. So do `j`, `k`, `J` and `K` when they have no other text line to reach.
 * Temporarily leaving and returning to the application window, opening and closing an image preview (§17.1), or canceling the quit-without-saving confirmation (§16.2) retains the active Visual endpoints when the selected node is unchanged. The next motion extends the existing selection; editing commands use that selection when editing is available. An Insert session keeps its ordinary interruption rules (§20.2.19).
-* `j` and `k` move the active endpoint down or up by visible text line, preserving the anchor and desired horizontal position. `J` and `K` use the same steps. In an editable row, `gj` and `gk` use the same motion as `j` and `k`. They clamp at the first or last text line without selecting another node or attached image; empty and single-line text remain unchanged. The active endpoint stays visible. Other commands, pointer placement, focus changes, changed text or window width reset the desired position. This deliberate Vim divergence matches the display-line Normal navigation.
+* `j` and `k` move the active endpoint down or up by visible text line, preserving the anchor and desired horizontal position. `J` and `K` use the same steps. They clamp at the first or last text line without selecting another node or attached image; empty and single-line text remain unchanged. The active endpoint stays visible. Other commands, pointer placement, focus changes, changed text or window width reset the desired position. This deliberate Vim divergence matches the display-line Normal navigation.
 * `o` exchanges the active and anchored ends. `v` and `Esc` return to Normal mode with the caret at the active endpoint, in either selection direction and after exchanging ends. When an image selection's active endpoint is on text, exiting leaves the image caret hidden and clears the saved image return position.
 * `y` copies the selection into an application-local plain-text register; `d` and `x` copy and delete it; and `c` and `s` copy and delete it before entering Insert mode.
 * When Visual deletion removes the final text character before an attached image, the Normal caret lands on the image.
@@ -302,6 +301,7 @@ Normal mode also supports:
 * Unsupported unmodified keys do not edit text in Normal or Visual mode.
 * `gv` has no command. `v` ends the pending `g`, and no earlier selection returns.
 * `ge` has no command, in a node editor and on an Archive row (§27.6). `e` ends the pending `g`, also after an operator, and leaves the text, caret, selection and register unchanged.
+* `gj` and `gk` have no command, in a node editor and on an Archive row, in Normal and both Visual modes. `j` or `k` ends the pending `g` and moves nothing. Like any command other than a vertical motion, the `g` resets the desired horizontal position.
 * Native editing commands do not change text in Normal or Visual mode. Examples are word deletion with Option+Backspace or Option+Delete and a character that Option types directly. Two cases are exceptions: a text composition, which includes a dead-key sequence such as Option+E, and Cut from a native menu. Insert mode and standard editing keep these commands.
 * In a node editor and on an Archive row (§27.6), in Normal, character Visual and whole-node Visual mode, `Option` or `Cmd` with an arrow key, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Backspace` or `Delete` does nothing unless it is an application shortcut, such as `Cmd+Enter` or `Cmd+Backspace`. Like an unmapped `Ctrl` key, it cancels an unfinished command.
 * Native text formatting, such as `Cmd+B` and `Cmd+I`, never changes how a node looks, with or without Vim editing.
