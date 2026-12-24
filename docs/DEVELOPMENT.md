@@ -101,7 +101,6 @@ less frequent checks.
 | `make test-perf` | Domain and Electron benchmarks | `npm run test:performance`, `npm run test:perf` |
 | `make test-property` | Property tests with increased repetitions | `npm run test:property` |
 | `make test-mutation` | Check whether tests detect deliberately introduced bugs | `npm run test:mutation` |
-| `make release [patch\|minor\|major]` | Bump the version and commit locally; patch by default | `npm run release -- <bump>` |
 
 Combined targets run their listed workflows sequentially and stop at the first
 failure. They include the required builds. The combined smoke target requires
@@ -117,7 +116,7 @@ the Electron build but excludes E2E, smoke, and timing suites.
 
 Test and development targets never run `setup` automatically. Agents continue
 using the named npm workflows and their existing permissions, including
-`npm run test:smoke:linux`, `npm run test:e2e:linux` and `npm run test:e2e:memory` for container tests. No general Make/Docker permission
+`npm run test:browser:linux`, `npm run test:smoke:linux`, `npm run test:e2e:linux` and `npm run test:e2e:memory` for container tests. No general Make/Docker permission
 is required or added for these owner-facing shortcuts.
 
 ### Electron development
@@ -994,7 +993,7 @@ The Product Owner classified this as a known runtime issue separate from the win
 The owner selected Electron 44.10.2 on 2026-11-08. A same-machine series of repeated archive checks showed no idle main-delay failures on that runtime, but one run still exceeded the main-delay limit during import preparation. The earlier Electron 44.10.1 series also had an isolated paint-latency failure. These results do not establish that either older runtime is free of stalls; retain the existing guards and report each failing scenario separately.
 ### Preparing a macOS release
 
-Commit the intended application changes, then create the version commit as described in [macOS releases, Create a release](releasing.md#create-a-release).
+For [agent preparation](RELEASE_PREPARATION.md), `npm run check:release` runs the local release checks, `npm run prepare:release -- patch` prepares the requested increment after a pass, `npm run check:release -- --candidate` verifies the new version in Electron and `npm run prepare:release -- verify` checks the reviewed snapshot before approved commits. The [manual fallback](releasing.md#create-a-release) remains owner-only.
 
 Push or merge the version commit to main normally. `Test and build app` runs the release gate
 listed under [GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions). After success, publication is dispatched only
@@ -1007,9 +1006,9 @@ and uploads the original signer artifact from a separate runner after SHA-256 ve
 That runner publishes the complete release only after GitHub asset digests match the signer outputs.
 It does not rerun standard validation. See [macOS releases](releasing.md) for recovery and trust details.
 
-Version precedence and the skip of obsolete versions and superseded main commits follow [macOS releases, Create a release](releasing.md#create-a-release). A new candidate creates an immutable tag at the checked SHA and a draft, then builds, signs and notarizes the DMG and verifies the packaged application. Reservation, upload and automatic publication are serialized across versions. The owner selects releases through the local version command. Full release, retry and signing details are in [macOS releases](releasing.md).
+Version precedence and the skip of obsolete versions and superseded main commits follow [macOS releases, Create a release](releasing.md#create-a-release). A new candidate creates an immutable tag at the checked SHA and a draft, then builds, signs and notarizes the DMG and verifies the packaged application. Reservation, upload and automatic publication are serialized across versions. The owner selects the increment and controls the push. Full release, retry and signing details are in [macOS releases](releasing.md).
 
-Only the Product Owner runs a release; agents do not run it, and both coding tools deny its commands ([Development Reference §3](DEVELOPMENT_REFERENCE.md#3-agent-tool-configuration)). Keep the `v*` tag ruleset restricting updates and deletions. Manual tag pushes no longer trigger macOS builds. Local timing and functional suites remain governed by change risk; the CI release gate is listed under [GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions). The memory suite's detection limits are described under [What the memory suite can detect](#what-the-memory-suite-can-detect).
+Both coding tools deny agents the immediate version commit and publication commands ([Development Reference §3](DEVELOPMENT_REFERENCE.md#3-agent-tool-configuration)). Keep the `v*` tag ruleset restricting updates and deletions. Manual tag pushes no longer trigger macOS builds. Local timing and functional suites remain governed by change risk; the CI release gate is listed under [GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions). The memory suite's detection limits are described under [What the memory suite can detect](#what-the-memory-suite-can-detect).
 
 ### Performance measurements
 

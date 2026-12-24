@@ -1,5 +1,5 @@
-# Only the Product Owner runs a release; agents never start one or any of its parts.
-# These prefixes cover the local version command, its Make shortcut, the command-line entry
+# Agents may prepare a candidate for review. The immediate version commit and publication stay owner-only.
+# These prefixes cover the local version command, its retired Make spelling, the command-line entry
 # points of the release and publication scripts, and the GitHub CLI release operations.
 # A prefix rule matches argv tokens, so other spellings (another runner, a different working
 # directory) are not covered; the rule is a guardrail, not a sandbox.

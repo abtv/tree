@@ -8,32 +8,9 @@ explicitly increasing the version; ordinary commits do not release a new desktop
 
 ## Create a release
 
-Only the Product Owner runs a release; coding agents do not run it, and their tool configuration denies the release commands. Commit reviewed changes, then prepare the next patch version locally:
+Ask the agent to [prepare a release](RELEASE_PREPARATION.md) with `prepare release patch`, `prepare release minor` or `prepare release major`. It runs the local checks, repairs clear failures within scope, prepares the version and waits for review. An explicit `approve and commit` authorizes only the reviewed local commits. The owner pushes or merges to `main`.
 
-```bash
-npm run release
-```
-
-The command requires a clean working tree on a branch. It increments patch in
-`package.json` and both root version fields in `package-lock.json`, then creates
-`chore(release): bump version to <version>`. It runs no tests, makes no network
-requests, creates no tag and pushes nothing. A rejected commit hook leaves the
-version changes staged for inspection and an ordinary commit; rerunning the
-command refuses the dirty tree rather than bumping again. Optional `-- minor` and
-`-- major` select those increments. Use `npm run release -- --help` or
-`make release BUMP=--help` for usage without side effects. Push or merge the
-commit into `main` using the normal development workflow.
-
-The Make shortcut accepts the same increments:
-
-```bash
-make release             # patch by default
-make release minor
-make release major
-```
-
-`make release patch` selects patch explicitly. The earlier `BUMP=minor` and
-`BUMP=major` forms remain supported.
+For manual use only, the owner can still run `npm run release` (patch), `npm run release -- minor` or `npm run release -- major` on a clean branch. This immediate version commit bypasses local tests and the agent review. It updates `package.json` and both root version fields in `package-lock.json` and creates `chore(release): bump version to <version>`. It never tags, pushes or contacts GitHub. If a hook rejects the commit, inspect the staged changes and finish with an ordinary commit. Do not increment again. Both tools deny agents this shortcut.
 
 The `Test and build app` main workflow runs the release gate listed under
 [GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions). After success it dispatches the versioned release, whose

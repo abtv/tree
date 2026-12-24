@@ -24,10 +24,11 @@ function addFramed(hash: import('node:crypto').Hash, label: string, value: strin
   hash.update('\0')
 }
 
-export function createValidationSnapshot({ rootDirectory = ROOT, runGit = git } = {}) {
+export function createValidationSnapshot({ rootDirectory = ROOT, runGit = git, exclude = [] as string[] } = {}) {
+  const paths = exclude.length ? ['--', '.', ...exclude.map((path) => `:(exclude)${path}`)] : []
   const head = runGit(['rev-parse', 'HEAD'], rootDirectory, 'utf8').trim()
-  const trackedDiff = runGit(['diff', '--binary', 'HEAD'], rootDirectory)
-  const untrackedOutput = runGit(['ls-files', '--others', '--exclude-standard', '-z'], rootDirectory, 'utf8')
+  const trackedDiff = runGit(['diff', '--binary', 'HEAD', ...paths], rootDirectory)
+  const untrackedOutput = runGit(['ls-files', '--others', '--exclude-standard', '-z', ...paths], rootDirectory, 'utf8')
   const untrackedFiles = untrackedOutput
     .split('\0')
     .filter(Boolean)

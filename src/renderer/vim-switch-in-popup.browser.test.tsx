@@ -25,6 +25,8 @@ const vimMode = () => document.querySelector('[aria-label="Vim mode"]')?.textCon
 const frames = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 
 const TO_START = '{Meta>}{ArrowLeft}{/Meta}'
+// Playwright sends the line-end editing command for Meta+Right only on macOS.
+const TO_END = '{ArrowRight}'.repeat(TEXT.length)
 const SWITCHES = [
   { name: 'a character Visual selection', vim: true, keys: '0llvll', selection: [2, 2], typed: 'alZpha beta' },
   { name: 'a Normal block caret', vim: true, keys: '0lll', selection: [3, 3], typed: 'alpZha beta' },
@@ -32,7 +34,7 @@ const SWITCHES = [
   {
     name: 'a standard caret at the text end',
     vim: false,
-    keys: '{Meta>}{ArrowRight}{/Meta}',
+    keys: TO_END,
     selection: [9, 10],
     typed: 'alpha betZa',
   },
@@ -63,6 +65,7 @@ async function mount(vimEnabled: boolean, field: keyof typeof FIELDS, keys: stri
   const editor = await editorAt(container, 1)
   editor.focus()
   await userEvent.keyboard(keys)
+  if (keys === TO_END) expect(getSelectionRange(editor)).toEqual({ start: TEXT.length, end: TEXT.length })
 
   /** Runs the switches of the application menu while the popup covers the editor, then closes it. */
   const switchIn = async (place: Place, ...choices: boolean[]) => {
@@ -139,7 +142,7 @@ it.each(['the editor', 'Search', 'the command panel'] as const)(
 it.each(['the editor', 'Search', 'the command panel'] as const)(
   'leaves the caret where the Normal block was after switching on and off in %s',
   async (place) => {
-    const { switchIn, selection } = await mount(false, 'plain', '{Meta>}{ArrowRight}{/Meta}')
+    const { switchIn, selection } = await mount(false, 'plain', TO_END)
 
     await switchIn(place, true, false)
 

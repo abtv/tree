@@ -57,9 +57,7 @@ issues.push(...findWorkflowApprovalIssues('Claude Code', packageWorkflows, claud
 issues.push(...findWorkflowApprovalIssues('Codex', packageWorkflows, codexDecide))
 checked += documentedWorkflows.length + packageWorkflows.length * 2
 
-// Only the Product Owner runs a release. Every local entry point into the release or its parts is
-// denied in both tools, including argument forms, the Make shortcut, direct script runs and the
-// GitHub CLI release operations.
+// Keep immediate commits and publication owner-only, including the retired Make spelling.
 const ownerOnlyCommands = [
   'npm run release',
   'npm run release -- minor',
@@ -82,7 +80,7 @@ for (const command of ownerOnlyCommands) {
 
 // Named host checks need both a Bash allowance and a sandbox exclusion in Claude Code, and the
 // exclusion must not extend to lookalike names.
-for (const name of ['test:mutation']) {
+for (const name of ['test:mutation', 'check:release']) {
   for (const suffix of ['', ' -- --help']) {
     const command = `npm run ${name}${suffix}`
     if (claudeDecision(claude, command) !== 'allow') issues.push(`Claude Code must allow ${command}`)

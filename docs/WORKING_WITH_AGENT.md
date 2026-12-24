@@ -9,6 +9,8 @@ Write `menu` to see these calls in your conversation language. Use them as ordin
 | Call | Result | File changes |
 | --- | --- | --- |
 | `menu` | Show this menu and its read/write labels without starting any listed action. | Read only |
+| `prepare release patch`, `prepare release minor`, `prepare release major` | [Prepare a local release](RELEASE_PREPARATION.md), repair clear failures, explain changes and risks and wait for review. | Local edits only, no staging or commits |
+| `approve and commit` | Verify the [reviewed candidate](RELEASE_PREPARATION.md#approve-and-commit) is unchanged and commit only the approved work. | Local commits only, no push |
 | `status` | Inspect current task evidence and Git state; report what is done, what remains, blockers, and any necessary owner action. Do not resume work or rerun validation. | Read only |
 | `continue` | Resume identifiable unfinished authorized work under [continuation rules](#continuing-in-a-new-session). Exclude deferred work and preserve review/no-commit conditions. If nothing is ready, report that. | Within existing authorization |
 | `ideas` | Give a short periodic review of every entry under Active Questions in [Open Questions](OPEN_QUESTIONS.md): ID, title, kind, recorded status, latest recorded evidence date, and the unresolved owner choice. Do not select, investigate, or change an idea. | Read only |

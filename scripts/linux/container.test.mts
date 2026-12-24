@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { containerArguments, containerSourceFiles, runSmoke, runElectron, runMemory } from './container.mts'
+import { containerArguments, containerSourceFiles, runBrowser, runSmoke, runElectron, runMemory } from './container.mts'
 import { dependencyImage } from './container-image.mts'
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }))
@@ -21,6 +21,7 @@ beforeEach(() => {
 it('rejects all supplied arguments before accessing Docker', () => {
   for (const arg of ['--privileged', '--network=host', '--help', 'sh', '--config=other.ts']) {
     expect(() => runSmoke([arg])).toThrow('accepts no arguments')
+    expect(() => runBrowser([arg])).toThrow('accepts no arguments')
     expect(() => runElectron([arg])).toThrow('accepts no arguments')
     expect(() => runMemory([arg])).toThrow('accepts no arguments')
   }
@@ -85,20 +86,24 @@ it.each([false, true])('preserves partial memory output on failure (launch error
   )
 })
 
-it('selects only the fixed smoke mode with the same offline container restrictions', () => {
+it.each([
+  ['smoke', runSmoke],
+  ['browser', runBrowser],
+] as const)('selects only the fixed %s mode with the same offline container restrictions', (mode, runSuite) => {
   const id = `sha256:${'c'.repeat(64)}`
   spawn
     .mockReturnValueOnce({ status: 0, stdout: `${id}\n` } as ReturnType<typeof spawnSync>)
     .mockReturnValueOnce({ status: 0, stdout: Buffer.from('archive') } as ReturnType<typeof spawnSync>)
     .mockReturnValueOnce({ status: 9 } as ReturnType<typeof spawnSync>)
 
-  expect(runSmoke([])).toBe(9)
+  expect(runSuite([])).toBe(9)
   expect(spawn.mock.calls[2]).toEqual([
     'docker',
-    containerArguments(id, 'smoke'),
+    containerArguments(id, mode),
     { input: Buffer.from('archive'), stdio: ['pipe', 'inherit', 'inherit'] },
   ])
   expect(spawn.mock.calls[1]![1]).toEqual(expect.arrayContaining(containerSourceFiles()))
+  if (mode === 'browser') expect(spawn.mock.calls[1]![1]).toContain('config/testing/vitest.browser.config.mts')
 })
 
 it('streams smoke launch dependencies without baseline images, host output or credentials', () => {

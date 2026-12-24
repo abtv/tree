@@ -4,12 +4,17 @@ import { pathToFileURL } from 'node:url'
 const SMOKE_BUDGET_MS = 30_000
 const SMOKE_KILL_TIMEOUT_MS = SMOKE_BUDGET_MS + 5_000
 
-function command(executable: string, args: string[], smoke = false) {
+function command(executable: string, args: string[], suite?: 'smoke' | 'browser') {
+  const smoke = suite === 'smoke'
   const started = performance.now()
   const result = spawnSync(executable, args, {
     stdio: 'inherit',
-    ...(smoke
-      ? { env: { ...process.env, CI: '1' }, timeout: SMOKE_KILL_TIMEOUT_MS, killSignal: 'SIGKILL' as const }
+    ...(suite
+      ? {
+          env: { ...process.env, CI: '1' },
+          timeout: smoke ? SMOKE_KILL_TIMEOUT_MS : 600_000,
+          killSignal: 'SIGKILL' as const,
+        }
       : {}),
   })
   if (result.error) console.error(`${executable} ${args.join(' ')}: ${result.error.message}`)
@@ -25,8 +30,10 @@ function command(executable: string, args: string[], smoke = false) {
 }
 
 export function run(args: string[]) {
-  if (args.length !== 1 || !['smoke', 'electron', 'memory'].includes(args[0]!))
-    throw new Error('The Linux test container accepts only smoke, electron or memory')
+  if (args.length !== 1 || !['smoke', 'electron', 'memory', 'browser'].includes(args[0]!))
+    throw new Error('The Linux test container accepts only smoke, electron, memory or browser')
+
+  if (args[0] === 'browser') return command('npm', ['run', 'test:browser'], 'browser')
 
   if (args[0] === 'electron' || args[0] === 'memory') {
     const build = command('npm', ['run', 'build'])
@@ -57,7 +64,7 @@ export function run(args: string[]) {
   if (build !== 0) return build
   // On a hard timeout descendants remain isolated here; exiting this container's PID 1
   // after the bounded invocation destroys all remaining processes before --rm.
-  return command('xvfb-run', ['--auto-servernum', 'npm', 'run', 'test:smoke:electron'], true)
+  return command('xvfb-run', ['--auto-servernum', 'npm', 'run', 'test:smoke:electron'], 'smoke')
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

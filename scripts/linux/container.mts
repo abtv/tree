@@ -6,7 +6,7 @@ import { currentDependencyImage } from './container-image.mts'
 
 const root = resolve(import.meta.dirname, '../..')
 
-type Mode = 'smoke' | 'electron' | 'memory'
+type Mode = 'smoke' | 'electron' | 'memory' | 'browser'
 
 export function containerArguments(imageID: string, mode: Mode) {
   if (!/^sha256:[a-f0-9]{64}$/.test(imageID)) throw new Error('Expected a local immutable image ID')
@@ -43,6 +43,11 @@ function sourceFiles(directory: string): string[] {
     if (!stat.isFile()) throw new Error(`Unsupported source file: ${path}`)
     return [path]
   })
+}
+
+export function runBrowser(args: string[]) {
+  if (args.length) throw new Error('test:browser:linux accepts no arguments')
+  return runContainer('browser')
 }
 
 export function runSmoke(args: string[]) {
@@ -104,7 +109,7 @@ function runContainer(mode: Mode) {
     )
   }
   const dockerArgs = containerArguments(inspected.stdout.trim(), mode)
-  const electron = mode === 'smoke' ? undefined : mode
+  const electron = mode === 'electron' || mode === 'memory' ? mode : undefined
   const files = electron
     ? [
         ...new Set([
@@ -131,7 +136,9 @@ function runContainer(mode: Mode) {
           ...sourceFiles('e2e/electron').filter((path) => /\.(?:ts|mts|cjs)$/.test(path)),
         ]),
       ]
-    : containerSourceFiles()
+    : mode === 'browser'
+      ? [...containerSourceFiles(), 'config/testing/vitest.browser.config.mts']
+      : containerSourceFiles()
   // Only these source paths enter the container. No .git, credentials, scratch,
   // host dependencies, Docker socket, ports, or host environment are forwarded.
   // Match the image's root user without needing CAP_CHOWN during extraction.

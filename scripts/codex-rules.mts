@@ -19,6 +19,7 @@ export const CODEX_SANDBOX_SCRIPTS = [
   'format:check',
   'format:check:changed',
   'validation:snapshot',
+  'prepare:release',
   'retire:file',
   'fix:history',
   'check:docs',

@@ -1,16 +1,8 @@
 .DEFAULT_GOAL := help
-BUMP ?= patch
-RELEASE_BUMP = $(or $(filter-out release,$(MAKECMDGOALS)),$(BUMP))
 
 include scripts/linux/container-image.mk
 
-.PHONY: help dev build test-quick test-quick-list test-unit test-smoke test-e2e test-memory test-perf test-property test-mutation release
-
-ifneq ($(filter release,$(MAKECMDGOALS)),)
-.PHONY: patch minor major
-patch minor major:
-	@:
-endif
+.PHONY: help dev build test-quick test-quick-list test-unit test-smoke test-e2e test-memory test-perf test-property test-mutation
 
 help:
 	@echo "make                Show available commands"
@@ -26,7 +18,6 @@ help:
 	@echo "make test-perf      Run domain and Electron benchmarks"
 	@echo "make test-property  Run property tests with increased repetitions"
 	@echo "make test-mutation  Check whether tests detect deliberately introduced bugs"
-	@echo "make release        Bump patch and commit locally; use make release minor or make release major"
 
 dev:
 	npm run dev
@@ -63,6 +54,3 @@ test-property:
 
 test-mutation:
 	npm run test:mutation
-
-release:
-	npm run release -- "$(RELEASE_BUMP)"

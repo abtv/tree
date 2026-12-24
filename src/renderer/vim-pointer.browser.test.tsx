@@ -713,6 +713,9 @@ for (const rich of [false, true]) {
     const { container } = await mount(content(sample), note('second', content(sample)))
     const second = await editorAt(container, 2)
     await userEvent.pointer({ coords: characterPoint(second)(0), keys: '[MouseLeft]' })
+    expect(second).toHaveFocus()
+    expect(blockStart(second)).toBe(0)
+    expect(selectedText(second)).toBe('a')
     const pressed = characterPoint(await editorAt(container, 1))(9)
 
     await drag(pressed, pressed, 1, 1, undefined, true)

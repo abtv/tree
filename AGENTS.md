@@ -21,7 +21,7 @@ Read nested `AGENTS.md` before work in its source directory. Before substantial 
 | Select or report validation | [§10](docs/AGENT_WORKFLOW.md#10-validation) and [risk matrix](docs/DEVELOPMENT.md#risk-based-validation) with applicable §9 mechanics |
 | Change documentation or README imagery | [§11](docs/AGENT_WORKFLOW.md#11-documentation) |
 | Commit, resume unfinished work or hand off | [§12](docs/AGENT_WORKFLOW.md#12-git) |
-| Prepare a release | [macOS releases](docs/releasing.md) |
+| Prepare or approve a local release | [Preparation and approval](docs/RELEASE_PREPARATION.md) and [macOS releases](docs/releasing.md) |
 | Select review roles or claim completion | [§13](docs/AGENT_WORKFLOW.md#13-completion-criteria) |
 | Ask for an owner decision | [§14](docs/AGENT_WORKFLOW.md#14-when-to-ask-the-product-owner) |
 
@@ -95,7 +95,7 @@ Keep requirements with their owner. Retain durable conclusions in Git. Use tempo
 
 ## 12. Git
 
-Commit each validated logical task autonomously unless the owner withheld approval. Review status and diff and stage only intended files. History is append-only. Never amend, reset, rebase, replace commits or force-push. If the latest committed fix still fails for the owner, leave the next attempt uncommitted for owner verification under procedure §12.
+Commit validated tasks unless the owner withholds approval. Release preparation always waits for explicit commit approval. Review status and diff and stage only intended files. Never amend, reset, rebase, replace commits or force-push. If the latest committed fix still fails for the owner, leave the next attempt uncommitted for owner verification under procedure §12.
 
 Resume from Git and the plan. After compaction reread the task row and relevant procedures and review the full task diff before checks and commit. Continue authorized tasks across session boundaries. Use procedure §12 for recovery, concise delivery reports, technical handoffs and new-session prompts. A requested security audit requires the full [security audit report](docs/SECURITY_AUDIT.md).
 

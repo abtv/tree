@@ -41,7 +41,8 @@ it.each([640, 340])('runs a guide from the ring past wrapped text at every size 
   await page.viewport(width, 700)
   const { container } = await renderApp({
     vimEnabled: false,
-    document: { roots: [{ id: 'walk', text: 'river '.repeat(24).trim(), children: [leaf('map')] }, leaf('last')] },
+    // Leave enough text to wrap at 10 px even with the narrower Linux font metrics.
+    document: { roots: [{ id: 'walk', text: 'river '.repeat(30).trim(), children: [leaf('map')] }, leaf('last')] },
     expandedIds: ['walk'],
   })
   // Keep the active-line tint off the measured row.

@@ -14,9 +14,29 @@ beforeEach(() => {
 })
 
 it('rejects arbitrary container commands before starting a child', () => {
-  for (const args of [[], ['sh'], ['smoke', '--config=other.ts'], ['web'], ['electron', 'sh'], ['memory', 'sh']])
-    expect(() => run(args)).toThrow('only smoke, electron or memory')
+  for (const args of [
+    [],
+    ['sh'],
+    ['smoke', '--config=other.ts'],
+    ['web'],
+    ['electron', 'sh'],
+    ['memory', 'sh'],
+    ['browser', 'sh'],
+  ])
+    expect(() => run(args)).toThrow('only smoke, electron, memory or browser')
   expect(spawn).not.toHaveBeenCalled()
+})
+
+it('runs only the browser suite with the CI timeout and propagates its result', () => {
+  spawn.mockReturnValueOnce({ status: 7 } as ReturnType<typeof spawnSync>)
+
+  expect(run(['browser'])).toBe(7)
+  expect(spawn).toHaveBeenCalledExactlyOnceWith('npm', ['run', 'test:browser'], {
+    stdio: 'inherit',
+    env: expect.objectContaining({ CI: '1' }),
+    timeout: 600_000,
+    killSignal: 'SIGKILL',
+  })
 })
 
 it.each([
