@@ -75,3 +75,12 @@ location when it is visible and navigating to its parent only when hidden. Snaps
 matches stable IDs removed from and added to different changed sibling lists before falling back to
 the positional rule. Same-parent reordering remains approximate. History stays a pure document store
 and does not restore previous navigation.
+
+## Replacement that begins with the old text
+
+On 2026-12-24, the Product Owner accepted a third approximation. When a replacement's result begins
+with the whole old text, the snapshots match those of an append: `new` becomes `newew` both after `A`
+and `ew` and after `cc` and `newew`. The comparison answers for the append, so undo of the
+replacement leaves the caret at the end of the old text, where Vim would put it at the start of the
+node. Telling the two apart needs a change start recorded with the history entry, which this decision
+rejected. The caret is one motion away and no text is affected.

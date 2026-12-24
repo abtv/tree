@@ -26,7 +26,7 @@ Repairing `ge` was the alternative for that command. It was rejected because the
 ## Consequences
 
 * A Vim user who types a removed sequence finds that nothing happens. These are recorded as divergences in [Vim conformance](../VIM_CONFORMANCE.md).
-* Each removal lands in its own commit. [The plan](../../plans/vim-command-subset.md) records which have landed.
+* Each removal landed in its own commit on 2026-12-24.
 * No saved data, setting or document format changes.
 * Performance assessment (`PRODUCT.md` §22.1): the change adds no write, sync, timer or retained state.
 * Reversal would restore the removed code from Git history.
