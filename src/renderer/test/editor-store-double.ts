@@ -122,7 +122,6 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     editContent: vi.fn(),
     replaceTextRange: vi.fn(() => true),
     replaceTextRanges: vi.fn(() => true),
-    deleteLink: vi.fn(() => false),
     copy: vi.fn(async () => false),
     copyVimContent: vi.fn(async () => false),
     copyVimForest: vi.fn(async () => false),

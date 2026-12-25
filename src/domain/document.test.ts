@@ -11,7 +11,6 @@ import {
   createFirstChild,
   insertSiblingAfter,
   insertSiblingBefore,
-  deleteLink,
   deleteNode,
   editNodeContent,
   isValidLocation,
@@ -602,8 +601,6 @@ describe('document operations', () => {
   it('handles link removal, insertion, and range edge cases', () => {
     const linked = pasteText(createInitialDocument('a'), 'a', 0, 'https://example.com')
 
-    expect(deleteLink(linked, 'a', 0)).toBeUndefined()
-    expect(deleteLink(linked, 'a', 19)).toBeDefined()
     expect(removeTextRange(linked, 'a', 4, 4).roots[0]!.text).toBe('https://example.com')
     expect(removeTextRange(linked, 'a', 0, 4).roots[0]!.links).toBeUndefined()
     expect(
@@ -631,15 +628,6 @@ describe('document operations', () => {
     const partial = pasteText(document, 'a', 0, 'example.com', [{ start: 0, end: 11, url: 'https://example.com' }])
 
     expect(partial.roots[0]!.links).toBeUndefined()
-  })
-
-  it('removes the complete link when Backspace is at its end', () => {
-    const document = pasteText(createInitialDocument('a'), 'a', 0, 'https://example.com')
-
-    const result = deleteLink(document, 'a', 19)
-
-    expect(result?.roots[0]).toMatchObject({ text: '' })
-    expect(result?.roots[0]!.links).toBeUndefined()
   })
 
   it('migrates version one documents with an empty view and persists links as version seven', () => {

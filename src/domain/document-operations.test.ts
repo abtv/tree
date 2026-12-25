@@ -7,7 +7,6 @@ import {
   cloneNodeWithNewIds,
   createFirstChild,
   createInitialDocument,
-  deleteLink,
   deleteNode,
   editNodeContent,
   ensureRoot,
@@ -220,7 +219,6 @@ describe('document operation content and retention outcomes', () => {
       joinSiblingRange(document, 'root', 2),
     ]
     const results = [
-      deleteLink(document, 'root', url.length)!,
       removeTextRange(document, 'root', 0, 1),
       createFirstChild(document, 'root', 'child'),
       insertSiblingBefore(document, 'root', 'before'),
@@ -368,24 +366,6 @@ describe('document operation content and retention outcomes', () => {
     })
   })
 
-  it('deletes the middle of adjacent links and shifts only the links that follow it', () => {
-    const urls = ['https://a.test', 'https://b.test', 'https://c.test']
-    const length = urls[0]!.length
-    const links = urls.map((url, index) => ({ start: index * length, end: (index + 1) * length, url }))
-    const document: Document = { roots: [{ id: 'root', text: urls.join(''), links, attachment, children: [] }] }
-
-    const result = deleteLink(document, 'root', length * 2)!
-
-    expect(result.roots[0]).toEqual({
-      id: 'root',
-      text: urls[0]! + urls[2]!,
-      attachment,
-      children: [],
-      links: [links[0], { start: length, end: length * 2, url: urls[2] }],
-    })
-    expect(document.roots[0]!.links).toEqual(links)
-  })
-
   it('removes intersected links while retaining adjacent links around a reversed deletion', () => {
     const urls = ['https://a.test', 'https://b.test', 'https://c.test']
     const length = urls[0]!.length
@@ -407,7 +387,6 @@ describe('document operation content and retention outcomes', () => {
   it('does not transfer a deleted hyperlink onto identical ordinary text that follows it', () => {
     const document: Document = { roots: [{ id: 'root', text: url + url, links: [link], children: [] }] }
 
-    expect(deleteLink(document, 'root', url.length)!.roots[0]).toEqual({ id: 'root', text: url, children: [] })
     expect(removeTextRange(document, 'root', 0, url.length).roots[0]).toEqual({ id: 'root', text: url, children: [] })
   })
 

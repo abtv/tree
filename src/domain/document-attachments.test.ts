@@ -7,7 +7,6 @@ import {
   replaceSiblingRange,
   createInitialDocument,
   buildNodeIndex,
-  deleteLink,
   removeTextRange,
   pasteText,
   editNodeContent,
@@ -150,7 +149,7 @@ describe('derived attachment accounting', () => {
     expect(reads).toBe(0)
   })
 
-  it('keeps warm indexes through link deletion, range removal, paste and image insertion', () => {
+  it('keeps warm indexes through content replacement, range removal, paste and image insertion', () => {
     const url = 'https://a.test'
     let childrenReads = 0
     const watched: TreeNode = {
@@ -168,7 +167,6 @@ describe('derived attachment accounting', () => {
     buildNodeIndex(document)
     attachmentSummary(document)
     for (const result of [
-      deleteLink(document, 'target', url.length)!,
       editNodeContent(document, 'target', 'ordinary', []),
       removeTextRange(document, 'target', 0, 1),
       pasteText(document, 'target', 0, '!'),

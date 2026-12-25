@@ -9,7 +9,6 @@ import {
   cloneNodeWithNewIds,
   collectAttachmentIds,
   createFirstChild,
-  deleteLink,
   deleteNode,
   editNodeContent,
   ensureRoot,
@@ -862,7 +861,6 @@ describe('document invariants', () => {
         const node = pick(document, seed)
 
         editNodeContent(document, node.id, text, [])
-        deleteLink(document, node.id, cursor)
         removeTextRange(document, node.id, cursor, cursor + 1)
         insertSiblingAfter(document, node.id, 'new-after')
         insertSiblingBefore(document, node.id, 'new-before')
@@ -893,7 +891,6 @@ describe('document invariants', () => {
         const before = new Map(allNodes(document).map((entry) => [entry.id, entry]))
         const results: Document[] = [
           editNodeContent(document, node.id, text, []),
-          deleteLink(document, node.id, cursor) ?? document,
           removeTextRange(document, node.id, cursor, cursor + 1),
           insertSiblingAfter(document, node.id, 'new-after'),
           insertSiblingBefore(document, node.id, 'new-before'),
@@ -936,7 +933,6 @@ describe('document invariants', () => {
           ].sort()
         const results: Document[] = [
           editNodeContent(document, node.id, text, []),
-          deleteLink(document, node.id, cursor) ?? document,
           removeTextRange(document, node.id, cursor, cursor + 1),
           insertSiblingAfter(document, node.id, 'new-after'),
           insertSiblingAfter(document, node.id, 'new-after-image', '', {
@@ -978,7 +974,6 @@ describe('document invariants', () => {
           ].sort()
         const results: Document[] = [
           editNodeContent(document, node.id, text, []),
-          deleteLink(document, node.id, cursor) ?? document,
           removeTextRange(document, node.id, cursor, cursor + 1),
           insertSiblingAfter(document, node.id, 'new-after'),
           insertSiblingAfter(document, node.id, 'new-after-image', '', {
@@ -1081,7 +1076,6 @@ describe('document invariants', () => {
         const node = pick(document, seed)
         const results: Document[] = [
           editNodeContent(document, node.id, text, []),
-          deleteLink(document, node.id, cursor) ?? document,
           removeTextRange(document, node.id, cursor, cursor + 1),
           insertSiblingAfter(document, node.id, 'new-after'),
           insertSiblingBefore(document, node.id, 'new-before'),
@@ -1197,10 +1191,6 @@ describe('document invariants', () => {
             splitNode(document, 'root', cursor, 'split'),
             removeTextRange(document, 'root', cursor, cursor + 2),
           ]
-          const target = generated.links.length === 0 ? undefined : generated.links[seed % generated.links.length]
-          const deleted = target === undefined ? undefined : deleteLink(document, 'root', target.end)
-          if (deleted !== undefined) results.push(deleted)
-
           for (const result of results) expectDocumentLinksAligned(result)
 
           const ranges = replaceLinkedTextRanges(generated.text, generated.links, [

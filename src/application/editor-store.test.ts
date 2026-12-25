@@ -4065,67 +4065,6 @@ describe('EditorStore', () => {
     expect(state.status === 'ready' && state.document.roots[0]!.text).toBe('https://example.comexample.com')
   })
 
-  it('removes a complete pasted link with Backspace at its end', async () => {
-    const services = loadedState(
-      { roots: [{ id: 'root', text: '', children: [] }] },
-      { currentParentId: null, selectedNodeId: 'root' },
-    )
-    services.readClipboard = async () => ({ kind: 'text', text: 'https://example.com' })
-    const store = new EditorStore(services, ids('unused'))
-
-    await store.initialize()
-    await store.paste('root', 0)
-
-    expect(store.deleteLink('root', 19)).toBe(true)
-    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: '' }] } })
-  })
-
-  it('places the caret where a removed link was when text follows it', async () => {
-    const services = loadedState(
-      {
-        roots: [
-          {
-            id: 'root',
-            text: 'Ahttps://example.comB',
-            links: [{ start: 1, end: 20, url: 'https://example.com' }],
-            children: [],
-          },
-        ],
-      },
-      { currentParentId: null, selectedNodeId: 'root' },
-    )
-    const store = new EditorStore(services, ids('unused'))
-
-    await store.initialize()
-
-    expect(store.deleteLink('root', 20)).toBe(true)
-    expect(store.getSnapshot()).toMatchObject({
-      status: 'ready',
-      document: { roots: [{ text: 'AB' }] },
-      focus: { nodeId: 'root', cursor: 1 },
-    })
-  })
-
-  it('undoes and redoes link removal', async () => {
-    const services = loadedState(
-      { roots: [{ id: 'root', text: '', children: [] }] },
-      { currentParentId: null, selectedNodeId: 'root' },
-    )
-    services.readClipboard = async () => ({ kind: 'text', text: 'https://example.com' })
-    const store = new EditorStore(services, ids('unused'))
-
-    await store.initialize()
-    await store.paste('root', 0)
-    store.deleteLink('root', 19)
-    store.undo()
-
-    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ links: [{ url: 'https://example.com' }] }] } })
-
-    store.redo()
-
-    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: '' }] } })
-  })
-
   it('pastes multiline text as separate nodes', async () => {
     const services = loadedState(
       { roots: [{ id: 'root', text: 'abcdef', children: [] }] },
@@ -6100,70 +6039,6 @@ describe('EditorStore', () => {
     expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'abcd' }] } })
   })
 
-  // @requirement PRODUCT.md §13.1
-  it.each([undefined, [{ start: 0, end: 19, url: 'https://example.com' }]])(
-    'returns false without changing the typing session when no link ends at the caret (%j)',
-    async (links) => {
-      const text = links === undefined ? 'plain' : 'https://example.com'
-      const store = new EditorStore(
-        loadedState(
-          { roots: [{ id: 'root', text, ...(links === undefined ? {} : { links }), children: [] }] },
-          { currentParentId: null, selectedNodeId: 'root' },
-        ),
-        ids('unused'),
-        new FakeClock(),
-      )
-
-      await store.initialize()
-      store.editContent('root', `${text}A`, links ?? [], false)
-      const before = store.getSnapshot()
-
-      expect(store.deleteLink('root', 2)).toBe(false)
-      expect(store.getSnapshot()).toBe(before)
-
-      store.editContent('root', `${text}AB`, links ?? [], false)
-      store.undo()
-
-      expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text }] } })
-    },
-  )
-
-  // @requirement PRODUCT.md §10
-  it('records link deletion separately from typing before and after it', async () => {
-    const url = 'https://example.com'
-    const links = [{ start: 0, end: url.length, url }]
-    const store = new EditorStore(
-      loadedState(
-        { roots: [{ id: 'root', text: url, links, children: [] }] },
-        { currentParentId: null, selectedNodeId: 'root' },
-      ),
-      ids('unused'),
-      new FakeClock(),
-    )
-
-    await store.initialize()
-    store.editContent('root', `${url}A`, links, false)
-
-    expect(store.deleteLink('root', url.length)).toBe(true)
-    expect(store.getSnapshot()).toMatchObject({
-      document: { roots: [{ text: 'A' }] },
-      focus: { nodeId: 'root', cursor: 0 },
-    })
-
-    store.editText('root', 'AB')
-    store.undo()
-
-    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'A' }] } })
-
-    store.undo()
-
-    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: `${url}A`, links }] } })
-
-    store.undo()
-
-    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: url, links }] } })
-  })
-
   // @requirement PRODUCT.md §16.2
   it.each(['single', 'disjoint'] as const)(
     'rejects a locked %s replacement without isolating the next edit after recovery',
@@ -6190,70 +6065,6 @@ describe('EditorStore', () => {
       })
     },
   )
-
-  // @requirement PRODUCT.md §13.1
-  it('deletes the link ending at the caret when another link precedes it', async () => {
-    const first = 'https://example.com'
-    const second = 'https://other.test'
-    const start = first.length + 3
-    const store = new EditorStore(
-      loadedState(
-        {
-          roots: [
-            {
-              id: 'root',
-              text: `A${first} B${second}C`,
-              links: [
-                { start: 1, end: first.length + 1, url: first },
-                { start, end: start + second.length, url: second },
-              ],
-              children: [],
-            },
-          ],
-        },
-        { currentParentId: null, selectedNodeId: 'root' },
-      ),
-      ids('unused'),
-      new FakeClock(),
-    )
-
-    await store.initialize()
-
-    expect(store.deleteLink('root', start + second.length)).toBe(true)
-    expect(store.getSnapshot()).toMatchObject({
-      document: { roots: [{ text: `A${first} BC`, links: [{ start: 1, end: first.length + 1, url: first }] }] },
-      focus: { nodeId: 'root', cursor: start },
-    })
-  })
-
-  // @requirement PRODUCT.md §16.2
-  it('returns false for a complete link deletion while saving is locked', async () => {
-    const url = 'https://example.com'
-    const links = [{ start: 0, end: url.length, url }]
-    const services = loadedState(
-      { roots: [{ id: 'root', text: url, links, children: [] }] },
-      { currentParentId: null, selectedNodeId: 'root' },
-    )
-    const clock = new FakeClock()
-    const store = new EditorStore(services, ids('unused'), clock)
-
-    await store.initialize()
-    services.save = async () => {
-      throw new Error('disk full')
-    }
-
-    store.editContent('root', `${url} one two three four five six seven eight nine ten`, links, false)
-    await tick()
-    clock.runAll()
-    await tick()
-    clock.runAll()
-    await tick()
-    const before = store.getSnapshot()
-
-    expect(before).toMatchObject({ status: 'ready', persistenceLocked: true })
-    expect(store.deleteLink('root', url.length)).toBe(false)
-    expect(store.getSnapshot()).toBe(before)
-  })
 
   it('replaces one linked character while keeping the link destination aligned', async () => {
     const url = 'https://example.com'

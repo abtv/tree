@@ -196,30 +196,6 @@ export function editNodeContent(
   return next
 }
 
-export function deleteLink(document: Document, nodeId: NodeId, cursor: number): Document | undefined {
-  const located = requireNode(document, nodeId)
-  const link = located.node.links?.find((candidate) => candidate.end === cursor)
-  if (link === undefined) return undefined
-  const text = `${located.node.text.slice(0, link.start)}${located.node.text.slice(link.end)}`
-  const links = normalizeLinks(
-    // Without the filter, the removed range becomes empty and normalization drops it.
-    // The fallback array is unreachable once a link was found. For normalized disjoint
-    // ranges, no other link ends at the deleted link's end, so >= versus > also agrees.
-    (located.node.links ?? [])
-      .filter((candidate) => candidate !== link)
-      .map((candidate) => ({
-        ...candidate,
-        start: candidate.start >= link.end ? candidate.start - (link.end - link.start) : candidate.start,
-        end: candidate.end >= link.end ? candidate.end - (link.end - link.start) : candidate.end,
-      })),
-    text,
-  )
-  const next = replaceNode(document, located, contentReplacement(located.node, text, links, located.node.attachment))
-  shareIndex(document, next)
-  inheritAttachmentIds(document, next)
-  return next
-}
-
 export function removeTextRange(document: Document, nodeId: NodeId, start: number, end: number): Document {
   const located = requireNode(document, nodeId)
   const from = snapToCodePoint(located.node.text, Math.min(start, end))

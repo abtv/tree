@@ -36,7 +36,6 @@ function createStore(): EditorStore {
     cut: vi.fn(async () => true),
     deleteEmptySelected: vi.fn(),
     backspaceAtStart: vi.fn(() => true),
-    deleteLink: vi.fn(() => false),
     deleteSelected: vi.fn(() => true),
     endTextSession: vi.fn(),
     enter: vi.fn(),
@@ -5343,7 +5342,6 @@ describe('editor keyboard handler', () => {
 
     expect(selectAllEvent.preventDefault).toHaveBeenCalledOnce()
     expect(setSelectAllNodeId).toHaveBeenCalledWith('node')
-    expect(store.deleteLink).not.toHaveBeenCalled()
     expect(deleteEvent.preventDefault).not.toHaveBeenCalled()
   })
 

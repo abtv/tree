@@ -48,7 +48,6 @@ export {
   cloneNodeWithNewIds,
   createFirstChild,
   createInitialDocument,
-  deleteLink,
   deleteNode,
   displayedNodes,
   editNodeContent,

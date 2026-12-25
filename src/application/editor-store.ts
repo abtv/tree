@@ -4,7 +4,6 @@ import {
   forestAttachmentSummary,
   createInitialDocument,
   displayedNodes,
-  deleteLink,
   editNodeContent,
   isValidLocation,
   locateNode,
@@ -879,21 +878,6 @@ export class EditorStore {
     this.endTextSession()
     this.textSession.markNextEditStandalone()
     this.editContent(nodeId, replacement.text, replacement.links, replacement.createsNewLink)
-    return true
-  }
-
-  public deleteLink(nodeId: NodeId, cursor: number): boolean {
-    const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return false
-    const linkStart = requireNode(state.document, nodeId).node.links?.find((link) => link.end === cursor)?.start
-    // Without this early return, deleteLink's identical lookup returns undefined
-    // and the next guard still reports false without publishing a change.
-    if (linkStart === undefined) return false
-    const next = deleteLink(state.document, nodeId, cursor)
-    // The synchronous lookup above and deleteLink use the same link-end predicate
-    // on the same immutable document. Undefined is therefore an internal defense.
-    if (next === undefined) return false
-    this.applyStructural(next, state.location, this.runtime.newFocus(nodeId, linkStart))
     return true
   }
 
