@@ -12,6 +12,8 @@ import { caretLineIsBetween, caretLineRect } from './editor-dom'
 
 vi.mock('./editor-dom', () => ({
   caretLineIsBetween: vi.fn(),
+  // The character before a caret that ends its line tells the line.
+  caretLineOffset: vi.fn((_input: HTMLElement, atLineEnd: boolean) => (atLineEnd ? 7 : 8)),
   caretLineRect: vi.fn(() => new DOMRect(0, 700, 400, 20)),
   getSelectionEndpoints: vi.fn(() => ({ anchor: 7, focus: 8 })),
 }))
@@ -812,7 +814,7 @@ describe('caret that a key moves without a reveal', () => {
       vi.advanceTimersToNextFrame()
 
       // The line is clear only between one row below the top edge and one row above the bottom edge.
-      expect(caretLineIsBetween).toHaveBeenCalledExactlyOnceWith(input, 25, 575)
+      expect(caretLineIsBetween).toHaveBeenCalledExactlyOnceWith(input, 25, 575, false)
       expect(caretLineRect).toHaveBeenCalledExactlyOnceWith(input, 8)
       const line = vi.mocked(caretLineRect).mock.results[0]!.value
       expect(revealRectInViewport).toHaveBeenCalledExactlyOnceWith(line, true, input)
@@ -824,6 +826,49 @@ describe('caret that a key moves without a reveal', () => {
       expect(revealRectInViewport).toHaveBeenCalledOnce()
     },
   )
+
+  it.each([
+    { keys: 'Cmd+Right', key: 'ArrowRight', metaKey: true, shiftKey: false, atLineEnd: true },
+    { keys: 'Shift+Cmd+Right', key: 'ArrowRight', metaKey: true, shiftKey: true, atLineEnd: true },
+    { keys: 'Right', key: 'ArrowRight', metaKey: false, shiftKey: false, atLineEnd: false },
+    { keys: 'Cmd+Left', key: 'ArrowLeft', metaKey: true, shiftKey: false, atLineEnd: false },
+  ])('tells the line check whether $keys moved the caret to the end of its line', ({ atLineEnd, ...key }) => {
+    const { input } = editing()
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { ...key, bubbles: true }))
+    vi.advanceTimersToNextFrame()
+
+    expect(caretLineIsBetween).toHaveBeenCalledExactlyOnceWith(input, 25, 575, atLineEnd)
+    // The reveal measures the same line as the check: the one that the caret ends, not the next one.
+    expect(caretLineRect).toHaveBeenCalledExactlyOnceWith(input, atLineEnd ? 7 : 8)
+  })
+
+  it('measures the line that the caret ends when a native scrolling key still runs', () => {
+    const { input } = editing()
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', metaKey: true, bubbles: true }))
+    vi.advanceTimersToNextFrame()
+
+    expect(caretLineRect).not.toHaveBeenCalled()
+
+    // The reveal follows once the content has stood still for two frames.
+    vi.advanceTimersToNextFrame()
+    vi.advanceTimersToNextFrame()
+
+    expect(caretLineIsBetween).not.toHaveBeenCalled()
+    expect(caretLineRect).toHaveBeenCalledExactlyOnceWith(input, 7)
+  })
+
+  it('forgets the end of the line when typed text follows in the same frame', () => {
+    const { input, type } = editing()
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', metaKey: true, bubbles: true }))
+    type()
+    vi.advanceTimersToNextFrame()
+
+    expect(caretLineIsBetween).toHaveBeenCalledExactlyOnceWith(input, 25, 575, false)
+  })
 
   it('checks once for several keys of one frame', () => {
     const { type } = editing()

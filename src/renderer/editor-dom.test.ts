@@ -23,6 +23,7 @@ import {
   unmountedNodeGeometry,
   caretLineRect,
   caretLineIsBetween,
+  caretLineOffset,
 } from './editor-dom'
 
 describe('visual text geometry', () => {
@@ -971,6 +972,59 @@ describe('pointer selection endpoints', () => {
           [101, 119.5],
           [299, 119.5],
         ])
+      },
+    )
+
+    it('keeps a caret that ends its line on that line, although the next line starts at the same offset', () => {
+      const input = editor(150, 250)
+      // The line that crosses the lower height starts at the caret offset 6.
+      hits((_y, x) => ({ offsetNode: input, offset: x < 200 ? 6 : 10 }))
+
+      expect(caretLineIsBetween(input, 100, 300, true)).toBe(true)
+      expect(caretLineIsBetween(input, 100, 300)).toBe(false)
+
+      // A caret past the start of that line is on it, whatever moved it there.
+      hits((_y, x) => ({ offsetNode: input, offset: x < 200 ? 4 : 8 }))
+
+      expect(caretLineIsBetween(input, 100, 300, true)).toBe(false)
+    })
+
+    it('places a caret that ends the line crossing the upper height on that line', () => {
+      const input = editor(0, 250)
+      // The line after the one that crosses the upper height starts at the caret offset 6.
+      hits((_y, x) => ({ offsetNode: input, offset: x < 200 ? 6 : 10 }))
+
+      expect(caretLineIsBetween(input, 100, 300, true)).toBe(false)
+      expect(caretLineIsBetween(input, 100, 300)).toBe(true)
+    })
+
+    it('leaves a caret alone on a blank line where the browser draws it', () => {
+      const input = editor(150, 250)
+      input.value = 'alpha\n\nbeta'
+      input.setSelectionRange(6, 6)
+      // The blank line at offset 6 crosses the lower height.
+      hits(() => ({ offsetNode: input, offset: 6 }))
+
+      expect(caretLineIsBetween(input, 100, 300, true)).toBe(false)
+    })
+
+    it.each([
+      { text: 'alpha beta', anchor: 6, focus: 6, atLineEnd: true, offset: 5 },
+      { text: 'alpha beta', anchor: 6, focus: 6, atLineEnd: false, offset: 6 },
+      { text: 'alpha\nbeta', anchor: 6, focus: 6, atLineEnd: true, offset: 6 },
+      { text: 'alpha beta', anchor: 0, focus: 0, atLineEnd: true, offset: 0 },
+      // A forward selection ends at the caret that moved.
+      { text: 'alpha beta', anchor: 2, focus: 6, atLineEnd: true, offset: 5 },
+      // A backward selection grew at its anchor, and its focus stayed at the start of its line.
+      { text: 'alpha beta', anchor: 9, focus: 6, atLineEnd: true, offset: 6 },
+    ])(
+      'tells the caret line by offset $offset for a selection from $anchor to $focus, at the line end: $atLineEnd',
+      ({ text, anchor, focus, atLineEnd, offset }) => {
+        const input = editor(150, 250)
+        input.value = text
+        input.setSelectionRange(Math.min(anchor, focus), Math.max(anchor, focus), focus < anchor ? 'backward' : 'none')
+
+        expect(caretLineOffset(input, atLineEnd)).toBe(offset)
       },
     )
 

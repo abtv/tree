@@ -12,7 +12,7 @@ import {
   viewportContent,
   viewportScroller,
 } from './scroll-viewport'
-import { caretLineIsBetween, caretLineRect, getSelectionEndpoints } from './editor-dom'
+import { caretLineIsBetween, caretLineOffset, caretLineRect, getSelectionEndpoints } from './editor-dom'
 import { isNativeCtrlCaretKey } from './shortcut-profile'
 
 /** Chromium on macOS scrolls for these keys in a text field, with an animation, and leaves the caret. */
@@ -257,14 +257,17 @@ export function createViewportReveal() {
       if (intent === undefined) return
       if (metrics().top !== expectedScroll) correct()
     }
-    /** Gives the line of a caret that a key has just moved its context (docs/PRODUCT.md §20.8). */
-    const revealTypedCaret = (): void => {
+    /**
+     * Gives the line of a caret that a key has just moved its context (docs/PRODUCT.md §20.8).
+     * `atLineEnd` says the key moved the caret to the end of its line.
+     */
+    const revealTypedCaret = (atLineEnd: boolean): void => {
       // The key can have replaced the editor, as when typing completes a link.
       const input = document.activeElement
       if (!(input instanceof HTMLElement) || !input.matches('.node-input')) return
       const viewport = viewportScroller()
       if (viewport === undefined || !viewport.contains(input)) return
-      const cursor = (): number => getSelectionEndpoints(input).focus
+      const cursor = (): number => caretLineOffset(input, atLineEnd)
       // The animation of a native scrolling key would carry the line away, so the reveal ends it.
       if (!keyScrollRuns()) {
         // An editor that lies between the contexts has its caret line there too. For one that reaches
@@ -273,7 +276,7 @@ export function createViewportReveal() {
         const margin = contextMargin(0, bottom - top)
         const bounds = input.getBoundingClientRect()
         if (bounds.top >= top + margin && bounds.bottom <= bottom - margin) return
-        const clear = caretLineIsBetween(input, top + margin, bottom - margin)
+        const clear = caretLineIsBetween(input, top + margin, bottom - margin, atLineEnd)
         if (clear === true) return
         if (clear === undefined) {
           // The hit tests could not tell, so the line is measured before any reveal gives way to it.
@@ -285,13 +288,13 @@ export function createViewportReveal() {
       const isCurrent = (): boolean => input === document.activeElement
       start({ element: () => input, cursor: cursor(), keepContext: true, isCurrent, once: true })
     }
-    const expectCaretMove = (target: EventTarget | null): void => {
+    const expectCaretMove = (target: EventTarget | null, atLineEnd = false): void => {
       forgetTyping()
       if (!(target instanceof HTMLElement) || !target.matches('.node-input')) return
       // The next frame is the first to show the caret where the key and the browser left it.
       typedFrame = globalThis.requestAnimationFrame(() => {
         typedFrame = undefined
-        revealTypedCaret()
+        revealTypedCaret(atLineEnd)
       })
     }
     const onInput = (event: Event): void => expectCaretMove(event.target)
@@ -362,7 +365,9 @@ export function createViewportReveal() {
     const onHandledKey = (event: KeyboardEvent): void => {
       if (event.defaultPrevented) return
       if (SCROLL_KEYS.includes(event.key)) keyScrollAt = performance.now()
-      else if (event.key.startsWith('Arrow') || isNativeCtrlCaretKey(event)) expectCaretMove(event.target)
+      // Cmd+Right ends the visual line. The caret then stays on it, at the offset where the next line starts.
+      else if (event.key.startsWith('Arrow') || isNativeCtrlCaretKey(event))
+        expectCaretMove(event.target, event.key === 'ArrowRight' && event.metaKey)
     }
     const onResize = (): void => {
       refreshViewportContext()

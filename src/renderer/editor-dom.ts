@@ -186,11 +186,32 @@ export function caretLineRect(element: HTMLElement, cursor: number): DOMRect {
 }
 
 /**
+ * The offset that tells the line where the browser draws the caret. A caret that a key has just moved
+ * to the end of a wrapped line shares its offset with the start of the next line, so the character
+ * before it tells the line. A line break before the caret means it is alone at the start of its line.
+ * A selection that runs backward grows at its other end instead, so its focus stays where it was.
+ */
+export function caretLineOffset(element: HTMLElement, atLineEnd: boolean): number {
+  const { anchor, focus } = getSelectionEndpoints(element)
+  if (!atLineEnd || focus === 0 || focus < anchor) return focus
+  return nodeText(element)[focus - 1] === '\n' ? focus : focus - 1
+}
+
+/**
  * Whether the caret of an editor is on a text line that lies wholly between two viewport heights.
  * Hit tests at the two heights find the lines there, so the cost does not grow with the text, unlike
  * `caretLineRect`. Undefined when a line cannot be found, for example under a popup.
+ *
+ * `atLineEnd` says that a key has just moved the caret to the end of its line (`caretLineOffset`). A
+ * text area follows it. A rich editor compares the position of the caret itself, so at the end of a
+ * wrapped line it reports the next line.
  */
-export function caretLineIsBetween(element: HTMLElement, top: number, bottom: number): boolean | undefined {
+export function caretLineIsBetween(
+  element: HTMLElement,
+  top: number,
+  bottom: number,
+  atLineEnd = false,
+): boolean | undefined {
   const document = element.ownerDocument
   if (!('caretPositionFromPoint' in document)) return undefined
   const bounds = element.getBoundingClientRect()
@@ -200,7 +221,7 @@ export function caretLineIsBetween(element: HTMLElement, top: number, bottom: nu
   const caretFrom = (position: CaretPosition | null): number | undefined => {
     if (position === null) return undefined
     if (element instanceof HTMLTextAreaElement)
-      return position.offsetNode === element ? getSelectionEndpoints(element).focus - position.offset : undefined
+      return position.offsetNode === element ? caretLineOffset(element, atLineEnd) - position.offset : undefined
     const focus = document.getSelection()
     if (!focus?.focusNode || !element.contains(focus.focusNode) || !element.contains(position.offsetNode))
       return undefined

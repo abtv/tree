@@ -148,6 +148,52 @@ it('keeps a line typed in the middle of a tall node clear of the bottom fade whe
 })
 
 // @requirement PRODUCT.md §20.8
+it('leaves the content alone when Cmd+Right moves the caret to the end of a wrapped line that is clear', async () => {
+  const viewport = await mount([plain('a0'), plain('tall', TALL), ...rows('b', 40)], 'tall', false)
+  const input = field('tall')
+  const middle = TALL.indexOf('Synthetic', TALL.length / 2)
+  input.setSelectionRange(middle, middle)
+  // The caret line rests just clear of the context of the bottom edge, so the next line reaches into it.
+  viewport.scrollTop -= characterEdges(input, middle).bottom - 30
+  await painted()
+  expect(Math.abs(characterEdges(input, middle).bottom - 30)).toBeLessThanOrEqual(1)
+  const scrolled = viewport.scrollTop
+
+  await userEvent.keyboard('{Meta>}{ArrowRight}{/Meta}')
+  await painted()
+
+  expect(input.selectionStart).toBeGreaterThan(middle)
+  expect(viewport.scrollTop).toBe(scrolled)
+  // The caret shares its offset with the start of the next line, and is drawn at the end of the line it left.
+  expect(characterEdges(input, input.selectionStart).bottom).toBeLessThan(CONTEXT)
+})
+
+// @requirement PRODUCT.md §20.8
+it.each(['bottom', 'top'] as const)(
+  'rests the line that Cmd+Right ended on the context of the %s edge, not the line after it',
+  async (edge) => {
+    const viewport = await mount([plain('a0'), plain('tall', TALL), ...rows('b', 40)], 'tall', false)
+    const input = field('tall')
+    const middle = TALL.indexOf('Synthetic', TALL.length / 2)
+    input.setSelectionRange(middle, middle)
+    // The caret line starts 10 px from the edge, inside its context.
+    if (edge === 'bottom') viewport.scrollTop -= characterEdges(input, middle).bottom - 10
+    else viewport.scrollTop += characterEdges(input, middle).top - 10
+    await painted()
+    expect(Math.abs(characterEdges(input, middle)[edge] - 10)).toBeLessThanOrEqual(1)
+
+    await userEvent.keyboard('{Meta>}{ArrowRight}{/Meta}')
+    await painted()
+
+    // The character before the caret is on the line where the caret is drawn.
+    expect(input.selectionStart).toBeGreaterThan(middle)
+    const line = characterEdges(input, input.selectionStart - 1)
+    expect(line).toEqual(characterEdges(input, middle))
+    expect(Math.abs(line[edge] - 25)).toBeLessThanOrEqual(1)
+  },
+)
+
+// @requirement PRODUCT.md §20.8
 it('keeps the caret line clear of the bottom fade in Insert mode after j left its reveal behind', async () => {
   const viewport = await mount([plain('a0'), plain('tall', TALL), ...rows('b', 40)], 'tall', true)
   const input = field('tall')
