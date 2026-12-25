@@ -171,7 +171,7 @@ Normal mode also supports:
 * In editable rows and in the rows of Archive (§27.6), `u`, `Ctrl+r`, `Ctrl+o`, `Ctrl+d`, and `Ctrl+u` each discard a command that is still being assembled — a pending operator, prefix, or a command awaiting a character — without scrolling, moving the caret, or applying undo or redo. A command awaiting a character takes plain `u` as that character instead.
 * Word-motion deletion and yanking stop at the next word start. From non-whitespace, `cw` and `cW` change through the word or WORD end. The `$`, `e`, and `E` ranges include the character at their far end.
 * A yank leaves the caret on the first yanked character, as in Vim, so `yiw`, `yb`, `y0`, and `yF{character}` move it back while `yw` and `y$` leave it in place.
-* Text operators affect only the current node's text, preserving the node, children, hyperlinks outside the edited range, and attachment.
+* Text operators affect only the current node's text, preserving the node, children, and attachment. Hyperlinks follow the resulting text (§13).
 
 #### 20.2.17 Text Objects
 
@@ -190,7 +190,7 @@ Normal mode also supports:
 * `.` repeats the last completed Vim change at the current caret or node, including text changes, `dd`, subtree puts, shifts, case commands, `o` and `O` with text typed before Escape, and whole-node Visual mutations.
 * A completed Insert, change, or substitute session that ended with Escape is recorded as a text change and repeats at the current caret in any node, including a different one.
 * Character Visual `c` or `s` on empty text or on an image acts as Normal `s` there, so `.` replaces one character with the typed text, as in Vim. A repeated whole-node Visual `c` or `s` leaves the caret on the last character of its text.
-* When a repeated change edits two separate ranges, it preserves hyperlinks between them. One undo restores both ranges.
+* When a repeated change edits two separate ranges, it leaves the text between them, and so its hyperlinks, unchanged. One undo restores both ranges.
 * The node that a repeated `o`, `O`, `cj`, `ck` or whole-node Visual `c` or `s` creates keeps a URL of its typed text as a hyperlink (§13), and that hyperlink is saved at once like any inserted one (§16.1.1).
 * A successful Tab or Shift+Tab move during Insert takes over as the repeatable change (§20.2.24). Escape leaves the typed text as entered. A refused move keeps the recording.
 * Except for a successful shift, an Insert session interrupted by `Enter` or a split, a successful structural `Backspace` (§§8.2–3), breadcrumb or enter-control navigation, pointer focus, an application shortcut, a Vim toggle, undo or redo, or a shutdown flush is not recorded, and the previous repeatable change is kept. This includes creating a sibling while focus stays on the original node and toggling strikethrough with `Cmd+Enter`.

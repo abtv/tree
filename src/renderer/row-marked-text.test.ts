@@ -4,29 +4,26 @@ import type { TreeNode } from '../domain/document'
 import { caretMarks } from './row-caret'
 import { richTextHtml } from './editor-dom'
 
-const link = (text: string): TreeNode => ({
-  id: 'n',
-  text,
-  children: [],
-  links: [{ start: 3, end: 8, url: 'https://x.test' }],
-})
+const row = (text: string): TreeNode => ({ id: 'n', text, children: [] })
 
 describe('Read-only row text marks in rich text', () => {
   // @requirement PRODUCT.md §27.6
   it('leaves the markup unchanged when there are no marks', () => {
-    const node = link('go! https then')
+    const node = row('go! https://x.test then')
 
     expect(richTextHtml(node, [])).toBe(richTextHtml(node))
-    expect(richTextHtml(node)).toBe('go!<a href="https://x.test" rel="noreferrer" target="_blank"> http</a>s then')
+    expect(richTextHtml(node)).toBe(
+      'go! <a href="https://x.test" rel="noreferrer" target="_blank">https://x.test</a> then',
+    )
   })
 
   // @requirement PRODUCT.md §27.6
   it('nests a block mark inside a link and keeps the text and link intact', () => {
-    const node = link('go! https then')
-    const html = richTextHtml(node, caretMarks({ key: 'k', anchor: 4, focus: 4 }, node.text, 'normal'))
+    const node = row('go! https://x.test then')
+    const html = richTextHtml(node, caretMarks({ key: 'k', anchor: 5, focus: 5 }, node.text, 'normal'))
 
     expect(html).toContain(
-      '<a href="https://x.test" rel="noreferrer" target="_blank"> <span class="row-caret">h</span>ttp</a>',
+      '<a href="https://x.test" rel="noreferrer" target="_blank">h<span class="row-caret">t</span>tps://x.test</a>',
     )
 
     const container = document.createElement('div')
@@ -37,13 +34,8 @@ describe('Read-only row text marks in rich text', () => {
 
   // @requirement PRODUCT.md §27.6
   it('draws a thin caret at the end of text that ends with a link or plain text', () => {
-    const node: TreeNode = {
-      id: 'n',
-      text: 'ab https',
-      children: [],
-      links: [{ start: 3, end: 8, url: 'https://x.test' }],
-    }
-    const end = richTextHtml(node, caretMarks({ key: 'k', anchor: 8, focus: 8 }, 'x'.repeat(8), 'insert'))
+    const node = row('ab https://x.test')
+    const end = richTextHtml(node, caretMarks({ key: 'k', anchor: 17, focus: 17 }, 'x'.repeat(17), 'insert'))
 
     expect(end.endsWith('</a><span class="row-caret"></span>')).toBe(true)
 

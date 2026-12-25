@@ -5774,25 +5774,24 @@ describe('editor keyboard handler', () => {
   it('opens the hyperlink under the Normal-mode caret with Enter', () => {
     const store = createStore()
     const url = 'https://example.test'
-    const text = `A${url}B`
-    const links = [{ start: 1, end: 1 + url.length, url }]
+    const text = `A ${url} B`
     const input = document.createElement('textarea')
     input.value = text
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
 
     const firstChar = keyEvent(input, 'Enter')
-    input.setSelectionRange(1, 1)
+    input.setSelectionRange(2, 2)
 
-    vimHandler(store, { id: 'node', text, links, children: [] }).handle(firstChar)
+    vimHandler(store, { id: 'node', text, children: [] }).handle(firstChar)
 
     expect(open).toHaveBeenCalledWith(url, '_blank', 'noopener,noreferrer')
     expect(firstChar.preventDefault).toHaveBeenCalledOnce()
 
     open.mockClear()
     const lastChar = keyEvent(input, 'Enter')
-    input.setSelectionRange(url.length, url.length)
+    input.setSelectionRange(1 + url.length, 1 + url.length)
 
-    vimHandler(store, { id: 'node', text, links, children: [] }).handle(lastChar)
+    vimHandler(store, { id: 'node', text, children: [] }).handle(lastChar)
 
     expect(open).toHaveBeenCalledWith(url, '_blank', 'noopener,noreferrer')
 
@@ -5802,16 +5801,33 @@ describe('editor keyboard handler', () => {
   it('does nothing on Enter when the Normal-mode caret is adjacent to but outside a hyperlink', () => {
     const store = createStore()
     const url = 'https://example.test'
-    const text = `A${url}B`
-    const links = [{ start: 1, end: 1 + url.length, url }]
+    const text = `A ${url} B`
     const input = document.createElement('textarea')
     input.value = text
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
 
-    input.setSelectionRange(0, 0)
+    input.setSelectionRange(1, 1)
 
-    vimHandler(store, { id: 'node', text, links, children: [] }).handle(keyEvent(input, 'Enter'))
-    input.setSelectionRange(1 + url.length, 1 + url.length)
+    vimHandler(store, { id: 'node', text, children: [] }).handle(keyEvent(input, 'Enter'))
+    input.setSelectionRange(2 + url.length, 2 + url.length)
+
+    vimHandler(store, { id: 'node', text, children: [] }).handle(keyEvent(input, 'Enter'))
+
+    expect(open).not.toHaveBeenCalled()
+
+    open.mockRestore()
+  })
+
+  // @requirement PRODUCT.md §13
+  it('does nothing on Enter over an address joined to other characters, whatever range is stored', () => {
+    const store = createStore()
+    const url = 'https://example.test'
+    const text = `A${url}B`
+    const links = [{ start: 1, end: 1 + url.length, url }]
+    const input = document.createElement('textarea')
+    input.value = text
+    input.setSelectionRange(1, 1)
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
 
     vimHandler(store, { id: 'node', text, links, children: [] }).handle(keyEvent(input, 'Enter'))
 
@@ -5838,13 +5854,12 @@ describe('editor keyboard handler', () => {
   it('discards a pending operator and does not open the link on Enter', () => {
     const store = createStore()
     const url = 'https://example.test'
-    const text = `A${url}B`
-    const links = [{ start: 1, end: 1 + url.length, url }]
+    const text = `A ${url} B`
     const input = document.createElement('textarea')
     input.value = text
-    input.setSelectionRange(1, 1)
+    input.setSelectionRange(2, 2)
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
-    const { handle, vim } = vimHandler(store, { id: 'node', text, links, children: [] })
+    const { handle, vim } = vimHandler(store, { id: 'node', text, children: [] })
     vim.commandState.pending = { operator: 'd' }
 
     handle(keyEvent(input, 'Enter'))
@@ -5857,13 +5872,12 @@ describe('editor keyboard handler', () => {
   it('leaves Enter as a no-op over a hyperlink in character Visual mode', () => {
     const store = createStore()
     const url = 'https://example.test'
-    const text = `A${url}B`
-    const links = [{ start: 1, end: 1 + url.length, url }]
+    const text = `A ${url} B`
     const input = document.createElement('textarea')
     input.value = text
-    input.setSelectionRange(1, 2)
+    input.setSelectionRange(2, 3)
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
-    const { handle } = vimHandler(store, { id: 'node', text, links, children: [] }, 'visual')
+    const { handle } = vimHandler(store, { id: 'node', text, children: [] }, 'visual')
 
     handle(keyEvent(input, 'Enter'))
 

@@ -213,6 +213,8 @@ The domain isolates shared document types, hyperlink normalization, the derived 
 
 `document-links.ts` chooses how to preserve links according to the edit information available. `reconcileLinkTextEdit` compares the old and new text when a caller observes only the resulting string, as with a native `contenteditable` mutation. `replaceLinkedText` applies a replacement at a known range. `replaceLinkedTextRanges` remaps link offsets for ordered, disjoint edits at known positions. `EditorStore.replaceTextRanges` applies a set of edits in one history entry. For a Vim repeat it uses `replayLinkedTextSplices` to preserve each original edit's hyperlink behavior (§21.1.6). See ADR [0013](../decisions/0013-position-based-multi-edit-text-changes.md).
 
+These functions maintain the stored ranges only. The editor, Archive, Vim Normal `Enter`, the case commands and the copy and cut payload read `nodeLinks`, which computes a node's hyperlinks from its text (§5, ADR [0054](../decisions/0054-derive-hyperlinks-from-node-text.md)).
+
 The application layer isolates the editor store's shared types, pure content-change helpers, whole-node Visual transitions, runtime snapshot and focus bookkeeping, text-session boundary state, the pure undo/redo change-site comparison, and save scheduling and watermark accounting in `editor-store-types.ts`, `editor-content-changes.ts`, `editor-node-visual-transitions.ts`, `editor-runtime-state.ts`, `editor-text-session.ts`, `editor-undo-focus.ts`, and `editor-save-scheduler.ts`. `editor-store.ts` is the public application entry point: it assembles those collaborators, coordinates command side effects, and re-exports the public API.
 
 §21.1 lists the renderer modules that isolate DOM, caret and Vim behavior.

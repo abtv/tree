@@ -20,7 +20,7 @@ The application must support:
 * multiline text;
 * images.
 
-When a valid HTTP or HTTPS URL is pasted, the URL is stored as a clickable hyperlink. The displayed link text is the URL itself. Plain-clicking a link places the editing caret, while `Cmd+click` opens it in the system's default hyperlink application. Links are underlined and use a distinct color that adapts to the light or dark appearance.
+When a valid HTTP or HTTPS URL is pasted as a word of its own, it is a clickable hyperlink (§13). The displayed link text is the URL itself. Plain-clicking a link places the editing caret, while `Cmd+click` opens it in the system's default hyperlink application. Links are underlined and use a distinct color that adapts to the light or dark appearance.
 
 Only `http` and `https` URLs are hyperlinks. Invalid URLs and other schemes are pasted as ordinary text.
 
@@ -50,17 +50,18 @@ Result:
 abcXYZdef
 ```
 
-* Pasted valid HTTP(S) URLs receive hyperlink behavior at the inserted range immediately, including native paste without HTML hyperlink metadata in standard editing and Vim Insert. No subsequent edit is required.
-* Plain-text paste recognizes complete whitespace-delimited HTTP(S) URLs within surrounding text, including later lines of a multiline node and text inserted from a Vim register. Surrounding text and whitespace remain unchanged. Explicit hyperlink ranges from rich clipboard content are authoritative.
-* A URL typed by hand becomes a hyperlink in any node while it is being typed: as soon as the whitespace-delimited word under the edit is a valid HTTP(S) URL, that word is underlined, colored as a link, and clickable, and the caret and focus stay where they were so typing continues without interruption. Typing more characters at its end extends the link.
+* A hyperlink is every whitespace-delimited word of a node's text that is a valid HTTP(S) URL. Its address is its text. This holds however the text was entered, in notes and in Archive, and for notes saved by earlier versions.
+* A URL joined to other characters follows the same rule: the whole word is the hyperlink, or none of it is. So `(https://example.com)` is ordinary text, and two URLs with no whitespace between them are one word.
+* A pasted valid HTTP(S) URL that forms a word of its own is a hyperlink immediately, in standard editing and Vim Insert, in every line of a multiline paste and in text inserted from a Vim register. No subsequent edit is required. Surrounding text and whitespace remain unchanged. Hyperlink markup in the clipboard does not decide which text is a hyperlink; the pasted text does.
+* A URL typed by hand becomes a hyperlink in any node while it is being typed: as soon as its word is a valid HTTP(S) URL, that word is underlined, colored as a link, and clickable, and the caret and focus stay where they were so typing continues without interruption. Typing more characters at its end extends the link.
 * A word that is not (or no longer) a valid URL is ordinary text, so a prefix such as `http:/` is plain until the typed word becomes a valid URL.
-* Typing whitespace inside a link splits it into words, and each resulting word that is a valid URL stays a link.
-* During a native text composition (an input method's marked text) the hyperlink check waits until the first edit after the composition.
+* Typing whitespace inside a link splits it into words, and each resulting word that is a valid URL is a link.
+* During a native text composition (an input method's marked text) the hyperlink check waits until the composition ends.
 * A hyperlink is editable character by character in Insert mode, including at its first and last characters. The caret and Normal-mode character motions can stop at each character inside a link. `Backspace` and `Delete` remove one character at a time within or next to a link, as they do for ordinary text.
 
-When an edit changes linked text into a valid HTTP(S) URL, its clickable destination follows the displayed text, and the link color and underline update immediately. If the edited text is no longer a valid HTTP(S) URL, the link color and underline disappear immediately and the text remains editable. When further editing makes that text a valid HTTP(S) URL again, link behavior and styling return immediately. Editing a link does not turn unrelated text or neighboring links into part of that link. Pasting text inside an existing hyperlink follows the same rule: the clickable destination follows the new covered text, and the link disappears when that text is no longer a valid HTTP(S) URL.
+A hyperlink follows its text through every edit. While its word stays a valid HTTP(S) URL, its clickable destination follows the displayed text, and the link color and underline update immediately. If the word is no longer a valid HTTP(S) URL, the link color and underline disappear immediately and the text remains editable. When further editing makes the word a valid HTTP(S) URL again, link behavior and styling return immediately. An edit changes only the hyperlinks of the words it touches. Pasting text inside an existing hyperlink follows the same rule.
 
-When a command supplies an exact text range, the edit preserves the address and text of any hyperlink outside the range and shifts its offsets as needed. Inserting directly before a link is outside it. Appending non-whitespace text at its end can still extend it.
+Text inserted directly before or after a hyperlink without whitespace joins its word, so the rule decides again for the whole word. This holds for typing, paste and Vim commands alike.
 
 ### 13.1 Selecting, copying, cutting, and pasting linked text
 
@@ -76,7 +77,7 @@ Copying does not clear or otherwise change the visible text selection.
 
 Cutting writes the selection to the clipboard before removing it from the node. If the node's text or hyperlinks differ when the write finishes, Tree cancels the removal and reports “The cut could not finish because the text changed.” The clipboard write still copies the original selection. Tree preserves the user's edits.
 
-Pasting that content into another node inserts the text and preserves its clickable hyperlinks. If only part of a hyperlink is selected, only the selected portion is pasted as a hyperlink when the selected text remains the complete URL; otherwise it is pasted as ordinary text.
+Pasting that content into another node inserts the text, and its hyperlinks follow §13 like any other pasted text. A selected part of a hyperlink is a hyperlink where it is pasted only when it forms a valid HTTP(S) URL word there.
 
 ### 13.2 Editable-node context menu
 

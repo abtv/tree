@@ -11,7 +11,7 @@ import {
   vimPastePosition,
   wordMotionTarget,
 } from './vim-editing'
-import { caseEdits, type LinkedTextEdit, type LinkRange } from '../domain/document'
+import { caseEdits, type LinkedTextEdit } from '../domain/document'
 import type { VimFindCommand, VimTextChange } from './vim-keyboard-types'
 import {
   characterBoundaries,
@@ -184,7 +184,6 @@ export function calculateTextChange(
   cursor: number,
   change: VimTextChange,
   replay = false,
-  links: readonly LinkRange[] = [],
 ): CalculatedTextChange | undefined {
   let edits: LinkedTextEdit[] | undefined
   let projectedText: string | undefined
@@ -242,7 +241,7 @@ export function calculateTextChange(
         ? Math.min(lineEnd(text, cursor), moveCharacterOffset(text, cursor, 1))
         : moveCharacterOffset(text, cursor, 1, change.characters)
     if (start === end) return undefined
-    edits = caseEdits(text, links, start, end, change.mode)
+    edits = caseEdits(text, start, end, change.mode)
     projectedText = applyTextEdits(text, edits)
     inserted = projectedText.slice(start, projectedText.length - (text.length - end))
     // `~` advances past the changed text; a repeated Visual change leaves the caret at the start of its range.

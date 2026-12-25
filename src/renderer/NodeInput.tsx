@@ -9,7 +9,7 @@ import type {
   SyntheticEvent,
 } from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { TreeNode } from '../domain/document'
+import { nodeLinks, type TreeNode } from '../domain/document'
 import { getSelectionEndpoints, richTextHtml, setSelectionRange, syncRichTextHtml } from './editor-dom'
 import { nodeFlagsLabel } from './node-flags'
 
@@ -69,7 +69,7 @@ export function NodeInput({
   onPaste,
   onSelect,
 }: NodeInputProps): React.JSX.Element {
-  const hasLinks = (node.links?.length ?? 0) > 0
+  const hasLinks = nodeLinks(node).length > 0
   const [compositionProjection, setCompositionProjection] = useState<'plain' | 'rich'>()
   const [richEditor, setRichEditor] = useState<{ nodeId: string; enabled: boolean }>({
     nodeId: node.id,

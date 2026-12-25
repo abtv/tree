@@ -247,16 +247,16 @@ describe('editor DOM adapters', () => {
   })
 
   it('renders escaped text and editable links', () => {
-    expect(
-      richTextHtml(
-        node('A < B & C', [
-          { start: 0, end: 1, url: 'https://example.test/?a=1&b=2' },
-          { start: 6, end: 7, url: 'https://example.test' },
-        ]),
-      ),
-    ).toBe(
-      '<a href="https://example.test/?a=1&amp;b=2" rel="noreferrer" target="_blank">A</a> &lt; B <a href="https://example.test" rel="noreferrer" target="_blank">&amp;</a> C',
+    expect(richTextHtml(node('A < https://example.test/?a=1&b=2 & https://example.test C'))).toBe(
+      'A &lt; <a href="https://example.test/?a=1&amp;b=2" rel="noreferrer" target="_blank">https://example.test/?a=1&amp;b=2</a> &amp; <a href="https://example.test" rel="noreferrer" target="_blank">https://example.test</a> C',
     )
+  })
+
+  // @requirement PRODUCT.md §13
+  it('draws an address joined to other characters as plain text, whatever range is stored with it', () => {
+    const text = '(https://example.test) Xhttps://example.test'
+
+    expect(richTextHtml(node(text, [{ start: 1, end: 21, url: 'https://example.test' }]))).toBe(text)
   })
 
   it('renders an empty node as an empty editable text surface', () => {

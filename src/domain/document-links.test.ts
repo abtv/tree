@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   caseEdits,
   changeCaseOutsideLinks,
+  hasHttpLink,
   insertLinks,
   linkAtPosition,
   linksForLine,
+  nodeLinks,
   normalizeLinks,
   reconcileLinkTextEdit,
   replaceLinkedText,
@@ -728,6 +730,59 @@ describe('linkAtPosition', () => {
   })
 })
 
+// @requirement PRODUCT.md §13
+describe('hyperlinks of a node', () => {
+  it('finds every whitespace-delimited HTTP(S) address of the text, in text order', () => {
+    const text = 'see https://a.test and\tHTTP://B.TEST\nhttps://c.test/path?q=1'
+
+    expect(nodeLinks({ text })).toEqual([
+      { start: 4, end: 18, url: 'https://a.test' },
+      { start: 23, end: 36, url: 'HTTP://B.TEST' },
+      { start: 37, end: text.length, url: 'https://c.test/path?q=1' },
+    ])
+  })
+
+  it.each([
+    ['plain text', 'ordinary text'],
+    ['a scheme without a host', 'https://'],
+    ['another scheme', 'ftp://a.test mailto:a@a.test'],
+    ['an address in brackets', '(https://a.test)'],
+    ['an address after other characters', 'Xhttps://a.test'],
+  ])('finds no hyperlink in %s', (_case, text) => {
+    expect(nodeLinks({ text })).toEqual([])
+    expect(hasHttpLink(text)).toBe(false)
+  })
+
+  it('takes the whole word as the address, including punctuation that follows it', () => {
+    expect(nodeLinks({ text: 'https://a.test. https://a.testhttps://b.test' })).toEqual([
+      { start: 0, end: 15, url: 'https://a.test.' },
+      { start: 16, end: 44, url: 'https://a.testhttps://b.test' },
+    ])
+  })
+
+  it('reads the text alone and ignores a range stored with the node', () => {
+    const stored = { text: 'Xhttps://a.test b', links: [{ start: 1, end: 15, url: 'https://a.test' }] }
+
+    expect(nodeLinks(stored)).toEqual([])
+  })
+
+  it('keeps one result for a node object and computes another node from its own text', () => {
+    const node = { text: 'https://a.test' }
+
+    const first = nodeLinks(node)
+
+    expect(nodeLinks(node)).toBe(first)
+    expect(nodeLinks({ text: 'https://a.test' })).toEqual(first)
+    expect(nodeLinks({ text: 'https://b.test' })).toEqual([{ start: 0, end: 14, url: 'https://b.test' }])
+  })
+
+  it('reports whether any word is a hyperlink', () => {
+    expect(hasHttpLink('a https://a.test')).toBe(true)
+    expect(hasHttpLink('HTTPS://A.TEST')).toBe(true)
+    expect(hasHttpLink('a https: //a.test')).toBe(false)
+  })
+})
+
 describe('replayLinkedTextSplices', () => {
   it.each([
     ['overlaps a previous range', 0, 2],
@@ -833,35 +888,39 @@ describe('Vim case change', () => {
   // @requirement PRODUCT.md §20.2.11
   it('rewrites case around hyperlinks and across a length change', () => {
     const url = 'https://Example.test'
-    const links = [{ start: 2, end: 2 + url.length, url }]
     const text = `ß ${url} ß`
 
-    expect(caseEdits(text, links, 0, text.length, 'upper')).toEqual([
+    expect(caseEdits(text, 0, text.length, 'upper')).toEqual([
       { start: 0, end: 2, inserted: 'SS ' },
       { start: 2 + url.length, end: text.length, inserted: ' SS' },
     ])
-    expect(caseEdits(text, links, 3, 10, 'upper')).toEqual([])
-    expect(caseEdits('abc', [], 1, 3, 'upper')).toEqual([{ start: 1, end: 3, inserted: 'BC' }])
-    expect(caseEdits('ABC', [], 0, 3, 'upper')).toEqual([])
+    expect(caseEdits(text, 3, 10, 'upper')).toEqual([])
+    expect(caseEdits('abc', 1, 3, 'upper')).toEqual([{ start: 1, end: 3, inserted: 'BC' }])
+    expect(caseEdits('ABC', 0, 3, 'upper')).toEqual([])
   })
 
   // @requirement PRODUCT.md §20.2.11
-  it('limits the edits to the selected text between hyperlinks, whatever the link order', () => {
+  it('limits the edits to the selected text between hyperlinks', () => {
     const first = 'https://first.test'
     const second = 'https://second.test'
     const text = `${first} alpha beta ${second} tail`
     const start = first.length + 1
     const end = start + 'alpha'.length
     const secondStart = text.indexOf(second)
-    const links = [
-      { start: secondStart, end: secondStart + second.length, url: second },
-      { start: 0, end: first.length, url: first },
-    ]
 
-    expect(caseEdits(text, links, start, end, 'upper')).toEqual([{ start, end, inserted: 'ALPHA' }])
-    expect(caseEdits(text, links, 0, text.length, 'upper')).toEqual([
+    expect(caseEdits(text, start, end, 'upper')).toEqual([{ start, end, inserted: 'ALPHA' }])
+    expect(caseEdits(text, 0, text.length, 'upper')).toEqual([
       { start: first.length, end: secondStart, inserted: ' ALPHA BETA ' },
       { start: secondStart + second.length, end: text.length, inserted: ' TAIL' },
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.2.11
+  it('changes an address joined to other text, because the whole word is no hyperlink', () => {
+    const text = '(https://a.test) Xhttps://b.test'
+
+    expect(caseEdits(text, 0, text.length, 'upper')).toEqual([
+      { start: 0, end: text.length, inserted: '(HTTPS://A.TEST) XHTTPS://B.TEST' },
     ])
   })
 
@@ -886,13 +945,21 @@ describe('Vim case change', () => {
     ])
   })
 
-  it('returns the same text and links when no case changes, and recognizes no new link', () => {
+  it('returns the same text and links when no case changes, and leaves an address without a stored range', () => {
     const url = 'https://a.test'
     const links = [{ start: 0, end: url.length, url }]
 
     expect(changeCaseOutsideLinks(`${url} ABC`, links, 'upper')).toEqual({ text: `${url} ABC`, links })
-    expect(changeCaseOutsideLinks('HTTPS://A.TEST', [], 'lower')).toEqual({ text: 'https://a.test', links: [] })
+    expect(changeCaseOutsideLinks('HTTPS://A.TEST', [], 'lower')).toEqual({ text: 'HTTPS://A.TEST', links: [] })
     expect(changeCaseOutsideLinks('aB', [], 'toggle')).toEqual({ text: 'Ab', links: [] })
+  })
+
+  it('drops a stored range whose joined text the change rewrote', () => {
+    const url = 'https://a.test'
+
+    const result = changeCaseOutsideLinks(`(${url})`, [{ start: 1, end: 1 + url.length, url }], 'upper')
+
+    expect(result).toEqual({ text: '(HTTPS://A.TEST)', links: [] })
   })
 })
 

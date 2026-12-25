@@ -191,14 +191,16 @@ it.each([
 ])(
   'types at the pointer after a click held past the drag hold inside a $kind selection (Vim Insert $vimEnabled)',
   async ({ vimEnabled, kind }) => {
-    const text = 'Bravo site'
-    const links = kind === 'rich' ? { links: [{ start: 6, end: 10, url: 'https://example.com' }] } : {}
+    // An address as the last word makes the node a rich editor (PRODUCT §13).
+    const text = kind === 'rich' ? 'Bravo https://ab' : 'Bravo site'
+    const links = kind === 'rich' ? { links: [{ start: 6, end: 16, url: 'https://ab' }] } : {}
     const { container } = await renderApp({
       vimEnabled,
       document: { roots: [{ id: 'b', text, children: [], ...links }] },
       location: { currentParentId: null, selectedNodeId: 'b' },
     })
     const input = await editorAt(container, 1)
+    expect(input instanceof HTMLTextAreaElement).toBe(kind === 'plain')
     await expect.poll(() => document.activeElement).toBe(input)
     if (vimEnabled) await userEvent.keyboard('i')
     await userEvent.pointer({ coords: center(input, 24), keys: '[MouseLeft]' })

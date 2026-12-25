@@ -19,8 +19,10 @@ export { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 export {
   caseEdits,
   changeCaseOutsideLinks,
+  hasHttpLink,
   isHttpUrl,
   linkAtPosition,
+  nodeLinks,
   normalizeLinks,
   recognizeHttpLinks,
   reconcileLinkTextEdit,

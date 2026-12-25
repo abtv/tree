@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-09-26
 
+[ADR 0054](0054-derive-hyperlinks-from-node-text.md) computes hyperlinks from node text, so the remapping of link offsets below has nothing left to remap. Disjoint edits applied as one undoable change stay.
+
 ## Context
 
 Node text carries hyperlink ranges as offsets into that text, so every text edit must restate those offsets. Native input can provide only the resulting string. In that case `reconcileLinkTextEdit` recovers one changed region by comparing the common prefix and suffix of the old and new strings. Commands with an exact range do not need this inference. When a plain character and its neighboring link character are identical, deleting either produces the same text but only deleting inside the link changes its destination or validity.

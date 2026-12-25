@@ -100,7 +100,7 @@ describe('clipboard rich-copy round trip', () => {
 
   it('locates the actually linked occurrence when the same URL text appears twice', () => {
     const url = 'https://example.test'
-    const text = `${url} not linked, but ${url} is linked`
+    const text = `(${url}) is not linked, but ${url} is linked`
     const secondStart = text.lastIndexOf(url)
     const links: LinkRange[] = [{ start: secondStart, end: secondStart + url.length, url }]
 

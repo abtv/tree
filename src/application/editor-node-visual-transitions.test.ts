@@ -696,17 +696,18 @@ describe('whole-node Visual transitions', () => {
   })
 
   it('shifts hyperlink offsets when Unicode case conversion expands text', () => {
-    const text = 'İhttps://a.com'
+    const text = 'İ https://A.com'
     const document: Document = {
-      roots: [{ id: 'a', text, links: [{ start: 1, end: text.length, url: 'https://a.com' }], children: [] }],
+      roots: [{ id: 'a', text, links: [{ start: 2, end: text.length, url: 'https://A.com' }], children: [] }],
     }
 
     const result = nodeVisualTransition(document, location, 'u', 'a', 'a', undefined, '', true, () => 'unused')
 
     expect(result.kind).toBe('changed')
     if (result.kind === 'changed') {
-      expect(result.transition.document.roots[0]?.text).toBe('i̇https://a.com')
-      expect(result.transition.document.roots[0]?.links).toEqual([{ start: 2, end: 15, url: 'https://a.com' }])
+      // The lowered letter takes two code units. The hyperlink keeps its own capital letter.
+      expect(result.transition.document.roots[0]?.text).toBe('i\u0307 https://A.com')
+      expect(result.transition.document.roots[0]?.links).toEqual([{ start: 3, end: 16, url: 'https://A.com' }])
     }
   })
 })

@@ -709,14 +709,21 @@ describe('Vim text changes beyond deletion', () => {
 
   it('rewrites case around hyperlinks and across a length change', () => {
     const url = 'https://Example.test'
-    const links = [{ start: 2, end: 2 + url.length, url }]
     const text = `ß ${url} ß`
     const change = { kind: 'case', mode: 'upper', characters: text.length } as const
 
-    expect(calculateTextChange(text, 0, change, false, links)).toMatchObject({
+    expect(calculateTextChange(text, 0, change)).toMatchObject({
       nextText: `SS ${url} SS`,
       nextCursor: 0,
     })
+  })
+
+  // @requirement PRODUCT.md §20.2.11
+  it('changes the case of an address joined to other text', () => {
+    const text = 'a (https://Example.test)'
+    const change = { kind: 'case', mode: 'upper', characters: text.length } as const
+
+    expect(calculateTextChange(text, 0, change)).toMatchObject({ nextText: 'A (HTTPS://EXAMPLE.TEST)' })
   })
 
   // @requirement PRODUCT.md §20.2.11
@@ -726,14 +733,9 @@ describe('Vim text changes beyond deletion', () => {
     const text = `${first} alpha beta ${second} tail`
     const start = first.length + 1
     const end = start + 'alpha'.length
-    const secondStart = text.indexOf(second)
-    const links = [
-      { start: 0, end: first.length, url: first },
-      { start: secondStart, end: secondStart + second.length, url: second },
-    ]
 
     const change = { kind: 'case', mode: 'upper', characters: 5 } as const
-    expect(calculateTextChange(text, start, change, false, links)).toMatchObject({
+    expect(calculateTextChange(text, start, change)).toMatchObject({
       nextText: `${first} ALPHA beta ${second} tail`,
       edits: [{ start, end, inserted: 'ALPHA' }],
     })
@@ -747,18 +749,8 @@ describe('Vim text changes beyond deletion', () => {
     const start = first.length - 3
     const linkStart = text.indexOf(second)
     const end = linkStart + 'https://Second'.length
-    const links = [
-      { start: 0, end: first.length, url: first },
-      { start: linkStart, end: linkStart + second.length, url: second },
-    ]
 
-    const change = calculateTextChange(
-      text,
-      start,
-      { kind: 'case', mode: 'upper', characters: end - start },
-      false,
-      links,
-    )
+    const change = calculateTextChange(text, start, { kind: 'case', mode: 'upper', characters: end - start })
 
     expect(change).toMatchObject({
       edits: [{ start: first.length, end: linkStart, inserted: ' SS ' }],

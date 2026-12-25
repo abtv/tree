@@ -74,6 +74,8 @@ The public `Document`, `TreeNode`, `LinkRange`, and `AttachmentReference` types 
 
 `links` is a list of non-overlapping ranges into `text`. Each range stores its HTTP(S) URL, which must equal the text covered by the range. Version-one persisted documents without links are migrated in memory and are saved using the current format (§13).
 
+The hyperlinks that Tree draws, opens and copies do not come from this list. `nodeLinks` in `src/domain/document-links.ts` computes them from `text` alone: every whitespace-delimited word that is a valid HTTP(S) URL (PRODUCT.md §13, [ADR 0054](../decisions/0054-derive-hyperlinks-from-node-text.md)). It keeps the result per node object in a `WeakMap`. Nodes are immutable, so an edited node is a new object and an unchanged node is never scanned twice. Text without `http:` or `https:` costs one scan and allocates nothing. The stored list is still reconciled and saved until that decision's last step removes it.
+
 Attachment references may contain the optional image size `width` and `height`; §13 owns their validation, sources and persistence.
 
 ### 5.1 Struck-Through Nodes

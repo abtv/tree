@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { cdp, userEvent } from 'vitest/browser'
 import { nodeText, setCaret } from './editor-dom'
 import { caretOffset, literalKeys, renderApp } from './test/browser-harness'
 
@@ -55,6 +55,13 @@ const CASES: readonly Case[] = [
 
 const vimMode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
 
+/** The editor element changes from a textarea to the rich editor when typing creates a link. */
+function firstEditor(container: HTMLElement): HTMLElement {
+  const element = container.querySelector<HTMLElement>('[aria-label="Node 1"]')
+  if (element === null) throw new Error('Node 1 is not rendered')
+  return element
+}
+
 describe.each(['vim', 'standard'] as const)('typed input in %s editing', (mode) => {
   // @requirement PRODUCT.md §13
   it.each(CASES)('types $name exactly as typed', async (entry) => {
@@ -63,12 +70,7 @@ describe.each(['vim', 'standard'] as const)('typed input in %s editing', (mode) 
       location: { currentParentId: null, selectedNodeId: 'root' },
       vimEnabled: mode === 'vim',
     })
-    // The editor element changes from a textarea to the rich editor when typing creates a link.
-    const editor = () => {
-      const element = container.querySelector<HTMLElement>('[aria-label="Node 1"]')
-      if (element === null) throw new Error('Node 1 is not rendered')
-      return element
-    }
+    const editor = () => firstEditor(container)
     await vi.waitFor(editor)
 
     editor().focus()
@@ -85,5 +87,47 @@ describe.each(['vim', 'standard'] as const)('typed input in %s editing', (mode) 
     expect(editor().querySelectorAll('a').length).toBe(entry.links)
     expect(document.activeElement).toBe(editor())
     expect(caretOffset(editor())).toBe(entry.caret + entry.typed.length)
+  })
+
+  // An input method shows its letters in the text before the final character replaces them. The text
+  // area that receives them must stay until then, so the hyperlink is drawn when the composition ends.
+  // @requirement PRODUCT.md §13
+  it('draws an address completed by a native composition as a hyperlink when the composition ends', async () => {
+    const seedText = 'see https://'
+    const { container, snapshot } = await renderApp({
+      document: { roots: [{ id: 'root', text: seedText, children: [] }] },
+      location: { currentParentId: null, selectedNodeId: 'root' },
+      vimEnabled: mode === 'vim',
+    })
+    const editor = () => firstEditor(container)
+    await vi.waitFor(editor)
+    const plain = editor()
+    expect(plain).toBeInstanceOf(HTMLTextAreaElement)
+    plain.focus()
+    if (mode === 'vim') {
+      await userEvent.keyboard('i')
+      await expect.poll(vimMode).toBe('INSERT')
+    }
+    setCaret(plain, seedText.length)
+    const session = cdp()
+
+    await session.send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 })
+
+    await expect.poll(() => snapshot().document.roots[0]!.text).toBe('see https://ni')
+    expect(editor()).toBe(plain)
+
+    await session.send('Input.insertText', { text: '你' })
+
+    await expect.poll(() => editor().querySelector('a')?.textContent).toBe('https://你')
+    expect(nodeText(editor())).toBe('see https://你')
+    expect(document.activeElement).toBe(editor())
+    expect(caretOffset(editor())).toBe(13)
+
+    await userEvent.keyboard('x ')
+
+    await expect.poll(() => nodeText(editor())).toBe('see https://你x ')
+    expect(editor().querySelector('a')?.getAttribute('href')).toBe('https://你x')
+    expect(document.activeElement).toBe(editor())
+    expect(caretOffset(editor())).toBe(15)
   })
 })

@@ -88,14 +88,44 @@ it('pastes an HTTP URL as a clickable hyperlink', async () => {
   await expect.poll(() => getComputedStyle(editor()).cursor).toBe('default')
 })
 
-it('keeps adjacent pasted URLs as separate links', async () => {
+// @requirement PRODUCT.md §13
+it('makes one hyperlink of URLs pasted back to back, because they form one word', async () => {
   const { editor, links, paste } = await startEditing()
 
   await paste('https://one.example')
   await paste('https://two.example')
 
-  expect(links()).toEqual(['https://one.example', 'https://two.example'])
   expect(nodeText(editor())).toBe('https://one.examplehttps://two.example')
+  expect(links()).toEqual(['https://one.examplehttps://two.example'])
+
+  await paste(' ')
+  await paste('https://three.example')
+
+  expect(links()).toEqual(['https://one.examplehttps://two.example', 'https://three.example'])
+})
+
+// @requirement PRODUCT.md §13
+it('draws a URL pasted inside another word as plain text until whitespace separates it', async () => {
+  const { editor, links, paste } = await startEditing()
+  await userEvent.keyboard('AB')
+  setCaret(editor(), 1)
+
+  await paste(url)
+
+  expect(nodeText(editor())).toBe(`A${url}B`)
+  expect(links()).toEqual([])
+
+  setCaret(editor(), 1)
+  await userEvent.keyboard(' ')
+
+  await expect.poll(links).toEqual([`${url}B`])
+  expect(nodeText(editor())).toBe(`A ${url}B`)
+  expect(document.activeElement).toBe(editor())
+
+  await userEvent.keyboard('x')
+
+  expect(nodeText(editor())).toBe(`A x${url}B`)
+  expect(links()).toEqual([])
 })
 
 it('creates links for valid URLs in multiline paste', async () => {
@@ -128,14 +158,14 @@ it('removes one linked character with Backspace at its end', async () => {
 
 it('keeps the caret within a hyperlink while editing before following text', async () => {
   const { editor, links, paste } = await startEditing()
-  await userEvent.keyboard('A')
-  setCaret(editor(), 1)
+  await userEvent.keyboard('A ')
+  setCaret(editor(), 2)
   await paste(url)
-  await paste('B')
-  setCaret(editor(), 1 + url.length)
+  await paste(' B')
+  setCaret(editor(), 2 + url.length)
 
   await userEvent.keyboard('{Backspace}x')
 
-  expect(nodeText(editor())).toBe('Ahttps://example.coxB')
+  expect(nodeText(editor())).toBe('A https://example.cox B')
   expect(links()).toEqual(['https://example.cox'])
 })

@@ -141,47 +141,42 @@ describe('editor clipboard transitions', () => {
   })
 
   it('normalizes a copied selection, keeps complete links, and produces escaped rich HTML', () => {
-    const document: Document = {
-      roots: [
-        {
-          id: 'root',
-          text: 'A <https://example.com>\nB',
-          links: [{ start: 3, end: 22, url: 'https://example.com?a=1&b=2' }],
-          children: [],
-        },
-      ],
-    }
+    const url = 'https://example.com?a=1&b=2'
+    const document: Document = { roots: [{ id: 'root', text: `A < ${url} >\nB`, children: [] }] }
 
-    expect(clipboardSelectionTransition(document, 'root', 23, 2)).toEqual({
+    expect(clipboardSelectionTransition(document, 'root', 33, 2)).toEqual({
       from: 2,
-      to: 23,
+      to: 33,
       payload: {
-        text: '<https://example.com>',
-        html: '&lt;<a href="https://example.com?a=1&amp;b=2">https://example.com</a>&gt;',
+        text: `< ${url} >`,
+        html: '&lt; <a href="https://example.com?a=1&amp;b=2">https://example.com?a=1&amp;b=2</a> &gt;',
       },
     })
-    expect(clipboardSelectionTransition(document, 'root', 4, 22)?.payload).toEqual({
-      text: 'ttps://example.com',
-      html: 'ttps://example.com',
+    expect(clipboardSelectionTransition(document, 'root', 5, 31)?.payload).toEqual({
+      text: 'ttps://example.com?a=1&b=2',
+      html: 'ttps://example.com?a=1&amp;b=2',
     })
     expect(clipboardSelectionTransition(document, 'root', 0, 0)).toBeUndefined()
   })
 
-  it('turns copied line breaks into <br> and escapes quotes in text and link targets', () => {
+  // @requirement PRODUCT.md §13.1
+  it('copies an address joined to other characters as plain text, whatever range is stored with it', () => {
+    const text = '(https://example.com)'
     const document: Document = {
-      roots: [
-        {
-          id: 'root',
-          text: 'say "hi"\nnext',
-          links: [{ start: 0, end: 3, url: 'https://example.com/?q="x"' }],
-          children: [],
-        },
-      ],
+      roots: [{ id: 'root', text, links: [{ start: 1, end: 20, url: 'https://example.com' }], children: [] }],
     }
 
-    expect(clipboardSelectionTransition(document, 'root', 0, 13)?.payload).toEqual({
-      text: 'say "hi"\nnext',
-      html: '<a href="https://example.com/?q=&quot;x&quot;">say</a> &quot;hi&quot;<br>next',
+    expect(clipboardSelectionTransition(document, 'root', 0, text.length)?.payload).toEqual({ text, html: text })
+  })
+
+  it('turns copied line breaks into <br> and escapes quotes in text and link targets', () => {
+    const url = 'https://example.com/?q="x"'
+    const text = `${url} "hi"\nnext`
+    const document: Document = { roots: [{ id: 'root', text, children: [] }] }
+
+    expect(clipboardSelectionTransition(document, 'root', 0, text.length)?.payload).toEqual({
+      text,
+      html: '<a href="https://example.com/?q=&quot;x&quot;">https://example.com/?q=&quot;x&quot;</a> &quot;hi&quot;<br>next',
     })
   })
 

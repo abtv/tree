@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react'
 import type { EditorStore } from '../application/editor-store'
-import { reconcileLinkTextEdit, type LinkRange, type TreeNode } from '../domain/document'
+import { hasHttpLink, reconcileLinkTextEdit, type LinkRange, type TreeNode } from '../domain/document'
 import type { NodeInputBindings } from './NodeInput'
 import type { PendingCaret } from './node-input-types'
 import { getCaret, nodeText, readEditableContent } from './editor-dom'
@@ -38,24 +38,19 @@ export function createTextEditHandlers(
   return {
     onTextChange: (event) => {
       // Replacing the textarea would cancel a native composition and orphan its compositionend,
-      // so link recognition waits for the first edit after the composition.
+      // so the rich editor waits until the composition ends (`docs/PRODUCT.md` §13).
       const native = event.nativeEvent as Partial<InputEvent> | undefined
       const composingNow = composition.owns(event.currentTarget) || native?.isComposing === true
       const text = event.currentTarget.value
       const cursor = event.currentTarget.selectionStart
-      // A textarea holds a node without links, so a link can only appear here when typing completes a URL.
-      const edit = reconcileLinkTextEdit(node.text, node.links ?? [], text)
-      if (composingNow || edit.links.length === 0) {
+      if (composingNow) {
         store.editText(node.id, text)
         return
       }
-      // The node now has a link, so its textarea is replaced by the rich editor; restore focus and
-      // the caret on the new element once it is mounted.
-      schedulePendingCaret({
-        nodeId: node.id,
-        cursor,
-        refocus: true,
-      })
+      // A textarea holds a node without links. Once its text has one, the rich editor replaces it;
+      // restore focus and the caret on the new element once it is mounted.
+      if (hasHttpLink(text)) schedulePendingCaret({ nodeId: node.id, cursor, refocus: true })
+      const edit = reconcileLinkTextEdit(node.text, node.links ?? [], text)
       store.editContent(node.id, text, edit.links, edit.createsNewLink)
     },
     onContentInput: (event: FormEvent<HTMLElement>) => {

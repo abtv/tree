@@ -113,20 +113,23 @@ it.each([
 // @requirement PRODUCT.md §20.2.11
 it.each(
   [
-    { keys: 's', typed: 'newne two https://ab' },
+    { keys: 's', typed: 'newne two LAST' },
     { keys: 'C', typed: 'new' },
     { keys: 'S', typed: 'new' },
-    { keys: 'cw', typed: 'new two https://ab' },
-    { keys: 'vc', typed: 'newne two https://ab' },
+    { keys: 'cw', typed: 'new two LAST' },
+    { keys: 'vc', typed: 'newne two LAST' },
     // The next key goes down before the previous one is released, as in fast typing.
-    { keys: '{v>}{e>}c{/e}{/v}', typed: 'new two https://ab' },
-    { keys: '{w>}s{/w}', typed: 'one newwo https://ab' },
+    { keys: '{v>}{e>}c{/e}{/v}', typed: 'new two LAST' },
+    { keys: '{w>}s{/w}', typed: 'one newwo LAST' },
   ].flatMap((example) => [
-    { ...example, kind: 'plain' },
-    { ...example, kind: 'rich' },
+    // An address as the last word makes the node a rich editor (PRODUCT §13).
+    { ...example, kind: 'plain', last: 'three' },
+    { ...example, kind: 'rich', last: 'https://ab' },
   ]),
-)('undoes $keys as the first keys in a $kind node and its text in one step', async ({ keys, typed, kind }) => {
-  const text = 'one two https://ab'
+)('undoes $keys as the first keys in a $kind node and its text in one step', async (example) => {
+  const { keys, kind, last } = example
+  const typed = example.typed.replace('LAST', last)
+  const text = `one two ${last}`
   const links = kind === 'rich' ? { links: [{ start: 8, end: 18, url: 'https://ab' }] } : {}
   const { container, node } = await renderApp({
     vimEnabled: true,
@@ -187,9 +190,10 @@ it('ends the step of o when the caret moves away before the text', async () => {
   await expect.poll(rows).toEqual(['one', ''])
 })
 
+// @requirement PRODUCT.md §13
 // @requirement PRODUCT.md §20.2.16
 // @requirement PRODUCT.md §20.2.19
-it('repeats an insertion before a link rather than inside its identical first character', async () => {
+it('repeats an insertion directly before a hyperlink, which joins its word and is a hyperlink no longer', async () => {
   const url = 'https://a.test'
   const { container } = await renderApp({
     vimEnabled: true,
@@ -215,20 +219,21 @@ it('repeats an insertion before a link rather than inside its identical first ch
   await userEvent.keyboard('.')
 
   await expect.poll(() => nodeText(target())).toBe(`h${url}`)
-  expect(link()?.textContent).toBe(url)
-  expect(link()?.getAttribute('href')).toBe(url)
+  expect(link()).toBeNull()
+  expect(document.activeElement).toBe(target())
 
   await userEvent.keyboard('u')
 
   await expect.poll(() => nodeText(target())).toBe(url)
+  expect(link()?.textContent).toBe(url)
   expect(link()?.getAttribute('href')).toBe(url)
 })
 
 // @requirement PRODUCT.md §20.2.19
 it('preserves an intervening hyperlink and undoes a disjoint dot replay in one step', async () => {
   const url = 'https://a.test'
-  const sourceText = `x(${'a'.repeat(url.length)})q`
-  const targetText = `x(${url})q`
+  const sourceText = `x ${'a'.repeat(url.length)} q`
+  const targetText = `x ${url} q`
   const { container } = await renderApp({
     vimEnabled: true,
     document: {

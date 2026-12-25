@@ -171,7 +171,9 @@ it('shows the Archive image warning only for missing recognition results', async
 
 // @requirement PRODUCT.md §17.1
 it('continues Visual motions after closing an image preview', async () => {
-  const text = 'alpha\nbeta https://example.com'
+  // The text holds no address, so the editor is a plain text area. selection-interruptions.browser.test.tsx
+  // covers the rich editor with real focus.
+  const text = 'alpha\nbeta gamma delta'
   const store = await createSeededStore(
     {
       roots: [
@@ -212,7 +214,8 @@ it('continues Visual motions after closing an image preview', async () => {
 it.each(['standard', 'insert', 'visual'].flatMap((mode) => [false, true].map((rich) => ({ mode, rich }))))(
   'restores the selection when Cmd+F Search is cancelled ($mode, rich=$rich)',
   async ({ mode, rich }) => {
-    const text = 'alpha apple https://example.com'
+    // An address as a word of its own makes the node a rich editor (PRODUCT §13).
+    const text = rich ? 'alpha apple https://example.com' : 'alpha apple example'
     const store = await createSeededStore(
       {
         roots: [
@@ -228,6 +231,7 @@ it.each(['standard', 'insert', 'visual'].flatMap((mode) => [false, true].map((ri
     )
     renderReact(<App store={store} initialVimEnabled={mode !== 'standard'} />)
     const editor = screen.getByRole('textbox', { name: 'Node 1' })
+    expect(editor instanceof HTMLTextAreaElement).toBe(!rich)
     act(() => editor.focus())
     if (mode === 'insert') fireEvent.keyDown(editor, { key: 'i' })
     if (mode === 'visual') {

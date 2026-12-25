@@ -85,7 +85,7 @@ it('replays a captured Insert diff as a splice at the destination caret, on any 
           destination.slice(0, position) +
           (captured.insertedText ?? '') +
           destination.slice(Math.min(destination.length, position + (captured.deleteCount ?? 0)))
-        const replay = calculateTextChange(destination, cursor, captured, true, [])
+        const replay = calculateTextChange(destination, cursor, captured, true)
         if (replay === undefined || replay.kind !== 'edit') throw new Error('expected a replay edit')
 
         expect(replay.nextText).toBe(expected)

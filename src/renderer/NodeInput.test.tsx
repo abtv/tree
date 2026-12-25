@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import './test/setup'
 import { NodeInput, type NodeInputBindings } from './NodeInput'
 import { getSelectionRange, setSelectionRange } from './editor-dom'
-import { recognizeHttpLinks } from '../domain/document-links'
 
 afterEach(cleanup)
 
@@ -31,7 +30,8 @@ const bindings: NodeInputBindings = {
   onSelect: noop,
 }
 
-const node = (text: string) => ({ id: 'n', text, links: [...recognizeHttpLinks(text)], children: [] })
+// No link range is stored with a node here: the text alone decides its hyperlinks.
+const node = (text: string) => ({ id: 'n', text, children: [] })
 
 describe('native rich editing', () => {
   it('preserves native text nodes when the edited DOM already matches the next projection', () => {
@@ -163,6 +163,27 @@ describe('links in a Tree input', () => {
     render(view('ordinary plain text'))
 
     expect(screen.getByLabelText('Node 1').tagName).toBe('TEXTAREA')
+  })
+
+  it('draws every separate address of the text as a hyperlink', () => {
+    render(view('see https://a.test and\nhttp://b.test'))
+
+    const links = [...screen.getByLabelText('Node 1').querySelectorAll('a')]
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['https://a.test', 'https://a.test'],
+      ['http://b.test', 'http://b.test'],
+    ])
+  })
+
+  it.each([
+    { text: '(https://a.test)', links: [{ start: 1, end: 15, url: 'https://a.test' }] },
+    { text: 'xhttps://a.test', links: [{ start: 1, end: 15, url: 'https://a.test' }] },
+    { text: 'https://' },
+    { text: 'ftp://a.test' },
+  ])('keeps $text in a plain textarea, whatever link range is stored with the node', (content) => {
+    render(<NodeInput {...bindings} node={{ id: 'n', children: [], ...content }} label="Node 1" />)
+
+    expect(screen.getByLabelText('Node 1')).toHaveValue(content.text)
   })
   it.each(['2026-02-31', '2026-10-14'])('keeps %s in a plain textarea', (text) => {
     render(view(text))

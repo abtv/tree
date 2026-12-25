@@ -594,7 +594,8 @@ for (const rich of [false, true]) {
 
   it(`anchors a drag that begins in another ${kind} node at the press`, async () => {
     const url = 'https://example.test'
-    const text = 'delta epsilon zeta ' + url
+    // An address as the last word makes the node a rich editor (PRODUCT §13).
+    const text = 'delta epsilon zeta ' + (rich ? url : 'eta')
     const { editor, container } = await mount(sample, {
       ...note('second', text),
       ...(rich ? { links: [{ start: text.length - url.length, end: text.length, url }] } : {}),

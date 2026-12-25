@@ -88,11 +88,12 @@ describe('textarea text edits', () => {
     expect(f.deps.schedulePendingCaret).not.toHaveBeenCalled()
   })
 
+  // A scheme without a host is no address yet, so its node is still a text area.
   it('recognizes a completed URL and schedules refocus before the editor replacement', async () => {
-    const f = await fixture('https://example.')
+    const f = await fixture('https://')
     const input = textarea(url, 5)
     f.deps.schedulePendingCaret.mockImplementation(() => {
-      expect(f.node().text).toBe('https://example.')
+      expect(f.node().text).toBe('https://')
     })
 
     f.handlers().onTextChange({ currentTarget: input, nativeEvent: { isComposing: false } } as never)
@@ -101,11 +102,37 @@ describe('textarea text edits', () => {
     expect(f.deps.schedulePendingCaret).toHaveBeenCalledExactlyOnceWith({ nodeId: 'node', cursor: 5, refocus: true })
   })
 
+  // @requirement PRODUCT.md §13
+  it('schedules refocus when whitespace separates an address from the characters before it', async () => {
+    const f = await fixture(`x${url}`)
+
+    f.handlers().onTextChange({
+      currentTarget: textarea(`x ${url}`, 2),
+      nativeEvent: { isComposing: false },
+    } as never)
+
+    expect(f.node().text).toBe(`x ${url}`)
+    expect(f.deps.schedulePendingCaret).toHaveBeenCalledExactlyOnceWith({ nodeId: 'node', cursor: 2, refocus: true })
+  })
+
+  // @requirement PRODUCT.md §13
+  it('schedules nothing while an address stays joined to other characters, whatever range is stored', async () => {
+    const f = await fixture(`(${url})`, [{ start: 1, end: 1 + url.length, url }])
+
+    f.handlers().onTextChange({
+      currentTarget: textarea(`(${url})!`),
+      nativeEvent: { isComposing: false },
+    } as never)
+
+    expect(f.node().text).toBe(`(${url})!`)
+    expect(f.deps.schedulePendingCaret).not.toHaveBeenCalled()
+  })
+
   it.each(['owned', 'native'] as const)('defers URL recognition during %s composition', async (source) => {
-    const f = await fixture('https://example.')
+    const f = await fixture('https://')
     const input = textarea(url)
     const handlers = f.handlers()
-    if (source === 'owned') f.deps.composition.start(input, 'https://example.')
+    if (source === 'owned') f.deps.composition.start(input, 'https://')
 
     handlers.onTextChange({ currentTarget: input, nativeEvent: { isComposing: source === 'native' } } as never)
 

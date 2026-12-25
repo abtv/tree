@@ -1,4 +1,4 @@
-import type { LinkRange, TreeNode } from '../domain/document'
+import { nodeLinks, type LinkRange, type TreeNode } from '../domain/document'
 import { markedPieces, type CaretMark } from './row-caret'
 import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
 import { cellAtPoint, type CellBox } from './text-cell-hit'
@@ -399,7 +399,7 @@ export function hasMultiCharacterSelection(input: HTMLElement): boolean {
 }
 
 export function richTextHtml(node: TreeNode, marks: readonly CaretMark[] = []): string {
-  const links = node.links ?? []
+  const links = nodeLinks(node)
   const parts: string[] = []
   let position = 0
   // Marks nest inside links, so Tree's markup is unchanged when there are none.

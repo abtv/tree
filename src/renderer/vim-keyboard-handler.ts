@@ -3,7 +3,7 @@ import { cutRegister, forestRegister } from './vim-edit-session'
 import type { KeyboardEvent } from 'react'
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
 import { vimSelectionClipboardContent, vimYankClipboardContent } from '../application/vim-clipboard-content'
-import { caseEdits, linkAtPosition, type TreeNode } from '../domain/document'
+import { caseEdits, linkAtPosition, nodeLinks, type TreeNode } from '../domain/document'
 import {
   getCaret,
   getSelectionRange,
@@ -560,7 +560,7 @@ export function handleVimKey(
       vim.setImageCaret(node.id, true)
       vim.openAttachment(node.attachment.id)
     } else {
-      const link = linkAtPosition(node.links, cursor)
+      const link = linkAtPosition(nodeLinks(node), cursor)
       if (link !== undefined) window.open(link.url, '_blank', 'noopener,noreferrer')
     }
   } else return false
@@ -594,7 +594,7 @@ function applyTextChange(
   change: VimTextChange,
   replay = false,
 ): void {
-  const result = calculateTextChange(node.text, cursor, change, replay, node.links ?? [])
+  const result = calculateTextChange(node.text, cursor, change, replay)
   if (result === undefined) return
   if (result.kind === 'yank') {
     if (result.registerText !== undefined) {
@@ -682,7 +682,7 @@ function applyVisualCase(
   mode: 'toggle' | 'lower' | 'upper',
 ): void {
   if (selection.start === selection.end) return
-  const edits = caseEdits(node.text, node.links ?? [], selection.start, selection.end, mode)
+  const edits = caseEdits(node.text, selection.start, selection.end, mode)
   if (!store.replaceTextRanges(node.id, edits)) return
   const recasedLength = applyTextEdits(node.text, edits).length
   vim.imageTextCursor.current = undefined

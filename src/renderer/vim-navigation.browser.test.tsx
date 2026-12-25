@@ -513,7 +513,7 @@ it('preserves backward rich-text Visual direction through idle observation', asy
     vimEnabled: true,
     document: {
       roots: [
-        { id: 'a', text: 'foo bar', links: [{ start: 0, end: 3, url: 'https://example.test' }], children: [] },
+        { id: 'a', text: 'foo bar https://ab', links: [{ start: 8, end: 18, url: 'https://ab' }], children: [] },
         { id: 'b', text: 'xyz', children: [] },
       ],
     },
@@ -521,6 +521,7 @@ it('preserves backward rich-text Visual direction through idle observation', asy
   })
   const { row } = fixture(container)
   await vi.waitFor(() => row(1))
+  expect(row(1)).not.toBeInstanceOf(HTMLTextAreaElement)
   row(1).focus()
   setCaret(row(1), 0)
   await expect.poll(vimMode).toBe('NORMAL')
@@ -539,6 +540,6 @@ it('preserves backward rich-text Visual direction through idle observation', asy
 
   await userEvent.keyboard('d')
 
-  await expect.poll(() => node('a').text).toBe('f bar')
+  await expect.poll(() => node('a').text).toBe('f bar https://ab')
   expect(vimMode()).toBe('NORMAL')
 })

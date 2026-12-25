@@ -57,5 +57,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0051](0051-remove-replace-mode-gv-and-counts.md) | Remove Replace Mode, gv and Command Counts | Accepted | 2026-12-22 |
 | [0052](0052-remove-rarely-used-g-commands.md) | Remove Rarely Used g Commands | Accepted | 2026-12-24 |
 | [0053](0053-macos-tests-run-locally.md) | Run macOS Functional Tests Locally | Accepted | 2026-12-25 |
+| [0054](0054-derive-hyperlinks-from-node-text.md) | Derive Hyperlinks from Node Text | Accepted | 2026-12-25 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

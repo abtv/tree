@@ -28,6 +28,32 @@ export function* recognizeHttpLinks(text: string): Generator<LinkRange> {
   }
 }
 
+/** Most text has no scheme at all, which spares it the scan of its words. */
+function mayHoldHttpLink(text: string): boolean {
+  return /https?:/i.test(text)
+}
+
+/** Whether any whitespace-delimited word of the text is a hyperlink. */
+export function hasHttpLink(text: string): boolean {
+  return mayHoldHttpLink(text) && !recognizeHttpLinks(text).next().done
+}
+
+const NO_LINKS: readonly LinkRange[] = Object.freeze([])
+const linksByNode = new WeakMap<object, readonly LinkRange[]>()
+
+/**
+ * The hyperlinks of a node, in text order: every whitespace-delimited word of its text that is a valid
+ * HTTP(S) URL (`docs/PRODUCT.md` §13). They are computed from the text, so no edit can leave them out of
+ * step with it. A node is immutable, so its result is kept for as long as the node object lives.
+ */
+export function nodeLinks(node: { readonly text: string }): readonly LinkRange[] {
+  const known = linksByNode.get(node)
+  if (known !== undefined) return known
+  const links = hasHttpLink(node.text) ? Array.from(recognizeHttpLinks(node.text)) : NO_LINKS
+  linksByNode.set(node, links)
+  return links
+}
+
 export function normalizeLinks(
   links: readonly LinkRange[],
   text: string,
@@ -279,18 +305,12 @@ export function transformCase(text: string, mode: CaseChange): string {
 }
 
 /**
- * The edits that change the case of `[start, end)` outside every hyperlink. A link's text is its URL,
- * so recasing it would change the address and drop the link; the case commands leave link text as it
- * is (`docs/PRODUCT.md` §20.2.11) and rewrite only the segments between links. Segments whose case does
+ * The edits that change the case of `[start, end)` outside every hyperlink of the text. A link's text
+ * is its URL, so recasing it would change the address; the case commands leave link text as it is
+ * (`docs/PRODUCT.md` §20.2.11) and rewrite only the segments between links. Segments whose case does
  * not change produce no edit.
  */
-export function caseEdits(
-  text: string,
-  links: readonly LinkRange[],
-  start: number,
-  end: number,
-  mode: CaseChange,
-): LinkedTextEdit[] {
+export function caseEdits(text: string, start: number, end: number, mode: CaseChange): LinkedTextEdit[] {
   const edits: LinkedTextEdit[] = []
   const addSegment = (from: number, to: number): void => {
     if (to <= from) return
@@ -299,7 +319,7 @@ export function caseEdits(
     if (inserted !== original) edits.push({ start: from, end: to, inserted })
   }
   let from = start
-  for (const link of [...links].sort((a, b) => a.start - b.start)) {
+  for (const link of mayHoldHttpLink(text) ? recognizeHttpLinks(text) : NO_LINKS) {
     if (link.end <= from) continue
     if (link.start >= end) break
     addSegment(from, link.start)
@@ -310,15 +330,15 @@ export function caseEdits(
 }
 
 /**
- * Change the case of a whole text outside its hyperlinks. Each link keeps its text and address and
- * moves by the length change of the text before it; no new link is recognized.
+ * Change the case of a whole text outside its hyperlinks. Each stored range keeps its text and address
+ * and moves by the length change of the text before it; no new range is recognized.
  */
 export function changeCaseOutsideLinks(
   text: string,
   links: readonly LinkRange[],
   mode: CaseChange,
 ): { text: string; links: LinkRange[] } {
-  const edits = caseEdits(text, links, 0, text.length, mode)
+  const edits = caseEdits(text, 0, text.length, mode)
   let nextText = ''
   let consumed = 0
   for (const edit of edits) {
@@ -327,7 +347,8 @@ export function changeCaseOutsideLinks(
   }
   nextText += text.slice(consumed)
 
-  // An edit never overlaps a link, so every edit lies wholly before or wholly after each link.
+  // An edit lies wholly before or after a hyperlink of the text. A stored range that an edit changed
+  // no longer matches its address, and normalization drops it.
   const moved = links.map((link) => {
     const delta = edits.reduce(
       (sum, edit) => (edit.end <= link.start ? sum + edit.inserted.length - (edit.end - edit.start) : sum),

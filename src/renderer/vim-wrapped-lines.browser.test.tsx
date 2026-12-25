@@ -5,7 +5,8 @@ import { caretOffset, editorAt, renderApp } from './test/browser-harness'
 
 async function mountWrapped(rich: boolean, base: string, neighbor: string) {
   const url = 'https://example.test'
-  const text = base + url
+  // An address as the last word makes the node a rich editor (PRODUCT §13). The plain ending has its length.
+  const text = base + (rich ? url : 'example-plain-ending')
   const { container } = await renderApp({
     vimEnabled: true,
     document: {

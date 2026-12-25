@@ -93,17 +93,20 @@ for (const rich of [false, true]) {
                 : index % 4 === 2
                   ? 'Wrapped synthetic note. '.repeat(12)
                   : `Row ${index}`
+            // An address as the first word makes the node a rich editor (PRODUCT §13).
             return {
               id: `n${index}`,
-              text,
+              text: rich ? `https://ab ${text}` : text,
               children: [],
-              ...(rich ? { links: [{ start: 0, end: 3, url: 'https://example.test' }] } : {}),
+              ...(rich ? { links: [{ start: 0, end: 10, url: 'https://ab' }] } : {}),
             }
           }),
         },
         location: { currentParentId: null, selectedNodeId: 'n0' },
       })
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const first = window.locator('[data-node-id="n0"] .node-input')
+      expect(await first.evaluate((element) => element.tagName)).toBe(rich ? 'DIV' : 'TEXTAREA')
 
       await setMainWindowContentSize(app, { width: 680, height: 520 })
       let previous = await caretGeometry(window)

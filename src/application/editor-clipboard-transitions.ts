@@ -1,6 +1,7 @@
 import {
   attachImage,
   editNodeContent,
+  nodeLinks,
   replaceLinkedText,
   removeTextRange,
   insertSiblingAfter,
@@ -32,8 +33,8 @@ export function clipboardSelectionTransition(
   const to = Math.min(node.text.length, Math.max(start, end))
   if (from === to) return undefined
   const text = node.text.slice(from, to)
-  // A bogus fallback entry has no numeric range, so the range filter drops it like an absent array.
-  const links = (node.links ?? [])
+  // Only a hyperlink that lies wholly inside the selection keeps its address (`docs/PRODUCT.md` §13.1).
+  const links = nodeLinks(node)
     .filter((link) => link.start >= from && link.end <= to)
     .map((link) => ({ ...link, start: link.start - from, end: link.end - from }))
   return { from, to, payload: { text, html: clipboardHtml(text, links) } }

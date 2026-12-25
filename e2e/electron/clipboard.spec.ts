@@ -49,6 +49,16 @@ async function selectForCut(field: Locator, start: number, end: number) {
   )
 }
 
+/** The addresses of the anchors in the HTML that the system clipboard holds. */
+async function clipboardAnchors(app: ElectronApplication): Promise<string[]> {
+  const html = await app.evaluate(async ({ clipboard }) => {
+    const items = await clipboard.read()
+    const value = await items.find((item) => item.types.includes('text/html'))?.getType('text/html')
+    return typeof value === 'string' ? value : value instanceof Blob ? value.text() : ''
+  })
+  return Array.from(html.matchAll(/<a href="([^"]*)"/g), (match) => match[1]!)
+}
+
 async function holdClipboard(app: ElectronApplication, channel: 'tree:read-clipboard' | 'tree:write-clipboard') {
   await app.evaluate((_, name) => {
     const control = globalThis as ClipboardGate
@@ -302,15 +312,11 @@ describeForEachEditingMode('clipboard (selection, links, and cut)', () => {
       const { app, window } = await launchTree(userDataDir)
       const first = node(window, 1)
       const urls = ['https://example.com', ...Array.from({ length: 100 }, (_, i) => `https://example.test/${i}`)]
-      // The first link touches a letter, so plain-text URL detection cannot recreate it.
-      const text = `See X${urls.join(' ')} now`
+      const text = `See ${urls.join(' ')} now`
 
       await first.pressSequentially('See ')
-      await writeClipboardTextAndHtml(
-        app,
-        `X${urls.join(' ')}`,
-        `X${urls.map((url) => `<a href="${url}">${url}</a>`).join(' ')}`,
-      )
+      // Text alone, so every anchor read from the clipboard below comes from the copy.
+      await writeClipboardText(app, urls.join(' '))
       await firePaste(first)
       await expect(first.locator('a')).toHaveCount(urls.length)
       await setCursor(first, text.length - 4)
@@ -320,6 +326,10 @@ describeForEachEditingMode('clipboard (selection, links, and cut)', () => {
       await window.keyboard.press('Meta+a')
       await expect(first).toHaveClass(/select-all/)
       await window.keyboard.press('Meta+c')
+
+      // The pasted text alone would bring the links back, so the copy is read from the clipboard itself.
+      await expect.poll(() => clipboardAnchors(app)).toEqual(urls)
+
       await setCursor(first, text.length)
       await window.keyboard.press('Enter')
       await firePaste(node(window, 2))

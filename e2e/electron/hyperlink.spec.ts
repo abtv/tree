@@ -81,6 +81,35 @@ test.describe('external hyperlinks (mode-independent)', () => {
       )
     },
   )
+
+  // @requirement PRODUCT.md §13
+  test(
+    'draws the hyperlinks of saved notes from their text, whatever link ranges were saved with them',
+    { tag: ['@boundary', '@render'] },
+    async ({ userDataDir }) => {
+      const url = 'https://example.com/path'
+      const joined = `(${url})`
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            // Earlier builds saved link ranges: a separate address could have none, a joined one could have one.
+            { id: 'bare', text: `Read ${url} today`, children: [] },
+            { id: 'joined', text: joined, links: [{ start: 1, end: 1 + url.length, url }], children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'bare' },
+      })
+      const { window } = await launchTree(userDataDir)
+
+      const link = node(window, 1).getByRole('link')
+      await expect(link).toHaveText(url)
+      await expect(link).toHaveAttribute('href', url)
+      await expect(link).toHaveCSS('text-decoration-line', 'underline')
+      // Only a plain text area has a value.
+      await expect(node(window, 2)).toHaveValue(joined)
+      await expect(node(window, 2).getByRole('link')).toHaveCount(0)
+    },
+  )
 })
 
 // The shared Insert link appearance keeps Standard-mode baselines (docs/DEVELOPMENT.md §8).
@@ -217,6 +246,7 @@ test.describe('external hyperlinks (Vim editing only)', () => {
     },
   )
 
+  // @requirement PRODUCT.md §13
   // @requirement PRODUCT.md §20.2.12
   // @requirement PRODUCT.md §20.2.16
   test(
@@ -224,10 +254,10 @@ test.describe('external hyperlinks (Vim editing only)', () => {
     { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }, testInfo) => {
       const url = 'https://example.com/page'
-      const text = `h${url}B`
-      const link = { start: 1, end: 1 + url.length, url }
+      // The leading h joins the address, so the word is no hyperlink until the h is deleted.
+      const text = `h${url} B`
       seedDocument(userDataDir, {
-        document: { roots: [{ id: 'root', text, links: [link], children: [] }] },
+        document: { roots: [{ id: 'root', text, children: [] }] },
         location: { currentParentId: null, selectedNodeId: 'root' },
       })
       // Normal mode is the editor's real startup state; most other E2E tests opt into an
@@ -242,53 +272,48 @@ test.describe('external hyperlinks (Vim editing only)', () => {
         }
       })
       const editor = node(window, 1)
-
-      await expect(editor).toHaveCSS('cursor', 'default')
-
+      const anchor = editor.getByRole('link', { name: url, exact: true })
       const openedUrls = () => app.evaluate(() => (globalThis as { __openedUrls?: string[] }).__openedUrls ?? [])
 
-      // Adjacent-before ("h", index 0): no link there, Enter does nothing.
-      await setCursor(editor, 0)
+      // The address inside the joined word (index 1) is plain text, so Enter opens nothing.
+      await expect(anchor).toHaveCount(0)
+      await setCursor(editor, 1)
       await window.keyboard.press('Enter')
 
       await expect.poll(openedUrls).toEqual([])
 
-      // First character of the link.
-      await setCursor(editor, link.start)
+      // Deleting the h leaves the address as a word of its own. The block is on its first character.
+      await setCursor(editor, 0)
+      await window.keyboard.press('x')
+
+      await expect.poll(() => nodeTexts(window)).toEqual([`${url} B`])
+      await expect(anchor).toHaveAttribute('href', url)
+      await expect(editor).toBeFocused()
+      await expect(editor).toHaveCSS('cursor', 'default')
+      await editor.screenshot({ path: testInfo.outputPath('hyperlink-after-adjacent-vim-delete.png') })
       await window.keyboard.press('Enter')
 
       await expect.poll(openedUrls).toEqual([url])
 
       // Last character of the link.
-      await setCursor(editor, link.end - 1)
+      await setCursor(editor, url.length - 1)
       await window.keyboard.press('Enter')
 
       await expect.poll(openedUrls).toEqual([url, url])
 
-      // Adjacent-after ("B", index link.end): no link there, Enter does nothing.
-      await setCursor(editor, link.end)
+      // The space after the link (index url.length): no link there, Enter does nothing.
+      await setCursor(editor, url.length)
       await window.keyboard.press('Enter')
 
       await expect.poll(openedUrls).toEqual([url, url])
-
-      // The adjacent h and the first character of the URL are identical. Delete only the adjacent h.
-      await setCursor(editor, 0)
-      await window.keyboard.press('x')
-
-      const anchor = editor.getByRole('link', { name: url, exact: true })
-      await expect.poll(() => nodeTexts(window)).toEqual([`${url}B`])
-      await expect(anchor).toHaveAttribute('href', url)
-      await editor.screenshot({ path: testInfo.outputPath('hyperlink-after-adjacent-vim-delete.png') })
-      await window.keyboard.press('Enter')
-      await expect.poll(openedUrls).toEqual([url, url, url])
 
       await window.keyboard.press('u')
 
       await expect.poll(() => nodeTexts(window)).toEqual([text])
-      await expect(anchor).toHaveAttribute('href', url)
-      await setCursor(editor, 0)
+      await expect(anchor).toHaveCount(0)
+      await setCursor(editor, 1)
       await window.keyboard.press('Enter')
-      await expect.poll(openedUrls).toEqual([url, url, url])
+      await expect.poll(openedUrls).toEqual([url, url])
     },
   )
 })

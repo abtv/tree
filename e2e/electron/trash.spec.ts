@@ -496,7 +496,8 @@ test.describe('Archive Vim navigation', () => {
       text: 'Trip 2026-12-13',
       starred: true,
       children: [
-        { ...note('path', text), links: [{ start: 0, end: text.length, url: text }] },
+        // The first address has no saved link range: its text alone makes it a hyperlink (PRODUCT §13).
+        note('path', text),
         { ...note('done', url), links: [link], struckThrough: true, starred: true },
         note('date', 'Check 2026-02-31'),
       ],
@@ -512,6 +513,7 @@ test.describe('Archive Vim navigation', () => {
     await window.keyboard.press('Enter')
     await window.keyboard.press('End')
     await expect(outline(window).locator('.row-caret')).toHaveText('n')
+    await expect(outline(window).locator('a')).toHaveCount(2)
     // Keep the pointer below the captured area.
     await window.mouse.move(600, 460)
 
