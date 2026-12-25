@@ -297,16 +297,8 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   /* Keep the disclosure button clear of the ring as both symbols grow. */
   --row-gutter: max(16px, var(--ring-size) - 1px);
   --row-leading-space: calc(var(--row-gutter) + var(--editor-inset, 4px));
-  /* Move the chevron from the center of its button onto the parent's guide, unless a narrow indent would push it
-     into the ring. */
-  --chevron-shift: round(
-    nearest,
-    min(
-      2px + var(--row-gutter) - var(--row-indent),
-      var(--row-gutter) - var(--ring-size) / 2 - 0.7 * var(--arrow-size) - 0.65px
-    ),
-    1px
-  );
+  /* Move the chevron from the center of its button onto the parent's guide. */
+  --chevron-shift: calc(2px + var(--row-gutter) - var(--row-indent));
 }
 .node-row {
   /* The editor and attachments already provide the last 6px. */
@@ -371,7 +363,8 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 /* Keep the standard editor's side gutters for its drag handle and branch menu. */
 @media (max-width: 400px) {
   .editor-shell {
-    --compact-row-indent: clamp(12px, var(--note-size), 14px);
+    /* The smallest indent that keeps a chevron on its parent's guide about 3px clear of the ring. */
+    --compact-row-indent: round(up, var(--ring-size) / 2 + 0.7 * var(--arrow-size) + 4px, 1px);
   }
   .tree-app:not(:has(.outline-tools)) .editor-shell {
     --workspace-heading-start: 42px;

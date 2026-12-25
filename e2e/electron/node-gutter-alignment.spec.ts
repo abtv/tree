@@ -135,7 +135,7 @@ test.describe('node gutter alignment', { tag: '@render' }, () => {
     for (let i = 0; i < 3; i++) await window.keyboard.press('Meta+-')
 
     await expect(parent.locator('.line-number')).toHaveCSS('font-size', '10px')
-    expect(await indent()).toBe(12)
+    expect(await indent()).toBe(13)
     expect((await parent.boundingBox())!.height).toBe(17)
     const small = (await button.boundingBox())!
     expect(small.width).toBe(12)
@@ -148,7 +148,7 @@ test.describe('node gutter alignment', { tag: '@render' }, () => {
     for (let i = 0; i < 14; i++) await window.keyboard.press('Meta+=')
 
     await expect(parent.locator('.line-number')).toHaveCSS('font-size', '18px')
-    expect(await indent()).toBe(14)
+    expect(await indent()).toBe(20)
     const ring = (await button.boundingBox())!
     const chevron = (await arrow.boundingBox())!
     expect(ring.width).toBe(22)

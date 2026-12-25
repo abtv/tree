@@ -415,18 +415,19 @@ it.each([640, 340])('joins guides and chevrons at every text size (%i px window)
     const middle = Math.floor(ring.top + ring.height / 2)
     let ink = 0
     let moment = 0
+    let inkRight = 0
     for (let x = Math.floor(guideX - 14); x < Math.floor(ring.left); x++) {
       for (let y = middle - 2; y < middle + 5; y++) {
         const weight = Math.max(0, blank - canvas.getImageData(x, y, 1, 1).data[0]! - 40)
         ink += weight
         moment += weight * (x + 0.5)
+        if (weight > 0) inkRight = x + 1
       }
     }
     expect(ink, `open chevron at ${size} px`).toBeGreaterThan(0)
+    expect(ring.left - inkRight, `space between the chevron and the ring at ${size} px`).toBeGreaterThanOrEqual(2)
     const offset = moment / ink - guideX
-    // A narrow window moves a larger chevron left, clear of the ring.
-    if (width === 640 || size <= 14) expect(Math.abs(offset), `chevron offset at ${size} px`).toBeLessThan(0.4)
-    else expect(offset, `chevron offset at ${size} px`).toBeLessThan(-0.6)
+    expect(Math.abs(offset), `chevron offset at ${size} px`).toBeLessThan(0.4)
   }
 })
 

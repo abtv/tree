@@ -235,7 +235,7 @@ it.each([true, false])('gives the pin space to the toolbar of a compact window (
 // @requirement PRODUCT.md §11
 // @requirement PRODUCT.md §2.1.1
 it.each([
-  [400, 14],
+  [400, 16],
   [401, 20],
 ])('uses the displayed indent as the drag step at %i px', async (width, step) => {
   await page.viewport(width, 500)

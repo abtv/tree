@@ -222,7 +222,7 @@ describeForEachEditingMode('compact desktop layout', ({ mode, screenshotName }) 
         await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width)
         const narrow = width <= 400
         const compactVim = narrow && mode === 'vim'
-        const plain = { start: compactVim ? 42 : 68, indent: narrow ? 14 : 20, trailing: compactVim ? 12 : 28 }
+        const plain = { start: compactVim ? 42 : 68, indent: narrow ? 16 : 20, trailing: compactVim ? 12 : 28 }
         await expect.poll(geometry).toEqual(plain)
 
         await window.keyboard.press('Control+l')

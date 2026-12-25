@@ -76,7 +76,7 @@ Other rows retain their normal background and text contrast; hover does not tint
 
 The selected node keeps its bullet in the ordinary text color without an extra selection dot. When the editable Tree current-parent heading has the caret, its active line uses the same full-width tint as a node row. Moving focus to a child moves the tint to that child.
 
-The current parent is presented above its children as a larger, bold, editable heading without a bullet. On desktop, rows with children use a heavier weight than leaves. Thin vertical guides run from below each expanded node's ring down its bullet column, leaving chevrons and drop markers clear. A nested chevron sits on its parent's guide, or left of it in a narrow window. The guide ends at a collapsed last child.
+The current parent is presented above its children as a larger, bold, editable heading without a bullet. On desktop, rows with children use a heavier weight than leaves. Thin vertical guides run from below each expanded node's ring down its bullet column, leaving chevrons and drop markers clear. A nested chevron sits on its parent's guide, clear of its own ring. The guide ends at a collapsed last child.
 
 The first child is separated from the current-parent heading by the same compact vertical spacing used between node rows. A drag-and-drop target must not introduce an additional blank gap there.
 
@@ -121,8 +121,8 @@ the chevron, circle and text. Number, disclosure, bullet and text remain separat
 * The usual indent is 20px per level, reducing to 14px at the smallest desktop font. The number column starts 4px from the
   leading edge and keeps its space when numbers are hidden. Toggling numbers
   preserves wrapping and the positions of the controls and text.
-* Desktop windows up to and including 400px wide use a 14px indent at the default size and 12px at the smallest size in both
-  editing modes. Standard editing keeps space for the drag handle and branch
+* Desktop windows up to and including 400px wide use a 16px indent at the default size, 13px at the smallest size and 20px at the
+  largest in both editing modes. This keeps chevrons on the guides and clear of their rings. Standard editing keeps space for the drag handle and branch
   menu. Vim starts the column 2px from the leading edge with a minimum width
   of 14px. Hiding numbers in compact Vim releases the entire column. Text then
   starts at 42px before indentation at the default size and can rewrap. The caret stays at the same
