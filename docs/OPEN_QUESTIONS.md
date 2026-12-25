@@ -70,35 +70,4 @@ Keep an entry short enough to re-read in a minute. A question that needs more th
 
 ## 5. Active Questions
 
-## PD-002: Keyboard-only sibling reordering
-
-Kind: product
-Status: Exploring
-
-### Observation
-
-Repository fact: ordinary editing and navigation are keyboard-first, while sibling reordering requires mouse drag-and-drop.
-
-### Hypothesis
-
-Keyboard sibling-reordering commands would reduce interruptions for a touch typist without weakening the one-level-at-a-time interaction model.
-
-### Counter-hypotheses and tradeoffs
-
-- Reordering may happen too rarely to justify additional commands.
-- Memorable, conflict-free shortcuts may be difficult to choose.
-- The actual need may be moving notes between parents rather than reordering siblings.
-
-### Experiment
-
-During normal use, record every reordering attempt that requires leaving the keyboard, whether the desired move is within the current level or to another parent, and which command gesture felt natural at that moment.
-
-### Decision criteria
-
-Support requires repeated mouse transitions for sibling moves and a shortcut that remains memorable in use. A predominance of cross-parent moves would disconfirm sibling reordering as the main problem.
-
-### Evidence
-
-- 2026-09-21 — Product Owner statement: fast note-taking as a touch typist is important.
-- 2026-10-04 — Product Owner request: "move nodes from one parent to another, it's not working now with drag and drop". This asked for cross-parent moves by mouse; the initiative was completed and its plan retired in `e7d392f`. Current behavior is specified in PRODUCT §11. This request did not authorize keyboard moves.
-- 2026-09-21 — Repository fact: `docs/PRODUCT.md` defines drag-and-drop as the only sibling-reordering interaction.
+No questions are open.
