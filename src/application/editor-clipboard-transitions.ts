@@ -49,8 +49,9 @@ export function textPasteTransition(
   createIds: (count: number) => NodeId[],
   selectionEnd = cursor,
 ): StructuralTransition {
-  const pasted = normalizePasteLines(clipboard)
-  const multiline = pasted.text.includes('\n')
+  // Native line endings become one line break each (`docs/PRODUCT.md` §14).
+  const text = clipboard.text.replace(/\r\n?/g, '\n')
+  const multiline = text.includes('\n')
   if (selectionEnd > cursor) {
     const node = requireNode(document, nodeId).node
     // Try a single splice first. Deleting the selected part alone could invalidate a URL
@@ -61,8 +62,8 @@ export function textPasteTransition(
         (link) => link.start <= cursor && selectionEnd <= link.end && (cursor > link.start || selectionEnd < link.end),
       )
     ) {
-      const replacement = replaceLinkedText(node.text, node.links, cursor, selectionEnd, pasted.text)
-      const end = cursor + pasted.text.length
+      const replacement = replaceLinkedText(node.text, node.links, cursor, selectionEnd, text)
+      const end = cursor + text.length
       if (replacement.links.some((link) => link.start <= cursor && end <= link.end)) {
         return {
           document: editNodeContent(document, nodeId, replacement.text, replacement.links),
@@ -75,44 +76,19 @@ export function textPasteTransition(
   }
   if (!multiline) {
     return {
-      document: pasteText(document, nodeId, cursor, pasted.text, pasted.links),
+      document: pasteText(document, nodeId, cursor, text),
       location,
-      focus: { nodeId, cursor: cursor + pasted.text.length },
+      focus: { nodeId, cursor: cursor + text.length },
     }
   }
-  const lines = pasted.text.split('\n')
+  const lines = text.split('\n')
   const ids = createIds(lines.length - 1)
   const finalNodeId = ids.at(-1) ?? nodeId
   return {
-    document: pasteMultilineText(document, nodeId, cursor, lines, ids, pasted.links),
+    document: pasteMultilineText(document, nodeId, cursor, lines, ids),
     location: locationForSiblingOf(document, nodeId, finalNodeId, location),
     // `split` always returns at least one line, so the empty fallback only satisfies the type.
     focus: { nodeId: finalNodeId, cursor: (lines.at(-1) ?? '').length },
-  }
-}
-
-/** Normalize native line endings without moving hyperlink endpoints onto neighboring characters. */
-function normalizePasteLines(
-  clipboard: Extract<ClipboardPayload, { kind: 'text' }>,
-): Extract<ClipboardPayload, { kind: 'text' }> {
-  if (!clipboard.text.includes('\r')) return clipboard
-  const removed = [...clipboard.text.matchAll(/\r\n/g)].map((match) => match.index)
-  const offset = (position: number): number => {
-    let low = 0
-    let high = removed.length
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2)
-      if (removed[middle]! < position) low = middle + 1
-      else high = middle
-    }
-    return position - low
-  }
-  return {
-    ...clipboard,
-    text: clipboard.text.replace(/\r\n?/g, '\n'),
-    ...(clipboard.links === undefined
-      ? {}
-      : { links: clipboard.links.map((link) => ({ ...link, start: offset(link.start), end: offset(link.end) })) }),
   }
 }
 

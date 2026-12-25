@@ -1,12 +1,5 @@
 import type { LinkRange } from './document-types'
 
-/** Most ranges already follow the text. Keep the caller's array intact when they do not. */
-export function rangesInTextOrder<T extends { readonly start: number }>(ranges: readonly T[]): readonly T[] {
-  return ranges.some((range, index) => index > 0 && range.start < ranges[index - 1]!.start)
-    ? ranges.toSorted((a, b) => a.start - b.start)
-    : ranges
-}
-
 export function isHttpUrl(value: string): boolean {
   if (/\s/.test(value)) return false
   try {
@@ -217,16 +210,13 @@ function reconcileLinkEditAt(
   }
 }
 
-export function insertLinks(
-  links: readonly LinkRange[],
-  position: number,
-  insertedText: string,
-  insertedLinks?: readonly LinkRange[],
-): LinkRange[] {
+export function insertLinks(links: readonly LinkRange[], position: number, insertedText: string): LinkRange[] {
   const delta = insertedText.length
-  const inserted = Array.from(insertedLinks ?? recognizeHttpLinks(insertedText))
-    .filter((link) => insertedText.slice(link.start, link.end) === link.url)
-    .map((link) => ({ ...link, start: link.start + position, end: link.end + position }))
+  const inserted = Array.from(recognizeHttpLinks(insertedText), (link) => ({
+    ...link,
+    start: link.start + position,
+    end: link.end + position,
+  }))
   const shifted: LinkRange[] = []
   // Normalization below rechecks URLs and range bounds after shifting the links.
   for (const link of links) {
@@ -437,18 +427,6 @@ export function replaceLinkedTextRanges(
     links: normalizeLinks([...untouched, ...created], nextText),
     createsNewLink: created.length > 0,
   }
-}
-
-export function linksForLine(
-  links: readonly LinkRange[] | undefined,
-  lineStart: number,
-  lineLength: number,
-): LinkRange[] {
-  if (links === undefined) return []
-  const lineEnd = lineStart + lineLength
-  return links
-    .filter((link) => link.start >= lineStart && link.end <= lineEnd)
-    .map((link) => ({ ...link, start: link.start - lineStart, end: link.end - lineStart }))
 }
 
 export function linkAtPosition(links: readonly LinkRange[] | undefined, position: number): LinkRange | undefined {

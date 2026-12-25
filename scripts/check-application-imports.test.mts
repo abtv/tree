@@ -85,7 +85,7 @@ it.each([
 
 it('allows shared parsers in both processes and keeps archive restrictions', async () => {
   for (const filePath of ['src/renderer/example.ts', 'src/electron/main/example.ts']) {
-    const [result] = await eslint.lintText("export * from '../shared/clipboard-links'", { filePath })
+    const [result] = await eslint.lintText("export * from '../shared/png-validation'", { filePath })
 
     expect(result!.messages).toEqual([])
   }

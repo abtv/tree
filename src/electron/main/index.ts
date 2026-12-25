@@ -95,15 +95,6 @@ let updateRecovery: { window: BrowserWindow; message: string } | undefined
 const nativeClipboard: NativeClipboard = {
   read: () => clipboard.read(),
   readText: () => clipboard.readText(),
-  readHTML: async () => {
-    const items = await clipboard.read()
-    const item = items.find((entry) => entry.types.includes('text/html'))
-    if (item === undefined) return ''
-    const value = await item.getType('text/html')
-    if (typeof value === 'string') return value
-    if (value instanceof Blob) return value.text()
-    return ''
-  },
   writeRichText: (text, html) => clipboard.write([new ClipboardItem({ 'text/plain': text, 'text/html': html })]),
   writePlainText: (text) => clipboard.write([new ClipboardItem({ 'text/plain': text })]),
   writeImage: (png) =>

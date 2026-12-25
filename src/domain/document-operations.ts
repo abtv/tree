@@ -21,7 +21,7 @@ import {
   updateTrashAttachmentSummary,
 } from './document-attachments'
 import { locateNode, requireNode, shareIndex } from './document-index'
-import { insertLinks, isHttpUrl, linksForLine, normalizeLinks, rangesInTextOrder, splitLinks } from './document-links'
+import { insertLinks, isHttpUrl, normalizeLinks, splitLinks } from './document-links'
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { withStruckThrough } from './node-struck-through'
 
@@ -549,19 +549,13 @@ export function joinSiblingRange(document: Document, firstId: NodeId, count: num
   return { kind: 'joined', document: next, cursor }
 }
 
-export function pasteText(
-  document: Document,
-  nodeId: NodeId,
-  cursor: number,
-  text: string,
-  richLinks?: readonly LinkRange[],
-): Document {
+export function pasteText(document: Document, nodeId: NodeId, cursor: number, text: string): Document {
   const located = requireNode(document, nodeId)
   const position = snapToCodePoint(located.node.text, cursor)
   const replacement = contentReplacement(
     located.node,
     `${located.node.text.slice(0, position)}${text}${located.node.text.slice(position)}`,
-    insertLinks(located.node.links ?? [], position, text, richLinks),
+    insertLinks(located.node.links ?? [], position, text),
     located.node.attachment,
   )
   const next = replaceNode(document, located, replacement)
@@ -576,7 +570,6 @@ export function pasteMultilineText(
   cursor: number,
   lines: string[],
   newNodeIds: NodeId[],
-  richLinks?: readonly LinkRange[],
 ): Document {
   if (lines.length < 2 || newNodeIds.length !== lines.length - 1) {
     throw new Error('Multiline paste requires one new node ID for every line after the first.')
@@ -589,30 +582,19 @@ export function pasteMultilineText(
   const attachment = located.node.attachment
   const links = splitLinks(located.node.links ?? [], position)
 
-  const ordered = richLinks === undefined ? undefined : rangesInTextOrder(richLinks)
-  let nextLink = 0
-  const takeLinks = (start: number, length: number): LinkRange[] | undefined => {
-    if (ordered === undefined) return undefined
-    const first = nextLink
-    while (nextLink < ordered.length && ordered[nextLink]!.start < start + length) nextLink++
-    return linksForLine(ordered.slice(first, nextLink), start, length)
-  }
-
   // Validated line/ID counts and dense split lines make the missing-line fallbacks
   // unreachable. Empty fallback link junk is discarded by splitLinks' range filters.
   const original = contentReplacement(
     located.node,
     `${prefix}${lines[0] ?? ''}`,
-    insertLinks(links.before, position, lines[0] ?? '', takeLinks(0, (lines[0] ?? '').length)),
+    insertLinks(links.before, position, lines[0] ?? ''),
     undefined,
   )
 
-  let lineStart = (lines[0] ?? '').length + 1
   const created: TreeNode[] = newNodeIds.map((id, index) => {
     const isFinal = index === newNodeIds.length - 1
     const line = lines[index + 1] ?? ''
-    const lineLinks = takeLinks(lineStart, line.length) ?? insertLinks([], 0, line)
-    lineStart += line.length + 1
+    const lineLinks = insertLinks([], 0, line)
     const finalLinks = isFinal
       ? [
           ...lineLinks,

@@ -1,5 +1,4 @@
 import type { PersistedEditorState } from '../domain/document'
-import type { LinkRange } from '../domain/document'
 import type { AttachmentDimensions } from '../domain/attachment-dimensions'
 import type { NotesArchiveProgress, NotesArchiveSummary } from '../application/notes-archive/export-notes'
 import type { IncomingNotes, NotesCounts } from '../application/notes-archive/import-notes'
@@ -192,8 +191,8 @@ export function isOutlineMenuState(value: unknown): value is OutlineCommand[] {
   )
 }
 
-export type ClipboardPayload =
-  { kind: 'text'; text: string; links?: readonly LinkRange[] } | { kind: 'image'; png: Uint8Array }
+/** What a paste reads. A hyperlink comes from the pasted text, so no markup is read (`docs/PRODUCT.md` §13). */
+export type ClipboardPayload = { kind: 'text'; text: string } | { kind: 'image'; png: Uint8Array }
 
 export interface ClipboardWritePayload {
   text: string

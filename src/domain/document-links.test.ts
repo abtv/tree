@@ -5,7 +5,6 @@ import {
   hasHttpLink,
   insertLinks,
   linkAtPosition,
-  linksForLine,
   nodeLinks,
   normalizeLinks,
   reconcileLinkTextEdit,
@@ -464,18 +463,6 @@ describe('link normalization and edit outcomes', () => {
     })
   })
 
-  it('maps rich ranges for each line and excludes ranges that cross a newline', () => {
-    const lines = [url, '', 'https://b.test']
-    const start = url.length + 2
-    const last = { start, end: start + url.length, url: lines[2]! }
-    const links = [link, last, { start: url.length - 1, end: start + 1, url }]
-
-    expect(linksForLine(links, 0, url.length)).toEqual([link])
-    expect(linksForLine(links, url.length + 1, 0)).toEqual([])
-    expect(linksForLine(links, start, lines[2]!.length)).toEqual([{ ...link, url: lines[2] }])
-    expect(linksForLine(undefined, start, lines[2]!.length)).toEqual([])
-  })
-
   it('applies disjoint replacements in document order and preserves links next to both edits', () => {
     const text = `abc${url}xyz`
 
@@ -658,7 +645,6 @@ describe('insertLinks', () => {
       { start: 3 + text.indexOf(url), end: 3 + text.indexOf(url) + url.length, url },
       { start: 3 + text.indexOf(other), end: 3 + text.indexOf(other) + other.length, url: other },
     ])
-    expect(insertLinks([], 0, text, [])).toEqual([])
   })
 
   // @requirement PRODUCT.md §13
@@ -697,7 +683,7 @@ describe('insertLinks', () => {
   it('keeps a valid pasted link range when the surrounding link is dropped', () => {
     const pasted = 'https://paste.example'
 
-    const result = insertLinks([link], 5, pasted, [{ start: 0, end: pasted.length, url: pasted }])
+    const result = insertLinks([link], 5, pasted)
 
     expect(result).toEqual([{ start: 5, end: 5 + pasted.length, url: pasted }])
   })

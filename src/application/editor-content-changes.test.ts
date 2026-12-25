@@ -63,13 +63,9 @@ describe('sameNodeContent', () => {
 })
 
 describe('clipboardIntroducesLink', () => {
-  it('is true when the payload carries link ranges', () => {
-    expect(clipboardIntroducesLink({ kind: 'text', text: 'word', links: [link] })).toBe(true)
-  })
-
-  it('is false for an empty link list and plain text', () => {
-    expect(clipboardIntroducesLink({ kind: 'text', text: 'word', links: [] })).toBe(false)
+  it('is false for text without an address, also when an address is joined to other characters', () => {
     expect(clipboardIntroducesLink({ kind: 'text', text: 'word' })).toBe(false)
+    expect(clipboardIntroducesLink({ kind: 'text', text: '(https://example.com)' })).toBe(false)
   })
 
   it.each(['\n', '\r\n', '\r'])('is true when one pasted line is a URL, split on %j', (separator) => {

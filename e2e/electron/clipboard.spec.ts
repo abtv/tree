@@ -170,22 +170,23 @@ describeForEachEditingMode('clipboard (paste at the cursor)', () => {
 })
 
 // The tests below do not pass through an editing-mode divergence, so they run once. Representation
-// choice, size bounds and HTML link parsing are covered by `clipboard.test.ts` and `clipboard-links.test.ts`.
+// choice and size bounds are covered by `clipboard.test.ts`.
 test.describe('clipboard (mode-independent)', () => {
-  // @requirement PRODUCT.md §13.1
+  // @requirement PRODUCT.md §13
   // @requirement PRODUCT.md §14
   test(
-    'preserves later rich clipboard links when native text uses CRLF',
+    'takes hyperlinks from the pasted text, not from clipboard HTML, when native text uses CRLF',
     { tag: ['@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
       const first = 'https://one.example'
       const second = 'https://two.example'
       await window.clock.install()
+      // The markup disagrees with the text: one address leads elsewhere, the other has no anchor.
       await writeClipboardTextAndHtml(
         app,
         `First\r\nSee ${first} now\r\n${second}`,
-        `First<br>See <a href="${first}">${first}</a> now<br><a href="${second}">${second}</a>`,
+        `First<br>See <a href="https://other.example/">${first}</a> <a href="https://other.example/">now</a><br>${second}`,
       )
 
       await window.keyboard.press('Meta+v')
@@ -193,6 +194,7 @@ test.describe('clipboard (mode-independent)', () => {
       await expect.poll(() => nodeTexts(window)).toEqual(['First', `See ${first} now`, second])
       await expect(window.getByRole('link', { name: first, exact: true })).toHaveAttribute('href', first)
       await expect(window.getByRole('link', { name: second, exact: true })).toHaveAttribute('href', second)
+      await expect(window.getByRole('link')).toHaveCount(2)
       await expect(node(window, 3)).toBeFocused()
       unlockSystemClipboard()
 

@@ -27,6 +27,5 @@ export function sameNodeContent(
 }
 
 export function clipboardIntroducesLink(clipboard: Extract<ClipboardPayload, { kind: 'text' }>): boolean {
-  if (clipboard.links !== undefined && clipboard.links.length > 0) return true
   return !recognizeHttpLinks(clipboard.text).next().done
 }

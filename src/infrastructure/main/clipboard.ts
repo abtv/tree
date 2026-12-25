@@ -1,11 +1,9 @@
 import type { ClipboardPayload, ClipboardWritePayload } from '../../shared/ipc'
 import { MAX_ATTACHMENT_BYTES } from '../../shared/attachment-limits'
-import { extractClipboardLinks } from '../../shared/clipboard-links'
 
 export interface NativeClipboard {
   read(): Promise<Array<{ types: string[]; getType(type: string): Promise<Blob> | Promise<unknown> }>>
   readText(): Promise<string>
-  readHTML?(): string | Promise<string>
   writeRichText?(text: string, html: string): Promise<void>
   writePlainText?(text: string): Promise<void>
   writeImage?(png: Uint8Array): Promise<void>
@@ -32,8 +30,6 @@ export async function readClipboard(clipboard: NativeClipboard): Promise<Clipboa
       return { kind: 'image', png: new Uint8Array(await blob.arrayBuffer()) }
     }
   }
-  const text = await clipboard.readText()
-  const html = (await clipboard.readHTML?.()) ?? ''
-  const links = extractClipboardLinks(html, text)
-  return links.length === 0 ? { kind: 'text', text } : { kind: 'text', text, links }
+  // The HTML representation is never read: the pasted text decides its hyperlinks (`docs/PRODUCT.md` §13).
+  return { kind: 'text', text: await clipboard.readText() }
 }

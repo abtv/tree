@@ -80,30 +80,17 @@ describe('readClipboard', () => {
     ).resolves.toEqual({ kind: 'text', text: '' })
   })
 
-  it('preserves matching hyperlink ranges from HTML clipboard data', async () => {
-    await expect(
-      readClipboard({
-        read: async () => [{ types: ['text/plain', 'text/html'], getType: async () => '' }],
-        readText: async () => 'See https://example.com',
-        readHTML: () => '<p>See <a href="https://example.com">https://example.com</a></p>',
-      }),
-    ).resolves.toEqual({
-      kind: 'text',
-      text: 'See https://example.com',
-      links: [{ start: 4, end: 23, url: 'https://example.com' }],
+  // @requirement PRODUCT.md §13
+  it('returns the text alone and never reads an HTML representation offered with it', async () => {
+    const getType = vi.fn(async () => '<p>See <a href="https://example.com/target">a label</a></p>')
+
+    const payload = await readClipboard({
+      read: async () => [{ types: ['text/plain', 'text/html'], getType }],
+      readText: async () => 'See a label',
     })
-  })
 
-  it('returns plain text when the HTML clipboard representation exceeds its size bound', async () => {
-    const html = `<a href="https://example.com">link</a>${' '.repeat(1_048_576)}`
-
-    await expect(
-      readClipboard({
-        read: async () => [],
-        readText: async () => 'link',
-        readHTML: () => html,
-      }),
-    ).resolves.toEqual({ kind: 'text', text: 'link' })
+    expect(payload).toEqual({ kind: 'text', text: 'See a label' })
+    expect(getType).not.toHaveBeenCalled()
   })
 
   it('writes both plain text and HTML clipboard representations atomically', async () => {

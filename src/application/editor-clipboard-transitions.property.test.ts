@@ -1,22 +1,20 @@
 import { expect, it } from 'vitest'
 import fc from 'fast-check'
 import { propertyRuns } from '../test/property-runs'
-import type { LinkRange, TreeNode } from '../domain/document'
+import type { TreeNode } from '../domain/document'
 import { textPasteTransition } from './editor-clipboard-transitions'
 
-// @requirement PRODUCT.md §13.1
+// @requirement PRODUCT.md §13
 // @requirement PRODUCT.md §14
-it('keeps rich link offsets through mixed line endings', () => {
+it('makes one node of every pasted line and finds its address through mixed line endings', () => {
   fc.assert(
     fc.property(fc.array(fc.constantFrom('\n', '\r\n', '\r'), { minLength: 1, maxLength: 30 }), (breaks) => {
       let text = ''
-      const links: LinkRange[] = []
       const expectedNodes: TreeNode[] = []
       for (const [index, lineBreak] of breaks.entries()) {
         const url = `https://example.com/${index}`
-        // A prefix keeps automatic URL recognition from masking lost clipboard metadata.
-        const prefix = index % 2 === 0 ? 'X🔹' : 'X'
-        links.push({ start: text.length + prefix.length, end: text.length + prefix.length + url.length, url })
+        // The words before the address differ in UTF-16 length, so a place counted in characters would miss it.
+        const prefix = index % 2 === 0 ? 'X🔹 ' : 'X '
         const linePrefix = (index === 0 ? 'abc' : '') + prefix
         expectedNodes.push({
           id: index === 0 ? 'target' : `new-${index}`,
@@ -32,7 +30,7 @@ it('keeps rich link offsets through mixed line endings', () => {
         { currentParentId: null, selectedNodeId: 'target' },
         'target',
         3,
-        { kind: 'text', text, links },
+        { kind: 'text', text },
         (count) => Array.from({ length: count }, (_, index) => `new-${index + 1}`),
       )
 

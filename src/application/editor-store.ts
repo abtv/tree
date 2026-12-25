@@ -1658,7 +1658,7 @@ export class EditorStore {
     await this.pendingClipboardOperation
     if (this.isPersistenceLocked()) return
     const clipboard = await (readClipboard === undefined ? this.services.readClipboard() : readClipboard())
-    if (clipboard.kind === 'text' && clipboard.text === '' && !clipboard.links?.length) return
+    if (clipboard.kind === 'text' && clipboard.text === '') return
     const current = this.pasteTarget(paste)
     if (current === undefined) return
     if (clipboard.kind === 'image') {

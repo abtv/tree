@@ -8,7 +8,7 @@ Paste uses the current clipboard item created by the most recent copy operation.
 
 When paste must wait for the clipboard or an image attachment write, it keeps the original insertion point. If the selected target's text or hyperlinks differ when the paste returns, Tree cancels the paste and reports “The paste could not finish because editing continued.” The user's edits are preserved. An earlier cut or paste may finish in its requested order. Each successful paste is a separate undo step.
 
-Malformed break tags in clipboard HTML must not stall paste through superlinear matching or prevent extraction of valid hyperlink metadata that follows the closed tag.
+Paste takes the image or the plain text of the clipboard item. It does not read the item's formatted (HTML) representation: pasted text carries no formatting, and its hyperlinks follow §13.
 
 If the current clipboard item exposes both image and text representations, the image takes precedence. Paste the image and do not also paste the text representation.
 
@@ -91,7 +91,7 @@ The editing commands use the same selection, clipboard, hyperlink, image-paste, 
 
 Each pasted line becomes a separate node.
 
-Paste accepts LF, CRLF, and CR line endings. Normalizing these line endings preserves the text covered by every clipboard hyperlink.
+Paste accepts LF, CRLF, and CR line endings. Each of them ends one line.
 
 The first line is inserted at the insertion point from §13.
 

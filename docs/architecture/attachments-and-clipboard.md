@@ -62,9 +62,7 @@ Clipboard access belongs to infrastructure.
 
 A dedicated clipboard service should translate the operating system clipboard into application-level input.
 
-The main-process clipboard adapter (`src/infrastructure/main/clipboard.ts`) uses `shared/clipboard-links.ts` for bounded pure HTML link extraction. The shared parser owns the input limits and the algorithm; the adapter owns native clipboard access and its payload shapes.
-
-Tree ignores HTML above 1,048,576 UTF-16 code units. For general markup the parser examines up to 100 anchors. It can keep reading consecutive exact matches when the decoded gaps and HTTP(S) link labels match the plain text at their expected positions and each label equals its destination. The comparison treats LF, CRLF and CR as equivalent and returns offsets in the original text. This keeps long copies from Tree intact without repeated searches or linking plain duplicates. For multiline paste the document operation consumes ordered ranges as it advances through the lines.
+The main-process clipboard adapter (`src/infrastructure/main/clipboard.ts`) owns native clipboard access and its payload shapes. A read returns a PNG image or the plain text of the clipboard item and never its HTML representation: the pasted text decides its hyperlinks ([ADR 0054](../decisions/0054-derive-hyperlinks-from-node-text.md)), so a paste parses no markup and carries no link ranges across the process boundary. A copy or cut still writes text and HTML, with an anchor for each hyperlink that lies wholly inside the selection.
 
 The rest of the application should not directly depend on browser clipboard APIs.
 

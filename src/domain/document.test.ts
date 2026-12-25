@@ -603,31 +603,24 @@ describe('document operations', () => {
 
     expect(removeTextRange(linked, 'a', 4, 4).roots[0]!.text).toBe('https://example.com')
     expect(removeTextRange(linked, 'a', 0, 4).roots[0]!.links).toBeUndefined()
-    expect(
-      pasteMultilineText(
-        linked,
-        'a',
-        0,
-        ['https://example.com', 'next'],
-        ['b'],
-        [{ start: 0, end: 19, url: 'https://example.com' }],
-      ).roots[1]!.links,
-    ).toEqual([{ start: 4, end: 23, url: 'https://example.com' }])
+    expect(pasteMultilineText(linked, 'a', 0, ['https://example.com', 'next'], ['b']).roots).toMatchObject([
+      { text: 'https://example.com', links: [{ start: 0, end: 19, url: 'https://example.com' }] },
+      { text: 'nexthttps://example.com', links: [{ start: 4, end: 23, url: 'https://example.com' }] },
+    ])
     expect(() => pasteMultilineText(linked, 'a', 0, ['one'], [])).toThrow('one new node ID')
   })
 
-  it('preserves link ranges supplied by rich clipboard paste', () => {
+  // @requirement PRODUCT.md §13
+  it('stores a range for an address within pasted text and none for a host name without a scheme', () => {
     const document = createInitialDocument('a')
 
-    const result = pasteText(document, 'a', 0, 'See https://example.com', [
-      { start: 4, end: 23, url: 'https://example.com' },
-    ])
+    const result = pasteText(document, 'a', 0, 'See https://example.com')
 
     expect(result.roots[0]!.links).toEqual([{ start: 4, end: 23, url: 'https://example.com' }])
 
-    const partial = pasteText(document, 'a', 0, 'example.com', [{ start: 0, end: 11, url: 'https://example.com' }])
+    const bare = pasteText(document, 'a', 0, 'example.com')
 
-    expect(partial.roots[0]!.links).toBeUndefined()
+    expect(bare.roots[0]!.links).toBeUndefined()
   })
 
   it('migrates version one documents with an empty view and persists links as version seven', () => {

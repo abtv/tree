@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Simpler hyperlinks and Archive](simpler-links-and-archive.md) | In progress | L2: stop reading clipboard HTML |
+| [Simpler hyperlinks and Archive](simpler-links-and-archive.md) | In progress | L3: stop storing hyperlink ranges |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
 

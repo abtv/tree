@@ -79,7 +79,7 @@ describe('event-supplied paste source', () => {
     expect(store.getSnapshot()).toEqual(before)
     expect(store.canUndo).toBe(false)
 
-    await store.paste('a', 2, async () => ({ kind: 'text', text: url, links: [{ start: 0, end: url.length, url }] }), 6)
+    await store.paste('a', 2, async () => ({ kind: 'text', text: url }), 6)
 
     expect(store.getSnapshot()).toMatchObject({
       document: { roots: [{ text: `a ${url} here`, links: [{ start: 2, end: 2 + url.length, url }] }] },
@@ -92,46 +92,30 @@ describe('event-supplied paste source', () => {
     expect(store.canUndo).toBe(false)
   })
 
-  it.each(['plain', 'rich'] as const)(
-    'keeps a %s pasted URL when replacing text breaks the surrounding link',
-    async (kind) => {
-      const url = 'https://example.com'
-      const pasted = 'https://paste.example'
-      const prefix = kind === 'rich' ? 'see:' : ''
-      const services = loadedState(
-        { roots: [{ id: 'a', text: url, links: [{ start: 0, end: url.length, url }], children: [] }] },
-        { currentParentId: null, selectedNodeId: 'a' },
-      )
-      const store = new EditorStore(services, ids(), new FakeClock())
-      await store.initialize()
-      const start = 5 + prefix.length
+  it('keeps a pasted URL when replacing text breaks the surrounding link', async () => {
+    const url = 'https://example.com'
+    const pasted = 'https://paste.example'
+    const services = loadedState(
+      { roots: [{ id: 'a', text: url, links: [{ start: 0, end: url.length, url }], children: [] }] },
+      { currentParentId: null, selectedNodeId: 'a' },
+    )
+    const store = new EditorStore(services, ids(), new FakeClock())
+    await store.initialize()
 
-      await store.paste(
-        'a',
-        5,
-        async () => ({
-          kind: 'text',
-          text: prefix + pasted,
-          ...(kind === 'rich'
-            ? { links: [{ start: prefix.length, end: prefix.length + pasted.length, url: pasted }] }
-            : {}),
-        }),
-        6,
-      )
+    await store.paste('a', 5, async () => ({ kind: 'text', text: pasted }), 6)
 
-      expect(store.getSnapshot()).toMatchObject({
-        document: {
-          roots: [
-            {
-              text: 'https' + prefix + pasted + '//example.com',
-              links: [{ start, end: start + pasted.length, url: pasted }],
-            },
-          ],
-        },
-        focus: { nodeId: 'a', cursor: start + pasted.length },
-      })
-    },
-  )
+    expect(store.getSnapshot()).toMatchObject({
+      document: {
+        roots: [
+          {
+            text: 'https' + pasted + '//example.com',
+            links: [{ start: 5, end: 5 + pasted.length, url: pasted }],
+          },
+        ],
+      },
+      focus: { nodeId: 'a', cursor: 5 + pasted.length },
+    })
+  })
 
   it('keeps a partially replaced URL clickable, shifts the next address and restores both on undo', async () => {
     const url = 'https://old.example/a'
@@ -7288,21 +7272,6 @@ describe('EditorStore', () => {
       expect(services.saves[0]).toMatchObject({ document: { roots: [{ attachment: { id: 'image' } }] } })
     })
 
-    it('does not record a history entry for empty clipboard text with an empty link list', async () => {
-      const services = textState('abc')
-      services.readClipboard = async () => ({ kind: 'text', text: '', links: [] })
-      const store = new EditorStore(services, ids('unused'))
-
-      await store.initialize()
-
-      store.editText('root', 'abcd')
-      store.endTextSession()
-      await store.paste('root', 4)
-      store.undo()
-
-      expect(rootText(store)).toBe('abc')
-    })
-
     it.each([
       { where: 'at the end of a word', text: 'abc', cursor: 3 },
       { where: 'past the end of a word', text: 'abc', cursor: 100 },
@@ -7739,8 +7708,7 @@ describe('EditorStore', () => {
           if (kind !== 'image-write') await read
           if (kind === 'image-read' || kind === 'image-write') return { kind: 'image', png: new Uint8Array([1]) }
           if (kind === 'ten-words') return { kind: 'text', text: 'one two three four five six seven eight nine ten ' }
-          if (kind === 'link')
-            return { kind: 'text', text: 'link ', links: [{ start: 0, end: 4, url: 'https://example.com' }] }
+          if (kind === 'link') return { kind: 'text', text: 'https://example.com ' }
           return { kind: 'text', text: 'pasted ' }
         }
         const writeAttachment = vi.fn(async () => {

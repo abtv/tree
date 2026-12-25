@@ -1710,21 +1710,12 @@ describe('desktop entry wiring', () => {
     expect(mocks.surface).toHaveBeenCalledExactlyOnceWith(current)
   })
 
-  it('reads rich clipboard flavors and preserves text, HTML and PNG on writes', async () => {
+  it('offers no read of clipboard HTML and preserves text, HTML and PNG on writes', async () => {
     const { ipc, electron } = await setup()
     const clipboard = ipc.nativeClipboard
-    const read = vi.mocked(electron.clipboard.read)
-    const item = (value: unknown) => ({ types: ['text/html'], getType: vi.fn(async () => value) })
-    read.mockResolvedValueOnce([])
-    expect(await clipboard.readHTML!()).toBe('')
-    const htmlItem = item('<b>text</b>')
-    read.mockResolvedValueOnce([htmlItem] as never)
-    expect(await clipboard.readHTML!()).toBe('<b>text</b>')
-    expect(htmlItem.getType).toHaveBeenCalledExactlyOnceWith('text/html')
-    read.mockResolvedValueOnce([item(new Blob(['<i>blob</i>']))] as never)
-    expect(await clipboard.readHTML!()).toBe('<i>blob</i>')
-    read.mockResolvedValueOnce([item(42)] as never)
-    expect(await clipboard.readHTML!()).toBe('')
+
+    // A paste reads the items for an image and the plain text, nothing else (`docs/PRODUCT.md` §13).
+    expect(Object.keys(clipboard).sort()).toEqual(['read', 'readText', 'writeImage', 'writePlainText', 'writeRichText'])
 
     clipboard.writeRichText!('plain', '<b>plain</b>')
     clipboard.writePlainText!('plain')

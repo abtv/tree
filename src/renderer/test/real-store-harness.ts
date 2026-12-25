@@ -2,7 +2,6 @@ import { EditorStore, type ClipboardValue, type Clock, type EditorServices } fro
 import { allIds, createServices, freshIds } from '../../application/test/editor-store-arbitraries'
 import { requireNode, serializeState, type Document, type Location } from '../../domain/document'
 import type { ClipboardContent, ClipboardWritePayload } from '../../shared/ipc'
-import { extractClipboardLinks } from '../../shared/clipboard-links'
 
 export interface RealStoreOptions {
   document?: Document
@@ -44,11 +43,7 @@ export async function createRealStoreHarness(options: RealStoreOptions = {}) {
       ...services,
       writeClipboard: async (payload) => {
         clipboard.written = payload
-        clipboard.current = {
-          kind: 'text',
-          text: payload.text,
-          links: extractClipboardLinks(payload.html, payload.text),
-        }
+        clipboard.current = { kind: 'text', text: payload.text }
       },
       writeClipboardContent: async (payload) => {
         clipboard.content = payload

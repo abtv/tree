@@ -89,10 +89,10 @@ signed nested code with existing hardened-runtime policy, not an independent san
   archive is unencrypted: anyone who can read that file can read the notes, and
   copying it to a synchronized folder sends it to that service.
 * **Untrusted content.** Rendering escapes node text and link attributes;
-  domain normalization accepts only HTTP(S) link destinations. Clipboard HTML is
-  reduced to text and link ranges rather than inserted as arbitrary markup.
-  Break-tag recognition uses non-overlapping whitespace runs to avoid quadratic
-  backtracking on malformed clipboard HTML; a focused regression test bounds its processing time.
+  domain normalization accepts only HTTP(S) link destinations. Paste never reads
+  clipboard HTML: it takes a PNG image or the plain text of the clipboard item, so
+  no markup from another application is parsed or inserted
+  ([PRODUCT §12](product/clipboard-and-paste.md#12-clipboard)).
   Stored documents are validated when loaded; invalid stored data is not replaced
   with a new sample document. The renderer installs the `src/renderer/external-drop.ts`
   window-capture guard before initialization: native drops and `insertFromDrop` edits
