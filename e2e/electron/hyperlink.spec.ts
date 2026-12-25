@@ -13,6 +13,7 @@ import {
   seedDocument,
   setCursor,
   test,
+  tryReadPersisted,
   writeClipboardText,
 } from './fixtures'
 
@@ -115,7 +116,7 @@ test.describe('external hyperlinks (standard editing)', () => {
       await fireIdleSave(window)
 
       await expect
-        .poll(() => readPersisted(userDataDir).document.roots[0], idleSavePoll)
+        .poll(() => tryReadPersisted(userDataDir)?.document.roots[0], idleSavePoll)
         .toMatchObject({
           text: url,
           links: [link],

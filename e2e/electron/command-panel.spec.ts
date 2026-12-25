@@ -287,9 +287,12 @@ test.describe('Normal command panel', () => {
 
       await run(window, 'light')
 
-      await expect
-        .poll(() => JSON.parse(readFileSync(join(userDataDir, 'data', 'command-history.json'), 'utf8')))
-        .toEqual(['set-appearance-light', 'set-appearance-dark'])
+      await expect(() =>
+        expect(JSON.parse(readFileSync(join(userDataDir, 'data', 'command-history.json'), 'utf8'))).toEqual([
+          'set-appearance-light',
+          'set-appearance-dark',
+        ]),
+      ).toPass({ timeout: 10_000 })
     },
   )
 
@@ -345,9 +348,11 @@ test.describe('Normal command panel', () => {
         ]),
       ).toEqual([2, 2])
       expect(await applicationMenuItemChecked(first.app, 'Edit', 'Vim Editing')).toBe(false)
-      await expect
-        .poll(() => JSON.parse(readFileSync(join(userDataDir, 'data', 'command-history.json'), 'utf8')))
-        .toEqual(['toggle-vim-editing'])
+      await expect(() =>
+        expect(JSON.parse(readFileSync(join(userDataDir, 'data', 'command-history.json'), 'utf8'))).toEqual([
+          'toggle-vim-editing',
+        ]),
+      ).toPass({ timeout: 10_000 })
 
       await closeApp(first.app)
 

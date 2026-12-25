@@ -16,6 +16,7 @@ import {
   seedDocument,
   setMainWindowBounds,
   test,
+  tryReadPersisted,
 } from './fixtures'
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -639,7 +640,7 @@ test(
     })
     await clickApplicationMenuItem(app, 'Tree', 'Restart and Install 1.2.4')
     await expect(window.locator('.update-status')).toHaveText('Update failed. Try Restart and Install again.')
-    await expect.poll(() => readPersisted(userDataDir).document.roots[0]?.text).toBe('Saved before update')
+    await expect.poll(() => tryReadPersisted(userDataDir)?.document.roots[0]?.text).toBe('Saved before update')
     await expect.poll(() => window.evaluate(() => document.getElementById('root')!.inert)).toBe(false)
     await editor.fill('Edited after failed update')
     await app.evaluate(() => {

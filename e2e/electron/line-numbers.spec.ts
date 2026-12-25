@@ -127,9 +127,9 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
       await expect(editor).toBeFocused()
       expect(await selection()).toEqual(before)
       expect(await outlineGeometry(window)).toEqual(beforeNumbers)
-      await expect
-        .poll(() => JSON.parse(readFileSync(join(userDataDir, 'data', 'line-numbers.json'), 'utf8')))
-        .toBe(true)
+      await expect(() =>
+        expect(JSON.parse(readFileSync(join(userDataDir, 'data', 'line-numbers.json'), 'utf8'))).toBe(true),
+      ).toPass({ timeout: 10_000 })
 
       await window.getByRole('button', { name: 'Expand node 1', exact: true }).click()
 

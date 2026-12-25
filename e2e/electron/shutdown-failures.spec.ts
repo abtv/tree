@@ -267,7 +267,7 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
 
       await save.evaluate((control) => control.release())
 
-      await expect.poll(() => readPersisted(userDataDir).document.roots[0]?.text).toBe('delayed save')
+      await expect.poll(() => tryReadPersisted(userDataDir)?.document.roots[0]?.text).toBe('delayed save')
       await expect(
         window.getByText('Operation failed: The application could not finish saving before quit.'),
       ).toBeVisible()

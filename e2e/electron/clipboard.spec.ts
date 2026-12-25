@@ -17,6 +17,7 @@ import {
   readPersisted,
   setCursor,
   test,
+  tryReadPersisted,
   typeInto,
   unlockSystemClipboard,
   writeClipboardImage,
@@ -188,7 +189,7 @@ test.describe('clipboard (mode-independent)', () => {
       await fireIdleSave(window)
 
       await expect
-        .poll(() => readPersisted(userDataDir).document.roots.map((root) => root.links), idleSavePoll)
+        .poll(() => tryReadPersisted(userDataDir)?.document.roots.map((root) => root.links), idleSavePoll)
         .toEqual([
           undefined,
           [{ start: 4, end: 4 + first.length, url: first }],
