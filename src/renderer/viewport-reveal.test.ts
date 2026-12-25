@@ -335,6 +335,67 @@ describe('viewport reveal lifecycle', () => {
     expect(revealRectInViewport).toHaveBeenCalledTimes(2)
   })
 
+  // @requirement PRODUCT.md §20.8
+  it('reveals a line once on request and leaves later layout alone', () => {
+    const { row, reveal } = fixture()
+
+    reveal.beginLine(
+      () => row,
+      12,
+      () => true,
+      { once: true },
+    )
+
+    expect(caretLineRect).toHaveBeenLastCalledWith(row, 12)
+    expect(revealRectInViewport).toHaveBeenCalledExactlyOnceWith(new DOMRect(0, 700, 400, 20), true, row)
+    expect(reveal.hasLine()).toBe(false)
+
+    notifyViewportLayout()
+
+    expect(revealRectInViewport).toHaveBeenCalledOnce()
+    expect(observed.size).toBe(0)
+  })
+
+  // @requirement PRODUCT.md §20.8
+  it('offers the node rule the caret of the node, measured where the caret is at each correction', () => {
+    const { row, reveal } = fixture()
+    const input = row.appendChild(document.createElement('textarea'))
+    const image = row.appendChild(document.createElement('button'))
+    image.className = 'attachment-button'
+    vi.spyOn(image, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 720, 300, 9000))
+    let caret: { input: HTMLElement; cursor: number; attachment: boolean } | undefined = {
+      input,
+      cursor: 12,
+      attachment: false,
+    }
+    const offered = (): DOMRect | undefined => vi.mocked(revealInViewport).mock.lastCall![3]!()
+
+    reveal.begin(
+      row,
+      true,
+      () => true,
+      () => caret,
+    )
+
+    expect(revealInViewport).toHaveBeenCalledExactlyOnceWith(row, true, undefined, expect.any(Function))
+    // The policy measures the caret only for a node that cannot fit.
+    expect(caretLineRect).not.toHaveBeenCalled()
+    expect(offered()).toEqual(new DOMRect(0, 700, 400, 20))
+    expect(caretLineRect).toHaveBeenLastCalledWith(input, 12)
+
+    caret = { input, cursor: 30, attachment: true }
+    notifyViewportLayout()
+
+    // An image that cannot fit with its last text line is the caret on its own.
+    expect(revealInViewport).toHaveBeenCalledTimes(2)
+    expect(offered()).toEqual(new DOMRect(0, 720, 300, 9000))
+    expect(caretLineRect).toHaveBeenLastCalledWith(input, 30)
+
+    caret = undefined
+
+    expect(offered()).toBeUndefined()
+  })
+
   // @requirement PRODUCT.md §7.1
   it('keeps a returning row at its remembered top while layout settles until deliberate scrolling', () => {
     const { row, reveal } = fixture()

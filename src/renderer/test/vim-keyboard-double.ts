@@ -79,7 +79,7 @@ export function createVimKeyboardDouble(
     finishInsert: vi.fn(),
     moveBoundary: vi.fn(),
     moveViewport: vi.fn(),
-    revealVerticalCaret: vi.fn(),
+    revealCaret: vi.fn(),
     syncImageCaretToFocus: vi.fn(),
     // Mirrors the bindings' one mode writer: character Visual mode and its range end together.
     setMode: vi.fn((next: VimMode) => {

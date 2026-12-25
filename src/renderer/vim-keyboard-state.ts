@@ -21,10 +21,10 @@ interface VimKeyboardStateDeps {
   applyCaretState: VimKeyboardState['applyCaretState']
   syncImageCaretToFocus: VimKeyboardState['syncImageCaretToFocus']
   moveVimViewport: VimKeyboardState['moveViewport']
-  revealVerticalCaret: VimKeyboardState['revealVerticalCaret']
+  revealCaret: VimKeyboardState['revealCaret']
   changeVimMode: VimKeyboardState['setMode']
   onPreviewAttachment: VimKeyboardState['openAttachment']
-  schedulePendingCaret: (pending: Pick<PendingCaret, 'nodeId' | 'input' | 'cursor'>) => void
+  schedulePendingCaret: (pending: Pick<PendingCaret, 'nodeId' | 'input' | 'cursor' | 'reveal'>) => void
   nodeVisualSelection: NodeVisualSelection | undefined
   setNodeVisualSelection: (selection: NodeVisualSelection | undefined) => void
   moveNodeVisual: VimKeyboardState['nodeVisual']['move']
@@ -48,7 +48,7 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
     applyCaretState,
     syncImageCaretToFocus,
     moveVimViewport,
-    revealVerticalCaret,
+    revealCaret,
     changeVimMode,
     onPreviewAttachment,
     schedulePendingCaret,
@@ -102,7 +102,7 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       syncImageCaretToFocus()
     },
     moveViewport: moveVimViewport,
-    revealVerticalCaret,
+    revealCaret,
     syncImageCaretToFocus,
     setMode: changeVimMode,
     openAttachment: onPreviewAttachment,
@@ -123,10 +123,12 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       )
     },
     scheduleCaret: (input, cursor) => {
+      // A change command can leave its Insert caret far from the lines in view (PRODUCT §20.8).
       schedulePendingCaret({
         nodeId: node.id,
         input,
         cursor,
+        reveal: true,
       })
     },
     nodeVisual: {

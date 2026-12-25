@@ -20,6 +20,8 @@ export interface PendingCaretPlacement<Input> {
   restoredCaret?: VimCaretState
   /** Fallback selection for a removed textarea, subordinate to explicit caret work. */
   retainedSelection?: { anchor: number; focus: number }
+  /** An edit moved the caret, so its line is revealed once the changed text has rendered. */
+  reveal?: boolean
 }
 
 export interface PendingVisualSelection {
@@ -143,7 +145,7 @@ export class CaretProjectionState<Input> {
   public placeCaret(
     nodeId: string,
     caret: VimCaretState,
-    options: { focusToken: number | undefined; fromFocus: boolean; defer: boolean },
+    options: { focusToken: number | undefined; fromFocus: boolean; defer: boolean; reveal?: boolean },
   ): void {
     this.invalidateCaret()
     this.currentAuthority = { nodeId, caret }
@@ -155,6 +157,7 @@ export class CaretProjectionState<Input> {
         normal: true,
         revision: this.revision,
         focusToken: options.focusToken,
+        ...(options.reveal ? { reveal: true } : {}),
       }
     }
   }

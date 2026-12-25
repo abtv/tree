@@ -38,7 +38,7 @@ function vimFixture() {
     commandState: createVimCommandState(),
     setMode: vi.fn(),
     applyCaretState: vi.fn(),
-    revealVerticalCaret: vi.fn(),
+    revealCaret: vi.fn(),
   } satisfies VimTextCommandState
   return vim
 }
@@ -86,7 +86,7 @@ describe('Normal-mode vertical motion between rows', () => {
       focusToken: f.snapshot().focus.token,
       text: 'ijklmnop',
     })
-    expect(vim.revealVerticalCaret).toHaveBeenCalledOnce()
+    expect(vim.revealCaret).toHaveBeenCalledOnce()
   })
 
   // @requirement PRODUCT.md §4.3
@@ -151,7 +151,7 @@ describe('Normal-mode vertical motion between rows', () => {
     expect(visualTextGeometry).not.toHaveBeenCalled()
     expect(unmountedNodeGeometry).not.toHaveBeenCalled()
     expect(vim.commandState.verticalGoal).toBeUndefined()
-    expect(vim.revealVerticalCaret).toHaveBeenCalledOnce()
+    expect(vim.revealCaret).toHaveBeenCalledOnce()
   })
 
   // @requirement PRODUCT.md §4.3

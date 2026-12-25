@@ -37,6 +37,13 @@ function attachmentRevealRect(row: Element, line: DOMRect): DOMRect {
   return fitsWithContext(lineAndImage) ? lineAndImage : image
 }
 
+/** Where the caret of a node is: a text offset in its editor, or its image. */
+export interface RevealedCaret {
+  input: HTMLElement
+  cursor: number
+  attachment: boolean
+}
+
 interface RevealIntent {
   scroller?: HTMLElement
   element: () => Element | undefined
@@ -47,6 +54,8 @@ interface RevealIntent {
   attachment?: boolean
   region?: () => DOMRect | undefined
   clickedInput?: HTMLElement
+  /** The caret of a revealed node, read at every correction so that it is never a position the caret has left. */
+  caret?: () => RevealedCaret | undefined
   /** Reveal a single time and leave the content alone when geometry changes later. */
   once?: boolean
   /** A remembered distance of the row from the top of the window (`docs/PRODUCT.md` §7.1). */
@@ -141,7 +150,17 @@ export function createViewportReveal() {
           // A forward selection ends just after its last character, possibly at the next wrapped line.
           return caretLineRect(input, focus > anchor ? focus - 1 : focus)
         })
-      } else revealInViewport(element, intent.keepContext)
+      } else if (intent.caret === undefined) revealInViewport(element, intent.keepContext)
+      else {
+        const caret = intent.caret
+        // Measured only for a node that cannot fit: its start gives way to the caret (PRODUCT §20.8).
+        revealInViewport(element, intent.keepContext, undefined, () => {
+          const position = caret()
+          if (position === undefined) return undefined
+          const line = caretLineRect(position.input, position.cursor)
+          return position.attachment ? attachmentRevealRect(element, line) : line
+        })
+      }
     } else {
       const wholeRow = row?.getBoundingClientRect()
       if (wholeRow !== undefined && fitsWithContext(wholeRow)) {
@@ -196,13 +215,18 @@ export function createViewportReveal() {
     rememberScroll()
     correct()
   }
-  const begin = (element: Element, keepContext: boolean, isCurrent: () => boolean): void =>
-    start({ element: () => element, keepContext, isCurrent })
+  const begin = (
+    element: Element,
+    keepContext: boolean,
+    isCurrent: () => boolean,
+    caret?: () => RevealedCaret | undefined,
+  ): void => start({ element: () => element, keepContext, isCurrent, ...(caret === undefined ? {} : { caret }) })
   const beginLine = (
     element: () => HTMLElement | undefined,
     cursor: number,
     isCurrent: () => boolean,
-    options?: { rowIfFits: string; keepContext: boolean; attachment?: boolean } | { scroller: HTMLElement },
+    options?:
+      { rowIfFits: string; keepContext: boolean; attachment?: boolean } | { scroller: HTMLElement } | { once: true },
   ): void => start({ element, cursor, keepContext: true, isCurrent, ...options })
   const beginAt = (element: Element, top: number, isCurrent: () => boolean): void =>
     start({ element: () => element, top, keepContext: false, isCurrent })

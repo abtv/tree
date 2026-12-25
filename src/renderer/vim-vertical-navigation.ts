@@ -230,5 +230,5 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
       },
     })
   })
-  vim.revealVerticalCaret?.()
+  vim.revealCaret?.()
 }

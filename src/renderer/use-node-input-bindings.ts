@@ -35,7 +35,7 @@ import {
 } from './vim-caret-transition'
 import { selectedSubtreeRowRange } from '../application/visible-rows'
 import { revealInViewport } from './scroll-viewport'
-import { createViewportReveal } from './viewport-reveal'
+import { createViewportReveal, type RevealedCaret } from './viewport-reveal'
 import { moveViewportSelection } from './vim-viewport-motion'
 import type { VimFoldCommand, VimRegister, VimStructuralChange, VimViewportMotion } from './vim-keyboard-types'
 import {
@@ -311,6 +311,7 @@ export function useNodeInputBindings({
         focusToken: state.status === 'ready' ? state.focus?.token : undefined,
         fromFocus: fromFocus && state.status === 'ready',
         defer: timing !== 'preserve-selection' && (timing === 'after-edit' || input === undefined),
+        reveal: timing === 'after-edit',
       })
       setImageCaretNodeId(caret.imageActive ? nodeId : undefined)
       if (timing === 'preserve-selection') return
@@ -430,11 +431,15 @@ export function useNodeInputBindings({
     [clearFrozenPointerListener],
   )
 
-  const revealVerticalCaret = useCallback(
-    (visual?: { nodeId: string; cursor: number }): void => {
+  const revealCaret = useCallback(
+    (position?: { nodeId: string; cursor: number; image?: boolean }): void => {
       const projection = caretProjection.current
-      const nodeId = visual?.nodeId ?? projection.authority.nodeId
-      const caret = visual === undefined ? projection.authority.caret : { cursor: visual.cursor, imageActive: false }
+      const mode = projection.mode
+      const nodeId = position?.nodeId ?? projection.authority.nodeId
+      const caret =
+        position === undefined
+          ? projection.authority.caret
+          : { cursor: position.cursor, imageActive: position.image === true }
       const state = store.getSnapshot()
       viewportReveal.cancel()
       if (nodeId === undefined || state.status !== 'ready') return
@@ -446,14 +451,20 @@ export function useNodeInputBindings({
           current.status === 'ready' &&
           current.focus.token === token &&
           projection.currentRevision === revision &&
-          projection.mode === (visual === undefined ? 'normal' : 'visual') &&
-          (visual === undefined || vimCommandState.current.visualFocus === visual.cursor)
+          projection.mode === mode &&
+          (mode !== 'visual' || position === undefined || vimCommandState.current.visualFocus === position.cursor)
         )
       }
-      if (caret.imageActive) {
-        const input = inputs.current.get(nodeId)
-        if (input !== undefined) viewportReveal.begin(input.closest('.node-row') ?? input, true, isCurrent)
-      } else viewportReveal.beginLine(() => inputs.current.get(nodeId), caret.cursor, isCurrent)
+      const input = (): HTMLElement | undefined => inputs.current.get(nodeId)
+      // An image is shown with its whole node while that fits, and with its last text line when it cannot.
+      if (caret.imageActive)
+        viewportReveal.beginLine(input, caret.cursor, isCurrent, {
+          rowIfFits: '.node-row, .current-parent',
+          keepContext: true,
+          attachment: true,
+        })
+      // Typing moves the Insert caret on, so its line is revealed once and not held through later layout.
+      else viewportReveal.beginLine(input, caret.cursor, isCurrent, mode === 'insert' ? { once: true } : undefined)
     },
     [store, viewportReveal],
   )
@@ -615,10 +626,10 @@ export function useNodeInputBindings({
       getCaretState: (nodeId, cursor, imageActive) =>
         caretStateFor(caretProjection.current.authority, nodeId, cursor, imageActive),
       applyCaretState,
-      revealVerticalCaret,
+      revealCaret,
       setMode: changeVimMode,
     }),
-    [finishVimInsert, changeVimMode, vimCommandState, registerHandle, applyCaretState, revealVerticalCaret],
+    [finishVimInsert, changeVimMode, vimCommandState, registerHandle, applyCaretState, revealCaret],
   )
 
   const moveVimViewport = useCallback(
@@ -733,6 +744,27 @@ export function useNodeInputBindings({
         )
       }
       if (!viewportReveal.hasLine()) viewportReveal.cancel()
+      let caretPlaced = false
+      // The caret this focus draws. Typing moves the editing caret on, so its own selection is read once placed.
+      const revealedCaret = (): RevealedCaret | undefined => {
+        const input = inputs.current.get(focus.nodeId)
+        const mode = projection.mode
+        if (input === undefined || mode === 'visual-node') return undefined
+        const authority = projection.authority
+        if (mode === 'normal' && authority.nodeId === focus.nodeId)
+          return { input, cursor: authority.caret.cursor, attachment: authority.caret.imageActive }
+        // A restored Visual range is always written forward, so its active end is not the native focus.
+        const range = vimCommandState.current
+        if (mode === 'visual' && range.visualNodeId === focus.nodeId && range.visualFocus !== undefined) {
+          const attachment = hasAttachmentCharacter(input) && range.visualFocus === nodeText(input).length
+          return { input, cursor: range.visualFocus, attachment }
+        }
+        if (mode === 'normal' || !caretPlaced) return { input, cursor: focus.cursor, attachment: false }
+        // A plain editor keeps its selection without the keyboard focus. A rich one reports none to follow
+        // there, so its start keeps the priority.
+        if (input !== document.activeElement && !(input instanceof HTMLTextAreaElement)) return undefined
+        return { input, cursor: getSelectionEndpoints(input).focus, attachment: false }
+      }
       const applyFocus = (firstPass = false): void => {
         const input = inputs.current.get(focus.nodeId)
         if (input === undefined) return
@@ -762,8 +794,11 @@ export function useNodeInputBindings({
           else if (restoring) {
             // Session restoration owns startup alignment and its asynchronous geometry until input.
             if (firstPass) revealInViewport(row, keepContext)
-          } else if (firstPass) viewportReveal.begin(row, keepContext && focus.revealOnlyIfNeeded !== true, isCurrent)
-          else viewportReveal.correct()
+          } else if (firstPass) {
+            // A press reveals the line it clicked. Every other focus keeps its caret in view.
+            const caret = keepContext ? revealedCaret : undefined
+            viewportReveal.begin(row, keepContext && focus.revealOnlyIfNeeded !== true, isCurrent, caret)
+          } else viewportReveal.correct()
         }
         if (projection.mode === 'normal') {
           // Vertical navigation can resolve an image while focus carries the originating text column.
@@ -775,6 +810,7 @@ export function useNodeInputBindings({
             setNormalCaret(input, cursor)
         } else if (input instanceof HTMLTextAreaElement) input.setSelectionRange(focus.cursor, focus.cursor)
         else setCaret(input, focus.cursor)
+        caretPlaced = true
       }
       applyFocus(true)
       queueMicrotask(() => {
@@ -815,7 +851,12 @@ export function useNodeInputBindings({
           setSelectionRange(input, anchor, selectionFocus)
         } else if (pending.normal) {
           if (!heldPress.current.ownsSelection(input)) setNormalCaret(input, pending.cursor)
-        } else if (vimMode !== 'normal') setCaret(input, pending.cursor)
+          // The edit can leave the caret on a line outside the content area (PRODUCT §20.8).
+          if (pending.reveal) revealCaret()
+        } else if (vimMode !== 'normal') {
+          setCaret(input, pending.cursor)
+          if (pending.reveal) revealCaret({ nodeId: pending.nodeId, cursor: pending.cursor })
+        }
       }
     }
 
@@ -1124,7 +1165,7 @@ export function useNodeInputBindings({
                   finishVimInsert,
                   applyCaretState,
                   moveVimViewport,
-                  revealVerticalCaret,
+                  revealCaret,
                   syncImageCaretToFocus,
                   changeVimMode,
                   onPreviewAttachment,
@@ -1154,7 +1195,7 @@ export function useNodeInputBindings({
       verticalOperator,
       finishVimInsert,
       moveVimViewport,
-      revealVerticalCaret,
+      revealCaret,
       moveNodeVisual,
       onPreviewAttachment,
       persistenceLocked,

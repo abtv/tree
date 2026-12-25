@@ -585,13 +585,104 @@ it('moves the character Visual end by ten display lines with J and K and reveals
     f.input.setSelectionRange(0, 0)
     f.press('v', 'J', 'J')
     expect(f.commandState.visualFocus).toBe(20)
-    expect(f.vim.revealVerticalCaret).toHaveBeenLastCalledWith({ nodeId: 'node', cursor: 20 })
+    expect(f.vim.revealCaret).toHaveBeenLastCalledWith({ nodeId: 'node', cursor: 20, image: false })
 
     f.press('K')
     expect(f.commandState.visualFocus).toBe(10)
   } finally {
     geometry.mockRestore()
   }
+})
+
+// @requirement PRODUCT.md §20.8
+it('reveals the caret after Normal motions inside a node and leaves a sideways entry to the focus pass', async () => {
+  const node: TreeNode = { id: 'node', text: 'one two', children: [] }
+  const f = await textFixture(node, 'normal', {
+    document: { roots: [node, { id: 'next', text: 'three', children: [] }] },
+  })
+  f.input.setSelectionRange(0, 0)
+
+  f.press('w')
+
+  expect(f.vim.revealCaret).toHaveBeenLastCalledWith(undefined)
+
+  f.press('l')
+
+  expect(f.vim.revealCaret).toHaveBeenLastCalledWith()
+  expect(f.vim.revealCaret).toHaveBeenCalledTimes(2)
+
+  // A motion without a destination leaves the content alone.
+  f.press('f', 'z')
+
+  expect(f.vim.revealCaret).toHaveBeenCalledTimes(2)
+
+  f.press('$', 'l')
+
+  expect(f.snapshot().location.selectedNodeId).toBe('next')
+  expect(f.vim.revealCaret).toHaveBeenCalledTimes(3)
+})
+
+// @requirement PRODUCT.md §20.8
+it('reveals the active end after a character Visual motion, o and a text object', async () => {
+  const f = await textFixture({ id: 'node', text: 'one two three', children: [] })
+  f.input.setSelectionRange(4, 4)
+
+  f.press('v', 'w')
+
+  expect(f.vim.revealCaret).toHaveBeenLastCalledWith({ nodeId: 'node', cursor: 8, image: false })
+
+  f.press('o')
+
+  expect(f.vim.revealCaret).toHaveBeenLastCalledWith({ nodeId: 'node', cursor: 4, image: false })
+
+  f.press('i', 'w')
+
+  expect(f.vim.revealCaret).toHaveBeenLastCalledWith({ nodeId: 'node', cursor: 6, image: false })
+  expect(f.vim.revealCaret).toHaveBeenCalledTimes(3)
+})
+
+// @requirement PRODUCT.md §20.8
+it('reveals the image when o makes it the active end of a character Visual range', async () => {
+  const f = await textFixture({
+    id: 'node',
+    text: 'one two',
+    attachment: { id: 'image', mimeType: 'image/png' },
+    children: [],
+  })
+  f.input.setSelectionRange(7, 7)
+  f.press('v', '0')
+
+  expect(f.vim.revealCaret).toHaveBeenLastCalledWith({ nodeId: 'node', cursor: 0, image: false })
+
+  f.press('o')
+
+  expect(f.commandState.visualFocus).toBe(7)
+  expect(f.vim.revealCaret).toHaveBeenLastCalledWith({ nodeId: 'node', cursor: 7, image: true })
+})
+
+// @requirement PRODUCT.md §20.8
+it.each([
+  ['I', 2],
+  ['A', 9],
+] as const)('reveals the Insert caret that %s places', async (key, cursor) => {
+  const f = await textFixture({ id: 'node', text: '  one two', children: [] })
+  f.input.setSelectionRange(5, 5)
+
+  f.press(key)
+
+  expect(f.vim.mode).toBe('insert')
+  expect(f.vim.revealCaret).toHaveBeenCalledExactlyOnceWith({ nodeId: 'node', cursor })
+})
+
+// @requirement PRODUCT.md §20.8
+it.each(['i', 'a'])('leaves the content alone when %s enters Insert at the caret', async (key) => {
+  const f = await textFixture({ id: 'node', text: 'one two', children: [] })
+  f.input.setSelectionRange(3, 3)
+
+  f.press(key)
+
+  expect(f.vim.mode).toBe('insert')
+  expect(f.vim.revealCaret).not.toHaveBeenCalled()
 })
 
 // @requirement PRODUCT.md §20.2.9
@@ -4725,7 +4816,7 @@ describe('editor keyboard handler', () => {
   // @requirement PRODUCT.md §20.2.27
   it.each(['j', 'k'] as const)('gives g%s no command in Normal mode, and %s alone still moves', async (key) => {
     const fixture = await textFixture({ id: 'node', text: 'foo', children: [] })
-    const reveal = vi.spyOn(fixture.vim, 'revealVerticalCaret')
+    const reveal = vi.spyOn(fixture.vim, 'revealCaret')
 
     fixture.press('g', key)
 
@@ -4858,6 +4949,8 @@ describe('editor keyboard handler', () => {
     expect(fixture.vim.register.current).toEqual({ kind: 'text', value })
     expect(fixture.input.selectionStart).toBe(caret)
     expect(fixture.node().text).toBe('foo bar')
+    // A caret that moved back can lie on a line above the content area (PRODUCT §20.8).
+    expect(fixture.vim.revealCaret).toHaveBeenCalledTimes(caret === cursor ? 0 : 1)
   })
 
   it('does nothing for Y on an image caret or an empty node', async () => {

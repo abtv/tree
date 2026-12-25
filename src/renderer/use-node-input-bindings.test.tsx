@@ -19,19 +19,194 @@ vi.mock('./editor-dom', async (importOriginal) => ({
 
 installNodeInputBindingsLifecycle()
 
-// @requirement PRODUCT.md §20.14.7
-it('reveals the text line of the first match of an opened Search result', async () => {
+/** Records the node and line reveals the hook requests, which still run. */
+function spyOnReveals() {
   const createReveal = revealModule.createViewportReveal
   const beginLine = vi.fn()
+  const begin = vi.fn()
   vi.spyOn(revealModule, 'createViewportReveal').mockImplementation(() => {
     const reveal = createReveal()
-    const begin = reveal.beginLine
+    const line = reveal.beginLine
+    const whole = reveal.begin
     reveal.beginLine = (...args) => {
       beginLine(...args)
+      line(...args)
+    }
+    reveal.begin = (...args) => {
       begin(...args)
+      whole(...args)
     }
     return reveal
   })
+  return { begin, beginLine }
+}
+
+// @requirement PRODUCT.md §20.8
+it('reveals the line of a caret motion and the node of an image while it fits', async () => {
+  const { beginLine } = spyOnReveals()
+  const f = await fixture({ document: { roots: [image('ab cd'), node('next', 'ef')] } })
+  const input = f.input()
+  f.input('next')
+  input.focus()
+  setCaret(input, 0)
+  const line = (cursor: number, options?: object) => [expect.any(Function), cursor, expect.any(Function), options]
+  const whole = { rowIfFits: '.node-row, .current-parent', keepContext: true, attachment: true }
+
+  f.press('w')
+
+  expect(beginLine).toHaveBeenLastCalledWith(...line(3))
+
+  f.press('j')
+
+  expect(f.result.current.imageCaretNodeId).toBe('node')
+  expect(beginLine).toHaveBeenLastCalledWith(...line(5, whole))
+
+  f.press('l')
+
+  expect(f.snapshot().location.selectedNodeId).toBe('next')
+  expect(beginLine).toHaveBeenCalledTimes(2)
+
+  f.press('A')
+
+  expect(f.result.current.vimMode).toBe('insert')
+  expect(beginLine).toHaveBeenLastCalledWith(...line(2, { once: true }))
+  expect(beginLine).toHaveBeenCalledTimes(3)
+})
+
+// @requirement PRODUCT.md §20.8
+it('reveals a node that the caret enters with the caret the focus draws', async () => {
+  const { begin } = spyOnReveals()
+  const f = await fixture({ document: { roots: [image('ab cd'), node('next', 'ef')] } })
+  const first = f.input()
+  const next = f.input('next')
+  const caret = (): unknown => (begin.mock.lastCall?.[3] as (() => unknown) | undefined)?.()
+  act(() => f.store.selectNode('next', 0))
+
+  f.press('h')
+
+  // The Normal caret enters the image of the previous node, which the focus cursor cannot name.
+  expect(f.snapshot().location.selectedNodeId).toBe('node')
+  expect(begin).toHaveBeenLastCalledWith(first.closest('.node-row'), true, expect.any(Function), expect.any(Function))
+  expect(caret()).toEqual({ input: first, cursor: 5, attachment: true })
+
+  f.press('l')
+
+  expect(caret()).toEqual({ input: next, cursor: 0, attachment: false })
+
+  // Typing moves the Insert caret on, so a later correction reads where it is now.
+  f.press('A')
+  setCaret(next, 1)
+
+  expect(caret()).toEqual({ input: next, cursor: 1, attachment: false })
+
+  // A plain editor keeps its selection when a popup takes the keyboard focus.
+  next.blur()
+
+  expect(document.activeElement).not.toBe(next)
+  expect(caret()).toEqual({ input: next, cursor: 1, attachment: false })
+})
+
+// @requirement PRODUCT.md §20.8
+// @requirement PRODUCT.md §20.2.24
+it('reveals the active end of a character Visual range when Tab moves its node', async () => {
+  const { begin } = spyOnReveals()
+  const f = await fixture({
+    document: { roots: [node('first', 'ab'), image('one two')] },
+    location: { currentParentId: null, selectedNodeId: 'node' },
+  })
+  const input = f.input()
+  f.input('first')
+  const caret = (): unknown => (begin.mock.lastCall?.[3] as (() => unknown) | undefined)?.()
+  input.focus()
+  setCaret(input, 6)
+  // The range runs backward, so its active end is not the end the restored selection reports.
+  f.press('v')
+  f.press('0')
+
+  f.press('Tab')
+
+  expect(f.node('first').children.map((child) => child.id)).toEqual(['node'])
+  expect(f.result.current.vimMode).toBe('visual')
+  expect(caret()).toEqual({ input: f.input(), cursor: 0, attachment: false })
+
+  // A range that begins on the image has the image as its active end.
+  f.press('Escape')
+  f.press('$')
+  f.press('l')
+  f.press('v')
+  f.press('Tab', { shiftKey: true })
+
+  expect(f.snapshot().document.roots.map((root) => root.id)).toEqual(['first', 'node'])
+  expect(caret()).toEqual({ input: f.input(), cursor: 7, attachment: true })
+})
+
+// @requirement PRODUCT.md §20.8
+it('offers no caret for a rich editor that lost the keyboard focus', async () => {
+  const { begin } = spyOnReveals()
+  const f = await fixture({ mode: 'insert', document: { roots: [node('node', 'ab'), node('rich', 'cd')] } })
+  f.input()
+  const rich = document.createElement('div')
+  rich.tabIndex = 0
+  rich.textContent = 'cd'
+  const row = document.createElement('div')
+  row.className = 'node-row'
+  row.append(rich)
+  document.body.append(row)
+  f.bindings('rich').inputRef(rich)
+  const caret = (): unknown => (begin.mock.lastCall?.[3] as (() => unknown) | undefined)?.()
+
+  act(() => f.store.selectNode('rich', 1))
+
+  expect(document.activeElement).toBe(rich)
+  expect(caret()).toEqual({ input: rich, cursor: 1, attachment: false })
+
+  // The document selection can now belong to another field, so the start of the node keeps its priority.
+  rich.blur()
+
+  expect(caret()).toBeUndefined()
+  row.remove()
+})
+
+// @requirement PRODUCT.md §20.8
+it('reveals the caret line after a Normal edit has rendered, and not for an edit that changes nothing', async () => {
+  const { beginLine } = spyOnReveals()
+  const f = await fixture({ document: { roots: [node('node', 'one two three')] } })
+  const input = f.input()
+  input.focus()
+  setCaret(input, 8)
+
+  f.press('d')
+  f.press('0')
+
+  expect(f.snapshot().document.roots[0]!.text).toBe('three')
+  expect(getCaret(input)).toBe(0)
+  expect(beginLine).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 0, expect.any(Function), undefined)
+
+  f.press('d')
+  f.press('0')
+
+  expect(beginLine).toHaveBeenCalledOnce()
+})
+
+// @requirement PRODUCT.md §20.8
+it('reveals the Insert caret of a change command once, after the changed text has rendered', async () => {
+  const { beginLine } = spyOnReveals()
+  const f = await fixture({ document: { roots: [node('node', 'one two three')] } })
+  const input = f.input()
+  input.focus()
+  setCaret(input, 8)
+
+  f.press('c')
+  f.press('0')
+
+  expect(f.snapshot().document.roots[0]!.text).toBe('three')
+  expect(getCaret(input)).toBe(0)
+  expect(beginLine).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 0, expect.any(Function), { once: true })
+})
+
+// @requirement PRODUCT.md §20.14.7
+it('reveals the text line of the first match of an opened Search result', async () => {
+  const { beginLine } = spyOnReveals()
   // The result opens in its parent, a place the notes do not show yet.
   const f = await fixture({
     document: { roots: [node('origin', 'Tree origin', [node('node', '2026-10-09 Head needle')])] },

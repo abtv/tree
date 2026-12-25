@@ -54,7 +54,7 @@ async function fixture(selection?: NodeVisualSelection, text = 'hello', unavaila
     applyCaretState: vi.fn(),
     syncImageCaretToFocus: vi.fn(),
     moveVimViewport: vi.fn(),
-    revealVerticalCaret: vi.fn(),
+    revealCaret: vi.fn(),
     changeVimMode: vi.fn(),
     onPreviewAttachment: vi.fn(),
     schedulePendingCaret: vi.fn(),
@@ -151,13 +151,19 @@ describe('live caret and owner wiring', () => {
     },
   )
 
-  it('schedules the adapter node and the supplied native input', async () => {
+  // @requirement PRODUCT.md §20.8
+  it('schedules the adapter node and the supplied native input, with a reveal of the caret', async () => {
     const f = await fixture()
     const element = input()
 
     f.vim.scheduleCaret(element, 3)
 
-    expect(f.deps.schedulePendingCaret).toHaveBeenCalledWith({ nodeId: 'node', input: element, cursor: 3 })
+    expect(f.deps.schedulePendingCaret).toHaveBeenCalledWith({
+      nodeId: 'node',
+      input: element,
+      cursor: 3,
+      reveal: true,
+    })
   })
 })
 

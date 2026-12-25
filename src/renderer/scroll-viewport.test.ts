@@ -146,7 +146,12 @@ describe('scroll viewport', () => {
       } = {},
     ): {
       scrollBy: ReturnType<typeof vi.fn>
-      place: (top: number, keepContext?: boolean, clickedLine?: () => DOMRect) => void
+      place: (
+        top: number,
+        keepContext?: boolean,
+        clickedLine?: () => DOMRect,
+        caret?: () => DOMRect | undefined,
+      ) => void
     } {
       const { height = 20, area = { top: 30, bottom: 630 }, scrollTop = 5_000, scrollHeight = 10_000 } = options
       const element = mountScroller(area)
@@ -160,17 +165,76 @@ describe('scroll viewport', () => {
       const row = document.createElement('div')
       return {
         scrollBy,
-        place: (top: number, keepContext?: boolean, clickedLine?: () => DOMRect) => {
+        place: (top, keepContext, clickedLine, caret) => {
           vi.spyOn(row, 'getBoundingClientRect').mockReturnValue({
             top,
             bottom: top + height,
             height,
             width: height === 0 ? 0 : 100,
           } as DOMRect)
-          revealInViewport(row, keepContext, clickedLine)
+          revealInViewport(row, keepContext, clickedLine, caret)
         },
       }
     }
+
+    // @requirement PRODUCT.md §20.8
+    it.each([
+      { name: 'a visible caret line stays where it is', rowTop: -400, caretTop: 450, scroll: undefined },
+      { name: 'a caret line just below comes to the bottom context', rowTop: 300, caretTop: 900, scroll: 315 },
+      { name: 'a distant caret line is centered', rowTop: 700, caretTop: 1560, scroll: 1240 },
+      { name: 'a caret line above comes to the top context', rowTop: -800, caretTop: -10, scroll: -65 },
+    ])('gives up the start of a row that cannot fit for its caret: $name', ({ rowTop, caretTop, scroll }) => {
+      const { scrollBy, place } = mountRow({ height: 900 })
+
+      place(rowTop, true, undefined, () => new DOMRect(0, caretTop, 400, 20))
+
+      if (scroll === undefined) expect(scrollBy).not.toHaveBeenCalled()
+      else expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, scroll)
+    })
+
+    // @requirement PRODUCT.md §20.8
+    it.each([
+      { name: 'in the part the start shows', caret: () => new DOMRect(0, 320, 400, 20), keepContext: true },
+      { name: 'on the last line the start shows', caret: () => new DOMRect(0, 830, 400, 20), keepContext: true },
+      { name: 'inside the bottom context without one', caret: () => new DOMRect(0, 855, 400, 20), keepContext: false },
+      { name: 'that is unknown', caret: () => undefined, keepContext: true },
+      { name: 'that is not laid out', caret: () => new DOMRect(0, 1100, 0, 0), keepContext: true },
+    ])('keeps the start of a row that cannot fit with a caret $name', ({ caret, keepContext }) => {
+      const { scrollBy, place } = mountRow({ height: 900 })
+
+      place(300, keepContext, undefined, caret)
+
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, 245)
+    })
+
+    // @requirement PRODUCT.md §20.8
+    it('reveals a caret that the start would leave one pixel inside the context or outside the area', () => {
+      const withContext = mountRow({ height: 900 })
+
+      withContext.place(300, true, undefined, () => new DOMRect(0, 831, 400, 20))
+
+      expect(withContext.scrollBy).toHaveBeenCalledExactlyOnceWith(0, 246)
+
+      document.body.replaceChildren()
+      const withoutContext = mountRow({ height: 900 })
+
+      withoutContext.place(300, false, undefined, () => new DOMRect(0, 856, 400, 20))
+
+      expect(withoutContext.scrollBy).toHaveBeenCalledExactlyOnceWith(0, 271)
+    })
+
+    // @requirement PRODUCT.md §20.8
+    it('reveals the caret of an oversized first row that already shows its start', () => {
+      const { scrollBy, place } = mountRow({ height: 900, scrollTop: 0 })
+
+      place(60, true, undefined, () => new DOMRect(0, 700, 400, 20))
+
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, 115)
+
+      place(60, true, undefined, () => new DOMRect(0, 300, 400, 20))
+
+      expect(scrollBy).toHaveBeenCalledOnce()
+    })
 
     it.each([
       { lineTop: 100, scroll: -70 },

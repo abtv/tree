@@ -425,6 +425,18 @@ function mockAppRowRects(originTop = 0, height = 24): void {
       toJSON: () => ({}),
     } as DOMRect
   })
+  mockRangeRects()
+}
+
+/** jsdom lays out no text, and a caret reveal measures its line through a range. */
+function mockRangeRects(): void {
+  Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => new DOMRect(0, 0, 0, 0),
+  })
+  onTestFinished(() => {
+    Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+  })
 }
 
 function mockAppDragRects(): void {
@@ -450,6 +462,7 @@ function mockAppDragRects(): void {
     }
   })
   vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined)
+  mockRangeRects()
 }
 
 function render(ui: Parameters<typeof renderReact>[0]): ReturnType<typeof renderReact> {
@@ -2936,13 +2949,6 @@ describe('App', () => {
       // jsdom lays out nothing, so only geometry is substituted. The drag's window-level Escape claim and the
       // store are real.
       mockAppDragRects()
-      Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
-        configurable: true,
-        value: () => new DOMRect(0, 0, 0, 0),
-      })
-      onTestFinished(() => {
-        Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
-      })
       vi.useFakeTimers()
       const settle = (): void => {
         act(() => vi.advanceTimersByTime(32))

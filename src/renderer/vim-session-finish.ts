@@ -35,7 +35,7 @@ export interface VimTextCommandState {
   finishInsert?: VimKeyboardState['finishInsert']
   getCaretState?: VimKeyboardState['getCaretState']
   applyCaretState?: VimKeyboardState['applyCaretState']
-  revealVerticalCaret?: VimKeyboardState['revealVerticalCaret']
+  revealCaret?: VimKeyboardState['revealCaret']
   register?: VimKeyboardState['register']
   setMode: VimKeyboardState['setMode']
 }

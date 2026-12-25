@@ -170,6 +170,17 @@ export function handleVimKey(
       syncImageCaretAtCursor(vim, node, input, clamped)
     }
   }
+  /** The active end of the Visual range; past the text of a node with an image it is that image. */
+  const visualEnd = (focus: number): { nodeId: string; cursor: number; image: boolean } => ({
+    nodeId: node.id,
+    cursor: focus,
+    image: node.attachment !== undefined && focus === node.text.length,
+  })
+  /** A motion inside the node can end on a text line outside the content area (PRODUCT §20.8). */
+  const revealMotion = (): void => {
+    const focus = commandState.visualFocus
+    vim.revealCaret(visual && focus !== undefined ? visualEnd(focus) : undefined)
+  }
   const handled = (): true => {
     event.preventDefault()
     return true
@@ -185,6 +196,7 @@ export function handleVimKey(
     // `T` next to its character does not move.
     if (range === undefined || (visualOnImage && motion.startsWith('T') && range.target === motionCursor)) return
     move(range.target)
+    revealMotion()
   }
 
   if (event.key === 'Escape') {
@@ -250,6 +262,7 @@ export function handleVimKey(
         if (range !== undefined && range.end > range.start) {
           setVisualRange(commandState, node.id, range.start, characterStart(node.text, range.end - 1))
           setSelectionRange(input, range.start, range.end)
+          revealMotion()
         }
       }
     }
@@ -331,12 +344,17 @@ export function handleVimKey(
     const crossed = next.node.id !== node.id
     if (crossed) store.selectNode(next.node.id, next.caret.cursor)
     vim.applyCaretState(next.node.id, next.caret, crossed)
+    // The focus pass reveals a node that the caret entered; a move inside the node has none.
+    if (!crossed) vim.revealCaret()
   } else if (isTextMotion(event.key)) moveBy(event.key)
   else if (!visual && (event.key === 'i' || event.key === 'a' || event.key === 'I' || event.key === 'A')) {
     const entry = event.key
-    vim.beginInsert(node.id, node.text, insertPosition(node.text, cursor, entry), { kind: 'insert', entry })
+    const position = insertPosition(node.text, cursor, entry)
+    vim.beginInsert(node.id, node.text, position, { kind: 'insert', entry })
     vim.setMode('insert')
-    setCaret(input, insertPosition(node.text, cursor, entry))
+    setCaret(input, position)
+    // `I` and `A` can leave the visible lines of a tall node; `i` and `a` stay at the revealed caret.
+    if (entry === 'I' || entry === 'A') vim.revealCaret({ nodeId: node.id, cursor: position })
   } else if (!visual && (event.key === 'o' || event.key === 'O')) {
     const position = event.key === 'o' ? 'after' : 'before'
     const headingSelected =
@@ -388,7 +406,7 @@ export function handleVimKey(
     // `move` keeps the active end off a line break, and the desired column belongs to that end.
     target = commandState.visualFocus ?? target
     commandState.verticalGoal = { nodeId: node.id, cursor: target, left, viewportWidth, focusToken, text: node.text }
-    vim.revealVerticalCaret({ nodeId: node.id, cursor: target })
+    vim.revealCaret(visualEnd(target))
   } else if (!visual && (['j', 'k', 'J', 'K'].includes(event.key) || normalArrow)) {
     const direction = event.key.toLowerCase() === 'j' || event.key === 'ArrowDown' ? 'down' : 'up'
     navigateNormalRows({
@@ -407,6 +425,7 @@ export function handleVimKey(
     const focus = commandState.visualFocus ?? cursor
     setVisualRange(commandState, node.id, focus, anchor)
     setSelectionRange(input, Math.min(anchor, focus), moveCharacterOffset(node.text, Math.max(anchor, focus), 1))
+    revealMotion()
   } else if (visual && (event.key === 'd' || event.key === 'y' || event.key === 'x')) {
     const hasSelection = selection.start !== selection.end
     if (event.key !== 'y') {
@@ -586,7 +605,10 @@ function applyTextChange(
         .catch((error: unknown) => store.reportError(error))
     }
     // Vim leaves the caret on the first yanked character, so `yiw` and `yb` move it back.
-    if (result.start !== cursor) syncImageCaretAtCursor(vim, node, input, result.start)
+    if (result.start !== cursor) {
+      syncImageCaretAtCursor(vim, node, input, result.start)
+      vim.revealCaret()
+    }
     return
   }
   // A change that enters Insert shares its undo step with the text typed there, as in Vim.

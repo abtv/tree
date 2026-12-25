@@ -111,8 +111,13 @@ export interface VimKeyboardState {
   ) => void
   moveBoundary: (boundary: 'last' | 'parent') => void
   moveViewport: (nodeId: string, motion: VimViewportMotion, cursor: number) => void
-  /** Reveal the final vertical destination after every caret or Visual endpoint step of a motion. */
-  revealVerticalCaret: (visual?: { nodeId: string; cursor: number }) => void
+  /**
+   * Keep the caret in view after a motion has placed it (`docs/PRODUCT.md` §20.8). Without a position
+   * this reveals the Normal caret, which can be the image; a position names a Visual active end, which
+   * can be the image too, or an Insert caret. A caret that enters another node is revealed by the
+   * focus pass instead.
+   */
+  revealCaret: (position?: { nodeId: string; cursor: number; image?: boolean }) => void
   syncImageCaretToFocus: () => void
   setMode: (mode: VimMode) => void
   openAttachment: (attachmentId: string) => void

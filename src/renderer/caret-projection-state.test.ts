@@ -132,6 +132,27 @@ describe('caret projection ownership', () => {
     expect(owner.authority.caret).toBe(caret)
   })
 
+  // @requirement PRODUCT.md §20.8
+  it('carries the reveal request of an edit with its deferred Normal placement', () => {
+    const owner = new CaretProjectionState(focus, 'normal')
+
+    owner.placeCaret('first', caret, { focusToken: 1, fromFocus: false, defer: true, reveal: true })
+
+    expect(owner.takeCaret()).toEqual({
+      nodeId: 'first',
+      cursor: 3,
+      normal: true,
+      revision: 1,
+      focusToken: 1,
+      reveal: true,
+    })
+
+    // A caret placed at once has no rendered text to wait for.
+    owner.placeCaret('first', caret, { focusToken: 1, fromFocus: false, defer: false, reveal: true })
+
+    expect(owner.pendingCaret).toBeUndefined()
+  })
+
   it('retains replacement selection with the previous committed focus currency', () => {
     const owner = new CaretProjectionState<string>(focus, 'insert')
     owner.beginCommit(focus, 'insert')

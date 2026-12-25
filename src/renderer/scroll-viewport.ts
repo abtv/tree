@@ -82,27 +82,37 @@ export function scrollViewportAfterMeasurement(deltaY: number, beforeTop: number
  * centered. An element that is already fully visible stays put, unless `keepContext` also requires
  * the context on both sides: keyboard motion asks for it, a pointer press does not.
  */
-export function revealInViewport(element: Element, keepContext = false, clickedLine?: () => DOMRect): void {
+export function revealInViewport(
+  element: Element,
+  keepContext = false,
+  clickedLine?: () => DOMRect,
+  caret?: () => DOMRect | undefined,
+): void {
   const rect = element.getBoundingClientRect()
-  revealRectInViewport(rect, keepContext, element, clickedLine)
+  revealRectInViewport(rect, keepContext, element, clickedLine, caret)
 }
 
-/** Apply the same context policy to a measured text line instead of a whole row. */
+/**
+ * Apply the same context policy to a measured text line instead of a whole row. `caret` is the line
+ * or image of the caret in a row: the start of a row that cannot fit gives way to it.
+ */
 export function revealRectInViewport(
   rect: DOMRect,
   keepContext = false,
   element?: Element,
   clickedLine?: () => DOMRect,
+  caret?: () => DOMRect | undefined,
 ): void {
   // The notes viewport stays mounted behind Archive. Reveal in the destination's own list.
   const scroller = element?.closest<HTMLElement>('.read-only-outline') ?? viewportScroller()
   const { top: viewportTop, bottom } = viewportBounds(scroller)
   const list = element?.closest<HTMLElement>('[data-window-start]')
+  let pendingScroll = 0
   if (list !== undefined && list !== null) {
     // A sticky window can still paint its previous position before native scroll is delivered.
     // Reveal the destination's document position, not that deliberately retained paint.
     const currentStart = Math.max(0, viewportTop - list.getBoundingClientRect().top)
-    const pendingScroll = currentStart - Number(list.dataset.windowStart)
+    pendingScroll = currentStart - Number(list.dataset.windowStart)
     if (pendingScroll !== 0) rect = new DOMRect(rect.left, rect.top - pendingScroll, rect.width, rect.height)
   }
   // An element that is not laid out has no position to reveal.
@@ -119,16 +129,25 @@ export function revealRectInViewport(
     // Preserve leading document padding when an oversized first row already shows its start.
     // Elsewhere its start takes priority over centering or reaching the document end.
     const atStart = (scroller?.scrollTop ?? 0) === 0
-    if (atStart && rect.top >= top + inset && rect.top < bottom - inset) return
+    const stays = atStart && rect.top >= top + inset && rect.top < bottom - inset
     const delta = rect.top - (top + margin)
-    const line = delta === 0 ? undefined : clickedLine?.()
+    const line = stays || delta === 0 ? undefined : clickedLine?.()
     // Aligning an oversized row can hide its caret. Keep an already visible text line in view,
     // even when document-edge snapping would have moved farther.
     const limit =
       line !== undefined && line.top < bottom && line.bottom > top
         ? { min: Math.min(0, Math.ceil(line.bottom - bottom)), max: Math.max(0, Math.floor(line.top - top)) }
         : undefined
-    scrollRevealBy(scroller, delta, margin, false, limit)
+    const distance = stays ? 0 : revealDistance(scroller, delta, margin, false, limit)
+    // The start never stays in view at the expense of the caret: a caret that the aligned start
+    // would leave outside is revealed by the line rule instead (docs/PRODUCT.md §20.8).
+    const kept = caret?.()
+    if (kept !== undefined && kept.height > 0) {
+      const keptTop = kept.top - pendingScroll - distance
+      if (keptTop < top + inset || keptTop + kept.height > bottom - inset)
+        return revealRectInViewport(kept, keepContext, element)
+    }
+    if (!stays && (distance !== 0 || limit === undefined)) scrollViewportBy(distance, scroller)
     return
   }
   if (rect.bottom < top - height / 2 || rect.top > bottom + height / 2) {
@@ -163,6 +182,17 @@ function scrollRevealBy(
   snapEnd = true,
   limit?: { min: number; max: number },
 ): void {
+  const distance = revealDistance(element, deltaY, margin, snapEnd, limit)
+  if (distance !== 0 || limit === undefined) scrollViewportBy(distance, element)
+}
+
+function revealDistance(
+  element: HTMLElement | undefined,
+  deltaY: number,
+  margin: number,
+  snapEnd: boolean,
+  limit: { min: number; max: number } | undefined,
+): number {
   let distance = deltaY
   if (element !== undefined && typeof element.scrollBy === 'function') {
     const max = element.scrollHeight - element.clientHeight
@@ -173,8 +203,7 @@ function scrollRevealBy(
     if (deltaY < 0 && target < margin * 2) distance = -element.scrollTop
     else if (snapEnd && deltaY > 0 && target > max - margin * 2) distance = max - element.scrollTop
   }
-  if (limit !== undefined) distance = Math.max(limit.min, Math.min(limit.max, distance))
-  if (distance !== 0 || limit === undefined) scrollViewportBy(distance, element)
+  return limit === undefined ? distance : Math.max(limit.min, Math.min(limit.max, distance))
 }
 
 /** The context kept beyond an element: one one-line row, capped at a quarter of the content area. */

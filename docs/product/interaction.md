@@ -148,7 +148,16 @@ The content area extends from the location bar to the permanent status bar or th
 
 Going back to the node the user entered from (§7.1) is the exception: its row returns to the window position it had before entering, within the limits §7.1 states, instead of following the rules below.
 
-Normal `j`/`k` reveal the destination text line instead of the whole node, including when the caret stays in the same node. The context and minimum-distance rules below apply to that line. A wrapped node is revealed progressively as the caret approaches an edge; a node taller than the viewport does not keep its start visible at the expense of its caret. `J` and `K` apply this rule to the final destination. Image destinations and commands without a line-reveal rule use the node-reveal rules.
+Normal `j`/`k` reveal the destination text line instead of the whole node, including when the caret stays in the same node. The context and minimum-distance rules below apply to that line. A wrapped node is revealed progressively as the caret approaches an edge; a node taller than the viewport does not keep its start visible at the expense of its caret. `J` and `K` apply this rule to the final destination.
+
+The same line rule keeps the caret in view after the other commands that move it inside its node:
+
+* Every other Normal or character Visual motion that moves the caret or the active end of the selection.
+* `I` and `A`, for the Insert caret they place.
+* A Normal or character Visual command that changes the text, for the caret it leaves, once the changed text is shown. This includes a change command such as `cc`, `S` or Visual `c`, for the Insert caret it places.
+* A yank that moves the caret to the start of the yanked text.
+
+An image destination uses the node-reveal rules while its node fits between the contexts. When the node cannot fit, the image is revealed with the text line before it, or alone when the two cannot fit together, so the image caret never lies outside the content area. Commands without a line-reveal rule use the node-reveal rules.
 
 Undo and redo reveal the change site as specified in §10. An opened Search result reveals the line of its first match instead of the start of the row when the row cannot fit between the viewport margins (§20.14.7).
 
@@ -160,6 +169,7 @@ Undo and redo reveal the change site as specified in §10. An opened Search resu
 * `Home`, `End`, `Page Up` and `Page Down` can scroll the content natively and leave the selection where it is. A command that then selects a node, `H`, `M` and `L` included, ends a scroll still in progress and shows that node. So does a press that moves the focus to the text of another node, and a primary mouse press without `Cmd`, `Ctrl` or `Option` on the text of the node already selected. A press that becomes a node drag (§11) ends the scroll without this reveal. A press on a blank area (§20) keeps the focus and leaves the scroll alone.
 * A node already clear of both edges never causes scrolling.
 * A node taller than the content area minus both contexts shows its start below the top context; its bottom may clip and enter the bottom fade. A node whose start is already at that position does not scroll again.
+* The start of such a node never stays in view at the expense of the caret. When showing the start would leave the line or the image of the caret outside the area between the contexts, the content reveals that line or image by the line rule instead, and a line already there stays where it is. This holds in every editing mode for a keyboard command that moves the focus or keeps it on a node it changes. Examples are `h` at the start of the next node, Left Arrow or Backspace there while editing, and Tab on a node whose caret is far from its start. It also holds while typing makes the node taller, as long as the reveal that showed the node is still current. The Pointer rule below covers a press.
 
 #### Distant Destinations
 
