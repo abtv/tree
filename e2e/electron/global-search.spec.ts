@@ -348,9 +348,10 @@ test.describe('Search popup geometry (mode-independent)', () => {
       // One appearance: the probe checks geometry, scrolling and typography, which no appearance changes.
       const session = await window.context().newCDPSession(window)
       const frames: string[] = []
+      const acknowledgements: Promise<unknown>[] = []
       session.on('Page.screencastFrame', (frame: { data: string; sessionId: number }) => {
         frames.push(frame.data)
-        void session.send('Page.screencastFrameAck', { sessionId: frame.sessionId })
+        acknowledgements.push(session.send('Page.screencastFrameAck', { sessionId: frame.sessionId }))
       })
       await session.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
       await window.evaluate(() => {
@@ -430,6 +431,8 @@ test.describe('Search popup geometry (mode-independent)', () => {
         }
       })
       await session.send('Page.stopScreencast')
+      // Detaching rejects an acknowledgement that is still pending.
+      await Promise.all(acknowledgements)
       await session.detach()
       frames.forEach((data, index) => {
         writeFileSync(test.info().outputPath(`arrows-${index}.png`), Buffer.from(data, 'base64'))
