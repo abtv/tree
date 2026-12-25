@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { cdp, page, userEvent } from 'vitest/browser'
 import { renderApp } from './test/browser-harness'
 import { syntheticImage } from './test/synthetic-image'
 import { characterEdges, elementEdges, type ViewportEdges } from './test/viewport-edges'
@@ -10,6 +10,35 @@ const CONTEXT = 24
 
 // About forty wrapped lines: taller than the content area of the 680 x 420 window.
 const TALL = 'Synthetic words fill a note taller than the window. '.repeat(45).trim()
+
+// Each key carries the editing command macOS binds to it, so the cases mean the same on every platform.
+const SHIFT_META = 12
+const CARET_KEYS = {
+  'Cmd+Right': { modifiers: 4, key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, command: 'moveToRightEndOfLine' },
+  'Shift+Cmd+Right': {
+    modifiers: SHIFT_META,
+    key: 'ArrowRight',
+    code: 'ArrowRight',
+    keyCode: 39,
+    command: 'moveToRightEndOfLineAndModifySelection',
+  },
+  'Shift+Cmd+Left': {
+    modifiers: SHIFT_META,
+    key: 'ArrowLeft',
+    code: 'ArrowLeft',
+    keyCode: 37,
+    command: 'moveToLeftEndOfLineAndModifySelection',
+  },
+  'Ctrl+N': { modifiers: 2, key: 'n', code: 'KeyN', keyCode: 78, command: 'moveDown' },
+} as const
+
+/** A key press whose default action is the caret command of macOS, unless the page prevents the key. */
+async function pressCaretKey(name: keyof typeof CARET_KEYS) {
+  const { keyCode, command, ...key } = CARET_KEYS[name]
+  const event = { ...key, windowsVirtualKeyCode: keyCode }
+  await cdp().send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...event, commands: [command] })
+  await cdp().send('Input.dispatchKeyEvent', { type: 'keyUp', ...event })
+}
 
 const painted = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
@@ -159,7 +188,7 @@ it('leaves the content alone when Cmd+Right moves the caret to the end of a wrap
   expect(Math.abs(characterEdges(input, middle).bottom - 30)).toBeLessThanOrEqual(1)
   const scrolled = viewport.scrollTop
 
-  await userEvent.keyboard('{Meta>}{ArrowRight}{/Meta}')
+  await pressCaretKey('Cmd+Right')
   await painted()
 
   expect(input.selectionStart).toBeGreaterThan(middle)
@@ -177,12 +206,12 @@ it('leaves the content alone when Shift+Cmd+Left grows a selection that ends a w
   // The caret line rests just clear of the context of the bottom edge.
   viewport.scrollTop -= characterEdges(input, middle).bottom - 30
   await painted()
-  await userEvent.keyboard('{Shift>}{Meta>}{ArrowRight}{/Meta}{/Shift}')
+  await pressCaretKey('Shift+Cmd+Right')
   await painted()
   const end = input.selectionEnd
   const scrolled = viewport.scrollTop
 
-  await userEvent.keyboard('{Shift>}{Meta>}{ArrowLeft}{/Meta}{/Shift}')
+  await pressCaretKey('Shift+Cmd+Left')
   await painted()
 
   // The selection grew at its start. Its focus stayed at the end of the line, where the next line starts.
@@ -225,7 +254,7 @@ it.each(['bottom', 'top'] as const)(
     await painted()
     expect(Math.abs(characterEdges(input, middle)[edge] - 10)).toBeLessThanOrEqual(1)
 
-    await userEvent.keyboard('{Meta>}{ArrowRight}{/Meta}')
+    await pressCaretKey('Cmd+Right')
     await painted()
 
     // The character before the caret is on the line where the caret is drawn.
@@ -257,7 +286,7 @@ it('keeps the caret line clear of the bottom fade in Insert mode after j left it
   // The caret moves to lower lines while the node keeps its height, so nothing but the key reports it.
   for (let step = 0; step < 6; step += 1) {
     const before = input.selectionStart
-    await userEvent.keyboard('{Control>}n{/Control}')
+    await pressCaretKey('Ctrl+N')
     await painted()
 
     expect(document.activeElement).toBe(input)
@@ -287,7 +316,7 @@ it('keeps the caret line clear of the bottom fade while Control+N walks down a n
 
   for (let step = 0; step < 24; step += 1) {
     const before = input.selectionStart
-    await userEvent.keyboard('{Control>}n{/Control}')
+    await pressCaretKey('Ctrl+N')
     await painted()
 
     expect(document.activeElement).toBe(input)
