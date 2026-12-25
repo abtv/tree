@@ -12,7 +12,8 @@ import {
   viewportContent,
   viewportScroller,
 } from './scroll-viewport'
-import { caretLineRect, getSelectionEndpoints } from './editor-dom'
+import { caretLineIsBetween, caretLineRect, getSelectionEndpoints } from './editor-dom'
+import { isNativeCtrlCaretKey } from './shortcut-profile'
 
 /** Chromium on macOS scrolls for these keys in a text field, with an animation, and leaves the caret. */
 const SCROLL_KEYS = ['PageUp', 'PageDown', 'Home', 'End']
@@ -78,6 +79,13 @@ export function createViewportReveal() {
   let keyScrollAt: number | undefined
   /** While set, that animation is being stopped and a reveal waits for it. */
   let stopFrame: number | undefined
+  /**
+   * While set, a key has just moved a caret without a command: typed text, an arrow or a Control caret
+   * key that the browser handles. The frame that shows it checks the context of its line. No reveal
+   * covers that caret: the browser scrolls it into view only when it leaves the content area, and then
+   * right to the edge.
+   */
+  let typedFrame: number | undefined
 
   const keyScrollRuns = (): boolean =>
     stopFrame !== undefined || (keyScrollAt !== undefined && performance.now() - keyScrollAt < KEY_SCROLL_IDLE_MS)
@@ -204,8 +212,13 @@ export function createViewportReveal() {
     stopAnimatedScroll(currentViewport())
     stopFrame = globalThis.requestAnimationFrame(next)
   }
+  const forgetTyping = (): void => {
+    if (typedFrame !== undefined) globalThis.cancelAnimationFrame(typedFrame)
+    typedFrame = undefined
+  }
   const start = (next: RevealIntent): void => {
     relinquish()
+    forgetTyping()
     intent = next
     // A repeated arrow replaces the destination of a reveal that still waits for the animation.
     if (stopFrame !== undefined) return
@@ -244,13 +257,55 @@ export function createViewportReveal() {
       if (intent === undefined) return
       if (metrics().top !== expectedScroll) correct()
     }
+    /** Gives the line of a caret that a key has just moved its context (docs/PRODUCT.md §20.8). */
+    const revealTypedCaret = (): void => {
+      // The key can have replaced the editor, as when typing completes a link.
+      const input = document.activeElement
+      if (!(input instanceof HTMLElement) || !input.matches('.node-input')) return
+      const viewport = viewportScroller()
+      if (viewport === undefined || !viewport.contains(input)) return
+      const cursor = (): number => getSelectionEndpoints(input).focus
+      // The animation of a native scrolling key would carry the line away, so the reveal ends it.
+      if (!keyScrollRuns()) {
+        // An editor that lies between the contexts has its caret line there too. For one that reaches
+        // into a context, hit tests place the line without reading the whole text.
+        const { top, bottom } = viewportBounds(viewport)
+        const margin = contextMargin(0, bottom - top)
+        const bounds = input.getBoundingClientRect()
+        if (bounds.top >= top + margin && bounds.bottom <= bottom - margin) return
+        const clear = caretLineIsBetween(input, top + margin, bottom - margin)
+        if (clear === true) return
+        if (clear === undefined) {
+          // The hit tests could not tell, so the line is measured before any reveal gives way to it.
+          const line = caretLineRect(input, cursor())
+          if (line.top >= top + margin && line.bottom <= bottom - margin) return
+        }
+      }
+      // The line is not clear. This replaces a reveal that still shows the row or an earlier line.
+      const isCurrent = (): boolean => input === document.activeElement
+      start({ element: () => input, cursor: cursor(), keepContext: true, isCurrent, once: true })
+    }
+    const expectCaretMove = (target: EventTarget | null): void => {
+      forgetTyping()
+      if (!(target instanceof HTMLElement) || !target.matches('.node-input')) return
+      // The next frame is the first to show the caret where the key and the browser left it.
+      typedFrame = globalThis.requestAnimationFrame(() => {
+        typedFrame = undefined
+        revealTypedCaret()
+      })
+    }
+    const onInput = (event: Event): void => expectCaretMove(event.target)
+    const onUserScroll = (): void => {
+      forgetTyping()
+      cancel()
+    }
     const interruptTextPress = (): void => {
       if (!deferringForTextPress()) return
       clearTextPress()
       cancel()
     }
     const onPointerDown = (event: PointerEvent): void => {
-      cancel()
+      onUserScroll()
       if (event.pointerType !== 'mouse' || event.button !== 0) return
       clearTextPress()
       if (event.metaKey || event.ctrlKey || event.altKey || !(event.target instanceof Element)) return
@@ -290,7 +345,7 @@ export function createViewportReveal() {
         clearTextPress()
         cancel()
       }
-      if (SCROLL_KEYS.includes(event.key)) return cancel()
+      if (SCROLL_KEYS.includes(event.key)) return onUserScroll()
       if (intent === undefined) return
       if (
         intent.region !== undefined ||
@@ -305,7 +360,9 @@ export function createViewportReveal() {
     }
     // After every handler: a key that Tree took for a command does not scroll natively.
     const onHandledKey = (event: KeyboardEvent): void => {
-      if (SCROLL_KEYS.includes(event.key) && !event.defaultPrevented) keyScrollAt = performance.now()
+      if (event.defaultPrevented) return
+      if (SCROLL_KEYS.includes(event.key)) keyScrollAt = performance.now()
+      else if (event.key.startsWith('Arrow') || isNativeCtrlCaretKey(event)) expectCaretMove(event.target)
     }
     const onResize = (): void => {
       refreshViewportContext()
@@ -314,7 +371,8 @@ export function createViewportReveal() {
     const unsubscribeLayout = onViewportLayout(correct)
     const unsubscribeScroll = onViewportScroll(onScroll, currentViewport)
     for (const type of ['wheel', 'touchstart'])
-      document.addEventListener(type, cancel, { capture: true, passive: true })
+      document.addEventListener(type, onUserScroll, { capture: true, passive: true })
+    document.addEventListener('input', onInput, true)
     document.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true })
     document.addEventListener('keydown', onKey, true)
     globalThis.addEventListener('keydown', onHandledKey)
@@ -326,10 +384,11 @@ export function createViewportReveal() {
     globalThis.addEventListener('resize', onResize)
     return () => {
       clearTextPress()
-      cancel()
+      onUserScroll()
       unsubscribeLayout()
       unsubscribeScroll()
-      for (const type of ['wheel', 'touchstart']) document.removeEventListener(type, cancel, true)
+      for (const type of ['wheel', 'touchstart']) document.removeEventListener(type, onUserScroll, true)
+      document.removeEventListener('input', onInput, true)
       document.removeEventListener('pointerdown', onPointerDown, true)
       document.removeEventListener('keydown', onKey, true)
       globalThis.removeEventListener('keydown', onHandledKey)

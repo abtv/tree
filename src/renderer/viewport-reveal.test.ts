@@ -8,9 +8,10 @@ import {
   revealInViewport,
   revealRectInViewport,
 } from './scroll-viewport'
-import { caretLineRect } from './editor-dom'
+import { caretLineIsBetween, caretLineRect } from './editor-dom'
 
 vi.mock('./editor-dom', () => ({
+  caretLineIsBetween: vi.fn(),
   caretLineRect: vi.fn(() => new DOMRect(0, 700, 400, 20)),
   getSelectionEndpoints: vi.fn(() => ({ anchor: 7, focus: 8 })),
 }))
@@ -764,5 +765,234 @@ describe('viewport reveal lifecycle', () => {
     reveal.begin(row, true, () => true)
 
     expect(revealInViewport).toHaveBeenCalledOnce()
+  })
+})
+
+// @requirement PRODUCT.md §20.8
+describe('caret that a key moves without a reveal', () => {
+  afterEach(() => {
+    vi.mocked(caretLineIsBetween).mockReset()
+    vi.mocked(caretLineRect).mockReset()
+    vi.mocked(caretLineRect).mockImplementation(() => new DOMRect(0, 700, 400, 20))
+  })
+
+  function editing() {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+    // By default the hit tests find the caret line inside a context.
+    vi.mocked(caretLineIsBetween).mockReturnValue(false)
+    const mounted = fixture()
+    const input = document.createElement('div')
+    input.className = 'node-input'
+    input.tabIndex = 0
+    mounted.row.append(input)
+    input.focus()
+    // The content area spans 0 to 600 px. The editor reaches into the context of its bottom edge.
+    mounted.viewport.getBoundingClientRect = () => new DOMRect(0, 0, 400, 600)
+    let bounds = new DOMRect(0, 300, 400, 290)
+    input.getBoundingClientRect = () => bounds
+    const place = (top: number, height: number) => {
+      bounds = new DOMRect(0, top, 400, height)
+    }
+    const type = () => input.dispatchEvent(new Event('input', { bubbles: true }))
+    return { ...mounted, input, type, place }
+  }
+
+  it.each(['typed text', 'an arrow that the editor handles', 'a Control caret key'])(
+    'gives the caret line its context in the frame that follows %s',
+    (cause) => {
+      const { input, type } = editing()
+
+      if (cause === 'typed text') type()
+      else if (cause === 'a Control caret key')
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true }))
+      else input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+
+      expect(revealRectInViewport).not.toHaveBeenCalled()
+
+      vi.advanceTimersToNextFrame()
+
+      // The line is clear only between one row below the top edge and one row above the bottom edge.
+      expect(caretLineIsBetween).toHaveBeenCalledExactlyOnceWith(input, 25, 575)
+      expect(caretLineRect).toHaveBeenCalledExactlyOnceWith(input, 8)
+      const line = vi.mocked(caretLineRect).mock.results[0]!.value
+      expect(revealRectInViewport).toHaveBeenCalledExactlyOnceWith(line, true, input)
+
+      // The reveal is over: a later frame or layout change leaves the content alone.
+      vi.advanceTimersToNextFrame()
+      notifyViewportLayout()
+
+      expect(revealRectInViewport).toHaveBeenCalledOnce()
+    },
+  )
+
+  it('checks once for several keys of one frame', () => {
+    const { type } = editing()
+
+    type()
+    type()
+    type()
+    vi.advanceTimersToNextFrame()
+
+    expect(revealRectInViewport).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    { edge: 'the top context', top: 10, height: 100, measured: true },
+    { edge: 'both contexts', top: -400, height: 1400, measured: true },
+    { edge: 'neither context', top: 100, height: 400, measured: false },
+    { edge: 'neither context, by exactly one row', top: 25, height: 550, measured: false },
+  ])('looks for the caret line only in an editor that reaches into a context: $edge', ({ top, height, measured }) => {
+    const { type, place } = editing()
+    place(top, height)
+
+    type()
+    vi.advanceTimersToNextFrame()
+
+    expect(vi.mocked(caretLineIsBetween).mock.calls).toHaveLength(measured ? 1 : 0)
+    expect(vi.mocked(caretLineRect).mock.calls).toHaveLength(measured ? 1 : 0)
+    expect(vi.mocked(revealRectInViewport).mock.calls).toHaveLength(measured ? 1 : 0)
+  })
+
+  it('leaves a caret line that lies between the contexts alone without measuring it', () => {
+    const { type } = editing()
+    vi.mocked(caretLineIsBetween).mockReturnValue(true)
+
+    type()
+    vi.advanceTimersToNextFrame()
+
+    expect(caretLineIsBetween).toHaveBeenCalledOnce()
+    expect(caretLineRect).not.toHaveBeenCalled()
+    expect(revealRectInViewport).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { line: 'between the contexts', top: 300, revealed: false },
+    { line: 'resting on both contexts', top: 25, height: 550, revealed: false },
+    { line: 'inside the bottom context', top: 560, revealed: true },
+    { line: 'inside the top context', top: 20, revealed: true },
+  ])('measures the line when the hit tests cannot tell: $line', ({ top, height = 20, revealed }) => {
+    const { row, reveal, input, type } = editing()
+    vi.mocked(caretLineIsBetween).mockReturnValue(undefined)
+    vi.mocked(caretLineRect).mockImplementation(() => new DOMRect(0, top, 400, height))
+    reveal.begin(row, true, () => true)
+
+    type()
+    vi.advanceTimersToNextFrame()
+
+    expect(caretLineRect).toHaveBeenCalledWith(input, 8)
+    expect(vi.mocked(revealRectInViewport).mock.calls).toHaveLength(revealed ? 1 : 0)
+
+    // A reveal that is still current stays in charge unless the line needed its own.
+    notifyViewportLayout()
+
+    expect(revealInViewport).toHaveBeenCalledTimes(revealed ? 1 : 2)
+  })
+
+  it('reveals the caret of the editor that replaced the one that was typed in', () => {
+    const { row, input, type } = editing()
+    const replacement = document.createElement('div')
+    replacement.className = 'node-input'
+    replacement.tabIndex = 0
+    replacement.getBoundingClientRect = () => new DOMRect(0, 300, 400, 290)
+
+    type()
+    input.replaceWith(replacement)
+    replacement.focus()
+    vi.advanceTimersToNextFrame()
+
+    expect(row.contains(replacement)).toBe(true)
+    expect(caretLineRect).toHaveBeenCalledExactlyOnceWith(replacement, 8)
+  })
+
+  it.each([
+    'no key',
+    'a wheel scroll',
+    'a pointer press',
+    'a native scrolling key',
+    'an arrow that a command took',
+    'a Command shortcut',
+    'a key that neither types nor moves the caret',
+    'a key outside a node editor',
+    'lost focus',
+    'another viewport',
+    'a reveal of a command',
+    'unmount',
+  ])('leaves the content alone after %s', (interruption) => {
+    const { viewport, row, reveal, input, type } = editing()
+    const prevented = new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true })
+    prevented.preventDefault()
+
+    if (interruption === 'an arrow that a command took') input.dispatchEvent(prevented)
+    else if (interruption === 'a Command shortcut')
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, metaKey: true, bubbles: true }))
+    else if (interruption === 'a key that neither types nor moves the caret')
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }))
+    else if (interruption === 'a key outside a node editor')
+      viewport.dispatchEvent(new Event('input', { bubbles: true }))
+    else if (interruption !== 'no key') type()
+    if (interruption === 'a wheel scroll') document.dispatchEvent(new Event('wheel'))
+    if (interruption === 'a pointer press') viewport.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    if (interruption === 'a native scrolling key')
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))
+    if (interruption === 'lost focus') input.blur()
+    if (interruption === 'another viewport') {
+      document.body.append(input)
+      input.focus()
+      expect(document.activeElement).toBe(input)
+    }
+    if (interruption === 'a reveal of a command') reveal.begin(row, true, () => true)
+    if (interruption === 'unmount') dispose()
+    vi.advanceTimersToNextFrame()
+
+    expect(caretLineIsBetween).not.toHaveBeenCalled()
+    expect(caretLineRect).not.toHaveBeenCalled()
+    expect(revealRectInViewport).not.toHaveBeenCalled()
+  })
+
+  it('leaves a reveal that is still current in charge while the caret line is clear', () => {
+    const { row, reveal, type } = editing()
+    vi.mocked(caretLineIsBetween).mockReturnValue(true)
+    reveal.begin(row, true, () => true)
+
+    type()
+    vi.advanceTimersToNextFrame()
+    notifyViewportLayout()
+
+    expect(revealInViewport).toHaveBeenCalledTimes(2)
+    expect(revealRectInViewport).not.toHaveBeenCalled()
+  })
+
+  it.each(['still current', 'no longer current'])(
+    'replaces a reveal that is %s when the caret line is not clear',
+    (state) => {
+      vi.mocked(caretLineIsBetween).mockReturnValue(false)
+      const { row, reveal, input, type } = editing()
+      let current = true
+      reveal.begin(row, true, () => current)
+      current = state === 'still current'
+
+      type()
+      vi.advanceTimersToNextFrame()
+
+      expect(revealRectInViewport).toHaveBeenCalledExactlyOnceWith(expect.any(DOMRect), true, input)
+
+      notifyViewportLayout()
+
+      expect(revealInViewport).toHaveBeenCalledOnce()
+    },
+  )
+
+  it('ends the animation of a native scrolling key that would carry the typed line away', () => {
+    const { viewport, input, type, place } = editing()
+    const scrollTo = vi.fn()
+    viewport.scrollTo = scrollTo
+    place(100, 400)
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    type()
+    vi.advanceTimersToNextFrame()
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 1000, behavior: 'smooth' })
+    expect(caretLineIsBetween).not.toHaveBeenCalled()
   })
 })

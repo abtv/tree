@@ -11,7 +11,7 @@ import { handleVimKey, handleVimNumberKey } from './vim-keyboard-handler'
 import { aliasVimKeyEvent, NATIVE_KEYS } from './vim-key-aliases'
 import { normalLineCursor } from './vim-editing'
 import type { VimKeyboardState } from './vim-keyboard-types'
-import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
+import { APPLE_SHORTCUTS, isNativeCtrlCaretKey, type ShortcutProfile } from './shortcut-profile'
 import { prepareVimCommand, prepareVimPaste, type VimTextCommandState } from './vim-session-finish'
 
 export type {
@@ -410,12 +410,9 @@ export function createEditorKeyDownHandler({
           (event.key === 'ArrowRight' && store.moveHorizontal('right', cursor)))
       if (moved) event.preventDefault()
       else store.endTextSession()
-    } else if (event.ctrlKey && !event.metaKey && !event.altKey && APPLE_CTRL_CARET_KEYS.has(event.key.toLowerCase())) {
+    } else if (isNativeCtrlCaretKey(event)) {
       // macOS moves the caret natively for these keys, so they end the session as an arrow key does.
       store.endTextSession()
     }
   }
 }
-
-/** The macOS text-system Ctrl bindings that move the caret: line edges, characters, lines and page. */
-const APPLE_CTRL_CARET_KEYS: ReadonlySet<string> = new Set(['a', 'b', 'e', 'f', 'n', 'p', 'v'])

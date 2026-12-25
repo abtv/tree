@@ -185,6 +185,57 @@ export function caretLineRect(element: HTMLElement, cursor: number): DOMRect {
   }
 }
 
+/**
+ * Whether the caret of an editor is on a text line that lies wholly between two viewport heights.
+ * Hit tests at the two heights find the lines there, so the cost does not grow with the text, unlike
+ * `caretLineRect`. Undefined when a line cannot be found, for example under a popup.
+ */
+export function caretLineIsBetween(element: HTMLElement, top: number, bottom: number): boolean | undefined {
+  const document = element.ownerDocument
+  if (!('caretPositionFromPoint' in document)) return undefined
+  const bounds = element.getBoundingClientRect()
+  const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight)
+  if (!(lineHeight > 0)) return undefined
+  /** The caret against a position in the text: negative before it, zero at it, positive after it. */
+  const caretFrom = (position: CaretPosition | null): number | undefined => {
+    if (position === null) return undefined
+    if (element instanceof HTMLTextAreaElement)
+      return position.offsetNode === element ? getSelectionEndpoints(element).focus - position.offset : undefined
+    const focus = document.getSelection()
+    if (!focus?.focusNode || !element.contains(focus.focusNode) || !element.contains(position.offsetNode))
+      return undefined
+    const boundary = document.createRange()
+    boundary.setStart(position.offsetNode, position.offset)
+    return boundary.comparePoint(focus.focusNode, focus.focusOffset)
+  }
+  /**
+   * The caret against the line at a height, by the earlier of the positions at its two edges. That is
+   * the line start in left-to-right text and in a line that is right-to-left throughout. A line of
+   * mixed direction can start elsewhere, which these two hits do not show.
+   */
+  const caretFromLineAt = (y: number): number | undefined => {
+    const left = caretFrom(document.caretPositionFromPoint(bounds.left + 1, y))
+    const right = caretFrom(document.caretPositionFromPoint(bounds.right - 1, y))
+    return left === undefined || right === undefined ? undefined : Math.max(left, right)
+  }
+  if (bounds.top >= bottom || bounds.bottom <= top) return false
+  if (bounds.bottom > bottom + 1) {
+    // The caret must come before the line that crosses the lower height.
+    const order = caretFromLineAt(bottom + 0.5)
+    if (order === undefined) return undefined
+    if (order >= 0) return false
+  }
+  if (bounds.top < top - 1) {
+    // The caret must be on a line after the one that crosses the upper height.
+    const next = top - 0.5 + lineHeight
+    if (next >= bounds.bottom) return false
+    const order = caretFromLineAt(next)
+    if (order === undefined) return undefined
+    if (order < 0) return false
+  }
+  return true
+}
+
 /** Find a character on the adjacent visual line, or on the entry line of another node. */
 export function visualLineCursor(
   text: string,

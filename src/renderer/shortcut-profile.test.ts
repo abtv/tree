@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { APPLE_SHORTCUTS, matchesShortcut } from './shortcut-profile'
+import { APPLE_SHORTCUTS, isNativeCtrlCaretKey, matchesShortcut } from './shortcut-profile'
 
 interface Flags {
   metaKey: boolean
@@ -99,5 +99,19 @@ describe('apple shortcut profile', () => {
   // @requirement PRODUCT.md §20.2.30
   it('labels the line-number shortcut with Control', () => {
     expect(APPLE_SHORTCUTS.format({ key: 'l', control: true })).toBe('⌃L')
+  })
+
+  it('names the Control keys that move the caret of a text field by themselves', () => {
+    const press = (key: string, flags = {}) => ({ key, ctrlKey: true, metaKey: false, altKey: false, ...flags })
+
+    for (const key of ['a', 'b', 'e', 'f', 'n', 'p', 'v']) expect(isNativeCtrlCaretKey(press(key)), key).toBe(true)
+
+    // Shift extends the selection with the same keys.
+    expect(isNativeCtrlCaretKey(press('N'))).toBe(true)
+    expect(isNativeCtrlCaretKey(press('c'))).toBe(false)
+    expect(isNativeCtrlCaretKey(press('ArrowDown'))).toBe(false)
+    expect(isNativeCtrlCaretKey(press('n', { ctrlKey: false }))).toBe(false)
+    expect(isNativeCtrlCaretKey(press('n', { metaKey: true }))).toBe(false)
+    expect(isNativeCtrlCaretKey(press('n', { altKey: true }))).toBe(false)
   })
 })

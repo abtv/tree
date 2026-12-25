@@ -57,6 +57,14 @@ export interface ShortcutKeyEvent extends ShortcutModifierEvent {
   altKey: boolean
 }
 
+/** The macOS text-system Ctrl bindings that move the caret: line edges, characters, lines and page. */
+const APPLE_CTRL_CARET_KEYS: ReadonlySet<string> = new Set(['a', 'b', 'e', 'f', 'n', 'p', 'v'])
+
+/** Whether macOS moves the caret of a text field for this key by itself, as it does for an arrow key. */
+export function isNativeCtrlCaretKey(event: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }) {
+  return event.ctrlKey && !event.metaKey && !event.altKey && APPLE_CTRL_CARET_KEYS.has(event.key.toLowerCase())
+}
+
 /** Shared by desktop text sizing, image zoom and menus that keep their current selection. */
 export function isZoomShortcut(profile: ShortcutProfile, event: KeyboardEvent): boolean {
   return (

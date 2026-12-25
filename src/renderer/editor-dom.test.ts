@@ -22,6 +22,7 @@ import {
   visualTextGeometry,
   unmountedNodeGeometry,
   caretLineRect,
+  caretLineIsBetween,
 } from './editor-dom'
 
 describe('visual text geometry', () => {
@@ -890,5 +891,150 @@ describe('pointer selection endpoints', () => {
     pointAt(document.body, 4)
 
     expect(textAreaOffsetAtPoint(input, 150, 60)).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §20.8
+  describe('caret line between two heights', () => {
+    /** A text area with the caret at offset 6 and 20 px lines, laid out from `top` to `top + height`. */
+    const editor = (top: number, height: number) => {
+      const input = textArea()
+      input.style.lineHeight = '20px'
+      vi.mocked(input.getBoundingClientRect).mockReturnValue(DOMRect.fromRect({ x: 100, y: top, width: 200, height }))
+      return input
+    }
+    const hits = (position: (y: number, x: number) => { offsetNode: Node; offset: number } | null) => {
+      const points: number[][] = []
+      Object.defineProperty(document, 'caretPositionFromPoint', {
+        configurable: true,
+        value: (x: number, y: number) => {
+          points.push([x, y])
+          return position(y, x)
+        },
+      })
+      return points
+    }
+
+    it('needs no hit test for an editor between the heights or wholly outside them', () => {
+      const points = hits(() => null)
+
+      expect(caretLineIsBetween(editor(100, 200), 100, 300)).toBe(true)
+      expect(caretLineIsBetween(editor(300, 60), 100, 300)).toBe(false)
+      expect(caretLineIsBetween(editor(40, 60), 100, 300)).toBe(false)
+      expect(points).toEqual([])
+    })
+
+    it.each([
+      { lineStart: 8, clear: true },
+      { lineStart: 6, clear: false },
+      { lineStart: 4, clear: false },
+    ])(
+      'places the caret before the line that crosses the lower height: line start $lineStart',
+      ({ lineStart, clear }) => {
+        const input = editor(150, 250)
+        // The line ends four characters after its start, at the right edge.
+        const points = hits((_y, x) => ({ offsetNode: input, offset: x < 200 ? lineStart : lineStart + 4 }))
+
+        expect(caretLineIsBetween(input, 100, 300)).toBe(clear)
+        expect(points).toEqual([
+          [101, 300.5],
+          [299, 300.5],
+        ])
+      },
+    )
+
+    it('takes the right edge for the start of a right-to-left line', () => {
+      const input = editor(150, 250)
+      // The caret at offset 6 is on the line whose text runs from offset 4 at the right to 9 at the left.
+      hits((_y, x) => ({ offsetNode: input, offset: x < 200 ? 9 : 4 }))
+
+      expect(caretLineIsBetween(input, 100, 300)).toBe(false)
+
+      // The line after the one that crosses the upper height starts at offset 7, after the caret.
+      const upper = editor(0, 250)
+      hits((_y, x) => ({ offsetNode: upper, offset: x < 200 ? 9 : 7 }))
+
+      expect(caretLineIsBetween(upper, 100, 300)).toBe(false)
+    })
+
+    it.each([
+      { lineStart: 4, clear: true },
+      { lineStart: 6, clear: true },
+      { lineStart: 8, clear: false },
+    ])(
+      'places the caret after the line that crosses the upper height: next line start $lineStart',
+      ({ lineStart, clear }) => {
+        const input = editor(0, 250)
+        const points = hits((_y, x) => ({ offsetNode: input, offset: x < 200 ? lineStart : lineStart + 4 }))
+
+        expect(caretLineIsBetween(input, 100, 300)).toBe(clear)
+        expect(points).toEqual([
+          [101, 119.5],
+          [299, 119.5],
+        ])
+      },
+    )
+
+    it('tests both heights for an editor that crosses both', () => {
+      const input = editor(0, 600)
+      const points = hits((y) => ({ offsetNode: input, offset: y > 200 ? 9 : 3 }))
+
+      expect(caretLineIsBetween(input, 100, 300)).toBe(true)
+      expect(points).toEqual([
+        [101, 300.5],
+        [299, 300.5],
+        [101, 119.5],
+        [299, 119.5],
+      ])
+    })
+
+    it('has no clear line when the line that crosses the upper height is the last one', () => {
+      const points = hits(() => null)
+
+      expect(caretLineIsBetween(editor(0, 110), 100, 300)).toBe(false)
+      expect(points).toEqual([])
+    })
+
+    it('compares the caret of a rich editor by its position in the document', () => {
+      const rich = document.createElement('div')
+      rich.innerHTML = 'alpha <a href="https://example.test">beta</a> gamma'
+      rich.style.lineHeight = '20px'
+      document.body.append(rich)
+      vi.spyOn(rich, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: 150, width: 200, height: 250 }),
+      )
+      const link = rich.querySelector('a')!.firstChild!
+      hits(() => ({ offsetNode: link, offset: 2 }))
+
+      getSelection()!.collapse(rich.firstChild!, 3)
+      expect(caretLineIsBetween(rich, 100, 300)).toBe(true)
+
+      getSelection()!.collapse(link, 2)
+      expect(caretLineIsBetween(rich, 100, 300)).toBe(false)
+
+      getSelection()!.collapse(rich.lastChild!, 1)
+      expect(caretLineIsBetween(rich, 100, 300)).toBe(false)
+    })
+
+    it.each(['no hit testing', 'no line height', 'no position', 'another element', 'a caret outside the editor'])(
+      'cannot tell with %s',
+      (missing) => {
+        const input = editor(150, 250)
+        const rich = document.createElement('div')
+        rich.textContent = 'alpha beta'
+        rich.style.lineHeight = '20px'
+        document.body.append(rich)
+        vi.spyOn(rich, 'getBoundingClientRect').mockReturnValue(input.getBoundingClientRect())
+        if (missing === 'no line height') {
+          input.style.lineHeight = ''
+          // With a line height this caret would be clear of the line at the lower height.
+          hits(() => ({ offsetNode: input, offset: 8 }))
+        } else if (missing === 'no position') hits(() => null)
+        else if (missing === 'another element') hits(() => ({ offsetNode: document.body, offset: 0 }))
+        else if (missing !== 'no hit testing') hits(() => ({ offsetNode: rich.firstChild!, offset: 2 }))
+        getSelection()!.collapse(document.body, 0)
+
+        expect(caretLineIsBetween(missing === 'a caret outside the editor' ? rich : input, 100, 300)).toBeUndefined()
+      },
+    )
   })
 })
