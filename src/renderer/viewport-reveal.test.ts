@@ -8,9 +8,11 @@ import {
   revealInViewport,
   revealRectInViewport,
 } from './scroll-viewport'
-import { caretLineIsBetween, caretLineRect } from './editor-dom'
+import { caretFocusMark, caretLineIsBetween, caretLineRect } from './editor-dom'
 
 vi.mock('./editor-dom', () => ({
+  // Without a mark, a caret key counts as one that moved the focus.
+  caretFocusMark: vi.fn(),
   caretLineIsBetween: vi.fn(),
   // The character before a caret that ends its line tells the line.
   caretLineOffset: vi.fn((_input: HTMLElement, atLineEnd: boolean) => (atLineEnd ? 7 : 8)),
@@ -773,6 +775,7 @@ describe('viewport reveal lifecycle', () => {
 // @requirement PRODUCT.md §20.8
 describe('caret that a key moves without a reveal', () => {
   afterEach(() => {
+    vi.mocked(caretFocusMark).mockReset()
     vi.mocked(caretLineIsBetween).mockReset()
     vi.mocked(caretLineRect).mockReset()
     vi.mocked(caretLineRect).mockImplementation(() => new DOMRect(0, 700, 400, 20))
@@ -859,6 +862,73 @@ describe('caret that a key moves without a reveal', () => {
     expect(caretLineIsBetween).not.toHaveBeenCalled()
     expect(caretLineRect).toHaveBeenCalledExactlyOnceWith(input, 7)
   })
+
+  /** The focus of a selection that ends at offset 8. */
+  const focusAt = (input: HTMLElement, change: Partial<ReturnType<typeof caretFocusMark>> = {}) => ({
+    node: input,
+    offset: 8,
+    collapsed: false,
+    ...change,
+  })
+
+  it('leaves the content alone after a caret key that left the focus where it was', () => {
+    const { input } = editing()
+    // Shift+Cmd+Left grows a forward selection at its start: the focus stays.
+    vi.mocked(caretFocusMark).mockReturnValue(focusAt(input))
+
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', metaKey: true, shiftKey: true, bubbles: true }),
+    )
+    vi.advanceTimersToNextFrame()
+
+    expect(caretFocusMark).toHaveBeenCalledTimes(2)
+    expect(caretLineIsBetween).not.toHaveBeenCalled()
+    expect(revealRectInViewport).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { moved: 'to another offset', now: { offset: 9 } },
+    { moved: 'to another node', now: { node: document.createTextNode('') } },
+    // Right Arrow collapses a forward selection onto its focus and places a caret there.
+    { moved: 'by collapsing the selection onto it', now: { collapsed: true } },
+  ])('checks the line after a caret key that moved the focus $moved', ({ now }) => {
+    const { input } = editing()
+    vi.mocked(caretFocusMark).mockReturnValueOnce(focusAt(input)).mockReturnValueOnce(focusAt(input, now))
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    vi.advanceTimersToNextFrame()
+
+    expect(revealRectInViewport).toHaveBeenCalledOnce()
+  })
+
+  it('compares the focus with where it was before the first of several caret keys of one frame', () => {
+    const { input } = editing()
+    // The first key moves the focus from 8 to 9, and the second leaves it there.
+    vi.mocked(caretFocusMark)
+      .mockReturnValueOnce(focusAt(input))
+      .mockReturnValue(focusAt(input, { offset: 9 }))
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    vi.advanceTimersToNextFrame()
+
+    expect(revealRectInViewport).toHaveBeenCalledOnce()
+  })
+
+  it.each(['after', 'before'])(
+    'checks the line of text typed %s a caret key of the same frame that left the focus in place',
+    (order) => {
+      const { input, type } = editing()
+      vi.mocked(caretFocusMark).mockReturnValue(focusAt(input))
+
+      if (order === 'before') type()
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+      if (order === 'after') type()
+      vi.advanceTimersToNextFrame()
+
+      expect(revealRectInViewport).toHaveBeenCalledOnce()
+    },
+  )
 
   it('forgets the end of the line when typed text follows in the same frame', () => {
     const { input, type } = editing()

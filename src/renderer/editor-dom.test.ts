@@ -22,6 +22,7 @@ import {
   visualTextGeometry,
   unmountedNodeGeometry,
   caretLineRect,
+  caretFocusMark,
   caretLineIsBetween,
   caretLineOffset,
 } from './editor-dom'
@@ -1027,6 +1028,39 @@ describe('pointer selection endpoints', () => {
         expect(caretLineOffset(input, atLineEnd)).toBe(offset)
       },
     )
+
+    it('marks the focus of a text area by the end that moves', () => {
+      const input = editor(150, 250)
+
+      input.setSelectionRange(2, 6, 'forward')
+      expect(caretFocusMark(input)).toEqual({ node: input, offset: 6, collapsed: false })
+
+      input.setSelectionRange(2, 6, 'backward')
+      expect(caretFocusMark(input)).toEqual({ node: input, offset: 2, collapsed: false })
+
+      // A key that collapses the selection onto its focus leaves the offset and makes it a caret.
+      input.setSelectionRange(6, 6)
+      expect(caretFocusMark(input)).toEqual({ node: input, offset: 6, collapsed: true })
+    })
+
+    it('marks the focus of a rich editor by the node and offset of the selection', () => {
+      const rich = document.createElement('div')
+      rich.contentEditable = 'true'
+      rich.textContent = 'alpha beta'
+      document.body.append(rich)
+      const text = rich.firstChild!
+      document.getSelection()!.setBaseAndExtent(text, 6, text, 2)
+
+      expect(caretFocusMark(rich)).toEqual({ node: text, offset: 2, collapsed: false })
+
+      document.getSelection()!.collapse(text, 2)
+
+      expect(caretFocusMark(rich)).toEqual({ node: text, offset: 2, collapsed: true })
+
+      document.getSelection()!.removeAllRanges()
+
+      expect(caretFocusMark(rich)).toEqual({ node: null, offset: 0, collapsed: true })
+    })
 
     it('tests both heights for an editor that crosses both', () => {
       const input = editor(0, 600)

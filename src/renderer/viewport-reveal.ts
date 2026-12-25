@@ -12,7 +12,7 @@ import {
   viewportContent,
   viewportScroller,
 } from './scroll-viewport'
-import { caretLineIsBetween, caretLineOffset, caretLineRect, getSelectionEndpoints } from './editor-dom'
+import { caretFocusMark, caretLineIsBetween, caretLineOffset, caretLineRect, getSelectionEndpoints } from './editor-dom'
 import { isNativeCtrlCaretKey } from './shortcut-profile'
 
 /** Chromium on macOS scrolls for these keys in a text field, with an animation, and leaves the caret. */
@@ -86,6 +86,8 @@ export function createViewportReveal() {
    * right to the edge.
    */
   let typedFrame: number | undefined
+  /** For caret keys, where the focus was before the first key of that frame. Unset for typed text. */
+  let typedFrom: ReturnType<typeof caretFocusMark> | undefined
 
   const keyScrollRuns = (): boolean =>
     stopFrame !== undefined || (keyScrollAt !== undefined && performance.now() - keyScrollAt < KEY_SCROLL_IDLE_MS)
@@ -215,6 +217,7 @@ export function createViewportReveal() {
   const forgetTyping = (): void => {
     if (typedFrame !== undefined) globalThis.cancelAnimationFrame(typedFrame)
     typedFrame = undefined
+    typedFrom = undefined
   }
   const start = (next: RevealIntent): void => {
     relinquish()
@@ -259,14 +262,21 @@ export function createViewportReveal() {
     }
     /**
      * Gives the line of a caret that a key has just moved its context (docs/PRODUCT.md §20.8).
-     * `atLineEnd` says the key moved the caret to the end of its line.
+     * `atLineEnd` says the key moved the caret to the end of its line. `from` is the focus before a
+     * caret key.
      */
-    const revealTypedCaret = (atLineEnd: boolean): void => {
+    const revealTypedCaret = (atLineEnd: boolean, from: typeof typedFrom): void => {
       // The key can have replaced the editor, as when typing completes a link.
       const input = document.activeElement
       if (!(input instanceof HTMLElement) || !input.matches('.node-input')) return
       const viewport = viewportScroller()
       if (viewport === undefined || !viewport.contains(input)) return
+      if (from !== undefined) {
+        // A caret key that left the focus in place moved no caret, so the content stays as well. One
+        // that collapsed a selection onto its focus did place a caret there.
+        const now = caretFocusMark(input)
+        if (now.node === from.node && now.offset === from.offset && now.collapsed === from.collapsed) return
+      }
       const cursor = (): number => caretLineOffset(input, atLineEnd)
       // The animation of a native scrolling key would carry the line away, so the reveal ends it.
       if (!keyScrollRuns()) {
@@ -288,13 +298,19 @@ export function createViewportReveal() {
       const isCurrent = (): boolean => input === document.activeElement
       start({ element: () => input, cursor: cursor(), keepContext: true, isCurrent, once: true })
     }
-    const expectCaretMove = (target: EventTarget | null, atLineEnd = false): void => {
+    const expectCaretMove = (target: EventTarget | null, key?: { atLineEnd: boolean }): void => {
+      const input = target instanceof HTMLElement && target.matches('.node-input') ? target : undefined
+      // Caret keys of one frame compare with the focus before the first of them. Typed text always checks.
+      const pending = typedFrame !== undefined
+      const from = key === undefined || input === undefined ? undefined : pending ? typedFrom : caretFocusMark(input)
       forgetTyping()
-      if (!(target instanceof HTMLElement) || !target.matches('.node-input')) return
+      if (input === undefined) return
+      typedFrom = from
       // The next frame is the first to show the caret where the key and the browser left it.
       typedFrame = globalThis.requestAnimationFrame(() => {
         typedFrame = undefined
-        revealTypedCaret(atLineEnd)
+        typedFrom = undefined
+        revealTypedCaret(key?.atLineEnd ?? false, from)
       })
     }
     const onInput = (event: Event): void => expectCaretMove(event.target)
@@ -367,7 +383,7 @@ export function createViewportReveal() {
       if (SCROLL_KEYS.includes(event.key)) keyScrollAt = performance.now()
       // Cmd+Right ends the visual line. The caret then stays on it, at the offset where the next line starts.
       else if (event.key.startsWith('Arrow') || isNativeCtrlCaretKey(event))
-        expectCaretMove(event.target, event.key === 'ArrowRight' && event.metaKey)
+        expectCaretMove(event.target, { atLineEnd: event.key === 'ArrowRight' && event.metaKey })
     }
     const onResize = (): void => {
       refreshViewportContext()

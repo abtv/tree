@@ -186,6 +186,24 @@ export function caretLineRect(element: HTMLElement, cursor: number): DOMRect {
 }
 
 /**
+ * Where the focus of the selection of an editor is and whether it is a caret, read without measuring
+ * the text. A key that collapses a selection onto its focus places a caret there, so it counts as a move.
+ */
+export function caretFocusMark(element: HTMLElement): { node: Node | null; offset: number; collapsed: boolean } {
+  if (element instanceof HTMLTextAreaElement) {
+    const { selectionStart, selectionEnd } = element
+    const offset = element.selectionDirection === 'backward' ? selectionStart : selectionEnd
+    return { node: element, offset, collapsed: selectionStart === selectionEnd }
+  }
+  const selection = element.ownerDocument.getSelection()
+  return {
+    node: selection?.focusNode ?? null,
+    offset: selection?.focusOffset ?? 0,
+    collapsed: selection?.isCollapsed ?? true,
+  }
+}
+
+/**
  * The offset that tells the line where the browser draws the caret. A caret that a key has just moved
  * to the end of a wrapped line shares its offset with the start of the next line, so the character
  * before it tells the line. A line break before the caret means it is alone at the start of its line.

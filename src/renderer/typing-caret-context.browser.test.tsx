@@ -169,6 +169,49 @@ it('leaves the content alone when Cmd+Right moves the caret to the end of a wrap
 })
 
 // @requirement PRODUCT.md §20.8
+it('leaves the content alone when Shift+Cmd+Left grows a selection that ends a wrapped line', async () => {
+  const viewport = await mount([plain('a0'), plain('tall', TALL), ...rows('b', 40)], 'tall', false)
+  const input = field('tall')
+  const middle = TALL.indexOf('words', TALL.length / 2)
+  input.setSelectionRange(middle, middle)
+  // The caret line rests just clear of the context of the bottom edge.
+  viewport.scrollTop -= characterEdges(input, middle).bottom - 30
+  await painted()
+  await userEvent.keyboard('{Shift>}{Meta>}{ArrowRight}{/Meta}{/Shift}')
+  await painted()
+  const end = input.selectionEnd
+  const scrolled = viewport.scrollTop
+
+  await userEvent.keyboard('{Shift>}{Meta>}{ArrowLeft}{/Meta}{/Shift}')
+  await painted()
+
+  // The selection grew at its start. Its focus stayed at the end of the line, where the next line starts.
+  expect(input.selectionStart).toBeLessThan(middle)
+  expect(input.selectionEnd).toBe(end)
+  expect(characterEdges(input, end).bottom).toBeLessThan(CONTEXT)
+  expect(viewport.scrollTop).toBe(scrolled)
+})
+
+// @requirement PRODUCT.md §20.8
+it('gives the caret its context when Right Arrow collapses a selection onto its end', async () => {
+  const viewport = await mount([plain('a0'), plain('tall', TALL), ...rows('b', 40)], 'tall', false)
+  const input = field('tall')
+  // The whole text is selected. Its last line is in view, 10 px from the bottom edge, inside the context.
+  input.setSelectionRange(0, TALL.length)
+  viewport.scrollTop -= characterEdges(input, TALL.length - 1).bottom - 10
+  await painted()
+  expect(Math.abs(characterEdges(input, TALL.length - 1).bottom - 10)).toBeLessThanOrEqual(1)
+
+  await userEvent.keyboard('{ArrowRight}')
+  await painted()
+
+  // The focus of the selection stayed at the end of the text, and became a caret there.
+  expect([input.selectionStart, input.selectionEnd]).toEqual([TALL.length, TALL.length])
+  expect(Math.abs(characterEdges(input, TALL.length - 1).bottom - 25)).toBeLessThanOrEqual(1)
+  expect(viewport.scrollTop).toBeGreaterThan(0)
+})
+
+// @requirement PRODUCT.md §20.8
 it.each(['bottom', 'top'] as const)(
   'rests the line that Cmd+Right ended on the context of the %s edge, not the line after it',
   async (edge) => {
