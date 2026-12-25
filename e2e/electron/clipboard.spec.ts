@@ -200,12 +200,16 @@ test.describe('clipboard (mode-independent)', () => {
 
       await fireIdleSave(window)
 
+      // The file holds the pasted text alone: no address of the markup and no link range.
       await expect
-        .poll(() => tryReadPersisted(userDataDir)?.document.roots.map((root) => root.links), idleSavePoll)
+        .poll(
+          () => tryReadPersisted(userDataDir)?.document.roots.map((root) => ({ ...root, id: 'pasted' })),
+          idleSavePoll,
+        )
         .toEqual([
-          undefined,
-          [{ start: 4, end: 4 + first.length, url: first }],
-          [{ start: 0, end: second.length, url: second }],
+          { id: 'pasted', text: 'First', children: [] },
+          { id: 'pasted', text: `See ${first} now`, children: [] },
+          { id: 'pasted', text: second, children: [] },
         ])
     },
   )

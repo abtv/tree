@@ -1,15 +1,16 @@
 import {
-  changeCaseOutsideLinks,
+  applyTextEdits,
+  caseEdits,
   cloneNode,
   cloneNodeWithNewIds,
   displayedNodes,
   ensureRoot,
+  hasHttpLink,
   locateNode,
   MAX_DOCUMENT_DEPTH,
   MAX_DOCUMENT_DEPTH_ERROR,
   nodePath,
   releaseMovedNodes,
-  replaceLinkedText,
   replaceSiblingRange,
   requireNode,
   shiftSiblingRange,
@@ -228,10 +229,10 @@ export function nodeVisualTransition(
   let replacements: readonly TreeNode[] = []
   let insertsLink = false
   if (command === 'c' || command === 's') {
-    // A URL in the repeated text is a hyperlink, as it was when it was typed (`docs/PRODUCT.md` §13).
-    const { links, createsNewLink } = replaceLinkedText('', [], 0, 0, insertedText)
-    insertsLink = createsNewLink
-    replacements = [{ id: createId(), text: insertedText, ...(links.length === 0 ? {} : { links }), children: [] }]
+    // The whole repeated text is new, so an address in it is an inserted hyperlink, as it was when it was typed
+    // (`docs/PRODUCT.md` §16.1.1).
+    insertsLink = hasHttpLink(insertedText)
+    replacements = [{ id: createId(), text: insertedText, children: [] }]
   } else if (command === 'p' || command === 'P')
     replacements = source!.nodes.map((node) => cloneNodeWithNewIds(node, createId))
   else if (command === 'u' || command === 'U' || command === '~') {
@@ -240,12 +241,11 @@ export function nodeVisualTransition(
     let changed = false
     const transform = (node: TreeNode): TreeNode => {
       // The character commands use the same rule: text inside a hyperlink keeps its case (§20.2.11).
-      const { text, links } = changeCaseOutsideLinks(node.text, node.links ?? [], mode)
+      const text = applyTextEdits(node.text, caseEdits(node.text, 0, node.text.length, mode))
       if (text !== node.text) changed = true
       return {
         id: node.id,
         text,
-        ...(links.length === 0 ? {} : { links }),
         ...(node.attachment === undefined ? {} : { attachment: node.attachment }),
         ...(node.struckThrough === true ? { struckThrough: true as const } : {}),
         ...(node.starred === true ? { starred: true as const } : {}),

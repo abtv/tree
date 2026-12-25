@@ -11,12 +11,7 @@ async function mountWrapped(rich: boolean, base: string, neighbor: string) {
     vimEnabled: true,
     document: {
       roots: [
-        {
-          id: 'wrapped',
-          text,
-          children: [],
-          ...(rich ? { links: [{ start: base.length, end: text.length, url }] } : {}),
-        },
+        { id: 'wrapped', text, children: [] },
         { id: 'next', text: neighbor, children: [] },
       ],
     },
@@ -178,7 +173,7 @@ it('keeps the visual column across wrapped bidirectional text', async () => {
   const { container } = await renderApp({
     vimEnabled: true,
     document: {
-      roots: [{ id: 'bidi', text, links: [{ start: text.length - url.length, end: text.length, url }], children: [] }],
+      roots: [{ id: 'bidi', text, children: [] }],
     },
   })
   const element = await editorAt(container, 1)

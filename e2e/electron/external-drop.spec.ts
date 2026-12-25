@@ -15,7 +15,6 @@ test.describe('external drops', () => {
             {
               id: 'rich',
               text: 'https://ab Original',
-              links: [{ start: 0, end: 10, url: 'https://ab' }],
               children: [],
             },
             { id: 'plain', text: 'Original', children: [] },

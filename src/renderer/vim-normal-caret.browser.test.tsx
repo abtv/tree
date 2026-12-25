@@ -9,10 +9,7 @@ import { hold } from './test/drag-pointer'
 // Real text geometry and native focus decide where these paths leave the caret.
 const link = 'https://ab'
 const plain = (id: string, text: string): TreeNode => ({ id, text, children: [] })
-const linked = (id: string, text: string): TreeNode => ({
-  ...plain(id, text + ' ' + link),
-  links: [{ start: text.length + 1, end: text.length + 1 + link.length, url: link }],
-})
+const linked = (id: string, text: string): TreeNode => plain(id, text + ' ' + link)
 const pictured = (id: string, text: string): TreeNode => ({
   ...plain(id, text),
   attachment: { id: 'image', mimeType: 'image/png' },

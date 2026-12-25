@@ -87,9 +87,7 @@ test(
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
-        roots: [
-          { id: 'one', text: 'https://ab alpha', links: [{ start: 0, end: 10, url: 'https://ab' }], children: [] },
-        ],
+        roots: [{ id: 'one', text: 'https://ab alpha', children: [] }],
       },
       location: { currentParentId: null, selectedNodeId: 'one' },
     })

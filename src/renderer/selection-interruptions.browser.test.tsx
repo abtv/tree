@@ -30,7 +30,6 @@ it('continues a rich Visual selection after keyboard and pointer preview round t
         {
           id: 'one',
           text,
-          links: [{ start: 11, end: text.length, url: 'https://example.com' }],
           attachment: { id: 'preview-image', mimeType: 'image/png' },
           children: [],
         },

@@ -17,22 +17,17 @@ export type {
 export { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 
 export {
+  applyTextEdits,
   caseEdits,
-  changeCaseOutsideLinks,
   hasHttpLink,
   isHttpUrl,
   linkAtPosition,
   nodeLinks,
-  normalizeLinks,
   recognizeHttpLinks,
-  reconcileLinkTextEdit,
-  replaceLinkedText,
-  replaceLinkedTextRanges,
-  replayLinkedTextSplices,
   transformCase,
 } from './document-links'
 
-export type { CaseChange, LinkedTextEdit } from './document-links'
+export type { CaseChange, TextEdit } from './document-links'
 
 export { buildNodeIndex, locateNode, releaseNodeIndex, requireNode } from './document-index'
 
@@ -52,7 +47,7 @@ export {
   createInitialDocument,
   deleteNode,
   displayedNodes,
-  editNodeContent,
+  editNodeText,
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,

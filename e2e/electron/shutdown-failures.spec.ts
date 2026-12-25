@@ -409,7 +409,7 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
         document: {
           roots: [
             { id: 'draft', text: '', children: [] },
-            { id: 'peer', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
+            { id: 'peer', text: url, children: [] },
           ],
         },
         location: { currentParentId: null, selectedNodeId: 'draft' },

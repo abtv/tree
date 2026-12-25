@@ -21,8 +21,10 @@ A save is performed when:
 * ten words have been inserted since the last successful save;
 * changes are pending and the document has stayed unchanged for the idle interval. This interval is ten seconds.
 
+An edit inserts a hyperlink when the node's text holds more hyperlinks (§13) after it than before, or when the text that a paste, a text put or a text command writes into the node holds a whole hyperlink. So a word that typing or an input method completes into a valid address saves at once. So does whitespace, a deletion or a cut that separates an address from the characters joined to it, an address that was broken and is valid again, and a pasted address, also when it replaces another one.
+
 Editing the characters of an existing hyperlink is a text edit, not a new hyperlink insertion; it follows the word-volume, idle, and quit triggers rather than saving immediately for each changed URL.
-Deleting text beside a hyperlink also does not trigger an immediate save when the hyperlink still covers the same URL.
+Deleting text beside a hyperlink also does not trigger an immediate save when the hyperlink keeps its address. A hyperlink that a split, a join, undo or redo leaves in a node is not inserted. Neither is the hyperlink of a whole branch that Paste Branch, Duplicate Branch or a Vim put of nodes adds to the notes: like any created node, it waits for the next volume, idle, or quit trigger.
 
 Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
 
@@ -58,7 +60,9 @@ Tree ignores the saved sidebar width and the choice to hide the sidebar, even if
 
 Tree ignores saved marks, even malformed ones ([ADR 0049](../decisions/0049-remove-marks.md)). A node that was both starred and marked keeps its star and its starred expansion view (§2.6). The next save omits the marks.
 
-Dropping tabs, sidebar settings and marks requires no migration write on open and no new document format. An earlier release can open the saved notes only if it supports their format. For example, a release that reads formats 1–9 cannot open format 10. When a compatible release opens the saved notes, it shows its sidebar at the default width if it has one and displays all nodes without marks.
+Tree ignores the hyperlink ranges that earlier releases saved with a node, whatever they hold ([ADR 0054](../decisions/0054-derive-hyperlinks-from-node-text.md)). Hyperlinks come from the note text (§13), in notes and in Archive. The next save omits the ranges. Note text stays intact.
+
+Dropping tabs, sidebar settings, marks and hyperlink ranges requires no migration write on open and no new document format. An earlier release can open the saved notes only if it supports their format. For example, a release that reads formats 1–9 cannot open format 10. When a compatible release opens the saved notes, it shows its sidebar at the default width if it has one and displays all nodes without marks. It shows an address saved without a range as ordinary text until that text is edited.
 
 The desktop application keeps recent document generations. Each save preserves the document it replaces as a retained generation. When a generation written more than 30 seconds ago exists, Tree retains the newest such generation and the generations written after it. An abrupt termination can lose only work newer than the newest surviving generation. Spreading generations over time reduces the chance that a power loss removes every copy, but it does not guarantee it: a power loss can still lose recently flushed data because the storage device's own cache is not forced to stable media.
 

@@ -148,40 +148,10 @@ it('opens a saved image with recognized text at the size limit', () => {
   expect(parsePersistedState(state).document.roots[0]!.attachment?.searchText).toBe(searchText)
 })
 
-/**
- * `validatePersistedState` discards `normalizeLinks`' result and returns the caller's object, while
- * `parsePersistedState` uses the normalized links it builds. A denormalized link (here the covered
- * text no longer matches the URL) is therefore accepted by both validators; only the returned
- * document differs. The conformance table records the shared decision and the test below records the
- * intended difference, so neither side can drift silently.
- */
-const denormalizedLinkState = {
-  version: 2,
-  document: {
-    roots: [
-      {
-        id: 'root',
-        text: 'httpsXYZ://example.com',
-        links: [{ start: 0, end: 22, url: 'https://example.com' }],
-        children: [],
-      },
-    ],
-  },
-  location: { currentParentId: null, selectedNodeId: 'root' },
-}
-
 const attachmentWithInvalidIdState = {
   version: 2,
   document: {
     roots: [{ id: 'root', text: '', attachment: { id: '../escape', mimeType: 'image/png' }, children: [] }],
-  },
-  location: { currentParentId: null, selectedNodeId: 'root' },
-}
-
-const linkWithInvalidDestinationState = {
-  version: 2,
-  document: {
-    roots: [{ id: 'root', text: 'unsafe', links: [{ start: 0, end: 6, url: 'javascript:alert(1)' }], children: [] }],
   },
   location: { currentParentId: null, selectedNodeId: 'root' },
 }
@@ -215,39 +185,10 @@ const cases: PersistedStateCase[] = [
     decision: 'accept',
   },
   {
-    name: 'accepts a state whose link matches its covered text',
-    state: {
-      version: 2,
-      document: {
-        roots: [
-          {
-            id: 'root',
-            text: 'https://example.com',
-            links: [{ start: 0, end: 19, url: 'https://example.com' }],
-            children: [],
-          },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    },
-    decision: 'accept',
-  },
-  {
-    name: 'accepts a denormalized link that only the load parser normalizes',
-    state: denormalizedLinkState,
-    decision: 'accept',
-  },
-  {
     name: 'rejects an attachment identifier containing a path separator',
     state: attachmentWithInvalidIdState,
     decision: 'reject',
     error: 'A saved attachment is invalid.',
-  },
-  {
-    name: 'rejects a non-HTTP(S) persisted link destination',
-    state: linkWithInvalidDestinationState,
-    decision: 'reject',
-    error: 'Saved link URLs must use HTTP or HTTPS.',
   },
   {
     name: 'rejects a non-record state',
@@ -480,21 +421,6 @@ const cases: PersistedStateCase[] = [
     state: { ...validState, document: { roots: [{ id: 'root', text: '', children: {} }] } },
     decision: 'reject',
     error: 'Node children must be an array.',
-  },
-  {
-    name: 'rejects links that are not an array',
-    state: { ...validState, document: { roots: [{ id: 'root', text: '', links: {}, children: [] }] } },
-    decision: 'reject',
-    error: 'Saved links are invalid.',
-  },
-  {
-    name: 'rejects a link with a non-string URL',
-    state: {
-      ...validState,
-      document: { roots: [{ id: 'root', text: 'hello', links: [{ start: 0, end: 5, url: 7 }], children: [] }] },
-    },
-    decision: 'reject',
-    error: 'Saved links are invalid.',
   },
   {
     name: 'rejects a malformed attachment',
@@ -755,7 +681,6 @@ describe('persisted state validator conformance', () => {
 
     expect(parsed.view).not.toHaveProperty('selectedRowTop')
     expect(parsed.document.roots[0]).not.toHaveProperty('attachment')
-    expect(parsed.document.roots[0]).not.toHaveProperty('links')
     expect(parsed.document.roots[0]).not.toHaveProperty('struckThrough')
   })
 
@@ -820,6 +745,7 @@ describe('persisted state validator conformance', () => {
       const read = readHistoricalNotes(version)
 
       const validated = validatePersistedState(stored)
+      if (version >= 2) expect(JSON.stringify(stored)).toContain('"links"')
       if (version < 7) expect(validated).toBe(stored)
       else {
         expect(stored.document).toHaveProperty('keywords')
@@ -886,14 +812,14 @@ describe('persisted state validator conformance', () => {
     const saved = { ...validState, version: 9, document, view: { expandedIds: [] } }
 
     expect(validatePersistedState(saved).document).toBe(document)
-    // Type validation and link validation each need the text.
-    expect(reads).toEqual({ root: 2, archived: 2 })
+    // Only type validation needs the text.
+    expect(reads).toEqual({ root: 1, archived: 1 })
 
     reads.root = 0
     reads.archived = 0
 
     assertDocument(document)
-    expect(reads).toEqual({ root: 2, archived: 2 })
+    expect(reads).toEqual({ root: 1, archived: 1 })
   })
 
   it('rejects an empty root array with the exact empty-document error', () => {
@@ -951,11 +877,6 @@ describe('persisted state validator conformance', () => {
       if (decision === 'reject') expect(guard.error).toBe(error)
     })
   }
-
-  it('keeps the intended normalization difference: validate preserves a denormalized link that parse drops', () => {
-    expect(validatePersistedState(denormalizedLinkState)).toBe(denormalizedLinkState)
-    expect(parsePersistedState(denormalizedLinkState).document.roots[0]!.links).toBeUndefined()
-  })
 })
 
 // @requirement PRODUCT.md §2.4

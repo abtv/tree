@@ -4,7 +4,6 @@ import {
   type AttachmentReference,
   type BuildNode,
   type Document,
-  type LinkRange,
   type Location,
   type NodeId,
   type PersistedEditorState,
@@ -12,7 +11,6 @@ import {
   type TreeNode,
 } from './document-types'
 import { isValidLocation } from './document-operations'
-import { normalizeLinks } from './document-links'
 import { isValidAttachmentId } from './document-attachments'
 import { isValidAttachmentDimensions } from './attachment-dimensions'
 import { INVALID_ARCHIVE_ERROR, MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
@@ -396,7 +394,6 @@ function walkNodes(
     nodeIds.add(candidate.id)
     observe?.(candidate.id, frame.parentId)
     const attachment = parseAttachment(candidate.attachment)
-    const links = parseLinks(candidate.links, candidate.text)
     const children = candidate.children
     if (!Array.isArray(children)) {
       throw new Error('Node children must be an array.')
@@ -406,11 +403,11 @@ function walkNodes(
       const node: BuildNode = {
         id: candidate.id,
         text: candidate.text,
-        ...(links.length === 0 ? {} : { links }),
         ...(attachment === undefined ? {} : { attachment }),
         ...(candidate.struckThrough === true ? { struckThrough: true as const } : {}),
         // Marks left the product (ADR 0049): a saved `marked` field is ignored, whatever it holds, and a node that
-        // was also starred keeps its star.
+        // was also starred keeps its star. Hyperlinks come from the text (`nodeLinks`), so a saved `links` field
+        // of an older build is ignored in the same way and the next save omits it.
         ...(candidate.starred === true ? { starred: true as const } : {}),
         children: [],
       }
@@ -421,27 +418,6 @@ function walkNodes(
   }
 
   return output
-}
-
-function parseLinks(value: unknown, text: string): LinkRange[] {
-  if (value === undefined) return []
-  if (!Array.isArray(value)) throw new Error('Saved links are invalid.')
-  return normalizeLinks(
-    value.map((candidate) => {
-      if (
-        !isRecord(candidate) ||
-        !Number.isInteger(candidate.start) ||
-        !Number.isInteger(candidate.end) ||
-        typeof candidate.url !== 'string'
-      ) {
-        throw new Error('Saved links are invalid.')
-      }
-      return { start: candidate.start as number, end: candidate.end as number, url: candidate.url }
-    }),
-    text,
-    true,
-    true,
-  )
 }
 
 function parseAttachment(value: unknown): AttachmentReference | undefined {

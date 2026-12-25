@@ -2,6 +2,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { propertyRuns } from '../test/property-runs'
 import {
+  applyTextEdits,
   assertDocument,
   attachImage,
   attachmentSummary,
@@ -10,22 +11,21 @@ import {
   collectAttachmentIds,
   createFirstChild,
   deleteNode,
-  editNodeContent,
+  editNodeText,
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,
   isHttpUrl,
   isValidLocation,
   joinSiblingRange,
-  reconcileLinkTextEdit,
   locateNode,
   moveSubtree,
+  nodeLinks,
   nodePath,
   parsePersistedState,
   pasteMultilineText,
   pasteText,
   removeTextRange,
-  replaceLinkedTextRanges,
   replaceSiblingRange,
   serializeState,
   shiftSiblingRange,
@@ -35,7 +35,6 @@ import {
   MAX_DOCUMENT_DEPTH,
   MAX_DOCUMENT_DEPTH_ERROR,
   type Document,
-  type LinkRange,
   type LocatedNode,
   type Location,
   type TreeNode,
@@ -166,7 +165,7 @@ function positionOf(text: string, cursor: number): number {
   return position
 }
 
-/** A node text with non-overlapping HTTP(S) links separated by ordinary text. */
+/** A node text with HTTP(S) addresses, each a word of its own or joined to ordinary text before it. */
 const linkedText = fc
   .array(
     fc.tuple(
@@ -175,33 +174,21 @@ const linkedText = fc
     ),
     { maxLength: 3 },
   )
-  .map((parts) => {
-    let text = ''
-    const links: LinkRange[] = []
-    for (const [prefix, url] of parts) {
-      if (text.length > 0) text += ' '
-      text += prefix
-      links.push({ start: text.length, end: text.length + url.length, url })
-      text += url
-    }
-    return { text, links }
-  })
+  .map((parts) => parts.map(([prefix, url]) => prefix + url).join(' '))
 
-/** Asserts the link-text invariant: each link covers exactly the text its URL names. */
-function expectLinksAligned(text: string, links: readonly LinkRange[]): void {
-  let previousEnd = 0
-  for (const link of links) {
-    expect(link.end).toBeGreaterThan(link.start)
-    expect(text.slice(link.start, link.end)).toBe(link.url)
-    expect(isHttpUrl(link.url)).toBe(true)
-    expect(link.start).toBeGreaterThanOrEqual(previousEnd)
-
-    previousEnd = link.end
-  }
-}
-
+/** Asserts the link-text invariant: each hyperlink of a node covers exactly the text its URL names. */
 function expectDocumentLinksAligned(document: Document): void {
-  for (const node of allNodes(document)) expectLinksAligned(node.text, node.links ?? [])
+  for (const node of allNodes(document)) {
+    let previousEnd = 0
+    for (const link of nodeLinks(node)) {
+      expect(link.end).toBeGreaterThan(link.start)
+      expect(node.text.slice(link.start, link.end)).toBe(link.url)
+      expect(isHttpUrl(link.url)).toBe(true)
+      expect(link.start).toBeGreaterThanOrEqual(previousEnd)
+
+      previousEnd = link.end
+    }
+  }
 }
 
 interface NormalizedLocation {
@@ -438,23 +425,24 @@ describe('document invariants', () => {
     )
   })
 
-  it('keeps a pasted HTTP link range aligned with its URL text', () => {
+  // @requirement PRODUCT.md §13
+  it('makes a hyperlink of an address pasted as a word of its own, wherever it is pasted', () => {
+    const url = 'https://example.com'
+
     fc.assert(
       fc.property(fc.integer({ min: -10, max: 10 }), (cursor) => {
         const document = { roots: [{ id: 'root', text: 'prefix', children: [] }] }
+        const start = Math.max(0, Math.min(cursor, 6)) + 1
 
-        const result = pasteText(document, 'root', cursor, 'https://example.com')
-        const node = result.roots[0]!
-        const link = node.links?.[0]
+        const node = pasteText(document, 'root', cursor, ` ${url} `).roots[0]!
 
-        expect(link).toBeDefined()
-        expect(node.text.slice(link!.start, link!.end)).toBe(link!.url)
+        expect(nodeLinks(node)).toEqual([{ start, end: start + url.length, url }])
       }),
     )
   })
 
   // @requirement PRODUCT.md §14
-  it('stores a range for every address of a pasted line at its place in that line, also beside empty lines', () => {
+  it('finds every address of a pasted line at its place in that line, also beside empty lines', () => {
     const url = 'https://example.test'
     const line = fc.array(fc.boolean(), { maxLength: 5 })
 
@@ -479,7 +467,7 @@ describe('document invariants', () => {
           ids,
         )
 
-        expect(result.roots.map((node) => node.links ?? [])).toEqual(expected)
+        expect(result.roots.map((node) => nodeLinks(node))).toEqual(expected)
       }),
     )
   })
@@ -720,7 +708,6 @@ describe('document invariants', () => {
           if (rangeIds.has(node.id)) {
             expect(node.struckThrough === true).toBe(strike)
             expect(node.text).toBe(original.text)
-            expect(node.links).toBe(original.links)
             expect(node.attachment).toBe(original.attachment)
             expect(node.children).toBe(original.children)
           } else if (ancestorIds.has(node.id)) {
@@ -856,7 +843,7 @@ describe('document invariants', () => {
         const before = JSON.parse(JSON.stringify(document)) as Document
         const node = pick(document, seed)
 
-        editNodeContent(document, node.id, text, [])
+        editNodeText(document, node.id, text)
         removeTextRange(document, node.id, cursor, cursor + 1)
         insertSiblingAfter(document, node.id, 'new-after')
         insertSiblingBefore(document, node.id, 'new-before')
@@ -886,7 +873,7 @@ describe('document invariants', () => {
         const path = new Set<string>([...located.ancestors.map((ancestor) => ancestor.id), node.id])
         const before = new Map(allNodes(document).map((entry) => [entry.id, entry]))
         const results: Document[] = [
-          editNodeContent(document, node.id, text, []),
+          editNodeText(document, node.id, text),
           removeTextRange(document, node.id, cursor, cursor + 1),
           insertSiblingAfter(document, node.id, 'new-after'),
           insertSiblingBefore(document, node.id, 'new-before'),
@@ -928,7 +915,7 @@ describe('document invariants', () => {
             ),
           ].sort()
         const results: Document[] = [
-          editNodeContent(document, node.id, text, []),
+          editNodeText(document, node.id, text),
           removeTextRange(document, node.id, cursor, cursor + 1),
           insertSiblingAfter(document, node.id, 'new-after'),
           insertSiblingAfter(document, node.id, 'new-after-image', '', {
@@ -969,7 +956,7 @@ describe('document invariants', () => {
             }, new Map<string, number>()),
           ].sort()
         const results: Document[] = [
-          editNodeContent(document, node.id, text, []),
+          editNodeText(document, node.id, text),
           removeTextRange(document, node.id, cursor, cursor + 1),
           insertSiblingAfter(document, node.id, 'new-after'),
           insertSiblingAfter(document, node.id, 'new-after-image', '', {
@@ -1071,7 +1058,7 @@ describe('document invariants', () => {
         const document = materialize(rawForest)
         const node = pick(document, seed)
         const results: Document[] = [
-          editNodeContent(document, node.id, text, []),
+          editNodeText(document, node.id, text),
           removeTextRange(document, node.id, cursor, cursor + 1),
           insertSiblingAfter(document, node.id, 'new-after'),
           insertSiblingBefore(document, node.id, 'new-before'),
@@ -1096,30 +1083,6 @@ describe('document invariants', () => {
         }
       }),
       { numRuns: propertyRuns(100) },
-    )
-  })
-
-  it('keeps edited hyperlink ranges valid and nonoverlapping', () => {
-    const first = 'https://first.test'
-    const second = 'https://second.test'
-    const text = `${first} ${second}`
-    const links = [
-      { start: 0, end: first.length, url: first },
-      { start: first.length + 1, end: text.length, url: second },
-    ]
-    fc.assert(
-      fc.property(fc.nat(text.length), fc.nat(text.length), fc.string(), (a, b, inserted) => {
-        const start = Math.min(a, b)
-        const end = Math.max(a, b)
-        const nextText = text.slice(0, start) + inserted + text.slice(end)
-        const nextLinks = reconcileLinkTextEdit(text, links, nextText).links
-
-        for (const [index, link] of nextLinks.entries()) {
-          expect(nextText.slice(link.start, link.end)).toBe(link.url)
-          expect(isHttpUrl(link.url)).toBe(true)
-          expect(link.start).toBeGreaterThanOrEqual(index === 0 ? 0 : nextLinks[index - 1]!.end)
-        }
-      }),
     )
   })
 
@@ -1156,25 +1119,16 @@ describe('document invariants', () => {
     )
   })
 
-  it('keeps every link aligned with its URL across paste and text operations', () => {
+  it('keeps every hyperlink aligned with its URL across paste and text operations', () => {
     fc.assert(
       fc.property(
         linkedText,
         fc.nat(),
         fc.string({ maxLength: 8 }),
         fc.array(fc.string({ maxLength: 4 }), { minLength: 2, maxLength: 3 }),
-        (generated, seed, inserted, lines) => {
-          const document: Document = {
-            roots: [
-              {
-                id: 'root',
-                text: generated.text,
-                ...(generated.links.length === 0 ? {} : { links: generated.links }),
-                children: [],
-              },
-            ],
-          }
-          const cursor = seed % (generated.text.length + 1)
+        (text, seed, inserted, lines) => {
+          const document: Document = { roots: [{ id: 'root', text, children: [] }] }
+          const cursor = seed % (text.length + 1)
           const results: Document[] = [
             pasteText(document, 'root', cursor, inserted),
             pasteMultilineText(
@@ -1186,14 +1140,14 @@ describe('document invariants', () => {
             ),
             splitNode(document, 'root', cursor, 'split'),
             removeTextRange(document, 'root', cursor, cursor + 2),
+            editNodeText(
+              document,
+              'root',
+              applyTextEdits(text, [{ start: cursor, end: Math.min(cursor + 2, text.length), inserted }]),
+            ),
           ]
+
           for (const result of results) expectDocumentLinksAligned(result)
-
-          const ranges = replaceLinkedTextRanges(generated.text, generated.links, [
-            { start: cursor, end: Math.min(cursor + 2, generated.text.length), inserted },
-          ])
-
-          expectLinksAligned(ranges.text, ranges.links)
         },
       ),
       { numRuns: propertyRuns(200) },

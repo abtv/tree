@@ -4,17 +4,15 @@ import { richTextHtml, readEditableContent, setSelectionRange, getSelectionRange
 
 // @requirement PRODUCT.md §13
 it('renders plain text around a link without changing text, links or caret offsets', () => {
-  const node = {
-    id: 'n',
-    text: '2026-10-14 https://example.com 2026-10-20',
-    children: [],
-    links: [{ start: 11, end: 30, url: 'https://example.com' }],
-  }
+  const node = { id: 'n', text: '2026-10-14 https://example.com 2026-10-20', children: [] }
   const input = document.createElement('div')
   input.innerHTML = richTextHtml(node)
   document.body.append(input)
 
-  expect(readEditableContent(input)).toEqual({ text: node.text, links: node.links })
+  expect(readEditableContent(input)).toEqual({
+    text: node.text,
+    links: [{ start: 11, end: 30, url: 'https://example.com' }],
+  })
   expect(input.querySelector('span')).toBeNull()
 
   for (const [start, end] of [

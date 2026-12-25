@@ -133,10 +133,9 @@ it.each([false, true])('places the caret on a quick click without reordering (Vi
 it.each([false, true])('selects linked characters with the mouse (Vim %s)', async (vimEnabled) => {
   const url = 'https://example.com'
   const text = 'see ' + url
-  const links = [{ start: 4, end: text.length, url }]
   const { container } = await renderApp({
     vimEnabled,
-    document: { roots: [{ id: 'source', text, links, children: [] }] },
+    document: { roots: [{ id: 'source', text, children: [] }] },
   })
   const source = await editorAt(container, 1)
   if (vimEnabled) await userEvent.keyboard('i')
@@ -193,10 +192,9 @@ it.each([
   async ({ vimEnabled, kind }) => {
     // An address as the last word makes the node a rich editor (PRODUCT §13).
     const text = kind === 'rich' ? 'Bravo https://ab' : 'Bravo site'
-    const links = kind === 'rich' ? { links: [{ start: 6, end: 16, url: 'https://ab' }] } : {}
     const { container } = await renderApp({
       vimEnabled,
-      document: { roots: [{ id: 'b', text, children: [], ...links }] },
+      document: { roots: [{ id: 'b', text, children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'b' },
     })
     const input = await editorAt(container, 1)

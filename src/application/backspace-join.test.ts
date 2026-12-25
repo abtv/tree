@@ -1,32 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import type { TreeNode } from '../domain/document'
+import { nodeLinks, type TreeNode } from '../domain/document'
 import { joinPreviousTextTransition } from './editor-command-transitions'
 
 const leaf = (id: string, text = id): TreeNode => ({ id, text, children: [] })
 const location = { currentParentId: null, selectedNodeId: 'b' }
 
 describe('Backspace text joins', () => {
-  it('preserves links, whitespace and the first node identity at the join caret', () => {
+  it('preserves hyperlinks, whitespace and the first node identity at the join caret', () => {
     const url = 'https://one.test'
     const left = `${url} `
     const right = ` ${url}`
-    const document = {
-      roots: [
-        { ...leaf('a', left), links: [{ start: 0, end: url.length, url }] },
-        { ...leaf('b', right), links: [{ start: 1, end: right.length, url }] },
-      ],
-    }
+    const document = { roots: [leaf('a', left), leaf('b', right)] }
 
     const result = joinPreviousTextTransition(document, location, 0)!
 
-    expect(result.document.roots).toEqual([
-      {
-        ...leaf('a', left + right),
-        links: [
-          { start: 0, end: url.length, url },
-          { start: left.length + 1, end: left.length + right.length, url },
-        ],
-      },
+    expect(result.document.roots).toEqual([leaf('a', left + right)])
+    expect(nodeLinks(result.document.roots[0]!)).toEqual([
+      { start: 0, end: url.length, url },
+      { start: left.length + 1, end: left.length + right.length, url },
     ])
     expect(result.location).toEqual({ ...location, selectedNodeId: 'a' })
     expect(result.focus).toEqual({ nodeId: 'a', cursor: left.length })

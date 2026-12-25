@@ -977,7 +977,7 @@ it.each([true, false])('repeats a structural change once with the image caret st
 // @requirement PRODUCT.md §20.2.27
 it('keeps unsupported and dead keys from the browser without opening the link under the caret', async () => {
   const url = 'https://example.com'
-  const f = await textFixture({ id: 'node', text: url, children: [], links: [{ start: 0, end: url.length, url }] })
+  const f = await textFixture({ id: 'node', text: url, children: [] })
   const open = vi.spyOn(window, 'open').mockReturnValue(null)
   f.input.setSelectionRange(0, 0)
 
@@ -2473,7 +2473,6 @@ describe('editor keyboard handler', () => {
     const node: TreeNode = {
       id: 'node',
       text: 'https://example.com',
-      links: [{ start: 0, end: 19, url: 'https://example.com' }],
       children: [{ id: 'child', text: 'child', children: [] }],
     }
     const f = await textFixture(node)
@@ -2611,7 +2610,6 @@ describe('editor keyboard handler', () => {
     const node: TreeNode = {
       id: 'node',
       text: 'https://example.com',
-      links: [{ start: 0, end: 19, url: 'https://example.com' }],
       children: [{ id: 'child', text: 'child', children: [] }],
     }
     const f = await textFixture(node)
@@ -4711,15 +4709,10 @@ describe('editor keyboard handler', () => {
     const original: TreeNode = {
       id: 'node',
       text: 'ß see https://Example.test/Path now',
-      links: [{ start: 6, end: 31, url: 'https://Example.test/Path' }],
       attachment: { id: 'image', mimeType: 'image/png' },
       children: [{ id: 'child', text: 'child', children: [] }],
     }
-    const upper = {
-      ...original,
-      text: 'SS SEE https://Example.test/Path NOW',
-      links: [{ start: 7, end: 32, url: 'https://Example.test/Path' }],
-    }
+    const upper = { ...original, text: 'SS SEE https://Example.test/Path NOW' }
     const fixture = await textFixture(original)
     const selectText = (): void => {
       fixture.vim.setMode('visual')
@@ -5315,14 +5308,9 @@ describe('editor keyboard handler', () => {
   it('selects all linked content and leaves Backspace to native character editing', async () => {
     const store = createStore()
     const input = document.createElement('div')
-    input.innerHTML = '<a href="https://example.test">link</a>'
+    input.innerHTML = '<a href="https://example.test">https://example.test</a>'
     document.body.append(input)
-    const node = {
-      id: 'node',
-      text: 'link',
-      links: [{ start: 0, end: 4, url: 'https://example.test' }],
-      children: [],
-    }
+    const node = { id: 'node', text: 'https://example.test', children: [] }
     const { handle, setSelectAllNodeId } = handler(store, node)
 
     const selectAllEvent = keyEvent(input, 'a', { metaKey: true })
@@ -5819,17 +5807,16 @@ describe('editor keyboard handler', () => {
   })
 
   // @requirement PRODUCT.md §13
-  it('does nothing on Enter over an address joined to other characters, whatever range is stored', () => {
+  it('does nothing on Enter over an address joined to other characters', () => {
     const store = createStore()
     const url = 'https://example.test'
     const text = `A${url}B`
-    const links = [{ start: 1, end: 1 + url.length, url }]
     const input = document.createElement('textarea')
     input.value = text
     input.setSelectionRange(1, 1)
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
 
-    vimHandler(store, { id: 'node', text, links, children: [] }).handle(keyEvent(input, 'Enter'))
+    vimHandler(store, { id: 'node', text, children: [] }).handle(keyEvent(input, 'Enter'))
 
     expect(open).not.toHaveBeenCalled()
 

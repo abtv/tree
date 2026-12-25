@@ -264,7 +264,7 @@ test.describe('Active visual line in Vim', () => {
       seedDocument(userDataDir, {
         document: {
           roots: [
-            { id: 'wrapped', text, links: [{ start: 0, end: 10, url: 'https://ab' }], children: [] },
+            { id: 'wrapped', text, children: [] },
             { id: 'other', text: 'Other', children: [] },
           ],
         },

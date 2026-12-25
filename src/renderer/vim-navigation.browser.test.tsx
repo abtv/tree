@@ -108,7 +108,7 @@ it('crosses rich text and initially unmounted rows with horizontal navigation', 
     vimEnabled: true,
     document: {
       roots: [
-        { id: 'linked', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
+        { id: 'linked', text: url, children: [] },
         ...Array.from({ length: 300 }, (_, index) => ({ id: `row-${index}`, text: 'x', children: [] })),
       ],
     },
@@ -230,7 +230,7 @@ it('crosses a hyperlink one character at a time', async () => {
   const end = start + url.length
   const { container } = await renderApp({
     vimEnabled: true,
-    document: { roots: [{ id: 'root', text, links: [{ start, end, url }], children: [] }] },
+    document: { roots: [{ id: 'root', text, children: [] }] },
     location: { currentParentId: null, selectedNodeId: 'root' },
   })
   const { row } = fixture(container)
@@ -265,21 +265,12 @@ it('keeps the Normal caret on the selected linked node while h and l traverse it
   const url = 'https://example.test/usage'
   const text = `test ${url}\n${url} after`
   const firstStart = text.indexOf(url)
-  const secondStart = text.indexOf(url, firstStart + url.length)
   const { container } = await renderApp({
     vimEnabled: true,
     document: {
       roots: [
         { id: 'empty', text: '', children: [] },
-        {
-          id: 'linked',
-          text,
-          links: [
-            { start: firstStart, end: firstStart + url.length, url },
-            { start: secondStart, end: secondStart + url.length, url },
-          ],
-          children: [],
-        },
+        { id: 'linked', text, children: [] },
         { id: 'next', text: 'next', children: [] },
       ],
     },
@@ -342,18 +333,8 @@ it('keeps the Normal-mode linked selection on the focused node', async () => {
     vimEnabled: true,
     document: {
       roots: [
-        {
-          id: 'first',
-          text: 'Start https://first.example end',
-          links: [{ start: 6, end: 27, url: 'https://first.example' }],
-          children: [],
-        },
-        {
-          id: 'second',
-          text: 'Open https://second.example now',
-          links: [{ start: 5, end: 27, url: 'https://second.example' }],
-          children: [],
-        },
+        { id: 'first', text: 'Start https://first.example end', children: [] },
+        { id: 'second', text: 'Open https://second.example now', children: [] },
         { id: 'third', text: 'A neighboring plain node', children: [] },
       ],
     },
@@ -513,7 +494,7 @@ it('preserves backward rich-text Visual direction through idle observation', asy
     vimEnabled: true,
     document: {
       roots: [
-        { id: 'a', text: 'foo bar https://ab', links: [{ start: 8, end: 18, url: 'https://ab' }], children: [] },
+        { id: 'a', text: 'foo bar https://ab', children: [] },
         { id: 'b', text: 'xyz', children: [] },
       ],
     },

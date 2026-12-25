@@ -24,7 +24,6 @@ test('vertical Vim motion stays responsive throughout a long row', async ({ user
   const children = notes.roots[0]!.children
   children[0]!.text = text
   children[1]!.text = 'https://ab Short neighbor'
-  for (const row of children.slice(0, 2)) Object.assign(row, { links: [{ start: 0, end: 10, url: 'https://ab' }] })
   seedDocument(userDataDir, seed)
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 

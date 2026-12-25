@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { starredNodes } from './starred-nodes'
-import { editNodeContent, type Document } from '../domain/document'
+import { editNodeText, type Document } from '../domain/document'
 
 it('reuses unchanged branch summaries after editing a 10000-node document', () => {
   let reads = 0
@@ -23,7 +23,7 @@ it('reuses unchanged branch summaries after editing a 10000-node document', () =
   }
   const start = performance.now()
   expect(starredNodes(document)).toHaveLength(1)
-  const changed = editNodeContent(document, '0', 'Edited', [])
+  const changed = editNodeText(document, '0', 'Edited')
   reads = 0
 
   const result = starredNodes(changed)

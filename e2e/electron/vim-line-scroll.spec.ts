@@ -98,7 +98,6 @@ for (const rich of [false, true]) {
               id: `n${index}`,
               text: rich ? `https://ab ${text}` : text,
               children: [],
-              ...(rich ? { links: [{ start: 0, end: 10, url: 'https://ab' }] } : {}),
             }
           }),
         },

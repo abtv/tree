@@ -798,18 +798,9 @@ describe('main IPC handlers', () => {
     expect(nativeClipboard.writeRichText).toHaveBeenCalledWith('rich', '<b>rich</b>')
   })
 
-  it.each([
-    ['an attachment path separator', { id: '../escape', mimeType: 'image/png' }, ''],
-    ['a non-HTTP(S) link destination', undefined, 'javascript:alert(1)'],
-  ])('rejects a save payload containing %s before filesystem persistence', async (_description, attachment, url) => {
+  it('rejects a save payload containing an attachment path separator before filesystem persistence', async () => {
     const { handlers, fileServices } = createHarness()
-    const root = {
-      id: 'root',
-      text: url ? 'unsafe' : '',
-      ...(attachment ? { attachment } : {}),
-      ...(url ? { links: [{ start: 0, end: 6, url }] } : {}),
-      children: [],
-    }
+    const root = { id: 'root', text: '', attachment: { id: '../escape', mimeType: 'image/png' }, children: [] }
     const state = {
       version: 2,
       document: { roots: [root] },

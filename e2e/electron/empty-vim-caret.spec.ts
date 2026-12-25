@@ -12,9 +12,7 @@ test(
           {
             id: 'empty',
             text: '',
-            children: [
-              { id: 'child', text: 'https://ab', links: [{ start: 0, end: 10, url: 'https://ab' }], children: [] },
-            ],
+            children: [{ id: 'child', text: 'https://ab', children: [] }],
           },
           { id: 'other', text: 'Neighbor', children: [] },
         ],

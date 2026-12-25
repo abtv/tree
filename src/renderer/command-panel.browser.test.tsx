@@ -7,12 +7,9 @@ const linked = '2026-10-17 https://example.com'
 const shortcut = '{Meta>}{Shift>}p{/Shift}{/Meta}'
 
 async function renderEditor(rich = false) {
-  const content = rich
-    ? { text: linked, links: [{ start: 11, end: 30, url: 'https://example.com' }] }
-    : { text: 'alpha beta' }
   const { container } = await renderApp({
     vimEnabled: true,
-    document: { roots: [{ id: 'one', ...content, children: [] }] },
+    document: { roots: [{ id: 'one', text: rich ? linked : 'alpha beta', children: [] }] },
   })
   const editor = await editorAt(container, 1)
   const mode = () => container.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()

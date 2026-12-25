@@ -6,7 +6,7 @@ const document: Document = {
   roots: [
     { id: 'a', text: 'Alpha #work #w', children: [{ id: 'b', text: 'alpha alpha #Work', children: [] }] },
     { id: 'c', text: 'ALPHA #worker', children: [] },
-    { id: 'd', text: 'link #work', links: [{ start: 5, end: 10, url: 'https://example.com' }], children: [] },
+    { id: 'd', text: 'link #work', children: [] },
   ],
 }
 
@@ -556,7 +556,7 @@ it('searches the complete tree once per node using literal smart case and parent
 })
 
 // @requirement PRODUCT.md §20.14.3
-it('matches # terms as literal smart-case text, including prefixes and link text', () => {
+it('matches # terms as literal smart-case text, including prefixes', () => {
   expect(results('#work').map(({ id }) => id)).toEqual(['d', 'c', 'a', 'b'])
   expect(results('#Work').map(({ id }) => id)).toEqual(['b'])
   expect(results('#w').map(({ id }) => id)).toEqual(['d', 'c', 'a', 'b'])
@@ -572,15 +572,7 @@ it('keeps complete multiline text and normalizes ancestor paths', () => {
         {
           id: 'parent',
           text: parent,
-          links: [{ start: parent.lastIndexOf('#tag'), end: parent.length, url: 'https://example.com' }],
-          children: [
-            {
-              id: 'child',
-              text,
-              links: [{ start: text.indexOf('#tag'), end: text.indexOf('#tag') + 4, url: 'https://example.com' }],
-              children: [],
-            },
-          ],
+          children: [{ id: 'child', text, children: [] }],
         },
       ],
     },

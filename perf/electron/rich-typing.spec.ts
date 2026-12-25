@@ -5,13 +5,8 @@ import { recordPerfResult } from '../results'
 test('native typing preserves responsiveness in a long decorated row', async ({ userDataDir }) => {
   const initial = 'A synthetic https://ab note. '.repeat(1900).slice(0, 50000)
   const seed = wideSeed(500)
-  const links = Array.from(initial.matchAll(/https:\/\/ab/g), ({ index }) => ({
-    start: index,
-    end: index + 10,
-    url: 'https://ab',
-  }))
-  const first = (seed.document as { roots: { children: object[] }[] }).roots[0]!.children[0]!
-  Object.assign(first, { text: initial, links })
+  const first = (seed.document as { roots: { children: { text: string }[] }[] }).roots[0]!.children[0]!
+  first.text = initial
   seedDocument(userDataDir, seed)
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
   const input = window.getByRole('textbox', { name: 'Node 1', exact: true })

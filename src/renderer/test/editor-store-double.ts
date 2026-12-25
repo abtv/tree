@@ -119,7 +119,6 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     initialize: vi.fn(async () => {}),
     selectNode: vi.fn(),
     editText: vi.fn(),
-    editContent: vi.fn(),
     replaceTextRange: vi.fn(() => true),
     replaceTextRanges: vi.fn(() => true),
     copy: vi.fn(async () => false),

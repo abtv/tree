@@ -30,7 +30,6 @@ const bindings: NodeInputBindings = {
   onSelect: noop,
 }
 
-// No link range is stored with a node here: the text alone decides its hyperlinks.
 const node = (text: string) => ({ id: 'n', text, children: [] })
 
 describe('native rich editing', () => {
@@ -175,16 +174,14 @@ describe('links in a Tree input', () => {
     ])
   })
 
-  it.each([
-    { text: '(https://a.test)', links: [{ start: 1, end: 15, url: 'https://a.test' }] },
-    { text: 'xhttps://a.test', links: [{ start: 1, end: 15, url: 'https://a.test' }] },
-    { text: 'https://' },
-    { text: 'ftp://a.test' },
-  ])('keeps $text in a plain textarea, whatever link range is stored with the node', (content) => {
-    render(<NodeInput {...bindings} node={{ id: 'n', children: [], ...content }} label="Node 1" />)
+  it.each(['(https://a.test)', 'xhttps://a.test', 'https://', 'ftp://a.test'])(
+    'keeps %s in a plain textarea',
+    (text) => {
+      render(view(text))
 
-    expect(screen.getByLabelText('Node 1')).toHaveValue(content.text)
-  })
+      expect(screen.getByLabelText('Node 1')).toHaveValue(text)
+    },
+  )
   it.each(['2026-02-31', '2026-10-14'])('keeps %s in a plain textarea', (text) => {
     render(view(text))
 

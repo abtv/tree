@@ -21,14 +21,6 @@ function sameNode(a: TreeNode, b: TreeNode): boolean {
   if (a.id !== b.id || a.text !== b.text) return false
   if ((a.attachment?.id ?? null) !== (b.attachment?.id ?? null)) return false
   if (a.struckThrough !== b.struckThrough || a.starred !== b.starred) return false
-  const aLinks = a.links ?? []
-  const bLinks = b.links ?? []
-  if (aLinks.length !== bLinks.length) return false
-  for (let i = 0; i < aLinks.length; i++) {
-    const x = aLinks[i]!
-    const y = bLinks[i]!
-    if (x.start !== y.start || x.end !== y.end || x.url !== y.url) return false
-  }
   if (a.children.length !== b.children.length) return false
   for (let i = 0; i < a.children.length; i++) {
     if (!sameNode(a.children[i]!, b.children[i]!)) return false

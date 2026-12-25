@@ -4,7 +4,6 @@ import {
   type AttachmentSummary,
   type BuildNode,
   type Document,
-  type LinkRange,
   type LocatedNode,
   type Location,
   type NodeId,
@@ -21,7 +20,6 @@ import {
   updateTrashAttachmentSummary,
 } from './document-attachments'
 import { locateNode, requireNode, shareIndex } from './document-index'
-import { insertLinks, isHttpUrl, normalizeLinks, splitLinks } from './document-links'
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { withStruckThrough } from './node-struck-through'
 
@@ -67,7 +65,6 @@ function cloneNodeShallow(node: TreeNode, createId?: () => NodeId): BuildNode {
   return {
     id: createId === undefined ? node.id : createId(),
     text: node.text,
-    ...(node.links === undefined ? {} : { links: node.links.map((link) => ({ ...link })) }),
     ...(node.attachment === undefined ? {} : { attachment: { ...node.attachment } }),
     ...(node.struckThrough === true ? { struckThrough: true as const } : {}),
     ...(node.starred === true ? { starred: true as const } : {}),
@@ -103,16 +100,10 @@ function replaceNode(document: Document, located: LocatedNode, replacement: Tree
   return copyToRoot(document, located, siblings)
 }
 
-function contentReplacement(
-  node: TreeNode,
-  text: string,
-  links: readonly LinkRange[],
-  attachment: AttachmentReference | undefined,
-): TreeNode {
+function contentReplacement(node: TreeNode, text: string, attachment: AttachmentReference | undefined): TreeNode {
   return {
     id: node.id,
     text,
-    ...(links.length === 0 ? {} : { links }),
     ...(attachment === undefined ? {} : { attachment }),
     ...(node.struckThrough === true ? { struckThrough: true as const } : {}),
     ...(node.starred === true ? { starred: true as const } : {}),
@@ -178,54 +169,19 @@ export function normalizeVisibleLocation(
   return location
 }
 
-export function editNodeContent(
-  document: Document,
-  nodeId: NodeId,
-  text: string,
-  links: readonly LinkRange[],
-): Document {
-  const normalized = normalizeLinks(links, text)
+export function editNodeText(document: Document, nodeId: NodeId, text: string): Document {
   const located = requireNode(document, nodeId)
-  const next = replaceNode(
-    document,
-    located,
-    contentReplacement(located.node, text, normalized, located.node.attachment),
-  )
+  const next = replaceNode(document, located, contentReplacement(located.node, text, located.node.attachment))
   shareIndex(document, next)
   inheritAttachmentIds(document, next)
   return next
 }
 
 export function removeTextRange(document: Document, nodeId: NodeId, start: number, end: number): Document {
-  const located = requireNode(document, nodeId)
-  const from = snapToCodePoint(located.node.text, Math.min(start, end))
-  const to = snapToCodePoint(located.node.text, Math.max(start, end))
-  let replacement: TreeNode = { ...located.node }
-  // For a zero-width range, the normal content path returns the same normalized content;
-  // only allocation differs. Empty fallback junk is filtered out before normalization.
-  if (from !== to) {
-    const text = `${located.node.text.slice(0, from)}${located.node.text.slice(to)}`
-    replacement = contentReplacement(
-      located.node,
-      text,
-      normalizeLinks(
-        (located.node.links ?? [])
-          .filter((link) => link.end <= from || link.start >= to)
-          .map((link) => ({
-            ...link,
-            start: link.start >= to ? link.start - (to - from) : link.start,
-            // A retained nonempty link ending at to can only precede a zero-width edit.
-            end: link.end >= to ? link.end - (to - from) : link.end,
-          })),
-        text,
-      ),
-      located.node.attachment,
-    )
-  }
-  const next = replaceNode(document, located, replacement)
-  shareIndex(document, next)
-  inheritAttachmentIds(document, next)
-  return next
+  const { text } = requireNode(document, nodeId).node
+  const from = snapToCodePoint(text, Math.min(start, end))
+  const to = snapToCodePoint(text, Math.max(start, end))
+  return editNodeText(document, nodeId, `${text.slice(0, from)}${text.slice(to)}`)
 }
 
 export function insertSiblingAfter(
@@ -240,8 +196,6 @@ export function insertSiblingAfter(
   siblings.splice(located.index + 1, 0, {
     id: newNodeId,
     text,
-    // isHttpUrl rejects empty text independently; removing just the length check is equivalent.
-    ...(text.length > 0 && isHttpUrl(text) ? { links: [{ start: 0, end: text.length, url: text }] } : {}),
     ...(attachment === undefined ? {} : { attachment }),
     children: [],
   })
@@ -337,22 +291,10 @@ export function splitNode(document: Document, nodeId: NodeId, cursor: number, ne
   const located = requireNode(document, nodeId)
   const position = snapToCodePoint(located.node.text, cursor)
   const suffix = located.node.text.slice(position)
-  // Empty fallback junk lacks offsets and is discarded by both splitLinks filters.
-  const links = splitLinks(located.node.links ?? [], position)
-  const original = contentReplacement(
-    located.node,
-    located.node.text.slice(0, position),
-    links.before,
-    located.node.attachment,
-  )
+  const original = contentReplacement(located.node, located.node.text.slice(0, position), located.node.attachment)
   const siblings = located.siblings.slice()
   siblings[located.index] = original
-  siblings.splice(located.index + 1, 0, {
-    id: newNodeId,
-    text: suffix,
-    ...(links.after.length === 0 ? {} : { links: links.after }),
-    children: [],
-  })
+  siblings.splice(located.index + 1, 0, { id: newNodeId, text: suffix, children: [] })
   const next = copyToRoot(document, located, siblings)
   inheritAttachmentIds(document, next)
   return next
@@ -511,10 +453,10 @@ export type SiblingRangeJoin =
 
 /**
  * Joins `count` consecutive siblings starting at `firstId` into the first one (`docs/PRODUCT.md`
- * §8.3). The first node keeps its ID, attachment, and links; the texts are concatenated, with
- * hyperlink ranges moving with their text, and the children of every joined node follow in sibling
- * order with their IDs and subtrees intact. No whitespace is added or removed. `cursor` is the
- * offset of the first join point. `impossible` means fewer than two nodes are available;
+ * §8.3). The first node keeps its ID and attachment; the texts are concatenated, and the children of
+ * every joined node follow in sibling order with their IDs and subtrees intact. No whitespace is added
+ * or removed, so two words that meet at a join point become one word. `cursor` is the offset of the
+ * first join point. `impossible` means fewer than two nodes are available;
  * `attachments` means two or more of the joined nodes carry one.
  * Children keep their depth, so a join cannot exceed `MAX_DOCUMENT_DEPTH`, and the attachment
  * multiset is unchanged because the only removed attachment is carried by the retained node.
@@ -528,20 +470,14 @@ export function joinSiblingRange(document: Document, firstId: NodeId, count: num
   const first = range[0]!
   // The pieces are joined once at the end and each step only touches the tail, so the cost stays
   // linear in the total text length however many nodes are joined.
-  const parts: string[] = [first.text]
-  let length = first.text.length
-  const links: LinkRange[] = [...(first.links ?? [])]
+  const parts: string[] = []
   const cursor = first.text.length
   const children: TreeNode[] = []
-  for (const [index, node] of range.entries()) {
+  for (const node of range) {
     for (const child of node.children) children.push(child)
-    if (index === 0) continue
-    for (const link of node.links ?? []) links.push({ ...link, start: link.start + length, end: link.end + length })
     parts.push(node.text)
-    length += node.text.length
   }
-  const text = parts.join('')
-  const merged = contentReplacement({ ...first, children }, text, normalizeLinks(links, text), attached[0]?.attachment)
+  const merged = contentReplacement({ ...first, children }, parts.join(''), attached[0]?.attachment)
   const siblings = located.siblings.slice()
   siblings.splice(located.index, count, merged)
   const next = copyToRoot(document, located, siblings)
@@ -550,18 +486,9 @@ export function joinSiblingRange(document: Document, firstId: NodeId, count: num
 }
 
 export function pasteText(document: Document, nodeId: NodeId, cursor: number, text: string): Document {
-  const located = requireNode(document, nodeId)
-  const position = snapToCodePoint(located.node.text, cursor)
-  const replacement = contentReplacement(
-    located.node,
-    `${located.node.text.slice(0, position)}${text}${located.node.text.slice(position)}`,
-    insertLinks(located.node.links ?? [], position, text),
-    located.node.attachment,
-  )
-  const next = replaceNode(document, located, replacement)
-  shareIndex(document, next)
-  inheritAttachmentIds(document, next)
-  return next
+  const current = requireNode(document, nodeId).node.text
+  const position = snapToCodePoint(current, cursor)
+  return editNodeText(document, nodeId, `${current.slice(0, position)}${text}${current.slice(position)}`)
 }
 
 export function pasteMultilineText(
@@ -580,31 +507,16 @@ export function pasteMultilineText(
   const prefix = located.node.text.slice(0, position)
   const suffix = located.node.text.slice(position)
   const attachment = located.node.attachment
-  const links = splitLinks(located.node.links ?? [], position)
 
-  // Validated line/ID counts and dense split lines make the missing-line fallbacks
-  // unreachable. Empty fallback link junk is discarded by splitLinks' range filters.
-  const original = contentReplacement(
-    located.node,
-    `${prefix}${lines[0] ?? ''}`,
-    insertLinks(links.before, position, lines[0] ?? ''),
-    undefined,
-  )
+  // Validated line/ID counts and dense split lines make the missing-line fallbacks unreachable.
+  const original = contentReplacement(located.node, `${prefix}${lines[0] ?? ''}`, undefined)
 
   const created: TreeNode[] = newNodeIds.map((id, index) => {
     const isFinal = index === newNodeIds.length - 1
     const line = lines[index + 1] ?? ''
-    const lineLinks = insertLinks([], 0, line)
-    const finalLinks = isFinal
-      ? [
-          ...lineLinks,
-          ...links.after.map((link) => ({ ...link, start: link.start + line.length, end: link.end + line.length })),
-        ]
-      : lineLinks
     return {
       id,
       text: isFinal ? `${line}${suffix}` : line,
-      ...(finalLinks.length === 0 ? {} : { links: finalLinks }),
       ...(isFinal && attachment !== undefined ? { attachment } : {}),
       children: [],
     }

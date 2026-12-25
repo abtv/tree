@@ -218,14 +218,7 @@ it.each(['standard', 'insert', 'visual'].flatMap((mode) => [false, true].map((ri
     const text = rich ? 'alpha apple https://example.com' : 'alpha apple example'
     const store = await createSeededStore(
       {
-        roots: [
-          {
-            id: 'one',
-            text,
-            children: [],
-            ...(rich ? { links: [{ start: 12, end: text.length, url: 'https://example.com' }] } : {}),
-          },
-        ],
+        roots: [{ id: 'one', text, children: [] }],
       },
       { currentParentId: null, selectedNodeId: 'one' },
     )
@@ -964,7 +957,6 @@ describe('App', () => {
               {
                 id: 'child',
                 text: 'https://example.com',
-                links: [{ start: 0, end: 19, url: 'https://example.com' }],
                 children: [{ id: 'grandchild', text: 'Nested', children: [] }],
               },
               { id: 'other-child', text: 'Other child', children: [] },

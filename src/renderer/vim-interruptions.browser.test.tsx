@@ -187,10 +187,7 @@ it('ends character Visual at the Normal block when an undo or a top-level leave 
   expect(first).toHaveValue('Apha')
 })
 
-const linked = (id: string, text: string): TreeNode => ({
-  ...plain(id, text + ' https://ab'),
-  links: [{ start: text.length + 1, end: text.length + 11, url: 'https://ab' }],
-})
+const linked = (id: string, text: string): TreeNode => plain(id, text + ' https://ab')
 const kinds = [
   ['plain', plain],
   ['rich', linked],

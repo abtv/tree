@@ -1,8 +1,6 @@
 import {
   attachImage,
-  editNodeContent,
   nodeLinks,
-  replaceLinkedText,
   removeTextRange,
   insertSiblingAfter,
   pasteMultilineText,
@@ -52,28 +50,7 @@ export function textPasteTransition(
   // Native line endings become one line break each (`docs/PRODUCT.md` §14).
   const text = clipboard.text.replace(/\r\n?/g, '\n')
   const multiline = text.includes('\n')
-  if (selectionEnd > cursor) {
-    const node = requireNode(document, nodeId).node
-    // Try a single splice first. Deleting the selected part alone could invalidate a URL
-    // that stays valid after replacement. Otherwise use the normal clipboard link rules.
-    if (
-      !multiline &&
-      node.links?.some(
-        (link) => link.start <= cursor && selectionEnd <= link.end && (cursor > link.start || selectionEnd < link.end),
-      )
-    ) {
-      const replacement = replaceLinkedText(node.text, node.links, cursor, selectionEnd, text)
-      const end = cursor + text.length
-      if (replacement.links.some((link) => link.start <= cursor && end <= link.end)) {
-        return {
-          document: editNodeContent(document, nodeId, replacement.text, replacement.links),
-          location,
-          focus: { nodeId, cursor: end },
-        }
-      }
-    }
-    document = removeTextRange(document, nodeId, cursor, selectionEnd)
-  }
+  if (selectionEnd > cursor) document = removeTextRange(document, nodeId, cursor, selectionEnd)
   if (!multiline) {
     return {
       document: pasteText(document, nodeId, cursor, text),

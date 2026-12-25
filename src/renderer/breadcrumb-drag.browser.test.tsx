@@ -110,7 +110,7 @@ it.each([false, true])(
   async (vim) => {
     const url = 'https://example.com'
     const text = 'Read ' + url
-    const children = [{ id: 'x', text, links: [{ start: 5, end: text.length, url }], children: [] }]
+    const children = [{ id: 'x', text, children: [] }]
     const { container } = await renderApp({
       vimEnabled: vim,
       document: { roots: [{ id: 'p', text: 'Parent', children }] },

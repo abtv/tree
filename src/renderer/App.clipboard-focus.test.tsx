@@ -10,12 +10,7 @@ async function fixture(vimEnabled: boolean, text = '') {
     vimEnabled,
     document: {
       roots: [
-        {
-          id: 'first',
-          text,
-          ...(text === 'due https://ab' ? { links: [{ start: 4, end: 14, url: 'https://ab' }] } : {}),
-          children: [],
-        },
+        { id: 'first', text, children: [] },
         { id: 'neighbor', text: 'Neighbor', children: [] },
       ],
     },
@@ -80,7 +75,7 @@ describe.each([false, true])('clipboard focus after editor replacement (Vim %s)'
       await f.focus(f.first)
       act(() => setSelectionRange(f.first, 8, 2))
 
-      act(() => f.store.editContent('first', `plain text ${url}`, [{ start: 11, end: 11 + url.length, url }], true))
+      act(() => f.store.editText('first', `plain text ${url}`))
       await settleApp()
 
       const input = screen.getByRole('textbox', { name: 'Node 1' })

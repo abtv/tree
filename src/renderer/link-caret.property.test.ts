@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { expect, it } from 'vitest'
-import { currentLinkDraft, normalCaretTarget } from './link-caret'
+import { normalCaretTarget } from './link-caret'
 
 it('keeps every Normal caret target on exactly one character or the terminal position', () => {
   fc.assert(
@@ -47,18 +47,5 @@ it('never selects a character outside the link under the caret', () => {
         expect(target.end).toBeLessThanOrEqual(link.end)
       },
     ),
-  )
-})
-
-it('keeps a pending link draft only while its text still matches its url', () => {
-  fc.assert(
-    fc.property(fc.string({ maxLength: 40 }), fc.nat(40), fc.nat(40), (text, startSeed, endSeed) => {
-      const bounds = [startSeed % (text.length + 1), endSeed % (text.length + 1)].sort((a, b) => a - b)
-      const draft = { start: bounds[0]!, end: bounds[1]!, url: text.slice(bounds[0]!, bounds[1]!) }
-
-      expect(currentLinkDraft(text, draft)).toBe(draft)
-      expect(currentLinkDraft(text, { ...draft, url: `${draft.url}!` })).toBeUndefined()
-      expect(currentLinkDraft(text, undefined)).toBeUndefined()
-    }),
   )
 })

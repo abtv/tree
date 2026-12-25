@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachmentSummary, joinSiblingRange, type Document, type TreeNode } from './document'
+import { attachmentSummary, joinSiblingRange, nodeLinks, type Document, type TreeNode } from './document'
 
 const image = { id: 'image', mimeType: 'image/png' as const }
 
@@ -65,26 +65,28 @@ describe('joinSiblingRange', () => {
     expect(joined(empties, 'b', 3).document.roots[1]!.text).toBe('beta   delta')
   })
 
-  it('moves hyperlink ranges with their text', () => {
+  it('moves hyperlinks with their text and makes one word of two that meet at a join point', () => {
     const url = 'https://example.com'
     const lastUrl = 'https://example.org'
     const linked: Document = {
-      roots: [
-        { id: 'a', text: `see ${url} `, links: [{ start: 4, end: 4 + url.length, url }], children: [] },
-        { id: 'b', text: ` ${url} end`, links: [{ start: 1, end: 1 + url.length, url }], children: [] },
-        { id: 'c', text: ` ${lastUrl}`, links: [{ start: 1, end: 1 + lastUrl.length, url: lastUrl }], children: [] },
-      ],
+      roots: [node('a', `see ${url} `), node('b', ` ${url} end`), node('c', ` ${lastUrl}`), node('d', '/path')],
     }
     const prefix = `see ${url}  ${url} end `
 
-    const result = joined(linked, 'a', 3)
+    const separate = joined(linked, 'a', 3)
+    const met = joined(linked, 'a', 4)
 
-    expect(result.document.roots[0]!.text).toBe(prefix + lastUrl)
-    expect(result.document.roots[0]!.links).toEqual([
+    expect(separate.document.roots[0]!.text).toBe(prefix + lastUrl)
+    expect(nodeLinks(separate.document.roots[0]!)).toEqual([
       { start: 4, end: 4 + url.length, url },
       { start: 6 + url.length, end: 6 + 2 * url.length, url },
       { start: prefix.length, end: prefix.length + lastUrl.length, url: lastUrl },
     ])
+    expect(nodeLinks(met.document.roots[0]!).at(-1)).toEqual({
+      start: prefix.length,
+      end: prefix.length + lastUrl.length + 5,
+      url: `${lastUrl}/path`,
+    })
   })
 
   it('carries the single attachment to the retained node and keeps the summary', () => {

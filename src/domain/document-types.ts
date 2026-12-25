@@ -13,6 +13,7 @@ export interface AttachmentReference {
   readonly height?: number
 }
 
+/** A hyperlink of a text. It is computed from the text (`nodeLinks`) and never stored. */
 export interface LinkRange {
   readonly start: number
   readonly end: number
@@ -22,7 +23,6 @@ export interface LinkRange {
 export interface TreeNode {
   readonly id: NodeId
   readonly text: string
-  readonly links?: readonly LinkRange[]
   readonly attachment?: AttachmentReference
   /** Present only on a struck-through node (`docs/PRODUCT.md` §2.5); it never affects the children. */
   readonly struckThrough?: true
@@ -72,7 +72,6 @@ export interface LocatedNode {
 export interface BuildNode {
   id: NodeId
   text: string
-  links?: LinkRange[]
   attachment?: AttachmentReference
   struckThrough?: true
   starred?: true

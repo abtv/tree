@@ -53,13 +53,12 @@ const toggle = '{Meta>}{Enter}{/Meta}'
 // @requirement PRODUCT.md §20.2.6
 it('uses the same Insert selection colors for plain text and links', async () => {
   const url = 'https://example.com'
-  const link = { start: 0, end: url.length, url }
   await renderApp({
     vimEnabled: true,
     document: {
       roots: [
         { id: 'plain', text: 'Words', children: [] },
-        { id: 'linked', text: url, links: [link], children: [] },
+        { id: 'linked', text: url, children: [] },
       ],
     },
   })
@@ -120,7 +119,7 @@ it('preserves the star indicator and literal text in a deleted heading', async (
 // @requirement PRODUCT.md §20.5
 it('keeps the same link and struck text colors in notes and Archive', async () => {
   const url = 'https://example.com'
-  const linked = (id: string) => ({ id, text: url, links: [{ start: 0, end: url.length, url }], children: [] })
+  const linked = (id: string) => ({ id, text: url, children: [] })
   const done = (id: string) => ({ ...linked(id), struckThrough: true as const })
   const { store } = await renderApp({
     vimEnabled: false,
@@ -243,7 +242,6 @@ it.each([false, true])(
   async (vimEnabled) => {
     const url = 'https://example.com'
     const text = `${url} @me #work &review 2026-10-09 2026-10-11`
-    const links = [{ start: 0, end: url.length, url }]
     await renderApp({
       vimEnabled,
       document: {
@@ -251,11 +249,10 @@ it.each([false, true])(
           {
             id: 'parent',
             text: url,
-            links,
             struckThrough: true,
-            children: [{ id: 'done', text, links, struckThrough: true, starred: true, children: [] }],
+            children: [{ id: 'done', text, struckThrough: true, starred: true, children: [] }],
           },
-          { id: 'open', text: `${url} 2026-10-09`, links, children: [] },
+          { id: 'open', text: `${url} 2026-10-09`, children: [] },
         ],
       },
       location: { currentParentId: 'parent', selectedNodeId: 'done' },
@@ -326,8 +323,8 @@ it('uses selection colors for completed links in a whole-node selection', async 
     vimEnabled: true,
     document: {
       roots: [
-        { id: 'done', text: url, links: [{ start: 0, end: url.length, url }], struckThrough: true, children: [] },
-        { id: 'open', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
+        { id: 'done', text: url, struckThrough: true, children: [] },
+        { id: 'open', text: url, children: [] },
       ],
     },
     location: { currentParentId: null, selectedNodeId: 'done' },

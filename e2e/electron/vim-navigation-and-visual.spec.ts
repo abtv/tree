@@ -444,7 +444,6 @@ test.describe('Vim editing: navigation and Visual modes', () => {
                 {
                   id: 'first',
                   text: rich ? 'alpha beta gamma https://ab' : 'alpha beta gamma',
-                  ...(rich ? { links: [{ start: 17, end: 27, url: 'https://ab' }] } : {}),
                   children: [],
                 },
               ],
@@ -790,9 +789,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       async ({ userDataDir }) => {
         const text = 'https://example.test'
         seedDocument(userDataDir, {
-          document: {
-            roots: [{ id: 'root', text, links: [{ start: 0, end: text.length, url: text }], children: [] }],
-          },
+          document: { roots: [{ id: 'root', text, children: [] }] },
           location: { currentParentId: null, selectedNodeId: 'root' },
         })
         const { window } = await launchTree(userDataDir)
@@ -836,9 +833,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         const text = `go to ${url} now`
         const start = text.indexOf(url)
         seedDocument(userDataDir, {
-          document: {
-            roots: [{ id: 'root', text, links: [{ start, end: start + url.length, url }], children: [] }],
-          },
+          document: { roots: [{ id: 'root', text, children: [] }] },
           location: { currentParentId: null, selectedNodeId: 'root' },
         })
         const { window } = await launchTree(userDataDir)
@@ -907,13 +902,8 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         seedDocument(userDataDir, {
           document: {
             roots: [
-              { id: 'first', text: firstUrl, links: [{ start: 0, end: firstUrl.length, url: firstUrl }], children: [] },
-              {
-                id: 'second',
-                text: secondUrl,
-                links: [{ start: 0, end: secondUrl.length, url: secondUrl }],
-                children: [],
-              },
+              { id: 'first', text: firstUrl, children: [] },
+              { id: 'second', text: secondUrl, children: [] },
             ],
           },
           location: { currentParentId: null, selectedNodeId: 'first' },

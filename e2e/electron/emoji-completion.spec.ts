@@ -24,9 +24,7 @@ test.describe('Emoji completion history', { tag: ['@boundary', '@linux'] }, () =
   // @requirement PRODUCT.md §20.12
   test('orders suggestions by accepted MRU and preserves it across restart', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      document: {
-        roots: [{ id: 'n', text: 'https://ab Plan ', links: [{ start: 0, end: 10, url: 'https://ab' }], children: [] }],
-      },
+      document: { roots: [{ id: 'n', text: 'https://ab Plan ', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'n' },
     })
     const first = await launchTree(userDataDir)

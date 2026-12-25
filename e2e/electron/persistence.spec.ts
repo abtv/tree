@@ -107,7 +107,7 @@ test.describe('persistence', { tag: '@boundary' }, () => {
   configureHiddenParallelTests()
 
   test(
-    'rejects unsafe persisted attachment ids and link destinations before writing',
+    'rejects a save with an unsafe attachment id before writing to disk',
     { tag: '@linux' },
     async ({ userDataDir }) => {
       const { window } = await launchTree(userDataDir)
@@ -119,15 +119,6 @@ test.describe('persistence', { tag: '@boundary' }, () => {
           version: 2,
           document: {
             roots: [{ id: 'root', text: '', attachment: { id: '../escape', mimeType: 'image/png' }, children: [] }],
-          },
-          location: { currentParentId: null, selectedNodeId: 'root' },
-        },
-        {
-          version: 2,
-          document: {
-            roots: [
-              { id: 'root', text: 'unsafe', links: [{ start: 0, end: 6, url: 'javascript:alert(1)' }], children: [] },
-            ],
           },
           location: { currentParentId: null, selectedNodeId: 'root' },
         },

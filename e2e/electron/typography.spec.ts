@@ -183,7 +183,7 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
   // @requirement PRODUCT.md §20.3
   test('typed URL characters render as typed, without font ligatures', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      document: { roots: [{ id: 'root', text: '', links: [], children: [] }] },
+      document: { roots: [{ id: 'root', text: '', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'root' },
     })
     const { app, window } = await launchTree(userDataDir)
@@ -203,7 +203,7 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
   test('linked text renders without font ligatures', async ({ userDataDir }) => {
     const url = 'http://localhost:8080'
     seedDocument(userDataDir, {
-      document: { roots: [{ id: 'root', text: url, links: [{ start: 0, end: url.length, url }], children: [] }] },
+      document: { roots: [{ id: 'root', text: url, children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'root' },
     })
     const { app, window } = await launchTree(userDataDir)

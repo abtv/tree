@@ -12,25 +12,23 @@ import {
   insertSiblingAfter,
   insertSiblingBefore,
   deleteNode,
-  editNodeContent,
+  editNodeText,
   isValidLocation,
   locateNode,
   moveSubtree,
+  nodeLinks,
   nodePath,
   normalizeVisibleLocation,
   parsePersistedState,
   pasteMultilineText,
   pasteText,
   removeTextRange,
-  reconcileLinkTextEdit,
-  replaceLinkedText,
   replaceSiblingRange,
   releaseNodeIndex,
   serializeState,
   splitNode,
   subtreeHeight,
   isHttpUrl,
-  normalizeLinks,
   validatePersistedState,
   MAX_DOCUMENT_DEPTH,
   MAX_DOCUMENT_DEPTH_ERROR,
@@ -48,7 +46,7 @@ describe('document operations', () => {
       ],
     }
 
-    const result = editNodeContent(document, 'child', 'Updated', [])
+    const result = editNodeText(document, 'child', 'Updated')
 
     expect(result.roots[0]).not.toBe(document.roots[0])
     expect(result.roots[0]!.children[0]!.text).toBe('Updated')
@@ -115,7 +113,6 @@ describe('document operations', () => {
     const source: TreeNode = {
       id: 'source',
       text: 'Source',
-      links: [{ start: 0, end: 6, url: 'https://example.test' }],
       attachment: { id: 'image', mimeType: 'image/png' },
       children: [{ id: 'source-child', text: 'Child', children: [] }],
     }
@@ -130,7 +127,6 @@ describe('document operations', () => {
     expect(copy).toEqual({
       id: 'copy',
       text: 'Source',
-      links: source.links,
       attachment: source.attachment,
       children: [{ id: 'copy-child', text: 'Child', children: [] }],
     })
@@ -342,183 +338,47 @@ describe('document operations', () => {
     expect(isHttpUrl('javascript:alert(1)')).toBe(false)
   })
 
-  it('creates a link when a valid URL is pasted and leaves invalid text unlinked', () => {
+  // @requirement PRODUCT.md §13
+  it('makes a hyperlink of a pasted address and none of a pasted host name without a scheme', () => {
     const document = createInitialDocument('a')
+
     const linked = pasteText(document, 'a', 0, 'https://example.com')
-
-    expect(linked.roots[0]!.links).toEqual([{ start: 0, end: 19, url: 'https://example.com' }])
-
     const plain = pasteText(document, 'a', 0, 'example.com')
 
-    expect(plain.roots[0]!.links).toBeUndefined()
+    expect(nodeLinks(linked.roots[0]!)).toEqual([{ start: 0, end: 19, url: 'https://example.com' }])
+    expect(nodeLinks(plain.roots[0]!)).toEqual([])
   })
 
-  it('recomputes or drops a link when text is pasted inside it', () => {
-    const url = 'https://example.com'
-    const document: Document = {
-      roots: [{ id: 'a', text: url, links: [{ start: 0, end: url.length, url }], children: [] }],
-    }
+  // @requirement PRODUCT.md §13
+  it('gives an address its new text when text is pasted inside it, or no hyperlink when that text is no address', () => {
+    const document: Document = { roots: [{ id: 'a', text: 'https://example.com', children: [] }] }
 
-    const invalid = pasteText(document, 'a', 5, 'XYZ')
+    const invalid = pasteText(document, 'a', 5, 'XYZ').roots[0]!
+    const valid = pasteText(document, 'a', 15, 'x').roots[0]!
 
-    expect(invalid.roots[0]!.text).toBe('httpsXYZ://example.com')
-    expect(invalid.roots[0]!.links).toBeUndefined()
-
-    const valid = pasteText(document, 'a', 15, 'x')
-
-    expect(valid.roots[0]!.text).toBe('https://examplex.com')
-    expect(valid.roots[0]!.links).toEqual([{ start: 0, end: 20, url: 'https://examplex.com' }])
+    expect(invalid.text).toBe('httpsXYZ://example.com')
+    expect(nodeLinks(invalid)).toEqual([])
+    expect(valid.text).toBe('https://examplex.com')
+    expect(nodeLinks(valid)).toEqual([{ start: 0, end: 20, url: 'https://examplex.com' }])
   })
 
-  it('keeps a pasted-into link consistent across a save and reload', () => {
-    const url = 'https://example.com'
-    const document: Document = {
-      roots: [{ id: 'a', text: url, links: [{ start: 0, end: url.length, url }], children: [] }],
-    }
+  // @requirement PRODUCT.md §13
+  // @requirement PRODUCT.md §16.1.3
+  it('saves no hyperlink ranges and finds the same hyperlinks after a reload', () => {
+    const document: Document = { roots: [{ id: 'a', text: 'https://example.com', children: [] }] }
     const location = { currentParentId: null, selectedNodeId: 'a' }
+    const edited = pasteText(document, 'a', 15, 'x')
 
-    const valid = pasteText(document, 'a', 15, 'x')
+    const state = serializeState(edited, location)
+    const reloaded = parsePersistedState(JSON.parse(JSON.stringify(state)))
 
-    const validState = serializeState(valid, location)
-
-    expect(parsePersistedState(JSON.parse(JSON.stringify(validState)))).toEqual(validState)
-    expect(validState.document.roots[0]!.links).toEqual([{ start: 0, end: 20, url: 'https://examplex.com' }])
-
-    const invalid = pasteText(document, 'a', 5, 'XYZ')
-
-    const invalidState = serializeState(invalid, location)
-    const reloaded = parsePersistedState(JSON.parse(JSON.stringify(invalidState)))
-
-    expect(reloaded.document.roots[0]!.links).toBeUndefined()
-    expect(reloaded).toEqual(invalidState)
+    expect(JSON.stringify(state)).not.toContain('links')
+    expect(reloaded).toEqual(state)
+    expect(nodeLinks(reloaded.document.roots[0]!)).toEqual(nodeLinks(edited.roots[0]!))
+    expect(nodeLinks(reloaded.document.roots[0]!)).toEqual([{ start: 0, end: 20, url: 'https://examplex.com' }])
   })
 
-  it('updates an edited URL and its destination on each valid character edit', () => {
-    const original = 'go https://example.com now'
-    const links = [{ start: 3, end: 22, url: 'https://example.com' }]
-
-    expect(reconcileLinkTextEdit(original, links, 'go https://exmple.com now').links).toEqual([
-      { start: 3, end: 21, url: 'https://exmple.com' },
-    ])
-    expect(reconcileLinkTextEdit(original, links, 'go https://example.com/ now').links).toEqual([
-      { start: 3, end: 23, url: 'https://example.com/' },
-    ])
-  })
-
-  it('replaces a linked character without snapping to a link boundary', () => {
-    const url = 'https://example.com'
-
-    expect(replaceLinkedText(url, [{ start: 0, end: url.length, url }], 9, 10, 'A')).toEqual({
-      text: 'https://eAample.com',
-      links: [{ start: 0, end: url.length, url: 'https://eAample.com' }],
-      createsNewLink: false,
-    })
-  })
-
-  it('removes link styling immediately for an invalid edit and restores it once valid', () => {
-    const original = 'https://example.com'
-    const links = [{ start: 0, end: original.length, url: original }]
-    const invalid = 'htps://example.com'
-
-    expect(reconcileLinkTextEdit(original, links, invalid).links).toEqual([])
-    expect(reconcileLinkTextEdit(invalid, [], original).links).toEqual(links)
-  })
-
-  it('restores an edited link beside ordinary text after an invalid intermediate edit', () => {
-    const url = 'https://example.com'
-    const original = `A${url}B`
-    const links = [{ start: 1, end: 1 + url.length, url }]
-    const invalid = `Ahtps://example.comB`
-
-    const first = reconcileLinkTextEdit(original, links, invalid)
-
-    expect(first.links).toEqual([])
-    expect(first.draft).toEqual({ start: 1, end: url.length, url: 'htps://example.com' })
-
-    const restored = reconcileLinkTextEdit(invalid, [], original, first.draft)
-
-    expect(restored.links).toEqual(links)
-    expect(restored.draft).toBeUndefined()
-  })
-
-  it('does not treat a link revalidated after a brief invalid edit as a new link', () => {
-    const url = 'https://example.com'
-
-    const first = reconcileLinkTextEdit(url, [{ start: 0, end: url.length, url }], 'htps://example.com')
-
-    expect(first.createsNewLink).toBe(false)
-
-    const restored = reconcileLinkTextEdit('htps://example.com', [], url, first.draft)
-
-    expect(restored.links).toEqual([{ start: 0, end: url.length, url }])
-    expect(restored.createsNewLink).toBe(false)
-  })
-
-  it('stops absorbing unrelated typed text into a link once the user keeps typing past it', () => {
-    let text = 'http://a.co'
-    let links = [{ start: 0, end: text.length, url: text }]
-    let draft: { start: number; end: number; url: string } | undefined
-    const type = (nextText: string): void => {
-      const edit = reconcileLinkTextEdit(text, links, nextText, draft)
-      text = nextText
-      links = edit.links
-      draft = edit.draft
-    }
-
-    type('http://a.co/')
-
-    expect(links).toEqual([{ start: 0, end: 12, url: 'http://a.co/' }])
-
-    for (const char of ' hello this is a great resource for learning') type(text + char)
-
-    expect(text).toBe('http://a.co/ hello this is a great resource for learning')
-    expect(links).toEqual([{ start: 0, end: 12, url: 'http://a.co/' }])
-  })
-
-  it('shifts other links without changing their destinations', () => {
-    const first = 'https://first.test'
-    const second = 'https://second.test'
-    const original = `${first} ${second}`
-    const links = [
-      { start: 0, end: first.length, url: first },
-      { start: first.length + 1, end: original.length, url: second },
-    ]
-    const next = `${first}/a ${second}`
-
-    expect(reconcileLinkTextEdit(original, links, next).links).toEqual([
-      { start: 0, end: first.length + 2, url: `${first}/a` },
-      { start: first.length + 3, end: next.length, url: second },
-    ])
-  })
-
-  it('normalizes malformed, overlapping, and non-HTTP link ranges', () => {
-    expect(
-      normalizeLinks(
-        [
-          { start: -1, end: 2, url: 'https://example.com' },
-          { start: 0, end: 4, url: 'https://example.com' },
-          { start: 3, end: 8, url: 'https://example.com' },
-          { start: 0, end: 3, url: 'javascript:bad' },
-          { start: 0, end: 2, url: 'https://example.com' },
-        ],
-        'https://example.com',
-      ),
-    ).toEqual([])
-    expect(
-      normalizeLinks(
-        [
-          { start: 0, end: 19, url: 'https://example.com' },
-          { start: 20, end: 39, url: 'https://example.com' },
-        ],
-        'https://example.com https://example.com',
-      ),
-    ).toEqual([
-      { start: 0, end: 19, url: 'https://example.com' },
-      { start: 20, end: 39, url: 'https://example.com' },
-    ])
-  })
-
-  it('rejects malformed persisted nodes and links', () => {
+  it('rejects malformed persisted nodes', () => {
     const base = {
       version: 1,
       document: { roots: [{ id: 'a', text: '', children: [] }] },
@@ -526,9 +386,6 @@ describe('document operations', () => {
     }
 
     expect(() => parsePersistedState({ ...base, document: { roots: 'not an array' } })).toThrow('children')
-    expect(() =>
-      parsePersistedState({ ...base, document: { roots: [{ id: 'a', text: '', links: {}, children: [] }] } }),
-    ).toThrow('links')
     expect(() => parsePersistedState({ ...base, document: { roots: [{ id: '', text: '', children: [] }] } })).toThrow(
       'node is invalid',
     )
@@ -538,24 +395,9 @@ describe('document operations', () => {
     expect(() =>
       parsePersistedState({ ...base, document: { roots: [{ id: 'a', text: '', attachment: {}, children: [] }] } }),
     ).toThrow('attachment')
-    expect(() =>
-      parsePersistedState({
-        ...base,
-        document: {
-          roots: [
-            {
-              id: 'a',
-              text: 'hello',
-              links: [{ start: '0', end: 2, url: 'https://example.com' }],
-              children: [],
-            },
-          ],
-        },
-      }),
-    ).toThrow('links')
   })
 
-  it('rejects malformed persisted nodes and links when validating', () => {
+  it('rejects malformed persisted nodes when validating', () => {
     const base = {
       version: 1,
       document: { roots: [{ id: 'a', text: '', children: [] }] },
@@ -563,9 +405,6 @@ describe('document operations', () => {
     }
 
     expect(() => validatePersistedState({ ...base, document: { roots: 'not an array' } })).toThrow('children')
-    expect(() =>
-      validatePersistedState({ ...base, document: { roots: [{ id: 'a', text: '', links: {}, children: [] }] } }),
-    ).toThrow('links')
     expect(() =>
       validatePersistedState({ ...base, document: { roots: [{ id: '', text: '', children: [] }] } }),
     ).toThrow('node is invalid')
@@ -578,52 +417,31 @@ describe('document operations', () => {
     expect(() =>
       validatePersistedState({
         ...base,
-        document: {
-          roots: [
-            {
-              id: 'a',
-              text: 'hello',
-              links: [{ start: '0', end: 2, url: 'https://example.com' }],
-              children: [],
-            },
-          ],
-        },
-      }),
-    ).toThrow('links')
-    expect(() =>
-      validatePersistedState({
-        ...base,
         document: { roots: [{ id: 'a', text: '', children: [{ id: 'a', text: '', children: [] }] }] },
       }),
     ).toThrow('unique')
   })
 
-  it('handles link removal, insertion, and range edge cases', () => {
+  // @requirement PRODUCT.md §13
+  it('handles hyperlink removal, insertion, and range edge cases', () => {
     const linked = pasteText(createInitialDocument('a'), 'a', 0, 'https://example.com')
+    const lines = pasteMultilineText(linked, 'a', 0, ['https://example.com', 'next'], ['b']).roots
 
     expect(removeTextRange(linked, 'a', 4, 4).roots[0]!.text).toBe('https://example.com')
-    expect(removeTextRange(linked, 'a', 0, 4).roots[0]!.links).toBeUndefined()
-    expect(pasteMultilineText(linked, 'a', 0, ['https://example.com', 'next'], ['b']).roots).toMatchObject([
-      { text: 'https://example.com', links: [{ start: 0, end: 19, url: 'https://example.com' }] },
-      { text: 'nexthttps://example.com', links: [{ start: 4, end: 23, url: 'https://example.com' }] },
-    ])
+    expect(nodeLinks(removeTextRange(linked, 'a', 0, 4).roots[0]!)).toEqual([])
+    expect(lines.map((node) => node.text)).toEqual(['https://example.com', 'nexthttps://example.com'])
+    expect(lines.map((node) => nodeLinks(node))).toEqual([[{ start: 0, end: 19, url: 'https://example.com' }], []])
     expect(() => pasteMultilineText(linked, 'a', 0, ['one'], [])).toThrow('one new node ID')
   })
 
   // @requirement PRODUCT.md §13
-  it('stores a range for an address within pasted text and none for a host name without a scheme', () => {
-    const document = createInitialDocument('a')
+  it('finds an address within pasted text', () => {
+    const result = pasteText(createInitialDocument('a'), 'a', 0, 'See https://example.com')
 
-    const result = pasteText(document, 'a', 0, 'See https://example.com')
-
-    expect(result.roots[0]!.links).toEqual([{ start: 4, end: 23, url: 'https://example.com' }])
-
-    const bare = pasteText(document, 'a', 0, 'example.com')
-
-    expect(bare.roots[0]!.links).toBeUndefined()
+    expect(nodeLinks(result.roots[0]!)).toEqual([{ start: 4, end: 23, url: 'https://example.com' }])
   })
 
-  it('migrates version one documents with an empty view and persists links as version seven', () => {
+  it('migrates version one documents with an empty view and persists a note with an address as version seven', () => {
     const parsed = parsePersistedState({
       version: 1,
       document: { roots: [{ id: 'a', text: 'https://example.com', children: [] }] },
@@ -891,7 +709,7 @@ describe('document operations', () => {
   it('shares one attachment summary across path-copied text edits', () => {
     const document = attachImage(createInitialDocument('root'), 'root', { id: 'a', mimeType: 'image/png' })
     const first = attachmentSummary(document)
-    const second = attachmentSummary(editNodeContent(document, 'root', 'changed', []))
+    const second = attachmentSummary(editNodeText(document, 'root', 'changed'))
 
     expect(second).toBe(first)
     expect([...second.keys()]).toEqual(['a'])
@@ -901,7 +719,7 @@ describe('document operations', () => {
     const document = attachImage(createInitialDocument('root'), 'root', { id: 'a', mimeType: 'image/png' })
     const first = attachmentSummary(document)
 
-    const edited = editNodeContent(document, 'root', 'changed', [])
+    const edited = editNodeText(document, 'root', 'changed')
 
     expect(attachmentSummary(edited)).toBe(first)
     expect(

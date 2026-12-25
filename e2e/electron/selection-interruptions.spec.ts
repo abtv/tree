@@ -43,7 +43,7 @@ test(
     seedDocument(userDataDir, {
       document: {
         roots: [
-          { id: 'one', text, links: [{ start: 11, end: text.length, url: 'https://example.com' }], children: [] },
+          { id: 'one', text, children: [] },
           { id: 'neighbor', text: 'Unaffected neighbor', children: [] },
         ],
       },
@@ -192,7 +192,7 @@ test(
             text: 'Branch',
             children: [
               { id: 'plain', text: 'alpha beta', children: [] },
-              { id: 'rich', text, links: [{ start: 11, end: text.length, url: 'https://example.com' }], children: [] },
+              { id: 'rich', text, children: [] },
             ],
           },
         ],

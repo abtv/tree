@@ -236,7 +236,6 @@ export function seedDocument(userDataDir: string, seed: Seed): void {
 interface BuiltNode {
   id: string
   text: string
-  links?: { start: number; end: number; url: string }[]
   children: BuiltNode[]
 }
 
@@ -257,10 +256,6 @@ export function linkedSeed(count: number): Seed & { document: { roots: BuiltNode
   const roots: BuiltNode[] = Array.from({ length: count }, (_, index) => ({
     id: `tree-${index}`,
     text: `https://ab Item ${index} https://cd ${'Review the synthetic rollout details. '.repeat(index % 3 === 0 ? 5 : 1)}`,
-    links: [
-      { start: 0, end: 10, url: 'https://ab' },
-      { start: 17 + String(index).length, end: 27 + String(index).length, url: 'https://cd' },
-    ],
     children: [],
   }))
   return {

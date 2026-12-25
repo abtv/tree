@@ -29,12 +29,11 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
     async ({ userDataDir }) => {
       const url = 'https://example.com'
       const text = `before ${url} after`
-      const links = [{ start: 7, end: 7 + url.length, url }]
       seedDocument(userDataDir, {
         document: {
           roots: [
-            { id: 'one', text, links, children: [] },
-            { id: 'two', text, links, children: [] },
+            { id: 'one', text, children: [] },
+            { id: 'two', text, children: [] },
           ],
         },
         location: { currentParentId: null, selectedNodeId: 'one' },

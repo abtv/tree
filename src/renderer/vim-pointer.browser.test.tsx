@@ -137,14 +137,7 @@ async function openMenu({ x, y }: Point, press: 'secondary' | 'Ctrl', command: '
   await expect.poll(() => showEditorContextMenu, { interval: 10 }).toHaveBeenCalledOnce()
 }
 
-const note = (id: string, text: string): TreeNode => ({
-  id,
-  text,
-  ...(text.endsWith(' https://ab')
-    ? { links: [{ start: text.length - 10, end: text.length, url: 'https://ab' }] }
-    : {}),
-  children: [],
-})
+const note = (id: string, text: string): TreeNode => ({ id, text, children: [] })
 const sample = 'alpha beta gamma'
 
 async function mount(text: string, peer?: TreeNode) {
@@ -596,10 +589,7 @@ for (const rich of [false, true]) {
     const url = 'https://example.test'
     // An address as the last word makes the node a rich editor (PRODUCT §13).
     const text = 'delta epsilon zeta ' + (rich ? url : 'eta')
-    const { editor, container } = await mount(sample, {
-      ...note('second', text),
-      ...(rich ? { links: [{ start: text.length - url.length, end: text.length, url }] } : {}),
-    })
+    const { editor, container } = await mount(sample, note('second', text))
     const second = await editorAt(container, 2)
     expect(second instanceof HTMLTextAreaElement).toBe(!rich)
     const at = characterPoint(second)

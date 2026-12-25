@@ -12,9 +12,9 @@ export function savedHistoricalNotes(version: number, edit = '') {
 
 /**
  * The notes of `historicalNotes` as the current version reads them: without keywords, the days and the fold choices
- * of the removed Agenda (ADR 0040), the workspace tabs, the sidebar width and hidden choice (ADR 0048) and the
- * marks (ADR 0049), which Tree ignores. The notes open at the saved location, also when the saved active tab is
- * Archive.
+ * of the removed Agenda (ADR 0040), the workspace tabs, the sidebar width and hidden choice (ADR 0048), the
+ * marks (ADR 0049) and the saved hyperlink ranges, which Tree ignores. The notes open at the saved location, also
+ * when the saved active tab is Archive.
  */
 export function readHistoricalNotes(version: number, edit = '') {
   const notes = structuredClone(historicalNotes(version, edit)) as ReturnType<typeof historicalNotes> & {
@@ -29,6 +29,7 @@ export function readHistoricalNotes(version: number, edit = '') {
   delete notes.view?.tabColumnHidden
   delete (notes.document.roots[0]!.children[0] as { marked?: unknown }).marked
   delete (notes.document.roots[1] as { marked?: unknown }).marked
+  delete (notes.document.roots[0]!.children[1] as { links?: unknown }).links
   return notes
 }
 
@@ -58,6 +59,7 @@ export function historicalNotes(version: number, edit = '') {
             {
               id: 'branch',
               text: 'https://example.org',
+              // Formats 2 to 10 could store the hyperlink ranges of a node; Tree now finds hyperlinks in the text.
               ...(version >= 2 ? { links: [{ start: 0, end: 19, url: 'https://example.org' }] } : {}),
               children: [
                 { id: 'leaf', text: 'Nested', children: [], ...(version >= 4 ? { struckThrough: true } : {}) },

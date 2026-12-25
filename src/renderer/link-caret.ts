@@ -1,4 +1,3 @@
-import type { LinkRange } from '../domain/document'
 import { characterStart, moveCharacterOffset } from '../domain/text-characters'
 import { normalLineCursor } from './vim-editing'
 
@@ -19,13 +18,4 @@ export function normalCaretTarget(text: string, position: number, hasAttachment:
   if (textLength === 0) return { kind: 'collapsed', position: 0 }
   const cursor = normalLineCursor(text, characterStart(text, position))
   return { kind: 'block', start: cursor, end: moveCharacterOffset(text, cursor, 1) }
-}
-
-/**
- * The saved pending-link draft while it still addresses the text it was captured against. Once an
- * edit changes that slice, the draft is stale and must not steer link reconciliation.
- */
-export function currentLinkDraft(text: string, draft: LinkRange | undefined): LinkRange | undefined {
-  if (draft === undefined || text.slice(draft.start, draft.end) !== draft.url) return undefined
-  return draft
 }

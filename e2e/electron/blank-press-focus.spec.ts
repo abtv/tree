@@ -75,7 +75,6 @@ for (const kind of ['plain', 'rich'] as const) {
             {
               id: 'one',
               text,
-              ...(kind === 'rich' ? { links: [{ start: 6, end: 16, url: 'https://ab' }] } : {}),
               children: [],
             },
             { id: 'two', text: 'beta', children: [] },

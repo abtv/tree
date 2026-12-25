@@ -9,7 +9,7 @@ import {
   buildNodeIndex,
   removeTextRange,
   pasteText,
-  editNodeContent,
+  editNodeText,
   ensureRoot,
   retainedAttachmentSummary,
   type Document,
@@ -36,7 +36,7 @@ describe('derived attachment accounting', () => {
     }
     const retained = retainedAttachmentSummary(document)
 
-    const edited = editNodeContent(document, 'live', 'Caption', [])
+    const edited = editNodeText(document, 'live', 'Caption')
 
     expect(retained.get('shared')).toBe(2)
     expect(attachmentSummary(edited).get('shared')).toBe(1)
@@ -65,7 +65,7 @@ describe('derived attachment accounting', () => {
     const previous = retainedAttachmentSummary(document)
     const before = reads
 
-    const edited = editNodeContent(document, 'root', 'Edited', [])
+    const edited = editNodeText(document, 'root', 'Edited')
     const deleted = deleteNode(edited, 'remove', true)
     const withImage = attachImage(document, 'remove', { id: 'image', mimeType: 'image/png' })
     const archived = deleteNode(withImage, 'remove', true)
@@ -161,13 +161,13 @@ describe('derived attachment accounting', () => {
       },
     }
     const document: Document = {
-      roots: [{ id: 'target', text: url, links: [{ start: 0, end: url.length, url }], children: [] }, watched],
+      roots: [{ id: 'target', text: url, children: [] }, watched],
     }
 
     buildNodeIndex(document)
     attachmentSummary(document)
     for (const result of [
-      editNodeContent(document, 'target', 'ordinary', []),
+      editNodeText(document, 'target', 'ordinary'),
       removeTextRange(document, 'target', 0, 1),
       pasteText(document, 'target', 0, '!'),
       attachImage(document, 'target', { id: 'image', mimeType: 'image/png' }),

@@ -409,7 +409,7 @@ test.describe('Archive Vim navigation', () => {
   // Only Electron can check the painted range and actual keyboard focus after switching out of inert notes.
   test('selects and cuts deleted branches', { tag: ['@render', '@boundary'] }, async ({ userDataDir }) => {
     const url = 'https://example.com'
-    const link = { ...note('link', url), links: [{ start: 0, end: url.length, url }] }
+    const link = note('link', url)
     const branch = { ...archived, children: [link] }
     const second = { ...note('second', 'Second branch'), struckThrough: true }
     seedDocument(userDataDir, {
@@ -489,16 +489,14 @@ test.describe('Archive Vim navigation', () => {
   // Inspect the painted line, heading marker and link contrast together in the production renderer.
   test('draws a deleted heading and wrapped link', { tag: '@render' }, async ({ userDataDir }) => {
     const url = 'https://example.com/notes'
-    const link = { start: 0, end: url.length, url }
     const text = url + '/a-long-path-that-wraps-in-the-narrow-column'
     const branch = {
       id: 'trip',
       text: 'Trip 2026-12-13',
       starred: true,
       children: [
-        // The first address has no saved link range: its text alone makes it a hyperlink (PRODUCT §13).
         note('path', text),
-        { ...note('done', url), links: [link], struckThrough: true, starred: true },
+        { ...note('done', url), struckThrough: true, starred: true },
         note('date', 'Check 2026-02-31'),
       ],
     }

@@ -6,7 +6,7 @@
 
 Paste uses the current clipboard item created by the most recent copy operation. It does not use older clipboard history.
 
-When paste must wait for the clipboard or an image attachment write, it keeps the original insertion point. If the selected target's text or hyperlinks differ when the paste returns, Tree cancels the paste and reports “The paste could not finish because editing continued.” The user's edits are preserved. An earlier cut or paste may finish in its requested order. Each successful paste is a separate undo step.
+When paste must wait for the clipboard or an image attachment write, it keeps the original insertion point. If the selected target's text differs when the paste returns, Tree cancels the paste and reports “The paste could not finish because editing continued.” The user's edits are preserved. An earlier cut or paste may finish in its requested order. Each successful paste is a separate undo step.
 
 Paste takes the image or the plain text of the clipboard item. It does not read the item's formatted (HTML) representation: pasted text carries no formatting, and its hyperlinks follow §13.
 
@@ -56,7 +56,7 @@ abcXYZdef
 * A URL typed by hand becomes a hyperlink in any node while it is being typed: as soon as its word is a valid HTTP(S) URL, that word is underlined, colored as a link, and clickable, and the caret and focus stay where they were so typing continues without interruption. Typing more characters at its end extends the link.
 * A word that is not (or no longer) a valid URL is ordinary text, so a prefix such as `http:/` is plain until the typed word becomes a valid URL.
 * Typing whitespace inside a link splits it into words, and each resulting word that is a valid URL is a link.
-* During a native text composition (an input method's marked text) the hyperlink check waits until the composition ends.
+* During a native text composition (an input method's marked text) a new hyperlink appears when the composition ends.
 * A hyperlink is editable character by character in Insert mode, including at its first and last characters. The caret and Normal-mode character motions can stop at each character inside a link. `Backspace` and `Delete` remove one character at a time within or next to a link, as they do for ordinary text.
 
 A hyperlink follows its text through every edit. While its word stays a valid HTTP(S) URL, its clickable destination follows the displayed text, and the link color and underline update immediately. If the word is no longer a valid HTTP(S) URL, the link color and underline disappear immediately and the text remains editable. When further editing makes the word a valid HTTP(S) URL again, link behavior and styling return immediately. An edit changes only the hyperlinks of the words it touches. Pasting text inside an existing hyperlink follows the same rule.
@@ -75,7 +75,7 @@ Copying does not clear or otherwise change the visible text selection.
 
 `Cmd+X` cuts the selected text. When the selection contains hyperlinks, the cut clipboard content preserves both the text and the clickable hyperlink ranges.
 
-Cutting writes the selection to the clipboard before removing it from the node. If the node's text or hyperlinks differ when the write finishes, Tree cancels the removal and reports “The cut could not finish because the text changed.” The clipboard write still copies the original selection. Tree preserves the user's edits.
+Cutting writes the selection to the clipboard before removing it from the node. If the node's text differs when the write finishes, Tree cancels the removal and reports “The cut could not finish because the text changed.” The clipboard write still copies the original selection. Tree preserves the user's edits.
 
 Pasting that content into another node inserts the text, and its hyperlinks follow §13 like any other pasted text. A selected part of a hyperlink is a hyperlink where it is pasted only when it forms a valid HTTP(S) URL word there.
 

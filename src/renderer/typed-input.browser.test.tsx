@@ -91,10 +91,12 @@ describe.each(['vim', 'standard'] as const)('typed input in %s editing', (mode) 
 
   // An input method shows its letters in the text before the final character replaces them. The text
   // area that receives them must stay until then, so the hyperlink is drawn when the composition ends.
+  // The word is a valid address from its first composed letter, which is the moment it is saved.
   // @requirement PRODUCT.md §13
-  it('draws an address completed by a native composition as a hyperlink when the composition ends', async () => {
+  // @requirement PRODUCT.md §16.1.1
+  it('saves an address completed by a native composition at once and draws it when the composition ends', async () => {
     const seedText = 'see https://'
-    const { container, snapshot } = await renderApp({
+    const { container, snapshot, saves } = await renderApp({
       document: { roots: [{ id: 'root', text: seedText, children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'root' },
       vimEnabled: mode === 'vim',
@@ -110,11 +112,15 @@ describe.each(['vim', 'standard'] as const)('typed input in %s editing', (mode) 
     }
     setCaret(plain, seedText.length)
     const session = cdp()
+    const savedTexts = () =>
+      (saves as { document: { roots: { text: string }[] } }[]).map((state) => state.document.roots[0]!.text)
+    expect(savedTexts()).toEqual([])
 
     await session.send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 })
 
     await expect.poll(() => snapshot().document.roots[0]!.text).toBe('see https://ni')
     expect(editor()).toBe(plain)
+    await expect.poll(savedTexts).toEqual(['see https://ni'])
 
     await session.send('Input.insertText', { text: '你' })
 
@@ -129,5 +135,7 @@ describe.each(['vim', 'standard'] as const)('typed input in %s editing', (mode) 
     expect(editor().querySelector('a')?.getAttribute('href')).toBe('https://你x')
     expect(document.activeElement).toBe(editor())
     expect(caretOffset(editor())).toBe(15)
+    // The characters that changed the address afterwards are text edits and wait for an ordinary save.
+    expect(savedTexts()).toEqual(['see https://ni'])
   })
 })

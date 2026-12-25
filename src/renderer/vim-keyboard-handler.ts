@@ -3,7 +3,7 @@ import { cutRegister, forestRegister } from './vim-edit-session'
 import type { KeyboardEvent } from 'react'
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
 import { vimSelectionClipboardContent, vimYankClipboardContent } from '../application/vim-clipboard-content'
-import { caseEdits, linkAtPosition, nodeLinks, type TreeNode } from '../domain/document'
+import { applyTextEdits, caseEdits, linkAtPosition, nodeLinks, type TreeNode } from '../domain/document'
 import {
   getCaret,
   getSelectionRange,
@@ -13,7 +13,6 @@ import {
   visualLineCursor,
 } from './editor-dom'
 import {
-  applyTextEdits,
   calculateTextChange,
   insertPosition,
   isTextMotion,
@@ -615,10 +614,9 @@ function applyTextChange(
   const startsTyping = !replay && (change.kind === 'change' || change.kind === 'substitute')
   const changesText = result.nextText !== node.text
   if (changesText) {
-    // Disjoint edits share one undo step and retain links between their ranges.
+    // Edits of separate spans share one undo step and leave the text between them as it is.
     if (result.edits !== undefined) {
-      const kind = change.kind === 'case' ? 'together' : 'replay'
-      if (!store.replaceTextRanges(node.id, result.edits, kind)) return
+      if (!store.replaceTextRanges(node.id, result.edits)) return
     } else {
       const applied = startsTyping
         ? store.replaceTextRange(node.id, result.start, result.end, result.inserted, true)

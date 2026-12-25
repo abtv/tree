@@ -55,7 +55,6 @@ A node contains:
 Node
 ├── id
 ├── text
-├── links?
 ├── attachment?
 ├── struckThrough?
 ├── starred?
@@ -70,11 +69,9 @@ Node IDs are stable identifiers.
 
 Changing a node's position must not change its ID.
 
-The public `Document`, `TreeNode`, `LinkRange`, and `AttachmentReference` types are read-only: roots, children, links, and scalar fields cannot be reassigned, so application, renderer, and test callers cannot mutate a live snapshot or a history entry through the type system. Domain operations build new nodes internally and return them as read-only trees.
+The public `Document`, `TreeNode`, and `AttachmentReference` types are read-only: roots, children, and scalar fields cannot be reassigned, so application, renderer, and test callers cannot mutate a live snapshot or a history entry through the type system. Domain operations build new nodes internally and return them as read-only trees.
 
-`links` is a list of non-overlapping ranges into `text`. Each range stores its HTTP(S) URL, which must equal the text covered by the range. Version-one persisted documents without links are migrated in memory and are saved using the current format (§13).
-
-The hyperlinks that Tree draws, opens and copies do not come from this list. `nodeLinks` in `src/domain/document-links.ts` computes them from `text` alone: every whitespace-delimited word that is a valid HTTP(S) URL (PRODUCT.md §13, [ADR 0054](../decisions/0054-derive-hyperlinks-from-node-text.md)). It keeps the result per node object in a `WeakMap`. Nodes are immutable, so an edited node is a new object and an unchanged node is never scanned twice. Text without `http:` or `https:` costs one scan and allocates nothing. The stored list is still reconciled and saved until that decision's last step removes it.
+A node stores no hyperlinks. `nodeLinks` in `src/domain/document-links.ts` computes them from `text` alone: every whitespace-delimited word that is a valid HTTP(S) URL (PRODUCT.md §13, [ADR 0054](../decisions/0054-derive-hyperlinks-from-node-text.md)). Each `LinkRange` it returns names the word's offsets and its address, which is the word itself, so no edit can leave a hyperlink out of step with the text. It keeps the result per node object in a `WeakMap`. Nodes are immutable, so an edited node is a new object and an unchanged node is never scanned twice. Text without `http:` or `https:` costs one scan and allocates nothing. Earlier builds saved a `links` list with a node; §13.5.10 describes how readers ignore it.
 
 Attachment references may contain the optional image size `width` and `height`; §13 owns their validation, sources and persistence.
 

@@ -96,7 +96,6 @@ test.describe('struck-through nodes (one editing mode)', () => {
             {
               id: 'c',
               text: 'Read https://example.com',
-              links: [{ start: 5, end: 24, url: 'https://example.com' }],
               struckThrough: true,
               children: [{ id: 'c1', text: 'A completed step', struckThrough: true, children: [] }],
             },

@@ -1,7 +1,7 @@
 import { createVimEditSessionState, registerSource, takeInsertSession } from './vim-edit-session'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { EditorStore, FocusIntent, NodeVisualCommand } from '../application/editor-store'
-import { requireNode, type LinkRange, type TreeNode } from '../domain/document'
+import { requireNode, type TreeNode } from '../domain/document'
 import type { NodeVisualSelection, PendingCaret, PendingVisualSelection } from './node-input-types'
 import {
   captureFocusRestoration,
@@ -145,7 +145,6 @@ export function useNodeInputBindings({
   const initialFocusApplied = useRef(false)
   const normalCaretResizeObserver = useRef<ResizeObserver | undefined>(undefined)
   const caretProjection = useRef(new CaretProjectionState<HTMLElement>(focus, vimMode))
-  const pendingLinkDraft = useRef<{ nodeId: string; range: LinkRange } | undefined>(undefined)
   const [composition] = useState(() => new EditorComposition())
   const [, requestProjectionCommit] = useReducer((revision: number) => revision + 1, 0)
   const [selectAllNodeId, setSelectAllNodeId] = useState<string>()
@@ -1129,7 +1128,6 @@ export function useNodeInputBindings({
           {
             store,
             composition,
-            pendingLinkDraft,
             schedulePendingCaret,
             requestProjectionCommit,
             commandState: vimCommandState.current,

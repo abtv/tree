@@ -7,7 +7,8 @@ import {
   isValidLocation,
   MAX_DOCUMENT_DEPTH,
   MAX_DOCUMENT_DEPTH_ERROR,
-  reconcileLinkTextEdit,
+  nodeLinks,
+  type LinkRange,
   type TreeNode,
 } from '../domain/document'
 
@@ -52,9 +53,14 @@ function ids(...values: string[]): () => string {
   return () => values[index++] ?? `id-${index}`
 }
 
+/** The hyperlinks of the first root node the store shows. */
+function firstRootLinks(store: EditorStore): readonly LinkRange[] {
+  return nodeLinks((store.getSnapshot() as ReadySnapshot).document.roots[0]!)
+}
+
 describe('event-supplied paste source', () => {
   // @requirement PRODUCT.md §13.1
-  it('replaces selected text and links only after a successful read, in one history step', async () => {
+  it('replaces selected text with a hyperlink only after a successful read, in one history step', async () => {
     const url = 'https://example.com'
     const services = loadedState(
       { roots: [{ id: 'a', text: 'a link here', children: [] }] },
@@ -82,9 +88,10 @@ describe('event-supplied paste source', () => {
     await store.paste('a', 2, async () => ({ kind: 'text', text: url }), 6)
 
     expect(store.getSnapshot()).toMatchObject({
-      document: { roots: [{ text: `a ${url} here`, links: [{ start: 2, end: 2 + url.length, url }] }] },
+      document: { roots: [{ text: `a ${url} here` }] },
       focus: { nodeId: 'a', cursor: 2 + url.length },
     })
+    expect(firstRootLinks(store)).toEqual([{ start: 2, end: 2 + url.length, url }])
 
     store.undo()
 
@@ -92,11 +99,12 @@ describe('event-supplied paste source', () => {
     expect(store.canUndo).toBe(false)
   })
 
-  it('keeps a pasted URL when replacing text breaks the surrounding link', async () => {
+  // @requirement PRODUCT.md §13
+  it('leaves no hyperlink when an address is pasted inside another address', async () => {
     const url = 'https://example.com'
     const pasted = 'https://paste.example'
     const services = loadedState(
-      { roots: [{ id: 'a', text: url, links: [{ start: 0, end: url.length, url }], children: [] }] },
+      { roots: [{ id: 'a', text: url, children: [] }] },
       { currentParentId: null, selectedNodeId: 'a' },
     )
     const store = new EditorStore(services, ids(), new FakeClock())
@@ -105,35 +113,17 @@ describe('event-supplied paste source', () => {
     await store.paste('a', 5, async () => ({ kind: 'text', text: pasted }), 6)
 
     expect(store.getSnapshot()).toMatchObject({
-      document: {
-        roots: [
-          {
-            text: 'https' + pasted + '//example.com',
-            links: [{ start: 5, end: 5 + pasted.length, url: pasted }],
-          },
-        ],
-      },
+      document: { roots: [{ text: 'https' + pasted + '//example.com' }] },
       focus: { nodeId: 'a', cursor: 5 + pasted.length },
     })
+    expect(firstRootLinks(store)).toEqual([])
   })
 
   it('keeps a partially replaced URL clickable, shifts the next address and restores both on undo', async () => {
     const url = 'https://old.example/a'
     const other = 'https://example.com'
     const services = loadedState(
-      {
-        roots: [
-          {
-            id: 'a',
-            text: url + ' ' + other,
-            links: [
-              { start: 0, end: url.length, url },
-              { start: url.length + 1, end: url.length + 1 + other.length, url: other },
-            ],
-            children: [],
-          },
-        ],
-      },
+      { roots: [{ id: 'a', text: url + ' ' + other, children: [] }] },
       { currentParentId: null, selectedNodeId: 'a' },
     )
     const store = new EditorStore(services, ids(), new FakeClock())
@@ -143,19 +133,11 @@ describe('event-supplied paste source', () => {
 
     await store.paste('a', 8, async () => ({ kind: 'text', text: 'newer' }), 11)
 
-    expect(store.getSnapshot()).toMatchObject({
-      document: {
-        roots: [
-          {
-            text: changed + ' ' + other,
-            links: [
-              { start: 0, end: changed.length, url: changed },
-              { start: changed.length + 1, end: changed.length + 1 + other.length, url: other },
-            ],
-          },
-        ],
-      },
-    })
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: changed + ' ' + other }] } })
+    expect(firstRootLinks(store)).toEqual([
+      { start: 0, end: changed.length, url: changed },
+      { start: changed.length + 1, end: changed.length + 1 + other.length, url: other },
+    ])
 
     store.undo()
 
@@ -978,7 +960,7 @@ describe('EditorStore', () => {
 
     // @requirement PRODUCT.md §13
     it.each(['sibling', 'child', 'visual change'] as const)(
-      'links a URL in the repeated text of a %s and saves at once',
+      'makes a hyperlink of a URL in the repeated text of a %s and saves at once',
       async (kind) => {
         const services = loadedState(
           { roots: [{ id: 'root', text: '', children: [] }] },
@@ -987,7 +969,6 @@ describe('EditorStore', () => {
         const store = new EditorStore(services, ids('created'), new FakeClock())
         await store.initialize()
         const text = 'see https://example.com/a'
-        const links = [{ start: 4, end: 25, url: 'https://example.com/a' }]
 
         if (kind === 'sibling') store.createSiblingWithText('after', text)
         else if (kind === 'child') store.createChildWithText(text)
@@ -997,7 +978,8 @@ describe('EditorStore', () => {
         const { roots } = (store.getSnapshot() as ReadySnapshot).document
         const node = kind === 'sibling' ? roots[1] : kind === 'child' ? roots[0]?.children[0] : roots[0]
 
-        expect(node).toMatchObject({ id: 'created', text, links })
+        expect(node).toMatchObject({ id: 'created', text })
+        expect(nodeLinks(node!)).toEqual([{ start: 4, end: 25, url: 'https://example.com/a' }])
         expect(services.saves).toHaveLength(1)
       },
     )
@@ -2641,10 +2623,10 @@ describe('EditorStore', () => {
   })
 
   // @requirement PRODUCT.md §20.2.11
-  it('keeps hyperlink offsets valid and the link unchanged when subtree case conversion expands Unicode text', async () => {
+  it('keeps a hyperlink in its place and unchanged when subtree case conversion expands Unicode text', async () => {
     const url = 'https://example.com'
     const services = loadedState(
-      { roots: [{ id: 'a', text: `ß ${url}`, links: [{ start: 2, end: 2 + url.length, url }], children: [] }] },
+      { roots: [{ id: 'a', text: `ß ${url}`, children: [] }] },
       { currentParentId: null, selectedNodeId: 'a' },
     )
     const store = new EditorStore(services, ids('unused'))
@@ -2655,7 +2637,7 @@ describe('EditorStore', () => {
     if (snapshot.status !== 'ready') throw new Error('Editor did not load')
 
     expect(snapshot.document.roots[0]?.text).toBe(`SS ${url}`)
-    expect(snapshot.document.roots[0]?.links).toEqual([{ start: 3, end: 3 + url.length, url }])
+    expect(firstRootLinks(store)).toEqual([{ start: 3, end: 3 + url.length, url }])
   })
 
   it.each(['split', 'open', 'open with text', 'child with text', 'add child'] as const)(
@@ -3478,31 +3460,29 @@ describe('EditorStore', () => {
   })
 
   // @requirement PRODUCT.md §13
-  it('keeps an adjacent URL intact when replaying disjoint edits in one undo step', async () => {
+  it('applies disjoint edits around an address in one undo step and finds the hyperlink of the new text', async () => {
     const url = 'https://a.test/p'
-    const text = `x${url}TAIL q`
-    const links = [{ start: 1, end: 1 + url.length, url }]
+    const text = `x${url} TAIL q`
     const services = loadedState(
-      { roots: [{ id: 'a', text, links, children: [] }] },
+      { roots: [{ id: 'a', text, children: [] }] },
       { currentParentId: null, selectedNodeId: 'a' },
     )
     const store = new EditorStore(services, ids(), new FakeClock())
     await store.initialize()
 
-    store.replaceTextRanges(
-      'a',
-      [
-        { start: 0, end: 1, inserted: '' },
-        { start: text.length, end: text.length, inserted: '!' },
-      ],
-      'replay',
-    )
+    store.replaceTextRanges('a', [
+      { start: 0, end: 1, inserted: '' },
+      { start: text.length, end: text.length, inserted: '!' },
+    ])
 
-    expect(store.getSnapshot()).toMatchObject({
-      document: { roots: [{ text: `${url}TAIL q!`, links: [{ start: 0, end: url.length, url }] }] },
-    })
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: `${url} TAIL q!` }] } })
+    expect(firstRootLinks(store)).toEqual([{ start: 0, end: url.length, url }])
+
     store.undo()
-    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text, links }] } })
+
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text }] } })
+    expect(firstRootLinks(store)).toEqual([])
+    expect(store.canUndo).toBe(false)
   })
 
   it('rejects empty copy and cut selections and propagates clipboard failures', async () => {
@@ -4028,7 +4008,7 @@ describe('EditorStore', () => {
     expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'abc' }] } })
   })
 
-  it('stores a valid pasted URL as a link and leaves an invalid URL as text', async () => {
+  it('makes a hyperlink of a valid pasted URL and none of a pasted host name without a scheme', async () => {
     const services = loadedState(
       { roots: [{ id: 'root', text: '', children: [] }] },
       { currentParentId: null, selectedNodeId: 'root' },
@@ -4039,14 +4019,15 @@ describe('EditorStore', () => {
     await store.initialize()
     await store.paste('root', 0)
 
-    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ links: [{ url: 'https://example.com' }] }] } })
+    expect(firstRootLinks(store)).toEqual([{ start: 0, end: 19, url: 'https://example.com' }])
 
-    services.readClipboard = async () => ({ kind: 'text', text: 'example.com' })
+    services.readClipboard = async () => ({ kind: 'text', text: ' example.com' })
 
     await store.paste('root', 19)
     const state = store.getSnapshot()
 
-    expect(state.status === 'ready' && state.document.roots[0]!.text).toBe('https://example.comexample.com')
+    expect(state.status === 'ready' && state.document.roots[0]!.text).toBe('https://example.com example.com')
+    expect(firstRootLinks(store)).toEqual([{ start: 0, end: 19, url: 'https://example.com' }])
   })
 
   it('pastes multiline text as separate nodes', async () => {
@@ -5732,94 +5713,223 @@ describe('EditorStore', () => {
     services.saves.length = 0
 
     await store.paste('root', 0)
-    await store.flushPersistence()
+    await tick()
 
     expect(services.saves).toHaveLength(1)
   })
 
-  it('does not save when typing before an existing hyperlink shifts its range', async () => {
-    const services = loadedState(
-      {
-        roots: [
-          {
-            id: 'root',
-            text: 'https://example.com',
-            links: [{ start: 0, end: 19, url: 'https://example.com' }],
-            children: [],
-          },
-        ],
-      },
-      { currentParentId: null, selectedNodeId: 'root' },
-    )
-    const store = new EditorStore(services, ids('unused'))
+  describe('hyperlinks that an edit inserts', () => {
+    /** Opens one note, applies the edits and reports the saves that needed no later trigger. */
+    async function savesAfter(text: string, edit: (store: EditorStore) => void | Promise<void>): Promise<unknown[]> {
+      const services = loadedState(
+        { roots: [{ id: 'root', text, children: [] }] },
+        { currentParentId: null, selectedNodeId: 'root' },
+      )
+      services.writeClipboard = async () => undefined
+      const store = new EditorStore(services, ids('created'), new FakeClock())
+      await store.initialize()
+      await store.flushPersistence()
+      services.saves.length = 0
 
-    await store.initialize()
-    await store.flushPersistence()
-    services.saves.length = 0
+      await edit(store)
+      await tick()
 
-    store.editContent('root', 'xhttps://example.com', [{ start: 1, end: 20, url: 'https://example.com' }], false)
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    expect(services.saves).toEqual([])
-  })
-
-  it('does not issue an immediate disk save for each character of an edited hyperlink', async () => {
-    const url = 'https://example.com'
-    const services = loadedState(
-      { roots: [{ id: 'root', text: url, links: [{ start: 0, end: url.length, url }], children: [] }] },
-      { currentParentId: null, selectedNodeId: 'root' },
-    )
-    const store = new EditorStore(services, ids('unused'))
-
-    await store.initialize()
-    await store.flushPersistence()
-    services.saves.length = 0
-
-    for (let count = 1; count <= 100; count += 1) {
-      const edited = `${url}/${'a'.repeat(count)}`
-      store.editContent('root', edited, [{ start: 0, end: edited.length, url: edited }], false)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    expect(services.saves).toEqual([])
-
-    await store.flushPersistence()
-
-    expect(services.saves).toHaveLength(1)
-  })
-
-  it('does not issue an immediate disk save when a link is restored after a brief invalid edit', async () => {
-    const url = 'https://example.com'
-    const services = loadedState(
-      { roots: [{ id: 'root', text: url, links: [{ start: 0, end: url.length, url }], children: [] }] },
-      { currentParentId: null, selectedNodeId: 'root' },
-    )
-    const store = new EditorStore(services, ids('unused'))
-
-    await store.initialize()
-    await store.flushPersistence()
-    services.saves.length = 0
-
-    let text = url
-    let links = [{ start: 0, end: url.length, url }]
-    let draft: { start: number; end: number; url: string } | undefined
-    const type = (nextText: string): void => {
-      const edit = reconcileLinkTextEdit(text, links, nextText, draft)
-      draft = edit.draft
-      links = edit.links
-      text = nextText
-      store.editContent('root', text, links, edit.createsNewLink)
+      return services.saves
     }
 
-    type('htps://example.com')
-    type(url)
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    // @requirement PRODUCT.md §16.1.1
+    it('saves once when typing completes an address, and not for the characters typed after it', async () => {
+      const typed = 'see http://example.com/path'
 
-    expect(services.saves).toEqual([])
+      const saves = await savesAfter('', (store) => {
+        for (let length = 1; length <= typed.length; length += 1) store.editText('root', typed.slice(0, length))
+      })
 
-    await store.flushPersistence()
+      expect(saves).toHaveLength(1)
+      expect(saves[0]).toMatchObject({ document: { roots: [{ text: typed }] } })
+    })
 
-    expect(services.saves).toHaveLength(1)
+    // @requirement PRODUCT.md §16.1.1
+    it.each([
+      ['whitespace typed before a joined address', 'xhttps://example.com', 'x https://example.com'],
+      ['a character deleted before a joined address', 'xhttps://example.com', 'https://example.com'],
+      ['a broken address that becomes valid again', 'htps://example.com', 'https://example.com'],
+      ['a second address completed after the first', 'https://example.com http://', 'https://example.com http://b'],
+    ])('saves at once after %s', async (_case, before, after) => {
+      const saves = await savesAfter(before, (store) => {
+        store.editText('root', after)
+      })
+
+      expect(saves).toHaveLength(1)
+    })
+
+    // @requirement PRODUCT.md §16.1.1
+    it.each([
+      ['one valid address edited into another', 'https://example.com', 'https://example.com/a'],
+      ['a character replaced inside an address', 'https://example.com', 'https://exbmple.com'],
+      ['text typed beside a hyperlink', 'https://example.com ', 'https://example.com a'],
+      ['a word and a space typed before a hyperlink', 'https://example.com', 'note https://example.com'],
+      ['text deleted beside a hyperlink', 'see https://example.com now', 'see https://example.com no'],
+      ['a space typed inside a hyperlink that leaves one hyperlink', 'https://example.com/a', 'https://example.com /a'],
+      ['a character typed before an address that joins it', 'https://example.com', 'xhttps://example.com'],
+      ['an address broken by an edit', 'https://example.com', 'htps://example.com'],
+      ['two addresses joined into one', 'https://a.test https://b.test', 'https://a.testhttps://b.test'],
+    ])('does not save at once after %s', async (_case, before, after) => {
+      const saves = await savesAfter(before, (store) => {
+        store.editText('root', after)
+      })
+
+      expect(saves).toEqual([])
+    })
+
+    // @requirement PRODUCT.md §16.1.1
+    it('does not save at once for each character of an edited hyperlink', async () => {
+      const url = 'https://example.com'
+
+      const saves = await savesAfter(url, (store) => {
+        for (let count = 1; count <= 100; count += 1) store.editText('root', `${url}/${'a'.repeat(count)}`)
+      })
+
+      expect(saves).toEqual([])
+    })
+
+    // @requirement PRODUCT.md §16.1.1
+    it('saves once when an address is broken and then made valid again', async () => {
+      const url = 'https://example.com'
+
+      const saves = await savesAfter(url, (store) => {
+        store.editText('root', 'htps://example.com')
+        store.editText('root', url)
+        store.editText('root', `${url}/`)
+      })
+
+      expect(saves).toHaveLength(1)
+    })
+
+    // @requirement PRODUCT.md §16.1.1
+    it.each([
+      ['an address that replaces a selected address', 'https://old.example', 0, 19, 'https://new.example', 1],
+      ['an address after a line break', 'note', 4, 4, 'first\nhttps://example.com', 1],
+      ['an address between words', 'a  b', 2, 2, 'https://example.com', 1],
+      ['an address joined to the word before it', 'word', 4, 4, 'https://example.com', 0],
+      ['a word inside an address', 'https://example.com', 8, 8, 'www.', 0],
+      ['text beside a hyperlink', 'https://example.com ', 20, 20, 'plain words', 0],
+    ])('counts a paste of %s', async (_case, text, cursor, selectionEnd, pasted, expected) => {
+      const saves = await savesAfter(text, (store) =>
+        store.paste('root', cursor, async () => ({ kind: 'text', text: pasted }), selectionEnd),
+      )
+
+      expect(saves).toHaveLength(expected)
+    })
+
+    // @requirement PRODUCT.md §16.1.1
+    it.each([
+      ['a range replaced by an address', 4, 8, 'https://example.com', 1],
+      ['an address replaced by another address', 9, 28, 'https://example.org', 1],
+      ['a range replaced by a word', 4, 8, 'that', 0],
+      ['a character replaced inside an address', 20, 21, 'b', 0],
+    ])('counts %s', async (_case, from, to, inserted, expected) => {
+      const saves = await savesAfter('see this https://example.com', (store) => {
+        store.replaceTextRange('root', from, to, inserted)
+      })
+
+      expect(saves).toHaveLength(expected)
+    })
+
+    // @requirement PRODUCT.md §16.1.1
+    it('counts an address written over another by one of several edits, at its place in the new text', async () => {
+      const saves = await savesAfter('see this and https://old.example', (store) => {
+        store.replaceTextRanges('root', [
+          { start: 4, end: 8, inserted: 'it' },
+          { start: 13, end: 32, inserted: 'https://new.example' },
+        ])
+      })
+
+      expect(saves).toHaveLength(1)
+    })
+
+    // @requirement PRODUCT.md §16.1.1
+    it('does not count a word written beside an address by one of several edits', async () => {
+      const saves = await savesAfter('see this and https://old.example', (store) => {
+        store.replaceTextRanges('root', [
+          { start: 0, end: 3, inserted: 'saw' },
+          { start: 4, end: 8, inserted: 'it' },
+        ])
+      })
+
+      expect(saves).toEqual([])
+    })
+
+    // A cut writes no text, so only the number of hyperlinks can show an inserted one.
+    // @requirement PRODUCT.md §16.1.1
+    it.each([
+      ['the character joined to the start of an address', 'xhttps://example.com', 0, 1, 1],
+      ['a bracket joined to the start of an address after other words', 'see (https://example.com now', 4, 5, 1],
+      ['a word beside a hyperlink', 'word https://example.com', 0, 5, 0],
+      ['a part of an address', 'https://example.com', 8, 10, 0],
+      ['the text between two addresses, which joins them', 'https://a.test x https://b.test', 14, 17, 0],
+    ])('counts a cut of %s', async (_case, text, start, end, expected) => {
+      const saves = await savesAfter(text, async (store) => {
+        await store.cut('root', start, end)
+      })
+
+      expect(saves).toHaveLength(expected)
+    })
+
+    // @requirement PRODUCT.md §16.1.1
+    it('does not save at once when a split leaves an address in the new node', async () => {
+      const saves = await savesAfter('one https://example.com', (store) => {
+        store.createSiblingOrFirstChild(4)
+      })
+
+      expect(saves).toEqual([])
+    })
+
+    // @requirement PRODUCT.md §16.1.1
+    it('does not save at once when undo restores an address', async () => {
+      const saves = await savesAfter('https://example.com', (store) => {
+        store.editText('root', 'htps://example.com')
+        store.undo()
+      })
+
+      expect(saves).toEqual([])
+    })
+
+    // @requirement PRODUCT.md §16.1.1
+    it('does not save again when redo brings an address back', async () => {
+      const saves = await savesAfter('htps://example.com', async (store) => {
+        store.editText('root', 'https://example.com')
+        await tick()
+        store.undo()
+        store.redo()
+      })
+
+      expect(saves).toHaveLength(1)
+    })
+
+    // @requirement PRODUCT.md §16.1.1
+    it('does not save at once when a join makes an address of two parts', async () => {
+      const services = loadedState(
+        {
+          roots: [
+            { id: 'a', text: 'https://', children: [] },
+            { id: 'b', text: 'example.com', children: [] },
+          ],
+        },
+        { currentParentId: null, selectedNodeId: 'b' },
+      )
+      const store = new EditorStore(services, ids('unused'), new FakeClock())
+      await store.initialize()
+      await store.flushPersistence()
+      services.saves.length = 0
+
+      const joined = store.backspaceAtStart(0)
+      await tick()
+
+      expect(joined).toBe(true)
+      expect(firstRootLinks(store)).toEqual([{ start: 0, end: 19, url: 'https://example.com' }])
+      expect(services.saves).toEqual([])
+    })
   })
 
   // @requirement PRODUCT.md §10
@@ -6050,10 +6160,10 @@ describe('EditorStore', () => {
     },
   )
 
-  it('replaces one linked character while keeping the link destination aligned', async () => {
+  it('replaces one character of an address and the hyperlink names the new text', async () => {
     const url = 'https://example.com'
     const services = loadedState(
-      { roots: [{ id: 'root', text: url, links: [{ start: 0, end: url.length, url }], children: [] }] },
+      { roots: [{ id: 'root', text: url, children: [] }] },
       { currentParentId: null, selectedNodeId: 'root' },
     )
     const store = new EditorStore(services, ids('unused'))
@@ -6064,18 +6174,18 @@ describe('EditorStore', () => {
 
     expect(store.getSnapshot()).toMatchObject({
       status: 'ready',
-      document: {
-        roots: [{ text: 'https://eAample.com', links: [{ url: 'https://eAample.com' }] }],
-      },
+      document: { roots: [{ text: 'https://eAample.com' }] },
     })
+    expect(firstRootLinks(store)).toEqual([{ start: 0, end: 19, url: 'https://eAample.com' }])
   })
 
-  it('wraps linked text with disjoint edits as one undoable change', async () => {
+  // @requirement PRODUCT.md §13
+  it('wraps an address with disjoint edits as one undoable change that leaves it plain text', async () => {
     const url = 'https://example.com'
     const text = `see ${url} now`
     const start = text.indexOf(url)
     const services = loadedState(
-      { roots: [{ id: 'root', text, links: [{ start, end: start + url.length, url }], children: [] }] },
+      { roots: [{ id: 'root', text, children: [] }] },
       { currentParentId: null, selectedNodeId: 'root' },
     )
     const store = new EditorStore(services, ids('unused'))
@@ -6087,16 +6197,13 @@ describe('EditorStore', () => {
       { start: start + url.length, end: start + url.length, inserted: ')' },
     ])
 
-    expect(store.getSnapshot()).toMatchObject({
-      status: 'ready',
-      document: {
-        roots: [{ text: `see (${url}) now`, links: [{ start: start + 1, end: start + url.length + 1, url }] }],
-      },
-    })
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', document: { roots: [{ text: `see (${url}) now` }] } })
+    expect(firstRootLinks(store)).toEqual([])
 
     store.undo()
 
     expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text }] } })
+    expect(firstRootLinks(store)).toEqual([{ start, end: start + url.length, url }])
   })
 
   it('retains one undo step per standalone text replacement near the history limit', async () => {
@@ -6134,6 +6241,7 @@ describe('EditorStore', () => {
     expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'plain' }] } })
   })
 
+  // @requirement PRODUCT.md §16.1.1
   it('saves immediately when an edit inserts a new hyperlink', async () => {
     const services = loadedState(
       { roots: [{ id: 'root', text: 'x', children: [] }] },
@@ -6145,7 +6253,7 @@ describe('EditorStore', () => {
     await store.flushPersistence()
     services.saves.length = 0
 
-    store.editContent('root', 'x https://example.com', [{ start: 2, end: 21, url: 'https://example.com' }], true)
+    store.editText('root', 'x https://example.com')
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(services.saves).toHaveLength(1)
@@ -6826,18 +6934,16 @@ describe('EditorStore', () => {
       expect(rootText(store)).toBe('abc')
     })
 
-    it('protects a hyperlink change even when the text returns to its original value', async () => {
+    it('finishes a paste beside an address whose text was edited and restored while it waited', async () => {
       const pending = gate()
       const text = 'https://example.com'
-      const links = [{ start: 0, end: text.length, url: text }]
-      const services = loadedState({ roots: [{ id: 'root', text, links, children: [] }] }, rootAt)
+      const services = loadedState({ roots: [{ id: 'root', text, children: [] }] }, rootAt)
       const store = new EditorStore(services, ids('unused'), new FakeClock())
       await store.initialize()
-      expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ links }] } })
 
       const pasting = store.paste('root', text.length, async () => {
         await pending.promise
-        return { kind: 'text', text: 'P' }
+        return { kind: 'text', text: ' P' }
       })
       store.editText('root', '')
       store.editText('root', text)
@@ -6846,8 +6952,8 @@ describe('EditorStore', () => {
 
       const state = store.getSnapshot()
       if (state.status !== 'ready') throw new Error('Expected a ready editor.')
-      expect(state.document.roots[0]).toEqual({ id: 'root', text, children: [] })
-      expect(state.operationError).toBe('The paste could not finish because editing continued.')
+      expect(state.document.roots[0]).toEqual({ id: 'root', text: `${text} P`, children: [] })
+      expect(state.operationError).toBeUndefined()
     })
 
     it('accepts an unchanged target after its metadata or another node is edited', async () => {

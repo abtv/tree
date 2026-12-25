@@ -91,6 +91,12 @@ Archive shares the existing immutable document snapshots and undo history. A del
 
 Performance assessment (PRODUCT.md §22.1). Deletion adds no independent write, sync or retention job. Save volume and validation work grow with the stored bytes and nodes. A change to archive membership copies a linear array of root references. Bounded history shares the subtrees and retains a root array per changed archive snapshot. An unchanged archive adds no traversal while recording an edit. The outline indexes shared subtrees for navigation without copying or parsing them again. Archived roots start collapsed and the shared node-list layout renders a window of rows.
 
+#### 13.5.10 Retired Hyperlink Ranges
+
+Schema 2 added an optional `links` list per node: ranges into the text, each with its address. Hyperlinks are now computed from the text (§5, [ADR 0054](../decisions/0054-derive-hyperlinks-from-node-text.md)), so no writer produces the field. Neither validator checks a saved `links` field, whatever it holds, in live notes, Archive, interrupted saves and retained generations, because rejecting the file would load an older generation and lose the latest edits (PRODUCT.md §1.1). The node parser builds nodes without it, so the next ordinary save omits it. Loading issues no migration write and the schema version does not change. Export and import validate without rebuilding nodes, so a raw `links` field passes through them unchanged, like a retired mark (§13.5.5), until the next ordinary save. The main process forwards a save payload that holds the field for the same reason; the renderer never sends one.
+
+An address reaches the page only from text that passes `isHttpUrl`, and the main process checks every address it opens (§7.4), so an ignored range cannot name a destination. An earlier build that opens notes saved without ranges draws their addresses as ordinary text until that text is edited there. `src/domain/document-legacy-links.test.ts` covers both validators and the next save; `e2e/electron/hyperlink.spec.ts` covers the real file. Performance assessment (PRODUCT.md §22.1): ignoring the field removes the check of every saved range from loading and from the validation of every save, adds no pass, write or sync, and makes saved files smaller.
+
 ### 13.9 Durable Writes and Payload Validation
 
 #### 13.9.1 Operation Queue and Durable Writes
@@ -101,7 +107,7 @@ Document and attachment writes share the same durable-write sequence: the bytes 
 
 #### 13.9.2 Payload Validation
 
-Persisted state is serialized without cloning the in-memory document, which the domain immutability invariant guarantees is never mutated after creation. The renderer validates the document and its location before sending the payload. The main process enforces the same persisted-state invariants on the untrusted IPC payload without rebuilding the document, and rejects malformed or over-depth input before any filesystem operation. Persisted attachments use the same filesystem-safe identifier rule as attachment IPC and file access; saved link destinations must be valid HTTP(S) URLs. During its single traversal, validation records each node's parent in a temporary map with one entry per node. For a location below the root, it follows the selected node's parent chain to check that the current parent is reachable. Parsing, schema migration, and link normalization are on the load path, where older or non-canonical files are read.
+Persisted state is serialized without cloning the in-memory document, which the domain immutability invariant guarantees is never mutated after creation. The renderer validates the document and its location before sending the payload. The main process enforces the same persisted-state invariants on the untrusted IPC payload without rebuilding the document, and rejects malformed or over-depth input before any filesystem operation. Persisted attachments use the same filesystem-safe identifier rule as attachment IPC and file access. During its single traversal, validation records each node's parent in a temporary map with one entry per node. For a location below the root, it follows the selected node's parent chain to check that the current parent is reachable. Parsing and schema migration are on the load path, where older or non-canonical files are read.
 
 #### 13.9.3 Save Payload Encoding and Validation Reuse
 

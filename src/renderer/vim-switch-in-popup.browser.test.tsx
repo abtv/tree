@@ -7,7 +7,7 @@ const TEXT = 'alpha beta'
 // An address as the last word makes the node a rich editor (PRODUCT §13).
 const RICH_TEXT = TEXT + ' https://ab'
 const PLAIN = { id: 'root', text: TEXT, children: [] }
-const RICH = { id: 'root', text: RICH_TEXT, links: [{ start: 11, end: 21, url: 'https://ab' }], children: [] }
+const RICH = { id: 'root', text: RICH_TEXT, children: [] }
 const IMAGE = { id: 'image', mimeType: 'image/png' as const }
 const ARCHIVED = { id: 'archived', text: 'Archived note', children: [] }
 const FIELDS = {
@@ -103,7 +103,7 @@ async function mount(vimEnabled: boolean, field: keyof typeof FIELDS, keys: stri
     location: { currentParentId: null, selectedNodeId: 'root' },
   })
   const editor = await editorAt(container, 1)
-  expect(editor instanceof HTMLTextAreaElement).toBe(!('links' in FIELDS[field]))
+  expect(editor instanceof HTMLTextAreaElement).toBe(!field.startsWith('rich'))
   editor.focus()
   await userEvent.keyboard(keys)
   const { length } = FIELDS[field].text

@@ -1,7 +1,11 @@
 // @editing-modes: both
+import type { Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import {
+  clickApplicationMenuQuit,
   closeApp,
   describeForEachEditingMode,
+  documentPath,
   expect,
   fireIdleSave,
   firePaste,
@@ -18,8 +22,8 @@ import {
 } from './fixtures'
 
 // Vim handles pointer presses in an editor itself, so the click-to-edit and Cmd+click case keeps both modes. Link
-// recognition, draft restoration and paste-inside-link rules live in src/domain/document-links.test.ts and
-// document.test.ts; typing URLs key by key lives in src/renderer/typed-input.browser.test.tsx.
+// recognition lives in src/domain/document-links.test.ts and document.test.ts; typing URLs key by key lives in
+// src/renderer/typed-input.browser.test.tsx.
 describeForEachEditingMode('external hyperlinks', () => {
   test(
     'edits on plain click and opens on Cmd+click through the main process',
@@ -74,40 +78,80 @@ test.describe('external hyperlinks (mode-independent)', () => {
         await expect(link).toHaveCSS('color', 'rgb(58, 110, 165)')
       }
       await expect(node(window, 2)).toBeFocused()
+      // A pasted hyperlink saves at once (§16.1.1), and the file holds the text alone.
+      await expect
+        .poll(() => tryReadPersisted(userDataDir)?.document.roots)
+        .toEqual([
+          { id: expect.any(String), text: lines[0], children: [] },
+          { id: expect.any(String), text: lines[1], children: [] },
+        ])
       await closeApp(app)
-
-      expect(readPersisted(userDataDir).document.roots.map((node) => node.links)).toEqual(
-        lines.map((text) => [{ start: text.indexOf(url), end: text.indexOf(url) + url.length, url }]),
-      )
     },
   )
 
   // @requirement PRODUCT.md §13
+  // @requirement PRODUCT.md §16.1.3
   test(
-    'draws the hyperlinks of saved notes from their text, whatever link ranges were saved with them',
-    { tag: ['@boundary', '@render'] },
+    'draws the hyperlinks of notes saved with link ranges from their text and saves without the ranges',
+    { tag: ['@linux', '@boundary', '@render'] },
     async ({ userDataDir }) => {
       const url = 'https://example.com/path'
       const joined = `(${url})`
+      const range = (start: number) => [{ start, end: start + url.length, url }]
+      const saved = {
+        roots: [
+          // Earlier builds saved link ranges: a separate address could have none or a stale one, a joined one
+          // could have one, and a range could name an address that is not HTTP(S).
+          { id: 'bare', text: `Read ${url} today`, children: [] },
+          { id: 'stale', text: `${url} moved`, links: range(9), children: [] },
+          { id: 'joined', text: joined, links: range(1), children: [] },
+          { id: 'unsafe', text: 'unsafe', links: [{ start: 0, end: 6, url: 'javascript:alert(1)' }], children: [] },
+        ],
+        trash: [{ id: 'archived', text: url, links: range(0), children: [] }],
+      }
       seedDocument(userDataDir, {
-        document: {
-          roots: [
-            // Earlier builds saved link ranges: a separate address could have none, a joined one could have one.
-            { id: 'bare', text: `Read ${url} today`, children: [] },
-            { id: 'joined', text: joined, links: [{ start: 1, end: 1 + url.length, url }], children: [] },
-          ],
-        },
+        version: 9,
+        document: saved,
         location: { currentParentId: null, selectedNodeId: 'bare' },
       })
-      const { window } = await launchTree(userDataDir)
+      const withoutRanges = {
+        roots: saved.roots.map(({ id, text }) => ({ id, text, children: [] })),
+        trash: [{ id: 'archived', text: url, children: [] }],
+      }
+      const expectDrawn = async (window: Page): Promise<void> => {
+        for (const index of [1, 2]) {
+          const link = node(window, index).getByRole('link')
+          await expect(link).toHaveText(url)
+          await expect(link).toHaveAttribute('href', url)
+          await expect(link).toHaveCSS('text-decoration-line', 'underline')
+        }
+        // Only a plain text area has a value.
+        await expect(node(window, 3)).toHaveValue(joined)
+        await expect(node(window, 4)).toHaveValue('unsafe')
+        await expect(window.locator('.node-input a')).toHaveCount(2)
+      }
+      const first = await launchTree(userDataDir, { vimPreference: false })
 
-      const link = node(window, 1).getByRole('link')
-      await expect(link).toHaveText(url)
-      await expect(link).toHaveAttribute('href', url)
-      await expect(link).toHaveCSS('text-decoration-line', 'underline')
-      // Only a plain text area has a value.
-      await expect(node(window, 2)).toHaveValue(joined)
-      await expect(node(window, 2).getByRole('link')).toHaveCount(0)
+      await expectDrawn(first.window)
+      // Opening rewrites nothing: the ranges leave the file with the next save.
+      expect(readFileSync(documentPath(userDataDir), 'utf8')).toContain('"links"')
+
+      await setCursor(node(first.window, 1), 0)
+      await first.window.keyboard.type('!')
+      const closed = first.app.waitForEvent('close')
+      await clickApplicationMenuQuit(first.app)
+      await closed
+
+      const edited = structuredClone(withoutRanges)
+      edited.roots[0]!.text = `!Read ${url} today`
+      expect(readPersisted(userDataDir).document).toEqual(edited)
+      expect(readPersisted(userDataDir).version).toBe(9)
+      expect(readFileSync(documentPath(userDataDir), 'utf8')).not.toContain('"links"')
+
+      const second = await launchTree(userDataDir, { vimPreference: false })
+
+      await expect(node(second.window, 1)).toHaveText(`!Read ${url} today`)
+      await expectDrawn(second.window)
     },
   )
 })
@@ -123,9 +167,8 @@ test.describe('external hyperlinks (standard editing)', () => {
     async ({ userDataDir }, testInfo) => {
       const url = 'https://example.com'
       const text = `${url} remove this`
-      const link = { start: 0, end: url.length, url }
       seedDocument(userDataDir, {
-        document: { roots: [{ id: 'root', text, links: [link], children: [] }] },
+        document: { roots: [{ id: 'root', text, children: [] }] },
         location: { currentParentId: null, selectedNodeId: 'root' },
       })
       const { window } = await launchTree(userDataDir)
@@ -146,10 +189,7 @@ test.describe('external hyperlinks (standard editing)', () => {
 
       await expect
         .poll(() => tryReadPersisted(userDataDir)?.document.roots[0], idleSavePoll)
-        .toMatchObject({
-          text: url,
-          links: [link],
-        })
+        .toEqual({ id: 'root', text: url, children: [] })
     },
   )
 
@@ -159,7 +199,7 @@ test.describe('external hyperlinks (standard editing)', () => {
     async ({ userDataDir }) => {
       const url = 'https://example.com'
       seedDocument(userDataDir, {
-        document: { roots: [{ id: 'root', text: url, links: [{ start: 0, end: url.length, url }], children: [] }] },
+        document: { roots: [{ id: 'root', text: url, children: [] }] },
         location: { currentParentId: null, selectedNodeId: 'root' },
       })
       const { window } = await launchTree(userDataDir)
@@ -207,12 +247,7 @@ test.describe('external hyperlinks (Vim editing only)', () => {
       seedDocument(userDataDir, {
         document: {
           roots: [
-            {
-              id: 'source',
-              text,
-              links: [{ start: text.indexOf(url), end: text.indexOf(url) + url.length, url }],
-              children: [],
-            },
+            { id: 'source', text, children: [] },
             { id: 'target', text: 'Destination\nTarget', children: [] },
           ],
         },

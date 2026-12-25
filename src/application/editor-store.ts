@@ -3,17 +3,16 @@ import {
   collectAttachmentIds,
   forestAttachmentSummary,
   createInitialDocument,
+  applyTextEdits,
   displayedNodes,
-  editNodeContent,
+  editNodeText,
+  hasHttpLink,
   isValidLocation,
   locateNode,
   normalizeVisibleLocation,
   parsePersistedState,
   releaseMovedNodes,
   removeFromTrash,
-  replaceLinkedText,
-  replaceLinkedTextRanges,
-  replayLinkedTextSplices,
   removeTextRange,
   requireNode,
   toggleStrikethrough,
@@ -21,10 +20,9 @@ import {
   type AttachmentId,
   type AttachmentReference,
   type Document,
-  type LinkedTextEdit,
-  type LinkRange,
   type Location,
   type NodeId,
+  type TextEdit,
   type TreeNode,
 } from '../domain/document'
 import { CUT_CONFLICT_ERROR, GENERIC_OPERATION_ERROR, PASTE_CONFLICT_ERROR } from '../domain/product-messages'
@@ -60,7 +58,6 @@ import {
   type RejectedTransition,
   type SiblingInsertionPosition,
 } from './editor-command-transitions'
-import { clipboardIntroducesLink, nodeContent, sameNodeContent } from './editor-content-changes'
 import { EditorHistory, type HistoryRestore } from './editor-history'
 import { EditorRuntimeState, type ReadySnapshot } from './editor-runtime-state'
 import {
@@ -85,7 +82,14 @@ import {
   type EditorSnapshot,
   type FocusIntent,
 } from './editor-store-types'
-import { countInsertedWords, countPastedWords, DEFAULT_SAVE_TIMING, type SaveTiming } from './save-policy'
+import {
+  countInsertedWords,
+  countPastedWords,
+  DEFAULT_SAVE_TIMING,
+  insertsHyperlink,
+  type SaveTiming,
+  type TextSpan,
+} from './save-policy'
 import {
   applyNodeFold,
   activateExpansionView,
@@ -119,18 +123,14 @@ export type { NodeForest, NodeVisualCommand } from './editor-node-visual-transit
 // Long enough to gather the images of one screen as they finish decoding.
 const ATTACHMENT_SIZE_BATCH_DELAY_MS = 100
 
-// Document nodes are immutable. Retain their text and links without retaining the subtree.
-function pasteContent({ text, links = [] }: TreeNode) {
-  return { text, links }
-}
-
 interface PendingClipboardEdit {
   readonly kind: 'cut' | 'paste'
   selection?: { start: number; end: number } | undefined
   readonly nodeId: NodeId
   readonly order: number
-  // Starting a local editing draft invalidates the original target even before its text is committed.
-  expected: ReturnType<typeof pasteContent> | undefined
+  // The text the edit was requested on. Starting a local editing draft invalidates the original target
+  // even before its text is committed.
+  expected: string | undefined
 }
 
 /** The notes view Archive returns to (`docs/PRODUCT.md` §27.6). */
@@ -799,19 +799,23 @@ export class EditorStore {
     this.markPersistedChange()
   }
 
+  /** Sets the text of a node as typed: it joins the node's typing session. */
   public editText(nodeId: NodeId, text: string): void {
-    // A malformed entry in place of the empty list is dropped by normalization, so it is equivalent.
-    this.editContent(nodeId, text, [], false)
+    this.changeText(nodeId, text)
   }
 
-  public editContent(nodeId: NodeId, text: string, links: readonly LinkRange[], createsNewLink: boolean): void {
+  /**
+   * `written` names the spans of the new text that a command wrote. Typed text leaves it out, and the
+   * span is what differs from the previous text (`insertsHyperlink`).
+   */
+  private changeText(nodeId: NodeId, text: string, written?: readonly TextSpan[]): void {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return
     const node = requireNode(state.document, nodeId).node
     if (node.text === text) {
       return
     }
-    const next = editNodeContent(state.document, nodeId, text, links)
+    const next = editNodeText(state.document, nodeId, text)
     if (!this.textSession.isActive(nodeId)) {
       // begin replaces the active node and scheduleBoundary clears the old timer;
       // ending here also makes that session transition explicit before history capture.
@@ -821,7 +825,7 @@ export class EditorStore {
     }
     const insertedWords = countInsertedWords(node.text, text)
     this.runtime.replaceReady({ ...state, document: next, expansion: this.retainedExpansion(state.expansion, next) })
-    this.noteChange(insertedWords, createsNewLink)
+    this.noteChange(insertedWords, insertsHyperlink(node, requireNode(next, nodeId).node, written))
     this.textSession.scheduleBoundary()
     this.textSession.endIfStandalone()
   }
@@ -845,39 +849,41 @@ export class EditorStore {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
     const node = requireNode(state.document, nodeId).node
-    // With no stored links, reconciliation rejects malformed fallback entries as well
-    // as an empty array; only normalized ranges can survive into the document.
-    const replacement = replaceLinkedText(node.text, node.links ?? [], start, end, text)
+    const from = Math.max(0, Math.min(start, end, node.text.length))
+    const to = Math.max(from, Math.min(Math.max(start, end), node.text.length))
+    const replaced = `${node.text.slice(0, from)}${text}${node.text.slice(to)}`
     // markNextEditStandalone also ends the session. Both calls express the boundary;
     // removing only this end call does not change the resulting history.
     this.endTextSession()
     // A replacement that changes nothing records no edit, so it must not leave a standalone boundary
     // pending for the next edit of any node.
-    if (replacement.text === node.text) return true
+    if (replaced === node.text) return true
     if (!startsTyping) this.textSession.markNextEditStandalone()
-    this.editContent(nodeId, replacement.text, replacement.links, replacement.createsNewLink)
+    this.changeText(nodeId, replaced, [{ start: from, end: from + text.length }])
     return true
   }
 
-  /** Apply disjoint edits as one undoable change, or return false if persistence is locked. */
-  public replaceTextRanges(
-    nodeId: NodeId,
-    edits: readonly LinkedTextEdit[],
-    kind: 'together' | 'replay' = 'together',
-  ): boolean {
+  /**
+   * Apply edits to separate spans of a text as one undoable change, or return false if persistence is
+   * locked. The edits are in text order and do not overlap (`applyTextEdits`).
+   */
+  public replaceTextRanges(nodeId: NodeId, edits: readonly TextEdit[]): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
     const node = requireNode(state.document, nodeId).node
-    // Like the single-range path, an absent link list produces no retained ranges
-    // even if a fallback entry fails normalization.
-    const replace = kind === 'replay' ? replayLinkedTextSplices : replaceLinkedTextRanges
-    const replacement = replace(node.text, node.links ?? [], edits)
-    if (replacement.text === node.text) return true
+    const replaced = applyTextEdits(node.text, edits)
+    if (replaced === node.text) return true
     // markNextEditStandalone ends the session too; the no-change guard above must
     // keep ongoing direct typing grouped instead of introducing this boundary.
     this.endTextSession()
     this.textSession.markNextEditStandalone()
-    this.editContent(nodeId, replacement.text, replacement.links, replacement.createsNewLink)
+    let moved = 0
+    const written = edits.map((edit) => {
+      const start = edit.start + moved
+      moved += edit.inserted.length - (edit.end - edit.start)
+      return { start, end: start + edit.inserted.length }
+    })
+    this.changeText(nodeId, replaced, written)
     return true
   }
 
@@ -927,13 +933,16 @@ export class EditorStore {
       // it is an internal defense and no supported input exercises it.
       const current = locateNode(target.document, nodeId)?.node
       if (current === undefined) return
-      if (cut.expected === undefined || !sameNodeContent(current, cut.expected)) {
+      if (current.text !== cut.expected) {
         this.reportError(new Error(CUT_CONFLICT_ERROR))
         return
       }
       const next = removeTextRange(target.document, nodeId, transition.from, transition.to)
       if (this.applyStructural(next, target.location, this.runtime.newFocus(nodeId, transition.from))) {
         this.advancePendingPastes(cut.order, current, next, transition.from, transition.to)
+        // A cut writes no text. It inserts a hyperlink only by separating an address from the characters
+        // joined to it, which the count of hyperlinks shows (`docs/PRODUCT.md` §16.1.1).
+        this.noteChange(0, insertsHyperlink(current, requireNode(next, nodeId).node, []))
       }
     })()
     this.pendingClipboardOperation = operation
@@ -1200,11 +1209,9 @@ export class EditorStore {
       this.reportError(new Error(transition.message))
       return false
     }
-    // A URL in the repeated text is a hyperlink, as it was when it was typed (`docs/PRODUCT.md` §13).
-    const { links, createsNewLink } = replaceLinkedText('', [], 0, 0, text)
     // Editing the freshly created empty node to empty text is an identity operation.
     const document =
-      text === '' ? transition.document : editNodeContent(transition.document, transition.focus.nodeId, text, links)
+      text === '' ? transition.document : editNodeText(transition.document, transition.focus.nodeId, text)
     const { expansion } = this.runtime.ready()
     this.applyStructural(
       document,
@@ -1213,7 +1220,8 @@ export class EditorStore {
       transition.expandId === undefined ? expansion : expandNode(expansion, transition.expandId),
     )
     // For empty text, noteChange(0, false) only repeats applyStructural's pending idle save.
-    if (text !== '') this.noteChange(countInsertedWords('', text), createsNewLink)
+    // The whole text is new, so an address in it is an inserted hyperlink, as it was when it was typed.
+    if (text !== '') this.noteChange(countInsertedWords('', text), hasHttpLink(text))
     return true
   }
 
@@ -1571,12 +1579,7 @@ export class EditorStore {
   }
 
   private beginClipboardEdit(kind: PendingClipboardEdit['kind'], node: TreeNode): PendingClipboardEdit {
-    const edit = {
-      kind,
-      nodeId: node.id,
-      order: ++this.clipboardEditOrder,
-      expected: kind === 'cut' ? nodeContent(node) : pasteContent(node),
-    }
+    const edit: PendingClipboardEdit = { kind, nodeId: node.id, order: ++this.clipboardEditOrder, expected: node.text }
     this.pendingClipboardEdits.add(edit)
     return edit
   }
@@ -1596,10 +1599,9 @@ export class EditorStore {
         paste.kind === 'paste' &&
         paste.order > order &&
         paste.nodeId === before.id &&
-        paste.expected !== undefined &&
-        sameNodeContent(before, paste.expected)
+        paste.expected === before.text
       ) {
-        paste.expected = pasteContent(requireNode(next, before.id).node)
+        paste.expected = requireNode(next, before.id).node.text
         // Keep a disjoint selection anchored to the original text. Overlap consumes it only once.
         const range = paste.selection
         if (!range) continue
@@ -1607,7 +1609,7 @@ export class EditorStore {
           // Returning to the original row cannot restore a selection moved into a new sibling.
           paste.expected = undefined
         } else if (to <= range.start) {
-          const delta = paste.expected.text.length - before.text.length
+          const delta = paste.expected.length - before.text.length
           range.start += delta
           range.end += delta
         } else if (from < range.end) paste.selection = undefined
@@ -1641,7 +1643,7 @@ export class EditorStore {
     const state = this.clipboardTarget(paste.nodeId)
     if (state === undefined || this.isPersistenceLocked()) return
     const node = requireNode(state.document, paste.nodeId).node
-    if (paste.expected === undefined || !sameNodeContent(node, paste.expected)) {
+    if (node.text !== paste.expected) {
       this.reportError(new Error(PASTE_CONFLICT_ERROR))
       return
     }
@@ -1720,7 +1722,11 @@ export class EditorStore {
         paste.selection?.end ?? cursor,
         transition.focus.nodeId !== nodeId,
       )
-      this.noteChange(insertedWords, clipboardIntroducesLink(clipboard))
+      // A line break is whitespace, so the pasted lines hold the same hyperlinks in one text as in their nodes.
+      const after = Math.max(position, Math.min(paste.selection?.end ?? position, node.text.length))
+      const pasted = { text: `${node.text.slice(0, position)}${clipboard.text}${node.text.slice(after)}` }
+      const written = [{ start: position, end: position + clipboard.text.length }]
+      this.noteChange(insertedWords, insertsHyperlink(node, pasted, written))
     }
   }
 

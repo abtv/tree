@@ -11,7 +11,6 @@ import {
 const node: TreeNode = {
   id: 'parent',
   text: 'see https://example.com',
-  links: [{ start: 4, end: 23, url: 'https://example.com' }],
   attachment: { id: 'picture', mimeType: 'image/png' },
   children: [{ id: 'child', text: 'Excluded child', children: [] }],
 }
@@ -39,7 +38,7 @@ describe('Vim external clipboard projections', () => {
     expect(vimSelectionClipboardContent(node.text, 4, 4)).toBeUndefined()
   })
 
-  it('copies Normal text or image by caret without descendants or link metadata', () => {
+  it('copies Normal text or image by caret without descendants', () => {
     expect(vimNodeClipboardContent(node, false)).toEqual({ kind: 'text', text: node.text })
     expect(vimNodeClipboardContent(node, true)).toEqual({ kind: 'image', attachmentId: 'picture' })
 

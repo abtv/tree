@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentLinkDraft, normalCaretTarget } from './link-caret'
+import { normalCaretTarget } from './link-caret'
 
 describe('normalCaretTarget', () => {
   // @requirement PRODUCT.md §4.3
@@ -27,22 +27,5 @@ describe('normalCaretTarget', () => {
 
   it('keeps a text character block before an attached image', () => {
     expect(normalCaretTarget('x'.repeat(5), 4, true)).toEqual({ kind: 'block', start: 4, end: 5 })
-  })
-})
-
-describe('currentLinkDraft', () => {
-  const draft = { start: 2, end: 11, url: 'https://x' }
-
-  it('returns the same draft while it addresses its text', () => {
-    expect(currentLinkDraft('abhttps://xcd', draft)).toBe(draft)
-  })
-
-  it('drops a draft whose text slice no longer matches its url', () => {
-    expect(currentLinkDraft('abhttps://ycd', draft)).toBeUndefined()
-    expect(currentLinkDraft('ab', draft)).toBeUndefined()
-  })
-
-  it('returns undefined for a missing draft', () => {
-    expect(currentLinkDraft('text', undefined)).toBeUndefined()
   })
 })

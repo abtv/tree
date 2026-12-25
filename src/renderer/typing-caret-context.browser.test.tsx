@@ -115,7 +115,7 @@ it.each([
 // @requirement PRODUCT.md §20.8
 it('keeps the line typed at the end of a tall node with a link clear of the bottom fade', async () => {
   const url = 'https://example.com'
-  const linked = { ...plain('tall', `${url} ${TALL}`), links: [{ start: 0, end: url.length, url }] }
+  const linked = plain('tall', `${url} ${TALL}`)
   const viewport = await mount([plain('a0'), linked, ...rows('b', 40)], 'tall', true)
   await userEvent.keyboard('A')
   await painted()

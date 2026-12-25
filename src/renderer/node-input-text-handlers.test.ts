@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { LinkRange, TreeNode } from '../domain/document'
+import { nodeLinks, type TreeNode } from '../domain/document'
 import { setCaret } from './editor-dom'
 import { EditorComposition } from './editor-composition'
 import { createTextEditHandlers } from './node-input-text-handlers'
@@ -29,13 +29,12 @@ function richInput(text: string, cursor = text.length) {
   return input
 }
 
-async function fixture(text = 'hello', links?: LinkRange[]) {
-  const node: TreeNode = { id: 'node', text, children: [], ...(links === undefined ? {} : { links }) }
+async function fixture(text = 'hello') {
+  const node: TreeNode = { id: 'node', text, children: [] }
   const harness = await createRealStoreHarness({ document: { roots: [node] } })
   const deps = {
     store: harness.store,
     composition: new EditorComposition(),
-    pendingLinkDraft: { current: undefined as { nodeId: string; range: LinkRange } | undefined },
     schedulePendingCaret: vi.fn(),
     requestProjectionCommit: vi.fn(),
     commandState: createVimCommandState(),
@@ -84,7 +83,7 @@ describe('textarea text edits', () => {
     f.handlers().onTextChange({ currentTarget: textarea('http:/') } as never)
 
     expect(f.node().text).toBe('http:/')
-    expect(f.node().links ?? []).toEqual([])
+    expect(nodeLinks(f.node())).toEqual([])
     expect(f.deps.schedulePendingCaret).not.toHaveBeenCalled()
   })
 
@@ -98,7 +97,8 @@ describe('textarea text edits', () => {
 
     f.handlers().onTextChange({ currentTarget: input, nativeEvent: { isComposing: false } } as never)
 
-    expect(f.node()).toMatchObject({ text: url, links: [{ start: 0, end: url.length, url }] })
+    expect(f.node().text).toBe(url)
+    expect(nodeLinks(f.node())).toEqual([{ start: 0, end: url.length, url }])
     expect(f.deps.schedulePendingCaret).toHaveBeenCalledExactlyOnceWith({ nodeId: 'node', cursor: 5, refocus: true })
   })
 
@@ -116,8 +116,8 @@ describe('textarea text edits', () => {
   })
 
   // @requirement PRODUCT.md §13
-  it('schedules nothing while an address stays joined to other characters, whatever range is stored', async () => {
-    const f = await fixture(`(${url})`, [{ start: 1, end: 1 + url.length, url }])
+  it('schedules nothing while an address stays joined to other characters', async () => {
+    const f = await fixture(`(${url})`)
 
     f.handlers().onTextChange({
       currentTarget: textarea(`(${url})!`),
@@ -128,7 +128,8 @@ describe('textarea text edits', () => {
     expect(f.deps.schedulePendingCaret).not.toHaveBeenCalled()
   })
 
-  it.each(['owned', 'native'] as const)('defers URL recognition during %s composition', async (source) => {
+  // The store has the address at once; only the replacement of the text area waits (`NodeInput`).
+  it.each(['owned', 'native'] as const)('schedules no editor replacement during %s composition', async (source) => {
     const f = await fixture('https://')
     const input = textarea(url)
     const handlers = f.handlers()
@@ -137,22 +138,22 @@ describe('textarea text edits', () => {
     handlers.onTextChange({ currentTarget: input, nativeEvent: { isComposing: source === 'native' } } as never)
 
     expect(f.node().text).toBe(url)
-    expect(f.node().links ?? []).toEqual([])
     expect(f.deps.schedulePendingCaret).not.toHaveBeenCalled()
   })
 })
 
-describe.each(['onContentInput', 'onContentChange'] as const)('%s link reconciliation', (handler) => {
-  it('preserves existing links, then retains and consumes a matching draft', async () => {
+// @requirement PRODUCT.md §13
+describe.each(['onContentInput', 'onContentChange'] as const)('%s of a rich editor', (handler) => {
+  it('stores the text, whose hyperlinks follow each edit', async () => {
     const original = `see ${url}`
-    const links = [{ start: 4, end: original.length, url }]
-    const f = await fixture(original, links)
+    const link = { start: 4, end: original.length, url }
+    const f = await fixture(original)
     const input = richInput(original, 3)
 
     f.handlers()[handler]({ currentTarget: input } as never)
 
-    expect(f.node()).toMatchObject({ text: original, links })
-    expect(f.deps.pendingLinkDraft.current).toBeUndefined()
+    expect(f.node().text).toBe(original)
+    expect(nodeLinks(f.node())).toEqual([link])
     expect(f.deps.schedulePendingCaret).not.toHaveBeenCalled()
 
     input.textContent = 'see https//example.test'
@@ -160,19 +161,16 @@ describe.each(['onContentInput', 'onContentChange'] as const)('%s link reconcili
     setCaret(input, 3)
     f.handlers()[handler]({ currentTarget: input } as never)
 
-    expect(f.node().links ?? []).toEqual([])
-    expect(f.deps.pendingLinkDraft.current).toEqual({
-      nodeId: 'node',
-      range: { start: 4, end: input.textContent.length, url: 'https//example.test' },
-    })
+    expect(f.node().text).toBe('see https//example.test')
+    expect(nodeLinks(f.node())).toEqual([])
 
     input.textContent = original
 
     setCaret(input, 3)
     f.handlers()[handler]({ currentTarget: input } as never)
 
-    expect(f.node()).toMatchObject({ text: original, links })
-    expect(f.deps.pendingLinkDraft.current).toBeUndefined()
+    expect(f.node().text).toBe(original)
+    expect(nodeLinks(f.node())).toEqual([link])
     if (handler === 'onContentInput') {
       expect(f.deps.schedulePendingCaret).toHaveBeenLastCalledWith({ nodeId: 'node', input, cursor: 3 })
     } else {
@@ -180,31 +178,16 @@ describe.each(['onContentInput', 'onContentChange'] as const)('%s link reconcili
     }
   })
 
-  it('restores a repaired link that touches other text from its draft', async () => {
-    const original = `a${url}`
-    const links = [{ start: 1, end: original.length, url }]
-    const f = await fixture(original, links)
-
-    f.handlers()[handler]({ currentTarget: richInput(original.replace(':', '')) } as never)
-    expect(f.node().links ?? []).toEqual([])
-    f.handlers()[handler]({ currentTarget: richInput(original) } as never)
-
-    expect(f.node()).toMatchObject({ text: original, links })
-  })
-
-  it.each(['other-node', 'stale-text'] as const)('ignores a draft for %s', async (reason) => {
+  it('takes the text of drawn anchors without their addresses', async () => {
     const f = await fixture('plain')
-    f.deps.pendingLinkDraft.current = {
-      nodeId: reason === 'other-node' ? 'other' : 'node',
-      range: { start: 0, end: url.length, url },
-    }
-    const input = richInput('plain!')
+    const input = richInput('')
+    input.innerHTML = `see <a href="https://other.example">${url}</a>!`
 
     f.handlers()[handler]({ currentTarget: input } as never)
 
-    expect(f.node().text).toBe('plain!')
-    expect(f.node().links ?? []).toEqual([])
-    expect(f.deps.pendingLinkDraft.current).toBeUndefined()
+    // The hyperlink is the word of the text, which here includes the mark typed after the anchor.
+    expect(f.node().text).toBe(`see ${url}!`)
+    expect(nodeLinks(f.node())).toEqual([{ start: 4, end: 5 + url.length, url: `${url}!` }])
   })
 })
 
@@ -214,7 +197,6 @@ it('treats a missing content-change text value as empty', async () => {
   f.handlers().onContentChange({ currentTarget: { textContent: null } } as never)
 
   expect(f.node().text).toBe('')
-  expect(f.deps.pendingLinkDraft.current).toBeUndefined()
 })
 
 describe('composition transitions', () => {

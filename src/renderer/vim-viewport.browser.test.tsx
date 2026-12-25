@@ -220,7 +220,7 @@ it.each(['left', 'right'] as const)('keeps the Archive keys after a %s press on 
   const trash = ['first', 'second', 'third'].map((id) => ({ id, text: 'Archived ' + id, children: [] }))
   // A linked note is a rich editor, whose text selection stays in the page while Archive is open.
   const url = 'https://example.com'
-  const root = { id: 'root', text: url, links: [{ start: 0, end: url.length, url }], children: [] }
+  const root = { id: 'root', text: url, children: [] }
   const { store, container } = await renderApp({ vimEnabled: true, document: { roots: [root], trash } })
   await expect.element(await editorAt(container, 1)).toHaveFocus()
   store.openArchive(0)

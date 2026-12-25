@@ -218,7 +218,7 @@ it('shows the image that o makes the active end of a Visual range in a node tall
 it('keeps the caret of a tall node with a link in view', async () => {
   const url = 'https://example.com'
   const text = `${url} ${TALL}`
-  const linked = { ...plain('tall', text), links: [{ start: 0, end: url.length, url }] }
+  const linked = plain('tall', text)
   const viewport = await mount([plain('a0'), linked, ...rows('b', 40)], 'b0')
   const input = () => document.activeElement as HTMLElement
   /** The character at the caret, measured with a range independently of the reveal policy. */

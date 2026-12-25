@@ -229,12 +229,7 @@ it('highlights the empty final insertion line in plain and decorated editors', a
     document: {
       roots: [
         { id: 'plain', text: 'First\nSecond\n', children: [] },
-        {
-          id: 'rich',
-          text: 'https://ab First\nSecond\n',
-          links: [{ start: 0, end: 10, url: 'https://ab' }],
-          children: [],
-        },
+        { id: 'rich', text: 'https://ab First\nSecond\n', children: [] },
       ],
     },
   })
@@ -270,7 +265,7 @@ it('moves the active line to the newly wrapped rich-text caret before another ke
     document: {
       roots: [
         { id: 'origin', text: 'Previous row', children: [] },
-        { id: 'rich', text: 'Wordtag https://ab ', links: [{ start: 8, end: 18, url: 'https://ab' }], children: [] },
+        { id: 'rich', text: 'Wordtag https://ab ', children: [] },
       ],
     },
   })

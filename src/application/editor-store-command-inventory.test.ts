@@ -25,9 +25,8 @@ const exclusions: Record<string, string> = {
   requestQuitWithoutSavingPrompt: 'Quit prompt lifecycle is covered by dedicated shutdown tests.',
   dismissQuitWithoutSavingPrompt: 'Quit prompt lifecycle is covered by dedicated shutdown tests.',
   initialize: 'Startup is performed by the property harness before command generation.',
-  editContent: 'Rich-link edits need link-aware generated inputs; the generator currently edits plain text.',
   replaceTextRange: 'Range editing is covered by text and Vim properties; not generated here.',
-  replaceTextRanges: 'Multi-range link-preserving edits need range-aware generated inputs.',
+  replaceTextRanges: 'Multi-range edits need range-aware generated inputs.',
   isPersistenceLocked: 'Read-only write gate covered by persistence tests and blocked Vim command tests.',
   copy: 'Clipboard output needs writable clipboard services; this harness only supplies input.',
   copyVimContent:

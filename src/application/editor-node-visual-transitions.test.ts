@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Document, Location, TreeNode } from '../domain/document'
-import { assertDocument, MAX_DOCUMENT_DEPTH, MAX_DOCUMENT_DEPTH_ERROR } from '../domain/document'
+import { assertDocument, MAX_DOCUMENT_DEPTH, MAX_DOCUMENT_DEPTH_ERROR, nodeLinks } from '../domain/document'
 import { buildVisibleRows } from './visible-rows'
 import {
   isPasteIntoSourceDescendant,
@@ -333,16 +333,14 @@ describe('whole-node Visual transitions', () => {
   // @requirement PRODUCT.md §20.2.11
   it.each(['u', 'U', '~'] as const)('leaves hyperlink text and addresses unchanged for whole-node %s', (command) => {
     const url = 'https://example.com/Path'
-    const document: Document = {
-      roots: [{ id: 'a', text: `See ${url} Now`, links: [{ start: 4, end: 4 + url.length, url }], children: [] }],
-    }
+    const document: Document = { roots: [{ id: 'a', text: `See ${url} Now`, children: [] }] }
 
     const transition = nodeVisualTransition(document, location, command, 'a', 'a', undefined, '', true, () => 'new')
     if (transition.kind !== 'changed') throw new Error('Expected a changed transition.')
     const root = transition.transition.document.roots[0]!
 
-    expect(root.text.slice(4, 4 + url.length)).toBe(url)
-    expect(root.links).toEqual([{ start: 4, end: 4 + url.length, url }])
+    expect(root.text).toBe({ u: `see ${url} now`, U: `SEE ${url} NOW`, '~': `sEE ${url} nOW` }[command])
+    expect(nodeLinks(root)).toEqual([{ start: 4, end: 4 + url.length, url }])
   })
 
   it('repairs an empty root and leaves an unchanged case operation alone', () => {
@@ -628,7 +626,7 @@ describe('whole-node Visual transitions', () => {
       }
     })
 
-    it('changes case of a subtree, keeping IDs, attachments and children, and omits empty links', () => {
+    it('changes case of a subtree, keeping IDs, attachments and children', () => {
       const document: Document = {
         roots: [
           {
@@ -651,7 +649,6 @@ describe('whole-node Visual transitions', () => {
         attachment: { id: 'png', mimeType: 'image/png' },
         children: [{ id: 'kid', text: 'CD', children: [] }],
       })
-      expect(upper.transition.document.roots[0]).not.toHaveProperty('links')
       expect(upper.cleanup).toBe(false)
 
       const lower = nodeVisualTransition(document, location, 'u', 'a', 'a', undefined, '', true, counter())
@@ -695,11 +692,9 @@ describe('whole-node Visual transitions', () => {
     })
   })
 
-  it('shifts hyperlink offsets when Unicode case conversion expands text', () => {
+  it('keeps a hyperlink unchanged after text that Unicode case conversion expands', () => {
     const text = 'İ https://A.com'
-    const document: Document = {
-      roots: [{ id: 'a', text, links: [{ start: 2, end: text.length, url: 'https://A.com' }], children: [] }],
-    }
+    const document: Document = { roots: [{ id: 'a', text, children: [] }] }
 
     const result = nodeVisualTransition(document, location, 'u', 'a', 'a', undefined, '', true, () => 'unused')
 
@@ -707,7 +702,7 @@ describe('whole-node Visual transitions', () => {
     if (result.kind === 'changed') {
       // The lowered letter takes two code units. The hyperlink keeps its own capital letter.
       expect(result.transition.document.roots[0]?.text).toBe('i\u0307 https://A.com')
-      expect(result.transition.document.roots[0]?.links).toEqual([{ start: 3, end: 16, url: 'https://A.com' }])
+      expect(nodeLinks(result.transition.document.roots[0]!)).toEqual([{ start: 3, end: 16, url: 'https://A.com' }])
     }
   })
 })

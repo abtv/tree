@@ -6,7 +6,6 @@ test('line numbers keep navigation bounded at scale', async ({ userDataDir }) =>
   const seed = linkedSeed(10000)
   seed.document.roots.forEach((row, index) => {
     row.text = `https://ab Task ${index + 1}`
-    row.links = row.links!.slice(0, 1)
   })
   seedDocument(userDataDir, seed)
   const { window } = await launchTree(userDataDir, { initialMode: 'normal' })

@@ -31,7 +31,6 @@ function seed(userDataDir: string): void {
       roots: [
         {
           ...pictureNode('first', 'see https://example.com'),
-          links: [{ start: 4, end: 23, url: 'https://example.com' }],
           children: [textNode('child', 'Excluded child')],
         },
         textNode('empty', ''),

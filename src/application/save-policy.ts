@@ -1,3 +1,5 @@
+import { nodeLinks } from '../domain/document'
+
 export const SAVE_WORD_THRESHOLD = 10
 export const SAVE_IDLE_MILLISECONDS = 10_000
 
@@ -30,12 +32,24 @@ function countWordStarts(text: string, preceding: string | undefined): number {
   return count
 }
 
-// Mutation triage: the guards below that survive are equivalent. The equality guard only skips work
-// (identical strings leave `inserted` empty), the prefix loop stops at the first missing or differing
-// character whichever length bounds it, `next[-1]` is undefined like the explicit `prefix === 0` case,
-// and the suffix bound on `next` only matters once `inserted` is already empty.
+// Mutation triage: the guards here and in `insertedSpan` that survive are equivalent. The equality guard
+// only skips work (identical strings leave the span empty), the prefix loop stops at the first missing or
+// differing character whichever length bounds it, `next[-1]` is undefined like the explicit `start === 0`
+// case, and the suffix bound on `next` only matters once the span is already empty.
 export function countInsertedWords(previous: string, next: string): number {
   if (previous === next) return 0
+  const { start, end } = insertedSpan(previous, next)
+  return countWordStarts(next.slice(start, end), start === 0 ? undefined : next[start - 1])
+}
+
+/** A span of a text, from `start` up to `end`. */
+export interface TextSpan {
+  readonly start: number
+  readonly end: number
+}
+
+/** The span of `next` that one contiguous edit of `previous` wrote: what lies between their shared ends. */
+function insertedSpan(previous: string, next: string): TextSpan {
   let prefix = 0
   const shared = Math.min(previous.length, next.length)
   while (prefix < shared && previous[prefix] === next[prefix]) prefix += 1
@@ -47,8 +61,30 @@ export function countInsertedWords(previous: string, next: string): number {
   ) {
     suffix += 1
   }
-  const inserted = next.slice(prefix, next.length - suffix)
-  return countWordStarts(inserted, prefix === 0 ? undefined : next[prefix - 1])
+  return { start: prefix, end: next.length - suffix }
+}
+
+/**
+ * Whether an edit inserts a hyperlink, which saves at once (`docs/PRODUCT.md` §16.1.1). It does when a
+ * hyperlink of the new text lies wholly inside the text that the edit wrote, or when the new text holds
+ * more hyperlinks than the previous one. The words that an edit does not touch are the same in both
+ * texts, so only the touched words can add a hyperlink. Editing one address into another, and deleting
+ * text beside a hyperlink, add none.
+ *
+ * `written` names the spans of the new text that the edit wrote. Without it, the span is what differs
+ * between the two texts. The hyperlinks of a node are kept with it, so passing the nodes themselves
+ * costs one scan of the new text, which drawing the row needs anyway.
+ */
+export function insertsHyperlink(
+  previous: { readonly text: string },
+  next: { readonly text: string },
+  written?: readonly TextSpan[],
+): boolean {
+  const links = nodeLinks(next)
+  if (links.length === 0) return false
+  if (links.length > nodeLinks(previous).length) return true
+  const spans = written ?? [insertedSpan(previous.text, next.text)]
+  return links.some((link) => spans.some((span) => span.start <= link.start && link.end <= span.end))
 }
 
 export function countPastedWords(pasted: string, preceding: string | undefined): number {

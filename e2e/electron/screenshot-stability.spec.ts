@@ -75,7 +75,6 @@ describeForEachEditingMode('screenshot rasterization stability', () => {
               {
                 id: 'b',
                 text: 'Read https://example.com',
-                links: [{ start: 5, end: 24, url: 'https://example.com' }],
                 children: [],
               },
               { id: 'c', text: 'Write the report', struckThrough: true, children: [] },

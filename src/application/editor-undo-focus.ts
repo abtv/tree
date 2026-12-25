@@ -1,4 +1,4 @@
-import type { Document, LinkRange, Location, NodeId, TreeNode } from '../domain/document'
+import type { Document, Location, NodeId, TreeNode } from '../domain/document'
 import { locateNode } from '../domain/document'
 
 /** Where the caret belongs after undo or redo, and the location that displays it. */
@@ -122,8 +122,6 @@ function nodeChangeSite(from: TreeNode, to: TreeNode, parentId: NodeId | null): 
   }
   // An attachment is the node's terminal character, so an attachment-only change belongs at its end.
   if (from.attachment?.id !== to.attachment?.id) return { nodeId: to.id, parentId, cursor: to.text.length }
-  const link = firstChangedLinkStart(from.links, to.links)
-  if (link !== undefined) return { nodeId: to.id, parentId, cursor: link }
   // Node flags belong to the whole node, so their change starts at the node's beginning.
   if (from.struckThrough !== to.struckThrough || from.starred !== to.starred)
     return { nodeId: to.id, parentId, cursor: 0 }
@@ -159,23 +157,4 @@ function commonPrefixLength(before: string, after: string): number {
   // never equals a character, so the bound only stops the scan early.
   while (index < shared && before[index] === after[index]) index += 1
   return index
-}
-
-/** The earliest offset whose link coverage changed, for a change that left the text untouched. */
-function firstChangedLinkStart(
-  before: readonly LinkRange[] | undefined,
-  after: readonly LinkRange[] | undefined,
-): number | undefined {
-  if (before === after) return undefined
-  const from = before ?? []
-  const to = after ?? []
-  const shared = Math.min(from.length, to.length)
-  for (let index = 0; index < shared; index += 1) {
-    const a = from[index]!
-    const b = to[index]!
-    if (a.start !== b.start || a.end !== b.end || a.url !== b.url) return Math.min(a.start, b.start)
-  }
-  if (from.length > shared) return from[shared]!.start
-  if (to.length > shared) return to[shared]!.start
-  return undefined
 }

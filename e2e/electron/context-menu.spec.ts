@@ -78,9 +78,8 @@ test(
   async ({ userDataDir }) => {
     const url = 'https://example.test'
     const text = `See ${url}`
-    const links = [{ start: 4, end: text.length, url }]
     seedDocument(userDataDir, {
-      document: { roots: [{ id: 'a', text, links, children: [] }] },
+      document: { roots: [{ id: 'a', text, children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'a' },
     })
     const { app, window } = await launchTree(userDataDir, { vimPreference: false })

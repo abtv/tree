@@ -16,7 +16,7 @@ test(
     seedDocument(userDataDir, {
       document: {
         roots: [
-          { id: 'counter', text, children: [], links: [{ start: 11, end: 11 + url.length, url }] },
+          { id: 'counter', text, children: [] },
           { id: 'plain', text: 'Count 009', children: [] },
         ],
       },

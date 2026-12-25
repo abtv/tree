@@ -319,7 +319,6 @@ test(
   async ({ userDataDir }, info) => {
     const rows = Array.from({ length: 1000 }, (_, index) => ({
       id: `n${index}`,
-      links: [{ start: 0, end: 10, url: 'https://ab' }],
       text: `https://ab Synthetic row ${index} ${'Readable wrapped content. '.repeat(3 + (index % 4))}`,
       ...(index === 999 ? { attachment: { id: 'late', mimeType: 'image/png' } } : {}),
       children: [],

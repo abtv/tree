@@ -2,6 +2,7 @@
 
 import { act, fireEvent, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
+import { nodeLinks } from '../domain/document'
 import { createAppHarness, settleApp } from './test/app-harness'
 
 // @requirement PRODUCT.md §8.2
@@ -121,14 +122,16 @@ it.each(['o', 'O', 'c', 's'])('repeats the hyperlink of a URL typed after struct
   await f.press(active(), 'Escape')
   const typedId = f.snapshot().location.selectedNodeId
 
-  expect(f.node(typedId)).toMatchObject({ text, links })
+  expect(f.node(typedId).text).toBe(text)
+  expect(nodeLinks(f.node(typedId))).toEqual(links)
 
   if (visual) await f.press(active(), 'j')
   await f.press(active(), '.')
   const repeatedId = f.snapshot().location.selectedNodeId
 
   expect(repeatedId).not.toBe(typedId)
-  expect(f.node(repeatedId)).toMatchObject({ text, links })
+  expect(f.node(repeatedId).text).toBe(text)
+  expect(nodeLinks(f.node(repeatedId))).toEqual(links)
 })
 
 // @requirement PRODUCT.md §20.2.10

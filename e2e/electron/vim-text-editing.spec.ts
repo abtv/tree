@@ -92,7 +92,6 @@ test.describe('Vim editing: text editing', () => {
             {
               id: 'first',
               text: `${prefix} ${emoji}z`,
-              links: [{ start: 0, end: prefix.length, url: prefix }],
               children: [],
             },
           ],

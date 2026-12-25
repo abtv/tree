@@ -18,7 +18,6 @@ for (const { size, start, scenario, processingBudgetMs } of [
     const rows = Array.from({ length: size }, (_, index) => ({
       id: `review-${index}`,
       text: `https://ab Review task ${index}`,
-      links: [{ start: 0, end: 10, url: 'https://ab' }],
       children: [],
     }))
     seedDocument(userDataDir, {

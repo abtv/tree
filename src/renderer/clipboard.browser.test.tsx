@@ -35,10 +35,9 @@ it.each([
   [2, 0.2, ''],
 ] as const)('keeps only presses inside the selected character at %i + %f', async (index, fraction, expected) => {
   const text = `WWW ${url}`
-  const links = [{ start: 4, end: text.length, url }]
   const { container } = await renderApp({
     vimEnabled: false,
-    document: { roots: [{ id: 'one', text, links, children: [] }] },
+    document: { roots: [{ id: 'one', text, children: [] }] },
   })
   const editor = await editorAt(container, 1)
   const label = editor.firstChild!

@@ -186,8 +186,8 @@ test.describe('text fidelity', { tag: '@render' }, () => {
     seedDocument(userDataDir, {
       document: {
         roots: [
-          { id: 'plain', text: '://', links: [], children: [] },
-          { id: 'linked', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
+          { id: 'plain', text: '://', children: [] },
+          { id: 'linked', text: url, children: [] },
         ],
       },
       location: { currentParentId: null, selectedNodeId: 'plain' },

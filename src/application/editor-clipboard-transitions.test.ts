@@ -9,11 +9,10 @@ describe('editor clipboard transitions', () => {
     ['old.example', 'new.example', 'https://new.example'],
   ])('updates the link and caret when pasting over %s at a URL boundary', (part, text, url) => {
     const original = 'https://old.example'
-    const links = [{ start: 0, end: original.length, url: original }]
     const start = original.indexOf(part)
 
     const result = textPasteTransition(
-      { roots: [{ id: 'root', text: original, links, children: [] }] },
+      { roots: [{ id: 'root', text: original, children: [] }] },
       { currentParentId: null, selectedNodeId: 'root' },
       'root',
       start,
@@ -22,7 +21,8 @@ describe('editor clipboard transitions', () => {
       start + part.length,
     )
 
-    expect(result.document.roots[0]).toMatchObject({ text: url, links: [{ start: 0, end: url.length, url }] })
+    expect(result.document.roots[0]).toEqual({ id: 'root', text: url, children: [] })
+    expect(nodeLinks(result.document.roots[0]!)).toEqual([{ start: 0, end: url.length, url }])
     expect(result.focus).toEqual({ nodeId: 'root', cursor: start + text.length })
   })
 
@@ -30,13 +30,10 @@ describe('editor clipboard transitions', () => {
   it.each(['https://old.example', 'See https://old.example', 'https://old.example here'])(
     'takes the whole pasted word, with its trailing punctuation, as the address when replacing "%s"',
     (original) => {
-      const old = 'https://old.example'
-      const start = original.indexOf(old)
-      const links = [{ start, end: start + old.length, url: old }]
       const pasted = 'https://new.example.'
 
       const result = textPasteTransition(
-        { roots: [{ id: 'root', text: original, links, children: [] }] },
+        { roots: [{ id: 'root', text: original, children: [] }] },
         { currentParentId: null, selectedNodeId: 'root' },
         'root',
         0,
@@ -45,31 +42,26 @@ describe('editor clipboard transitions', () => {
         original.length,
       )
 
-      expect(result.document.roots[0]).toMatchObject({
-        text: pasted,
-        links: [{ start: 0, end: pasted.length, url: pasted }],
-      })
+      expect(result.document.roots[0]!.text).toBe(pasted)
+      expect(nodeLinks(result.document.roots[0]!)).toEqual([{ start: 0, end: pasted.length, url: pasted }])
     },
   )
 
-  // @requirement PRODUCT.md §13.1
+  // @requirement PRODUCT.md §13
   it.each([
-    ['word', 'word'],
-    ['https://old.example', ':'],
-  ])('keeps the neighboring links and the pasted address when editing "%s"', (target, selection) => {
+    ['a word between two hyperlinks', 'word', 'word', true],
+    ['a character inside a hyperlink between two others', 'https://old.example', ':', false],
+  ])('keeps the neighboring hyperlinks when an address is pasted over %s', (_case, target, selection, separate) => {
     const left = 'https://left.example'
     const right = 'https://right.example'
     const url = 'https://new.example'
     const text = `${left} ${target} ${right}`
-    const offset = left.length + 1
-    const start = offset + target.indexOf(selection)
+    const start = left.length + 1 + target.indexOf(selection)
     const end = start + selection.length
     const link = (address: string, at: number) => ({ start: at, end: at + address.length, url: address })
-    const links = [link(left, 0), link(right, text.indexOf(right))]
-    if (target !== selection) links.splice(1, 0, link(target, offset))
 
     const result = textPasteTransition(
-      { roots: [{ id: 'root', text, links, children: [] }] },
+      { roots: [{ id: 'root', text, children: [] }] },
       { currentParentId: null, selectedNodeId: 'root' },
       'root',
       start,
@@ -79,20 +71,22 @@ describe('editor clipboard transitions', () => {
     )
 
     const expected = text.slice(0, start) + url + text.slice(end)
-    expect(result.document.roots[0]).toMatchObject({
-      text: expected,
-      links: [link(left, 0), link(url, start), link(right, expected.indexOf(right))],
-    })
+    expect(result.document.roots[0]!.text).toBe(expected)
+    // The address pasted inside another one joins its characters, and that word is no address.
+    expect(nodeLinks(result.document.roots[0]!)).toEqual([
+      link(left, 0),
+      ...(separate ? [link(url, start)] : []),
+      link(right, expected.indexOf(right)),
+    ])
   })
 
-  // This covers the stored ranges only: the joined word is drawn as one hyperlink (`docs/PRODUCT.md` §13).
-  it('stores a range of its own for an address pasted immediately after an existing URL', () => {
+  // @requirement PRODUCT.md §13
+  it('makes one hyperlink of an address pasted immediately after another', () => {
     const first = 'https://one.example/'
     const second = 'https://two.example'
-    const link = { start: 0, end: first.length, url: first }
 
     const result = textPasteTransition(
-      { roots: [{ id: 'root', text: first, links: [link], children: [] }] },
+      { roots: [{ id: 'root', text: first, children: [] }] },
       { currentParentId: null, selectedNodeId: 'root' },
       'root',
       first.length,
@@ -100,9 +94,8 @@ describe('editor clipboard transitions', () => {
       () => [],
     )
 
-    expect(result.document.roots[0]?.links).toEqual([
-      link,
-      { start: first.length, end: first.length + second.length, url: second },
+    expect(nodeLinks(result.document.roots[0]!)).toEqual([
+      { start: 0, end: first.length + second.length, url: first + second },
     ])
   })
 
@@ -113,7 +106,7 @@ describe('editor clipboard transitions', () => {
     const text = `First${lineBreak}See ${urls[0]} now${lineBreak}${urls[1]}`
 
     const result = textPasteTransition(
-      { roots: [{ id: 'root', text: 'prefix suffix', children: [] }] },
+      { roots: [{ id: 'root', text: 'prefix  suffix', children: [] }] },
       { currentParentId: null, selectedNodeId: 'root' },
       'root',
       7,
@@ -123,18 +116,13 @@ describe('editor clipboard transitions', () => {
 
     expect(result.document.roots).toEqual([
       { id: 'root', text: 'prefix First', children: [] },
-      {
-        id: 'second',
-        text: `See ${urls[0]} now`,
-        links: [{ start: 4, end: 4 + urls[0]!.length, url: urls[0] }],
-        children: [],
-      },
-      {
-        id: 'third',
-        text: `${urls[1]}suffix`,
-        links: [{ start: 0, end: urls[1]!.length, url: urls[1] }],
-        children: [],
-      },
+      { id: 'second', text: `See ${urls[0]} now`, children: [] },
+      { id: 'third', text: `${urls[1]} suffix`, children: [] },
+    ])
+    expect(result.document.roots.map((node) => nodeLinks(node))).toEqual([
+      [],
+      [{ start: 4, end: 4 + urls[0]!.length, url: urls[0] }],
+      [{ start: 0, end: urls[1]!.length, url: urls[1] }],
     ])
     expect(result.focus).toEqual({ nodeId: 'third', cursor: urls[1]!.length })
   })
@@ -160,16 +148,6 @@ describe('editor clipboard transitions', () => {
       html: 'https://ex',
     })
     expect(clipboardSelectionTransition(document, 'root', 0, 0)).toBeUndefined()
-  })
-
-  // @requirement PRODUCT.md §13.1
-  it('copies an address joined to other characters as plain text, whatever range is stored with it', () => {
-    const text = '(https://example.com)'
-    const document: Document = {
-      roots: [{ id: 'root', text, links: [{ start: 1, end: 20, url: 'https://example.com' }], children: [] }],
-    }
-
-    expect(clipboardSelectionTransition(document, 'root', 0, text.length)?.payload).toEqual({ text, html: text })
   })
 
   // @requirement PRODUCT.md §13.1

@@ -32,14 +32,7 @@ function expectCatalogSize(size: number) {
 }
 
 async function mount(vimEnabled: boolean, text: string, offset: number, sibling = false) {
-  const roots = [
-    {
-      id: 'n',
-      text,
-      ...(text.startsWith(base) ? { links: [{ start: 0, end: 10, url: 'https://ab' }] } : {}),
-      children: [],
-    },
-  ]
+  const roots = [{ id: 'n', text, children: [] }]
   if (sibling) roots.unshift({ id: 'parent', text: '2026-10-08 Parent', children: [] })
   const { container } = await renderApp({
     vimEnabled,

@@ -181,7 +181,7 @@ it('joins a linked row into a plain row and places the caret in the replacement 
     document: {
       roots: [
         { id: 'plain', text: 'See ', children: [] },
-        { id: 'linked', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
+        { id: 'linked', text: url, children: [] },
       ],
     },
     location: { currentParentId: null, selectedNodeId: 'linked' },

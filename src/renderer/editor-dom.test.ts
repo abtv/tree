@@ -187,8 +187,8 @@ describe('visual line cursor', () => {
   })
 })
 
-function node(text: string, links?: TreeNode['links']): TreeNode {
-  return { id: 'node', text, ...(links === undefined ? {} : { links }), children: [] }
+function node(text: string): TreeNode {
+  return { id: 'node', text, children: [] }
 }
 
 function setDomSelection(startNode: Node, start: number, endNode = startNode, end = start): void {
@@ -253,10 +253,10 @@ describe('editor DOM adapters', () => {
   })
 
   // @requirement PRODUCT.md §13
-  it('draws an address joined to other characters as plain text, whatever range is stored with it', () => {
+  it('draws an address joined to other characters as plain text', () => {
     const text = '(https://example.test) Xhttps://example.test'
 
-    expect(richTextHtml(node(text, [{ start: 1, end: 21, url: 'https://example.test' }]))).toBe(text)
+    expect(richTextHtml(node(text))).toBe(text)
   })
 
   it('renders an empty node as an empty editable text surface', () => {

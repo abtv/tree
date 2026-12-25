@@ -33,7 +33,7 @@ async function mount(kind: FieldKind) {
     vimEnabled: true,
     document: {
       roots: [
-        { id: FIELDS.rich.id, text: FIELDS.rich.text, links: [{ start: 0, end: 10, url: 'https://ab' }], children: [] },
+        { id: FIELDS.rich.id, text: FIELDS.rich.text, children: [] },
         { id: FIELDS.plain.id, text: FIELDS.plain.text, children: [] },
       ],
     },

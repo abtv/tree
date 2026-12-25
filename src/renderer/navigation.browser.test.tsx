@@ -81,7 +81,7 @@ it('moves between siblings and between the first child and the current parent wi
 it('moves the last linked root caret after its link on ArrowDown', async () => {
   const { container } = await renderApp({
     vimEnabled: false,
-    document: { roots: [{ id: 'linked', text: url, links: [{ start: 0, end: url.length, url }], children: [] }] },
+    document: { roots: [{ id: 'linked', text: url, children: [] }] },
     location: { currentParentId: null, selectedNodeId: 'linked' },
   })
   const { row, focusedOn, start } = fixture(container)
@@ -98,7 +98,7 @@ it('moves the last linked root caret after its link on ArrowDown', async () => {
 it('moves a childless linked current-parent caret after its link on ArrowDown', async () => {
   const { container } = await renderApp({
     vimEnabled: false,
-    document: { roots: [{ id: 'linked', text: url, links: [{ start: 0, end: url.length, url }], children: [] }] },
+    document: { roots: [{ id: 'linked', text: url, children: [] }] },
     location: { currentParentId: 'linked', selectedNodeId: 'linked' },
   })
   const { heading, focusedOn, start } = fixture(container)
@@ -121,7 +121,7 @@ it('focuses a linked first child with a visible caret after moving down from the
         {
           id: 'parent',
           text: 'Another parent',
-          children: [{ id: 'child', text: link, links: [{ start: 0, end: link.length, url: link }], children: [] }],
+          children: [{ id: 'child', text: link, children: [] }],
         },
       ],
     },

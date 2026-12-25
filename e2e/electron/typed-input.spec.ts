@@ -9,7 +9,7 @@ const TYPED = 'a -> b => c != d == e <= f >= g :: h // i'
 // @requirement PRODUCT.md §13
 test('types operator-like punctuation exactly as typed', { tag: '@render' }, async ({ userDataDir }) => {
   seedDocument(userDataDir, {
-    document: { roots: [{ id: 'root', text: '', links: [], children: [] }] },
+    document: { roots: [{ id: 'root', text: '', children: [] }] },
     location: { currentParentId: null, selectedNodeId: 'root' },
   })
   const { window } = await launchTree(userDataDir, { vimPreference: false })

@@ -2,6 +2,7 @@
 
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { nodeLinks } from '../domain/document'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { fixture, image, installNodeInputBindingsLifecycle, node } from './test/node-input-bindings-fixture'
 import { useNodeInputBindings } from './use-node-input-bindings'
@@ -698,43 +699,43 @@ describe('useNodeInputBindings', () => {
     expect(f.node('a').text).toBe('aX')
   })
 
-  it('edits content using existing links and defaults to no links for plain text', async () => {
+  it('edits the content of a rich editor, whose hyperlink follows the text', async () => {
     const text = 'https://example.test'
-    const links = [{ start: 0, end: text.length, url: text }]
-    const f = await fixture({ document: { roots: [{ ...node('node', text), links }] }, mode: 'insert' })
+    const f = await fixture({ document: { roots: [node('node', text)] }, mode: 'insert' })
     const input = document.createElement('div')
     input.textContent = text
 
     act(() => f.bindings().onContentChange({ currentTarget: input } as never))
 
-    expect(f.node()).toMatchObject({ text, links })
+    expect(f.node().text).toBe(text)
+    expect(nodeLinks(f.node())).toEqual([{ start: 0, end: text.length, url: text }])
 
     input.textContent = 'x'
 
     act(() => f.bindings().onContentChange({ currentTarget: input } as never))
 
     expect(f.node().text).toBe('x')
-    expect(f.node().links ?? []).toEqual([])
+    expect(nodeLinks(f.node())).toEqual([])
   })
 
-  it('reuses a pending link draft while its text still matches the edited node', async () => {
+  it('has the hyperlink again once an address broken in a rich editor is repaired', async () => {
     const original = 'see https://example.test',
       edited = 'see https//example.test'
-    const links = [{ start: 4, end: original.length, url: original.slice(4) }]
-    const f = await fixture({ document: { roots: [{ ...node('node', original), links }] }, mode: 'insert' })
+    const f = await fixture({ document: { roots: [node('node', original)] }, mode: 'insert' })
     const input = document.createElement('div')
     input.textContent = edited
 
     act(() => f.bindings().onContentInput({ currentTarget: input } as never))
 
     expect(f.node().text).toBe(edited)
-    expect(f.node().links ?? []).toEqual([])
+    expect(nodeLinks(f.node())).toEqual([])
 
     input.textContent = original
 
     act(() => f.bindings().onContentInput({ currentTarget: input } as never))
 
-    expect(f.node()).toMatchObject({ text: original, links })
+    expect(f.node().text).toBe(original)
+    expect(nodeLinks(f.node())).toEqual([{ start: 4, end: original.length, url: original.slice(4) }])
   })
 
   it('uses Cmd+click to request opening the edited link', async () => {
@@ -1017,9 +1018,7 @@ describe('useNodeInputBindings', () => {
 
   it('requests the native menu for a contenteditable selection and copies its linked text', async () => {
     const url = 'https://example.test'
-    const f = await fixture({
-      document: { roots: [{ ...node('node', url), links: [{ start: 0, end: url.length, url }] }] },
-    })
+    const f = await fixture({ document: { roots: [node('node', url)] } })
     const input = document.createElement('div')
     input.contentEditable = 'true'
     input.textContent = url
@@ -1051,7 +1050,8 @@ describe('useNodeInputBindings', () => {
     act(() => f.store.createSibling('after'))
     await act(async () => f.store.paste(f.node().id, 0))
 
-    expect(f.node()).toMatchObject({ text: url, links: [{ start: 0, end: url.length, url }] })
+    expect(f.node().text).toBe(url)
+    expect(nodeLinks(f.node())).toEqual([{ start: 0, end: url.length, url }])
   })
 
   it.each([0, 2])('preserves the expected native pointer behavior for button %s', async (button) => {

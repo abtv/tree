@@ -47,7 +47,7 @@ it.each([true, false])('yields through the default scheduler (scheduler availabl
 })
 
 it('preserves persisted JSON values, escaping, optional fields and repeated references', async () => {
-  const child = { id: 'child', text: 'quote " slash \\ newline\n emoji 🐱 \ud800', children: [], links: undefined }
+  const child = { id: 'child', text: 'quote " slash \\ newline\n emoji 🐱 \ud800', children: [], attachment: undefined }
   const state = {
     version: 4,
     document: { roots: [{ id: 'root', text: '', children: [child] }] },

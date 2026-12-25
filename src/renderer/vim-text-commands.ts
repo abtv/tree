@@ -11,7 +11,7 @@ import {
   vimPastePosition,
   wordMotionTarget,
 } from './vim-editing'
-import { caseEdits, type LinkedTextEdit } from '../domain/document'
+import { applyTextEdits, caseEdits, type TextEdit } from '../domain/document'
 import type { VimFindCommand, VimTextChange } from './vim-keyboard-types'
 import {
   characterBoundaries,
@@ -176,7 +176,7 @@ export type CalculatedTextChange =
       nextCursor: number
       registerText?: string
       /** Exact ranges for a case change or a replay that edits separate spans. */
-      edits?: LinkedTextEdit[]
+      edits?: TextEdit[]
     }
 
 export function calculateTextChange(
@@ -185,7 +185,7 @@ export function calculateTextChange(
   change: VimTextChange,
   replay = false,
 ): CalculatedTextChange | undefined {
-  let edits: LinkedTextEdit[] | undefined
+  let edits: TextEdit[] | undefined
   let projectedText: string | undefined
   let start = cursor
   let end = cursor
@@ -291,15 +291,4 @@ export function calculateTextChange(
     ...(registerText === undefined ? {} : { registerText }),
     ...(edits === undefined ? {} : { edits }),
   }
-}
-
-/** Apply an ordered list of disjoint text edits, leaving the unedited spans in place. */
-export function applyTextEdits(text: string, edits: readonly LinkedTextEdit[]): string {
-  let output = ''
-  let consumed = 0
-  for (const edit of edits) {
-    output += text.slice(consumed, edit.start) + edit.inserted
-    consumed = edit.end
-  }
-  return output + text.slice(consumed)
 }

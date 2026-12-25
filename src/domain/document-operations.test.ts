@@ -8,13 +8,14 @@ import {
   createFirstChild,
   createInitialDocument,
   deleteNode,
-  editNodeContent,
+  editNodeText,
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,
   joinSiblingRange,
   locateNode,
   moveSubtree,
+  nodeLinks,
   pasteMultilineText,
   pasteText,
   normalizeVisibleLocation,
@@ -97,7 +98,7 @@ it('keeps the star on the original node after editing and splitting', () => {
     roots: [{ id: 'task', text: 'Task', starred: true, children: [] }],
   }
 
-  const edited = editNodeContent(document, 'task', 'Task follow-up', [])
+  const edited = editNodeText(document, 'task', 'Task follow-up')
   const split = splitNode(edited, 'task', 4, 'follow-up')
 
   expect(edited.roots[0]).toMatchObject({ id: 'task', text: 'Task follow-up', starred: true })
@@ -126,32 +127,18 @@ it('retains deleted branches with content but not empty leaves', () => {
 })
 
 describe('document operation content and retention outcomes', () => {
-  it('creates URL siblings with complete metadata and plain siblings without optional fields', () => {
+  it('creates a sibling with its text and image, and a plain sibling without optional fields', () => {
     const document = createInitialDocument('root')
+    const linked = insertSiblingAfter(document, 'root', 'linked', url, attachment).roots[1]!
 
-    expect(insertSiblingAfter(document, 'root', 'linked', url, attachment).roots[1]).toEqual({
-      id: 'linked',
-      text: url,
-      links: [link],
-      attachment,
-      children: [],
-    })
+    expect(linked).toEqual({ id: 'linked', text: url, attachment, children: [] })
+    expect(nodeLinks(linked)).toEqual([link])
     expect(insertSiblingAfter(document, 'root', 'plain', 'ordinary').roots[1]).toEqual({
       id: 'plain',
       text: 'ordinary',
       children: [],
     })
     expect(insertSiblingAfter(document, 'root', 'plain', 'ordinary').roots[1]).not.toHaveProperty('attachment')
-  })
-
-  it('does not retain a deleted link over identical text after a larger range removal', () => {
-    const document: Document = { roots: [{ id: 'root', text: `${url} ${url}`, links: [link], children: [] }] }
-
-    expect(removeTextRange(document, 'root', 0, url.length + 1).roots[0]).toEqual({
-      id: 'root',
-      text: url,
-      children: [],
-    })
   })
 
   it('leaves images absent from every node in an image-free multiline paste', () => {
@@ -185,16 +172,20 @@ describe('document operation content and retention outcomes', () => {
     })
   })
 
-  it('preserves complete hyperlinks on both sides of a node split', () => {
-    const text = `${url} ${url}`
-    const document: Document = {
-      roots: [{ id: 'root', text, links: [link, { ...link, start: url.length + 1, end: text.length }], children: [] }],
-    }
+  // @requirement PRODUCT.md §5.1
+  it('keeps a complete hyperlink on each side of a node split, also exactly at the end of one', () => {
+    const document: Document = { roots: [{ id: 'root', text: `${url} ${url}`, children: [] }] }
 
-    expect(splitNode(document, 'root', url.length + 1, 'new').roots).toEqual([
-      { id: 'root', text: `${url} `, links: [link], children: [] },
-      { id: 'new', text: url, links: [link], children: [] },
+    const afterSpace = splitNode(document, 'root', url.length + 1, 'new').roots
+    const atLinkEnd = splitNode(document, 'root', url.length, 'new').roots
+
+    expect(afterSpace).toEqual([
+      { id: 'root', text: `${url} `, children: [] },
+      { id: 'new', text: url, children: [] },
     ])
+    expect(afterSpace.map((node) => nodeLinks(node))).toEqual([[link], [link]])
+    expect(atLinkEnd.map((node) => node.text)).toEqual([url, ` ${url}`])
+    expect(atLinkEnd.map((node) => nodeLinks(node))).toEqual([[link], [{ start: 1, end: url.length + 1, url }]])
   })
   it('shares attachment summaries across operations that preserve their occurrences', () => {
     const document: Document = {
@@ -202,7 +193,6 @@ describe('document operation content and retention outcomes', () => {
         {
           id: 'root',
           text: url,
-          links: [link],
           attachment,
           children: [{ id: 'nested', text: '', children: [] }],
         },
@@ -304,9 +294,9 @@ describe('document operation content and retention outcomes', () => {
   })
 
   it('clones all nested content without sharing mutable copies', () => {
-    const leaf: TreeNode = { id: 'leaf', text: url, links: [link], attachment, starred: true, children: [] }
+    const leaf: TreeNode = { id: 'leaf', text: url, attachment, starred: true, children: [] }
     const document: Document = {
-      roots: [{ id: 'root', text: url, links: [link], attachment, struckThrough: true, children: [leaf] }],
+      roots: [{ id: 'root', text: url, attachment, struckThrough: true, children: [leaf] }],
     }
 
     const cloned = cloneNode(document.roots[0]!)
@@ -317,8 +307,6 @@ describe('document operation content and retention outcomes', () => {
       [cloned.children[0]!, leaf],
     ]) {
       expect(copy).not.toBe(original)
-      expect(copy!.links).not.toBe(original!.links)
-      expect(copy!.links![0]).not.toBe(original!.links![0])
       expect(copy!.attachment).not.toBe(original!.attachment)
       expect(copy!.children).not.toBe(original!.children)
     }
@@ -328,7 +316,6 @@ describe('document operation content and retention outcomes', () => {
 
     expect(fresh).toEqual({ ...document.roots[0], id: 'copy-0', children: [{ ...leaf, id: 'copy-1' }] })
     expect(fresh.children[0]!.attachment).not.toBe(leaf.attachment)
-    expect(fresh.children[0]!.links![0]).not.toBe(leaf.links![0])
   })
 
   it('allocates fresh IDs for siblings before visiting their children from right to left', () => {
@@ -355,39 +342,39 @@ describe('document operation content and retention outcomes', () => {
   })
 
   // @requirement PRODUCT.md §13
-  it('removes old hyperlink ranges when replacing node text with ordinary text', () => {
-    const document: Document = { roots: [{ id: 'root', text: url, links: [link], attachment, children: [] }] }
+  it('leaves a node without a hyperlink when its text becomes ordinary text, and keeps its image', () => {
+    const document: Document = { roots: [{ id: 'root', text: url, attachment, children: [] }] }
 
-    expect(editNodeContent(document, 'root', 'ordinary', []).roots[0]).toEqual({
-      id: 'root',
-      text: 'ordinary',
-      attachment,
-      children: [],
-    })
+    const edited = editNodeText(document, 'root', 'ordinary').roots[0]!
+
+    expect(edited).toEqual({ id: 'root', text: 'ordinary', attachment, children: [] })
+    expect(nodeLinks(edited)).toEqual([])
   })
 
-  it('removes intersected links while retaining adjacent links around a reversed deletion', () => {
+  it('removes the text of a reversed range, keeps the hyperlinks beside it and ignores an empty range', () => {
     const urls = ['https://a.test', 'https://b.test', 'https://c.test']
     const length = urls[0]!.length
-    const links = urls.map((url, index) => ({ start: index * length, end: (index + 1) * length, url }))
-    const document: Document = { roots: [{ id: 'root', text: urls.join(''), links, children: [] }] }
+    const text = urls.join(' ')
+    const document: Document = { roots: [{ id: 'root', text, children: [] }] }
 
-    const result = removeTextRange(document, 'root', length * 2, length)
+    const result = removeTextRange(document, 'root', length * 2 + 2, length + 1).roots[0]!
 
-    expect(result.roots[0]!.text).toBe(urls[0]! + urls[2]!)
-    expect(result.roots[0]!.links).toEqual([links[0], { start: length, end: length * 2, url: urls[2] }])
+    expect(result.text).toBe(`${urls[0]} ${urls[2]}`)
+    expect(nodeLinks(result)).toEqual([
+      { start: 0, end: length, url: urls[0] },
+      { start: length + 1, end: length * 2 + 1, url: urls[2] },
+    ])
     expect(removeTextRange(document, 'root', length, length).roots[0]).toEqual(document.roots[0])
     expect(removeTextRange(document, 'root', length + 1, length + 1).roots[0]).toEqual(document.roots[0])
-
-    const partial = removeTextRange(document, 'root', length + 1, length + 2)
-
-    expect(partial.roots[0]!.links).toEqual([links[0], { ...links[2], start: length * 2 - 1, end: length * 3 - 1 }])
   })
 
-  it('does not transfer a deleted hyperlink onto identical ordinary text that follows it', () => {
-    const document: Document = { roots: [{ id: 'root', text: url + url, links: [link], children: [] }] }
+  it('keeps the address that stays when identical text before it is removed', () => {
+    const document: Document = { roots: [{ id: 'root', text: `${url} ${url}`, children: [] }] }
 
-    expect(removeTextRange(document, 'root', 0, url.length).roots[0]).toEqual({ id: 'root', text: url, children: [] })
+    const result = removeTextRange(document, 'root', 0, url.length + 1).roots[0]!
+
+    expect(result).toEqual({ id: 'root', text: url, children: [] })
+    expect(nodeLinks(result)).toEqual([link])
   })
 
   // @requirement PRODUCT.md §17
@@ -435,41 +422,32 @@ describe('document operation content and retention outcomes', () => {
 
     const result = pasteMultilineText(createInitialDocument('root'), 'root', 0, lines, ['b', 'c'])
 
-    expect(result.roots.map((node) => node.links)).toEqual(
+    expect(result.roots.map((node) => nodeLinks(node))).toEqual(
       lines.map((text) => [{ start: text.indexOf(url), end: text.indexOf(url) + url.length, url }]),
     )
   })
 
   // @requirement PRODUCT.md §14
-  it('splits a multiline paste into exact line ranges while moving the original suffix and image', () => {
-    const lines = [url, 'https://b.test', 'https://c.test']
-    const document: Document = {
-      roots: [
-        { id: 'root', text: `!${url}`, links: [{ ...link, start: 1, end: url.length + 1 }], attachment, children: [] },
-      ],
-    }
+  it('splits a multiline paste into one node for each line while moving the original suffix and image', () => {
+    const lines = [url, 'https://b.test', 'https://c.test ']
+    const document: Document = { roots: [{ id: 'root', text: `! ${url}`, attachment, children: [] }] }
 
-    const result = pasteMultilineText(document, 'root', 1, lines, ['middle', 'last'])
+    const result = pasteMultilineText(document, 'root', 2, lines, ['middle', 'last'])
 
     expect(result.roots).toEqual([
-      { id: 'root', text: `!${url}`, links: [{ ...link, start: 1, end: url.length + 1 }], children: [] },
-      { id: 'middle', text: lines[1], links: [{ ...link, url: lines[1] }], children: [] },
-      {
-        id: 'last',
-        text: lines[2]! + url,
-        attachment,
-        children: [],
-        links: [
-          { ...link, url: lines[2] },
-          { ...link, start: url.length, end: url.length * 2 },
-        ],
-      },
+      { id: 'root', text: `! ${url}`, children: [] },
+      { id: 'middle', text: lines[1], children: [] },
+      { id: 'last', text: lines[2]! + url, attachment, children: [] },
+    ])
+    expect(result.roots.map((node) => nodeLinks(node))).toEqual([
+      [{ ...link, start: 2, end: url.length + 2 }],
+      [{ ...link, url: lines[1] }],
+      [
+        { ...link, url: 'https://c.test' },
+        { ...link, start: url.length + 1, end: url.length * 2 + 1 },
+      ],
     ])
     expect(attachmentSummary(result).get(attachment.id)).toBe(1)
-
-    const plain = pasteMultilineText({ roots: [{ id: 'root', text: '', children: [] }] }, 'root', 0, lines, ['b', 'c'])
-
-    expect(plain.roots.map((node) => node.links)).toEqual(lines.map((url) => [{ ...link, url }]))
   })
 
   // @requirement PRODUCT.md §14
@@ -496,7 +474,7 @@ describe('document operation content and retention outcomes', () => {
     )
 
     expect(result.roots).toHaveLength(count)
-    expect(result.roots.at(-1)?.links).toEqual([link])
+    expect(nodeLinks(result.roots.at(-1)!)).toEqual([link])
     expect(reads).toBeLessThan(count * 4)
   })
 
@@ -580,8 +558,8 @@ describe('strikethrough across node operations', () => {
     expect(child.roots[0]!.children[0]).not.toHaveProperty('struckThrough')
   })
 
-  it('keeps it through text edits, link removal, and image attachment', () => {
-    expect(editNodeContent(struck, 'task', 'Done', []).roots[0]).toMatchObject({ text: 'Done', struckThrough: true })
+  it('keeps it through text edits, a pasted address, and image attachment', () => {
+    expect(editNodeText(struck, 'task', 'Done').roots[0]).toMatchObject({ text: 'Done', struckThrough: true })
     expect(removeTextRange(struck, 'task', 0, 1).roots[0]!.struckThrough).toBe(true)
     expect(pasteText(struck, 'task', 0, url).roots[0]!.struckThrough).toBe(true)
     expect(attachImage(struck, 'task', attachment).roots[0]!.struckThrough).toBe(true)

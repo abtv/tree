@@ -2,12 +2,11 @@
 
 import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { LinkRange } from '../domain/document'
 import { createAppHarness, settleApp } from './test/app-harness'
 
-async function fixture(vimEnabled: boolean, prefix = 'Plan ', suffix = '', links?: LinkRange[]) {
+async function fixture(vimEnabled: boolean, prefix = 'Plan ', suffix = '') {
   const notes = [
-    { id: 'n', text: prefix + suffix, ...(links === undefined ? {} : { links }), children: [] },
+    { id: 'n', text: prefix + suffix, children: [] },
     { id: 'other', text: 'Other', children: [] },
   ]
   const f = await createAppHarness({ vimEnabled, document: { roots: notes } })
@@ -82,7 +81,7 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
   // @requirement PRODUCT.md §20.12
   it('completes after a link without disturbing the link or trailing text', async () => {
     const url = 'https://example.org'
-    const f = await fixture(vimEnabled, url + ' ', ' end', [{ start: 0, end: url.length, url }])
+    const f = await fixture(vimEnabled, url + ' ', ' end')
 
     await f.edit(':rocket')
 

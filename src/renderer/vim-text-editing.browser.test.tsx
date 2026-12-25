@@ -130,10 +130,9 @@ it.each(
   const { keys, kind, last } = example
   const typed = example.typed.replace('LAST', last)
   const text = `one two ${last}`
-  const links = kind === 'rich' ? { links: [{ start: 8, end: 18, url: 'https://ab' }] } : {}
   const { container, node } = await renderApp({
     vimEnabled: true,
-    document: { roots: [{ id: 'one', text, ...links, children: [] }] },
+    document: { roots: [{ id: 'one', text, children: [] }] },
     location: { currentParentId: null, selectedNodeId: 'one' },
   })
   const editor = await editorAt(container, 1)
@@ -200,7 +199,7 @@ it('repeats an insertion directly before a hyperlink, which joins its word and i
     document: {
       roots: [
         { id: 'source', text: 'plain', children: [] },
-        { id: 'target', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
+        { id: 'target', text: url, children: [] },
       ],
     },
     location: { currentParentId: null, selectedNodeId: 'source' },
@@ -239,7 +238,7 @@ it('preserves an intervening hyperlink and undoes a disjoint dot replay in one s
     document: {
       roots: [
         { id: 'source', text: sourceText, children: [] },
-        { id: 'target', text: targetText, links: [{ start: 2, end: 2 + url.length, url }], children: [] },
+        { id: 'target', text: targetText, children: [] },
       ],
     },
     location: { currentParentId: null, selectedNodeId: 'source' },
@@ -274,7 +273,7 @@ it('projects word and text-object ranges into a native rich-text selection', asy
   const text = 'https://ab [éx 👩‍💻] one two'
   const { container } = await renderApp({
     vimEnabled: true,
-    document: { roots: [{ id: 'a', text, links: [{ start: 0, end: 10, url: 'https://ab' }], children: [] }] },
+    document: { roots: [{ id: 'a', text, children: [] }] },
     location: { currentParentId: null, selectedNodeId: 'a' },
   })
   const editor = () => editorLabelled(container, 'Node 1')
