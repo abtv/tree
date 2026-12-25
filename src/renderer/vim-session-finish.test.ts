@@ -383,6 +383,7 @@ describe('Vim editing switch', () => {
     { enabled: true, focused: false, selection: false, image: false, registered: true },
     { enabled: false, focused: true, selection: true, image: false, registered: true },
     { enabled: false, focused: true, selection: false, image: true, registered: true },
+    { enabled: false, focused: false, selection: true, image: false, registered: true },
     { enabled: false, focused: false, selection: false, image: false, registered: false },
   ])(
     'switches a ready editor: $enabled/$focused/$selection/$image/$registered',
@@ -400,7 +401,8 @@ describe('Vim editing switch', () => {
       // Typing before the switch is its own undo step in either direction (PRODUCT §10).
       expect(endTextSession).toHaveBeenCalledOnce()
 
-      const cursor = image && !enabled ? 5 : focused ? 1 : f.snapshot().focus.cursor
+      // A text area holds its caret without the keyboard, as under the image preview (PRODUCT §20.2.3).
+      const cursor = image && !enabled ? 5 : registered ? 1 : f.snapshot().focus.cursor
 
       expect(f.applyCaretState).toHaveBeenCalledWith(
         'node',
@@ -445,17 +447,45 @@ describe('Vim editing switch', () => {
     )
   })
 
-  it('disables Vim at the stored caret when no editor has focus', async () => {
-    const f = await switching()
-    f.store.selectNode('node', 3)
+  // A text field such as the Search query takes the document's selection out of the rich editor it covers.
+  it.each([true, false])(
+    'switches at the stored caret when a rich editor has lost the selection (%s)',
+    async (enabled) => {
+      const f = await switching()
+      const rich = input('hello', true)
+      f.switchDeps.getInput = () => rich
+      f.store.selectNode('node', 3)
 
-    switchVimEditing(f.switchDeps, false)
+      switchVimEditing(f.switchDeps, enabled)
 
-    expect(f.applyCaretState).toHaveBeenCalledExactlyOnceWith(
-      'node',
-      { cursor: 3, imageActive: false },
-      false,
-      'preserve-selection',
-    )
-  })
+      expect(f.applyCaretState).toHaveBeenCalledExactlyOnceWith(
+        'node',
+        { cursor: 3, imageActive: false },
+        false,
+        'preserve-selection',
+      )
+    },
+  )
+
+  // @requirement PRODUCT.md §20.2.3
+  it.each([true, false])(
+    'switches at the caret of a rich editor that keeps the selection without the keyboard (%s)',
+    async (enabled) => {
+      const f = await switching()
+      const rich = input('hello', true)
+      f.switchDeps.getInput = () => rich
+      f.store.selectNode('node', 4)
+      window.getSelection()!.setBaseAndExtent(rich.firstChild!, 2, rich.firstChild!, 2)
+
+      switchVimEditing(f.switchDeps, enabled)
+
+      expect(document.activeElement).not.toBe(rich)
+      expect(f.applyCaretState).toHaveBeenCalledExactlyOnceWith(
+        'node',
+        { cursor: 2, imageActive: false },
+        false,
+        'preserve-selection',
+      )
+    },
+  )
 })

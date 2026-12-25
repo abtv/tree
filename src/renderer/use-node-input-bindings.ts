@@ -71,6 +71,8 @@ import {
 
 /** How Vim editing was switched while a popup covered the editor whose selection it captured. */
 interface CoveredEditor {
+  /** What had the keyboard when the popup opened. The popup's return repeats the switches on a node editor. */
+  editor: Element | null
   /** In order. A switch out of a mode that shows a block or a range collapses the selection. */
   switches: { enabled: boolean; collapse: boolean }[]
 }
@@ -711,7 +713,19 @@ export function useNodeInputBindings({
     // A node drag freezes its editor with the selection cleared (docs/PRODUCT.md §11); its release
     // restores the caret, so a mode change during the drag leaves the frozen editor alone.
     const frozen = focus !== undefined && frozenCaret.current?.nodeId === focus.nodeId
-    if (changes.modeChanged && focusedInput !== undefined && !frozen) {
+    // A text area keeps a selection of its own. A rich editor shares the document's, and writing that one
+    // moves the keyboard into the editor, or takes the selection from a popup's field when the editor cannot
+    // have the keyboard. Search and the command panel return to the editor they cover and repeat the switch
+    // on the restored selection, and the notes that Archive covers get their caret with the focus when the
+    // user returns to them. So the mode change leaves those rich editors alone. The image preview only
+    // returns the focus, so its editor is written and the preview takes the keyboard back
+    // (docs/PRODUCT.md §20.2.3).
+    const awaitsReturn =
+      focusedInput !== undefined &&
+      !(focusedInput instanceof HTMLTextAreaElement) &&
+      focusedInput.ownerDocument.activeElement !== focusedInput &&
+      (coveredEditor.current?.editor === focusedInput || store.isArchiveOpen())
+    if (changes.modeChanged && focusedInput !== undefined && !frozen && !awaitsReturn) {
       if (vimMode === 'normal') {
         // Cmd+A's deliberate selection survives the transition to Normal, and a held press keeps its own.
         if (!hasMultiCharacterSelection(focusedInput) && !heldPress.current.ownsSelection(focusedInput))
@@ -1246,7 +1260,7 @@ export function useNodeInputBindings({
     (scope: 'editor' | 'native' = 'editor'): (() => void) => {
       const editor = document.activeElement
       const restore = captureFocusRestoration(editor, scope)
-      const covered: CoveredEditor = { switches: [] }
+      const covered: CoveredEditor = { editor, switches: [] }
       coveredEditor.current = covered
       return () => {
         if (coveredEditor.current === covered) coveredEditor.current = undefined

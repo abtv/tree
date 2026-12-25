@@ -21,7 +21,7 @@
 
 * Disabling Vim editing discards an unfinished Normal-mode command, and clears a character-wise or whole-node Visual selection; a Visual selection or Normal-mode block caret collapses to its start while a text selection made in Insert mode is kept, and a Normal-mode caret on an attached image moves to the end of the node's text.
 * Enabling Vim editing enters Normal mode with the block caret on the character at the caret, clamped to the final text character or the attached image; a deliberate multi-character selection is kept instead.
-* Switching from the menu while Search or the command panel is open gives the same caret and selection when the popup closes as switching in the editor.
+* Switching from the menu while Search, the command panel or the image preview is open leaves it open with the keyboard in it, and gives the same caret and selection when it closes as switching in the editor. While Archive is shown, the notes get that caret when the user returns to them.
 * The local Vim register, the last repeatable change, and the last character find belong to the running session and survive switching Vim editing off and on.
 * The rest of this section describes the editor while Vim editing is enabled.
 

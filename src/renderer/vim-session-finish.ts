@@ -4,6 +4,7 @@ import {
   getCaret,
   hasAttachmentCharacter,
   hasMultiCharacterSelection,
+  isSelectionWithin,
   nodeText,
   readEditableContent,
 } from './editor-dom'
@@ -254,10 +255,15 @@ export function switchVimEditing(
   const node = requireNode(state.document, state.location.selectedNodeId).node
   const candidate = getInput(node.id)
   const input = candidate !== undefined && candidate.ownerDocument.activeElement === candidate ? candidate : undefined
+  // Under the image preview the editor has no keyboard, but it still holds the caret that the switch starts
+  // from: a text area always, a rich editor while the selection stays in it. The stored caret can be older,
+  // because standard caret keys do not record theirs.
+  const caretHolder = input ?? (candidate !== undefined && isSelectionWithin(candidate) ? candidate : undefined)
+  const readCursor = (): number => (caretHolder === undefined ? (state.focus?.cursor ?? 0) : getCaret(caretHolder))
   const hasAttachment = node.attachment !== undefined
   if (enabled) {
     changeVimMode('normal')
-    const cursor = input === undefined ? (state.focus?.cursor ?? 0) : getCaret(input)
+    const cursor = readCursor()
     // A deliberate multi-character selection survives the switch, as it survives other changes
     // into Normal mode; otherwise the block caret is drawn at the caret.
     applyCaretState(
@@ -274,8 +280,7 @@ export function switchVimEditing(
   if (input !== undefined) finishVimInsert(input)
   clearCommandAssembly(commandState)
   const caret = readAuthority().nodeId === node.id ? readAuthority().caret : undefined
-  const cursor =
-    caret?.imageActive === true ? node.text.length : input === undefined ? (state.focus?.cursor ?? 0) : getCaret(input)
+  const cursor = caret?.imageActive === true ? node.text.length : readCursor()
   // Insert mode comes first: its caret can rest after the last character, which Normal mode does not allow.
   changeVimMode('insert')
   applyCaretState(node.id, { cursor, imageActive: false }, false, 'preserve-selection')
