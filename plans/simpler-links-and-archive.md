@@ -17,7 +17,7 @@ Requirements: [Clipboard and Paste](../docs/product/clipboard-and-paste.md) §12
 
 * The save policy of §16.1 keeps its four triggers. Only the way Tree notices an inserted hyperlink changes.
 * Copy and cut keep writing clickable hyperlinks to the system clipboard.
-* The recognizer stays as it is: a hyperlink is a whitespace-delimited word that is a valid HTTP(S) URL. No trimming of punctuation and no other scheme.
+* The recognizer stays as it is, except for item 4 of the authorization: a hyperlink is a whitespace-delimited word that is a valid HTTP(S) URL. No trimming of punctuation and no other scheme.
 * The two editor elements stay: a text area for a node without hyperlinks and a rich editor for a node with them.
 * The Product Owner uses the active-line tint per display line, line numbers and the hold that starts a node drag. They are out of scope.
 * No document format version changes.
@@ -30,17 +30,22 @@ On 2026-12-25 the Product Owner, in one conversation:
 2. confirmed three further effects of computed hyperlinks: a separate address that is plain text today becomes a hyperlink, also in notes saved earlier; an earlier Tree release shows an address saved by the new release as plain text until that text is edited; a hyperlink inside joined text such as `(https://example.com)` stops being one, and going back to an earlier release does not restore it. Note text never changes;
 3. chose, for Archive, that `j`, `k` and the vertical arrows keep moving by display line as in notes. The tint per display line, the jump to the line of a Search match and `yy` on an attached image stay. The caret, the horizontal and word motions, the find motions, character Visual mode, text yanks, text selection by keyboard or pointer, and `Cmd+A` and `Cmd+C` on text leave Archive. A whole node is still copied with `yy` or the branch copy command.
 
+On 2026-12-26 the Product Owner made the real-keyboard check of round 1 and returned the result with two items, which add tasks L4 and A2:
+
+4. `https:example.com`, an address whose slashes were deleted, stayed a hyperlink. It must be ordinary text;
+5. in Archive a plain click on a hyperlink only selects its row, and `Cmd+click` opens it, as in notes (the answer to round 2).
+
 The approval covers the whole plan. Commits are local on `main`. Pushing and releasing are reserved for the Product Owner.
 
-Tool: Claude Code. Working tasks: 5, so the result needs explicit final acceptance. Execution budget: 5 tasks. Recovery budget: 2 fix cycles per task. Closure allowance: 1 documentation commit.
+Tool: Claude Code. Working tasks: 7, so the result needs explicit final acceptance. Execution budget: 7 tasks. Recovery budget: 2 fix cycles per task. Closure allowance: 1 documentation commit.
 
 Delegated: none. The minor-gap rule of `AGENTS.md` §5 applies to each task.
 
-Reserved for the Product Owner: a smarter recognizer, a format version change, any visible change not listed here, and any Archive command not named in item 3.
+Reserved for the Product Owner: a smarter recognizer beyond item 4, a format version change, any visible change not listed here, and any Archive command not named in item 3.
 
 ## Tasks
 
-Order: D0, L1, L2, L3, A1. L2 and L3 depend on L1. A1 is independent of the L tasks but follows them so that each revision is validated alone.
+Order: D0, L1, L2, L3, A1, then L4 and A2 from the returned result. L2 and L3 depend on L1. A1 is independent of the L tasks but follows them so that each revision is validated alone.
 
 | ID | Outcome | Expected production files | Acceptance evidence | Tier | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -48,9 +53,11 @@ Order: D0, L1, L2, L3, A1. L2 and L3 depend on L1. A1 is independent of the L ta
 | L1 | Hyperlinks that Tree shows, opens, protects from case commands and copies come from the node's text. Stored ranges are still written but nothing reads them for these purposes | `src/domain/document-links.ts`, `src/domain/document.ts`, `src/renderer/NodeInput.tsx`, `editor-dom.ts`, `node-input-text-handlers.ts`, `vim-keyboard-handler.ts`, `vim-text-commands.ts`, `src/application/editor-clipboard-transitions.ts` | See L1 below. Commit `e31f9341` | High | Done |
 | L2 | Paste ignores hyperlink markup in the clipboard; the pasted text decides. The main process no longer reads clipboard HTML | `src/shared/clipboard-links.ts` (removed), `src/shared/ipc.ts`, `src/infrastructure/main/clipboard.ts`, `src/electron/main/index.ts`, `src/application/editor-clipboard-transitions.ts`, `editor-content-changes.ts`, `editor-store.ts`, `src/domain/document-operations.ts`, `document-links.ts`, `src/renderer/test/real-store-harness.ts`, `scripts/check-application-imports.test.mts` | See L2 below. Commit `02f0dbaa` | High | Done |
 | L3 | A node stores no hyperlink ranges. A saved `links` field is ignored and the next save omits it. The save trigger for an inserted hyperlink is computed from the text | `src/domain/document-types.ts`, `document-links.ts`, `document.ts`, `document-operations.ts`, `document-serialization.ts`, `src/application/save-policy.ts`, `editor-store.ts`, `editor-content-changes.ts` (removed), `editor-clipboard-transitions.ts`, `editor-node-visual-transitions.ts`, `editor-undo-focus.ts`, `src/renderer/node-input-text-handlers.ts`, `link-caret.ts`, `use-node-input-bindings.ts`, `vim-text-commands.ts`, `vim-keyboard-handler.ts`, `scripts/regex-resource-probe.mts` | See L3 below. Commit `b581c305` | High | Done |
-| A1 | An Archive row has a selected display line and no caret inside its text | `src/renderer/ReadOnlyOutline.tsx`, `read-only-outline-navigation.ts`, `row-text-keys.ts` (removed), `row-caret.ts` (removed), `outline-input.ts`, `active-line-highlight.ts`, `standard-actions.ts`, `deleted-node-commands.ts`, `editor-dom.ts`, `App.tsx`, `styles.css`, `shortcut-profile.ts`, `vim-command-state.ts`, `scripts/quick-test-scope.mts` | See A1 below | Moderate, with independent review and product verification | Done |
+| A1 | An Archive row has a selected display line and no caret inside its text | `src/renderer/ReadOnlyOutline.tsx`, `read-only-outline-navigation.ts`, `row-text-keys.ts` (removed), `row-caret.ts` (removed), `outline-input.ts`, `active-line-highlight.ts`, `standard-actions.ts`, `deleted-node-commands.ts`, `editor-dom.ts`, `App.tsx`, `styles.css`, `shortcut-profile.ts`, `vim-command-state.ts`, `scripts/quick-test-scope.mts` | See A1 below. Commit `33988fa8` | Moderate, with independent review and product verification | Done |
+| L4 | An address is a hyperlink only when it begins with `http://` or `https://` and its host follows the two slashes | `src/domain/document-links.ts` | See L4 and A2 below. Commit `d6cb5a01` | Moderate, with independent review and product verification | Done |
+| A2 | In Archive a plain click on a hyperlink opens nothing and `Cmd+click` opens it | `src/renderer/ReadOnlyOutline.tsx`, `styles.css` | See L4 and A2 below | Moderate, with independent review and product verification | Done |
 
-Exact next task: none. The Product Owner makes the real-keyboard check of round 1, answers round 2 and accepts or returns the result.
+Exact next task: none. The Product Owner repeats the check of the two repaired parts (round 3) and accepts or returns the result.
 
 ### Validation for L1, L2 and L3
 
@@ -134,6 +141,23 @@ Documents: `docs/product/workspace.md` §27.6 and the new §27.6.1, `search.md` 
 
 Validation: `npm run check`, `npm run test:e2e`, the system selection for the changed clipboard test, the independent reviewer and the product verifier.
 
+### L4 and A2. The returned result
+
+* L4. `isHttpUrl` relied on URL construction, which also takes `https:example.com`, `https:/example.com`, `https:///example.com` and backslashes for a complete address. The recognizer was the same before this plan, so the defect is older. A word now also has to begin with the scheme, exactly two slashes and the first character of its host. Nothing else of the recognizer changes: no trimming and no other scheme. A note that holds such a word shows it as ordinary text from the next launch; its text does not change.
+* A2. The Archive row cancels the click on a hyperlink and opens the address itself when `Cmd` is held, as the notes editor does. The pointer is the arrow over a hyperlink and the hand while the left `Cmd` key is down, as in notes. Found by the independent review and confirmed in Electron: a click with the middle button opened the address without `Cmd`, because it arrives as an auxiliary click; the row cancels that one too. A hyperlink of Archive can still take the keyboard focus with `Tab`; `Enter` on it now opens nothing and `Cmd+Enter` opens it, by the same rule.
+
+Acceptance evidence:
+
+* `src/domain/document.test.ts` “takes %s, an address without exactly two slashes before its host, for ordinary text” (six forms; all failed before the fix) and “recognizes only valid HTTP and HTTPS URLs” (upper case stays valid).
+* Chromium: `src/renderer/vim-text-editing.browser.test.tsx` “ends a hyperlink when a slash before its host is deleted and brings it back when both are typed again”.
+* `src/renderer/App.archive-view.test.tsx` “selects the row of a clicked hyperlink and opens it only with Cmd, as notes do”; `e2e/electron/trash.spec.ts` “draws a deleted heading and wrapped link” clicks the hyperlink in real Electron, plainly and with `Cmd`.
+
+Documents: `docs/product/clipboard-and-paste.md` §13; `docs/product/workspace.md` §27.6.1.
+
+Validation on the final tree, once for both tasks: `npm run check` passed (unit 6,760 tests, Chromium 690 tests) and `npm run test:e2e` passed (390 tests). The independent reviewer found no defect in L4 and, in A2, the middle click, one stale comment and stale plan statements; all are resolved. The product verifier ran eleven cases in real Electron over two temporary specs, in both editing modes (typing, Backspace, Delete, Vim `x` and `.`, undo and redo, paste, a saved note, the immediate save, and the plain, middle and `Cmd` clicks on an Archive row and heading), and found no meaningful product issue. Three failures of its first spec were errors of that spec.
+
+Not exercised: the pointer image that macOS draws (the computed style is checked), a real `Cmd+V` from the system clipboard, and input-method composition for the new rule.
+
 ## Decisions and findings
 
 * Design chosen for L1–L3: a function over the text with a weak cache, not a derived field set by one node constructor. A field would have to be stripped before every save, recognized for the whole document at load and kept in every history snapshot, and every node construction would have to go through the constructor. The function cannot disagree with the text. Reversal cost is the same for both: add a field back.
@@ -174,18 +198,18 @@ Found by the product verifier of A1 in real Electron and older than this plan; a
 
 Found by the independent review of A1: a step into a row outside the mounted window carried the offset of the row it left, so `k` entered such a row at its first line. It now enters at the first line from above and at the last character from below. The code path is older than A1; the offset stopped being a column with A1.
 
-Left as it is, found by the same verifier and older than this plan by the code of `b581c305`: in standard editing a selected row that holds only an image shows an empty text line above the image while it has the focus. A press on the row below takes the focus, the line closes and the rows move up by 26 px, so a click on a hyperlink in that row lands beside it and opens nothing; the row is still selected, and the next click opens the address. Vim editing is not affected, because the image is its own stop there. The repair would change how such a row is tinted in standard editing, which is a visible change that this plan does not list.
+Left as it is, found by the same verifier and older than this plan by the code of `b581c305`: in standard editing a selected row that holds only an image shows an empty text line above the image while it has the focus. A press on the row below takes the focus, the line closes and the rows move up by 26 px, so a `Cmd+click` on a hyperlink in that row lands beside it and opens nothing; the row is still selected, and the next `Cmd+click` opens the address. Vim editing is not affected, because the image is its own stop there. The repair would change how such a row is tinted in standard editing, which is a visible change that this plan does not list.
 
 A1 changes two details of standard editing in Archive that follow from the missing caret: a row with an image is left with one press of `ArrowDown` from its last line, where the invisible caret first went to the end of the text, and a row entered from below shows its last line.
 
 ## Owner involvement
 
-Five working tasks, so the result needs explicit final acceptance.
+Seven working tasks, so the result needs explicit final acceptance.
 
 | Round | When | Action | Blocks |
 | --- | --- | --- | --- |
-| 1, confirmed | After A1 | In `npm run dev` with the real keyboard: type an address and keep typing; enter one through an input method and keep typing; use a dead key beside a hyperlink; break and repair an address; in Archive walk a wrapped node with `j` and `k`, yank a branch, press a row. Then accept or return the result | Closure, and any release |
-| 2, open | Before A1 | Decide whether a plain click on a hyperlink in Archive keeps opening it. Recommended: it selects the row, and `Cmd+click` opens the hyperlink as in notes (§12) | That rule only. Without an answer A1 keeps today's behavior |
-| Possible | After a returned result | Repeat the check for the repaired part | Closure |
+| 1, done 2026-12-26 | After A1 | In `npm run dev` with the real keyboard: type an address and keep typing; enter one through an input method and keep typing; use a dead key beside a hyperlink; break and repair an address; in Archive walk a wrapped node with `j` and `k`, yank a branch, press a row. Result: almost all good; returned with items 4 and 5 of the authorization | Closure, and any release |
+| 2, answered 2026-12-26 | Before A1 | Decide whether a plain click on a hyperlink in Archive keeps opening it. Answer: it selects the row, and `Cmd+click` opens the hyperlink as in notes (§12). Done in A2 | That rule only |
+| 3, open | After L4 and A2 | In `npm run dev`: delete a slash of an address and see ordinary text, type it back and see the hyperlink; in Archive click a hyperlink plainly and with `Cmd`. Then accept or return the result | Closure, and any release |
 
 The keyboard check is at the milestone and not before each commit, because the commits stay local and no release is made without it. Playwright cannot drive a native input method; the browser test of L1 approximates it through the Chrome DevTools protocol. The system selection of step 3 needs the Mac's desktop.

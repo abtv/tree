@@ -50,7 +50,7 @@ An Archive row has a selected display line and no caret inside its text. The act
 * `j`, `k` and the vertical arrow keys move by display line and then to the next or previous row. Each step selects the line it lands on and keeps no column. A row entered from below shows its last line.
 * In Vim, the image of a row is one more stop after its last line (§20.2.9). Standard editing has no stop on an image.
 * `gg`, `G`, `H`, `M`, `L` and the half-page keys select the first line of the row they reach. Opening a Search result selects the line of its first match (§20.14.7).
-* A press on the text, with either button, selects the row and the line under the pointer at once. A drag from there changes nothing more. A plain click on a hyperlink also opens it, unlike in notes (§12).
+* A press on the text, with either button, selects the row and the line under the pointer at once. A drag from there changes nothing more. A hyperlink follows the rule of notes: a plain click or a click with the middle button opens nothing, and `Cmd+click` opens it (§12).
 
 Archive text is never selected or copied. A whole node is copied with `yy`, a whole-node selection or **Copy branch**.
 

@@ -606,7 +606,7 @@ test.describe('Archive Vim navigation', () => {
       await expect(window).toHaveScreenshot(`trash-branch-${colorScheme}.png`, { clip })
     }
 
-    // A plain click on a hyperlink selects its row and opens the address once.
+    // As in notes, a plain click on a hyperlink only selects its row, and Cmd+click opens the address once.
     await app.evaluate(({ shell }) => {
       const control = globalThis as typeof globalThis & { __openedUrls?: string[] }
       control.__openedUrls = []
@@ -617,6 +617,14 @@ test.describe('Archive Vim navigation', () => {
     const opened = () => app.evaluate(() => (globalThis as { __openedUrls?: string[] }).__openedUrls)
     const done = outline(window).locator('[data-read-only-node="done"]')
     await done.getByRole('link').click()
+    await done.getByRole('link').click({ button: 'middle' })
+    await expect(done).toBeFocused()
+    // A later key is handled after the clicks, so an opened address would have been recorded by now.
+    await window.keyboard.press('k')
+    await expect(path).toBeFocused()
+    expect(await opened()).toEqual([])
+
+    await done.getByRole('link').click({ modifiers: ['Meta'] })
 
     await expect(done).toBeFocused()
     await expect.poll(opened).toEqual([url])

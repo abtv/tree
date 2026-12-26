@@ -229,7 +229,7 @@ it('keeps Space from scrolling the list in standard editing, and Select All from
 })
 
 // @requirement PRODUCT.md §27.6.1
-it('selects the row of a pressed hyperlink and leaves the click to the hyperlink', async () => {
+it('selects the row of a clicked hyperlink and opens it only with Cmd, as notes do', async () => {
   const url = 'https://example.com/page'
   const f = await createAppHarness({
     vimEnabled: true,
@@ -244,20 +244,24 @@ it('selects the row of a pressed hyperlink and leaves the click to the hyperlink
   act(() => f.store.openArchive(0))
   await settleApp()
   const link = screen.getByRole('link', { name: url })
-  let canceled: boolean | undefined
-  // Read the outcome after every handler of the page, and keep jsdom from following the address.
-  const watch = (event: Event): void => {
-    canceled = event.defaultPrevented
-    event.preventDefault()
-  }
-  window.addEventListener('click', watch, { once: true })
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
 
   fireEvent.mouseDown(link)
   await settleApp()
-  fireEvent.click(link)
+  const plain = fireEvent.click(link)
+  const middle = fireEvent(link, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))
 
-  expect(canceled).toBe(false)
-  expect(link).toHaveAttribute('target', '_blank')
+  // `fireEvent` returns false for a click whose own action, following the address, was prevented.
+  expect([plain, middle]).toEqual([false, false])
+  expect(open).not.toHaveBeenCalled()
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'linked')
+
+  fireEvent.mouseDown(link, { metaKey: true })
+  await settleApp()
+  const withCommand = fireEvent.click(link, { metaKey: true })
+
+  expect(withCommand).toBe(false)
+  expect(open.mock.calls).toEqual([[url, '_blank', 'noopener,noreferrer']])
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'linked')
 })
 

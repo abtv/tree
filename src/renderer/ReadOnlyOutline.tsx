@@ -22,7 +22,7 @@ import type { AttachmentImageCache } from '../infrastructure/renderer/attachment
 import { NodeList } from './NodeList'
 import { EmptyArchiveIcon } from './ArchiveIcon'
 import { StatusNotice } from './StatusBar'
-import { matchesShortcut, type ShortcutProfile } from './shortcut-profile'
+import { matchesShortcut, type ShortcutModifierEvent, type ShortcutProfile } from './shortcut-profile'
 import {
   createOutlineInput,
   interruptOutline,
@@ -46,6 +46,9 @@ export interface ReadOnlyOutlineControls {
 }
 
 const isOutlineRow = (target: Element): boolean => target.matches('.read-only-node')
+
+const hyperlinkAt = (target: EventTarget): Element | null =>
+  target instanceof Element ? target.closest('a[href]') : null
 
 // Keep the timer and its renders local to the status bar, independent of the outline rows.
 export function ReadOnlyNotice({ ref }: { ref: RefObject<(() => void) | null> }) {
@@ -236,6 +239,7 @@ function ReadyReadOnlyOutline({
           resetAssembly()
           place({ key: node.id, offset }, vimEnabled ? 'normal' : 'standard')
         }}
+        opensLink={(event) => shortcuts.isPrimary(event)}
       />
       {node.attachment && onPreview && (
         <AttachmentImage
@@ -396,12 +400,15 @@ function OutlineNodeText({
   parent,
   line,
   onSelect,
+  opensLink,
 }: {
   node: TreeNode
   parent: boolean
   /** The selected display line as the offset of a character on it, or the image; absent on other rows. */
   line: number | 'image' | undefined
   onSelect(offset: number): void
+  /** Whether a click with these modifiers opens the hyperlink under it. */
+  opensLink(event: ShortcutModifierEvent): boolean
 }): React.JSX.Element {
   const classes = [
     'node-text read-only-node',
@@ -419,11 +426,22 @@ function OutlineNodeText({
       tabIndex={line === undefined ? -1 : 0}
       // A press selects the row and the display line under the pointer, never text. It does so at once, because a
       // drag or a secondary press is followed by no click. The row takes the focus itself: a pressed hyperlink
-      // would keep it, and the click that follows still opens the address.
+      // would keep it. The click that follows still reaches the hyperlink.
       onMouseDown={(event) => {
         event.preventDefault()
         event.currentTarget.focus({ preventScroll: true })
         onSelect(textCellAtPoint(event.currentTarget, event.clientX, event.clientY))
+      }}
+      // As in notes, a plain click on a hyperlink opens nothing and Cmd+click opens it (PRODUCT.md §12).
+      onClick={(event) => {
+        const link = hyperlinkAt(event.target)
+        if (link === null) return
+        event.preventDefault()
+        if (opensLink(event)) window.open(link.getAttribute('href')!, '_blank', 'noopener,noreferrer')
+      }}
+      // A click with the middle button is an auxiliary click, which would open the address by itself.
+      onAuxClick={(event) => {
+        if (hyperlinkAt(event.target) !== null) event.preventDefault()
       }}
       dangerouslySetInnerHTML={{ __html: richTextHtml(node) }}
     />
