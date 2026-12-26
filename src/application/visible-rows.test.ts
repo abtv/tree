@@ -80,6 +80,39 @@ describe('selected subtree row range', () => {
   const nodes = [node('a', [node('a1'), node('a2')]), node('b', [node('b1', [node('last')])]), node('outside')]
   const rows = buildVisibleRows(nodes, () => true)
 
+  // @requirement PRODUCT.md §22.2
+  it('extends and shrinks a selection near the end without rescanning earlier rows', () => {
+    let reads = 0
+    const long = buildVisibleRows(
+      Array.from({ length: 10_000 }, (_, index) => node(String(index))),
+      () => false,
+    )
+    const counted = long.map((row) => ({
+      ...row,
+      get node() {
+        reads++
+        return row.node
+      },
+    }))
+    const range = (anchor: number, focus: number) =>
+      selectedSubtreeRowRange(counted, { anchorId: String(anchor), focusId: String(focus) })
+    expect(findVisibleRowIndex(counted, '9995')).toBe(9995)
+    reads = 0
+
+    expect(range(9995, 9995)).toEqual({ start: 9995, end: 9995 })
+    expect(reads).toBeLessThanOrEqual(2)
+    reads = 0
+
+    const positions = [9996, 9997, 9998, 9997, 9996].map((focus) => range(9995, focus))
+
+    expect(positions).toEqual([9996, 9997, 9998, 9997, 9996].map((end) => ({ start: 9995, end })))
+    expect(reads).toBeLessThanOrEqual(4 * positions.length)
+
+    expect(range(9996, 9995)).toEqual({ start: 9995, end: 9996 })
+    expect(range(9996, 9994)).toEqual({ start: 9994, end: 9996 })
+    expect(range(9999, 9999)).toEqual({ start: 9999, end: 9999 })
+  })
+
   it('includes a single branch and stops before its unselected sibling', () => {
     expect(selectedSubtreeRowRange(rows, { anchorId: 'b', focusId: 'b' })).toEqual({ start: 3, end: 5 })
   })

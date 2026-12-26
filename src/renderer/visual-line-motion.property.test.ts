@@ -54,6 +54,18 @@ describe('visual line motion invariants', () => {
             down ? 'down' : 'up',
             desiredColumn * 10,
           )
+          if (!reversed) {
+            const ordered = visualLineCursor(
+              text,
+              { position, orderedText: text },
+              boundaries[index]!,
+              down ? 'down' : 'up',
+              desiredColumn * 10,
+            )
+
+            expect(ordered).toBe(result)
+          }
+
           if (targetLine < 0 || targetLine * columns >= boundaries.length) expect(result).toBeUndefined()
           else {
             const logicalColumn = reversed ? Math.max(0, columns - 1 - desiredColumn) : desiredColumn

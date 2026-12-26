@@ -187,45 +187,88 @@ describe('Normal-mode vertical motion between rows', () => {
     expect(vim.revealCaret).toHaveBeenCalledOnce()
   })
 
+  it('does not publish a destination when no step can start', async () => {
+    const { f, input, vim } = await treeFixture()
+    vi.spyOn(f.store, 'getSnapshot').mockReturnValue({ status: 'loading' })
+
+    navigateNormalRows({ store: f.store, input, node: roots[0]!, cursor: 2, direction: 'down', count: 10, vim })
+
+    expect(vim.applyCaretState).not.toHaveBeenCalled()
+    expect(vim.commandState.verticalGoal).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §20.2.9
+  it('keeps a same-node line motion local to its current focus', async () => {
+    const { f, input, vim } = await treeFixture()
+    const token = f.snapshot().focus.token
+    vi.mocked(visualLineCursor).mockImplementationOnce(() => 5)
+
+    navigateNormalRows({ store: f.store, input, node: roots[0]!, cursor: 2, direction: 'down', count: 1, vim })
+
+    expect(f.snapshot().focus.token).toBe(token)
+    expect(vim.applyCaretState).toHaveBeenCalledExactlyOnceWith('a', { cursor: 5, imageActive: false })
+    expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'a', cursor: 5, left: 2 * CELL })
+  })
+
+  // @requirement PRODUCT.md §20.2.9
+  it('resets the column once the same counted motion leaves a caption and its image', async () => {
+    const first = { ...node('a', 'abcdefgh'), attachment: IMAGE }
+    const f = await createRealStoreHarness({ document: { roots: [first, ...roots.slice(1)] } })
+    const input = boxed(document.createElement('textarea'), 200)
+    document.body.append(input)
+    const vim = vimFixture()
+
+    navigateNormalRows({ store: f.store, input, node: first, cursor: 6, direction: 'down', count: 3, vim })
+
+    expect(f.snapshot().location.selectedNodeId).toBe('c')
+    expect(vim.applyCaretState).toHaveBeenCalledExactlyOnceWith('c', { cursor: 0, imageActive: false }, true)
+    expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'c', cursor: 0, left: 0 })
+  })
+
   // @requirement PRODUCT.md §4.3
-  it('keeps the starting column through a shorter row in a counted motion', async () => {
+  it.each([1, 2, 10])('projects only the final column through a shorter row (count %i)', async (count) => {
     const shortMiddle = [node('a', 'abcdefgh'), node('b', 'ij'), node('c', 'qrstuvwx')]
     const f = await createRealStoreHarness({ document: { roots: shortMiddle } })
     const input = boxed(document.createElement('textarea'), 200)
     document.body.append(input)
     const vim = vimFixture()
 
-    navigateNormalRows({ store: f.store, input, node: shortMiddle[0]!, cursor: 6, direction: 'down', count: 2, vim })
+    navigateNormalRows({ store: f.store, input, node: shortMiddle[0]!, cursor: 6, direction: 'down', count, vim })
 
-    expect(vim.applyCaretState).toHaveBeenCalledWith('b', { cursor: 1, imageActive: false }, true)
-    expect(vim.applyCaretState).toHaveBeenLastCalledWith('c', { cursor: 6, imageActive: false }, true)
-    expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'c', cursor: 6, left: 6 * CELL })
+    const nodeId = count === 1 ? 'b' : 'c'
+    const cursor = count === 1 ? 1 : 6
+    expect(f.snapshot().location.selectedNodeId).toBe(nodeId)
+    expect(vim.applyCaretState).toHaveBeenCalledExactlyOnceWith(nodeId, { cursor, imageActive: false }, true)
+    expect(vim.commandState.verticalGoal).toMatchObject({ nodeId, cursor, left: 6 * CELL })
+    expect(vim.revealCaret).toHaveBeenCalledOnce()
   })
 
   // @requirement PRODUCT.md §20.2.9
-  it('restores the desired column after moving up through an image and its short caption', async () => {
-    const first = node('a', 'abcdefgh')
-    const middle = { ...node('b', 'ij'), attachment: IMAGE }
-    const last = node('c', 'qrstuvwx')
-    const f = await createRealStoreHarness({
-      document: { roots: [first, middle, last] },
-      location: { currentParentId: null, selectedNodeId: 'c' },
-    })
-    const input = boxed(document.createElement('textarea'), 200)
-    document.body.append(input)
-    const vim = vimFixture()
+  it.each([
+    { count: 1, nodeId: 'b', caret: { cursor: 2, imageActive: true, imageTextReturnCursor: 1 } },
+    { count: 2, nodeId: 'b', caret: { cursor: 1, imageActive: false } },
+    { count: 3, nodeId: 'a', caret: { cursor: 6, imageActive: false } },
+  ])(
+    'keeps the desired column moving up through an image and caption (count $count)',
+    async ({ count, nodeId, caret }) => {
+      const first = node('a', 'abcdefgh')
+      const middle = { ...node('b', 'ij'), attachment: IMAGE }
+      const last = node('c', 'qrstuvwx')
+      const f = await createRealStoreHarness({
+        document: { roots: [first, middle, last] },
+        location: { currentParentId: null, selectedNodeId: 'c' },
+      })
+      const input = boxed(document.createElement('textarea'), 200)
+      document.body.append(input)
+      const vim = vimFixture()
 
-    navigateNormalRows({ store: f.store, input, node: last, cursor: 6, direction: 'up', count: 3, vim })
+      navigateNormalRows({ store: f.store, input, node: last, cursor: 6, direction: 'up', count, vim })
 
-    expect(vim.applyCaretState).toHaveBeenNthCalledWith(
-      1,
-      'b',
-      { cursor: 2, imageActive: true, imageTextReturnCursor: 1 },
-      true,
-    )
-    expect(vim.applyCaretState).toHaveBeenNthCalledWith(2, 'b', { cursor: 1, imageActive: false })
-    expect(vim.applyCaretState).toHaveBeenLastCalledWith('a', { cursor: 6, imageActive: false }, true)
-  })
+      expect(f.snapshot().location.selectedNodeId).toBe(nodeId)
+      expect(vim.applyCaretState).toHaveBeenCalledExactlyOnceWith(nodeId, caret, true)
+      expect(vim.commandState.verticalGoal).toMatchObject({ nodeId, cursor: caret.cursor, left: 6 * CELL })
+    },
+  )
 
   it('records no goal while the window has no measurable width', async () => {
     const { f, vim } = await treeFixture()
@@ -478,7 +521,7 @@ describe('Normal-mode vertical motion details', () => {
     expect(unmountedNodeGeometry).toHaveBeenCalledWith(parent.children[0], 1)
   })
 
-  it('moves without the optional caret callbacks of the Vim session', async () => {
+  it.each([1, 2])('moves without optional Vim caret callbacks (count %i)', async (count) => {
     const { f, input } = await pairFixture(node('a', 'abcdefgh'), node('b', 'ijklmnop'))
     const vim = { mode: 'normal' as const, commandState: createVimCommandState(), setMode: vi.fn() }
     // A wrapped line first: the caret moves inside the node, then crosses to the next one.
@@ -491,11 +534,12 @@ describe('Normal-mode vertical motion details', () => {
         node: node('a', 'abcdefgh'),
         cursor: 2,
         direction: 'down',
-        count: 2,
+        count,
         vim,
       }),
     ).not.toThrow()
 
-    expect(f.snapshot().location.selectedNodeId).toBe('b')
+    expect(f.snapshot().location.selectedNodeId).toBe(count === 1 ? 'a' : 'b')
+    expect(vim.commandState.verticalGoal?.cursor).toBe(count === 1 ? 4 : 2)
   })
 })

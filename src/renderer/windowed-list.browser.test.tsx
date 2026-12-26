@@ -126,6 +126,41 @@ it.each([1000, 340])('keeps the wrapping of the focused row scrolled out of rang
   expect(viewport().scrollHeight).toBe(contentHeight)
 })
 
+// @requirement PRODUCT.md §20.2.9
+it('counts the same lines through a branch whether its heavier text is mounted or not', async () => {
+  // Near the wrap boundary at desktop size. The exact line count depends on the system font.
+  const roots = Array.from({ length: 600 }, (_, index) => ({
+    id: `n${index}`,
+    text: index === 101 ? 'i'.repeat(247) : `Row ${index}`,
+    children: index === 101 ? [{ id: 'child', text: 'Child', children: [] }] : [],
+  }))
+  const { container, snapshot } = await renderApp({
+    vimEnabled: true,
+    document: { roots },
+    location: { currentParentId: null, selectedNodeId: 'n100' },
+  })
+  const editor = (id: string) => container.querySelector<HTMLElement>(`[data-node-id="${id}"] .node-input`)
+  const start = () => editor('n100')
+  await expect.poll(() => document.activeElement === start()).toBe(true)
+  expect(editor('n101')).not.toBeNull()
+
+  await press('j', 10)
+  const destination = snapshot().location.selectedNodeId
+  expect(document.activeElement).toBe(editor(destination))
+  await press('k', 10)
+  expect(document.activeElement).toBe(start())
+
+  container.querySelector<HTMLElement>('.scroll-viewport')!.scrollTop = 0
+  await expect.poll(() => editor('n101')).toBeNull()
+  expect(document.activeElement).toBe(start())
+
+  await userEvent.keyboard('{Shift>}J{/Shift}')
+
+  expect(snapshot().location.selectedNodeId).toBe(destination)
+  expect(document.activeElement).toBe(editor(destination))
+  expect(container.querySelector('.node-row[aria-hidden="true"]')).toBeNull()
+})
+
 it('keyboard navigation reaches and types into an off-screen row', async () => {
   const { mounted, focusedOn, row } = await renderChildren(200)
   ;(await mounted(1)).focus()

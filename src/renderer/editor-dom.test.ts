@@ -84,6 +84,38 @@ describe('visual text geometry', () => {
     }
   })
 
+  // @requirement PRODUCT.md §22.2
+  it.each(['plain', 'linked'])('bounds column measurements on a wide %s line with punctuation and emoji', (kind) => {
+    const line = 'Речь — “Café…” ' + 'x'.repeat(90) + ' ⭐️ 👩🏽‍🚀'
+    const input = document.createElement(kind === 'plain' ? 'textarea' : 'div')
+    input.className = 'node-input'
+    input.style.cssText =
+      'direction: ltr; line-height: 20px; text-align: left; text-indent: 0px; border-left-width: 0px; padding-left: 6px'
+    if (input instanceof HTMLTextAreaElement) input.value = line
+    else input.append(line.slice(0, 20), Object.assign(document.createElement('a'), { textContent: line.slice(20) }))
+    input.getBoundingClientRect = () => new DOMRect(0, 0, 960, 20)
+    const geometry = visualTextGeometry(input)
+    const astronaut = line.indexOf('👩')
+    const position = vi.fn((offset: number) => ({ top: 0, left: 6 + Math.min(astronaut, offset) * 8 }))
+
+    try {
+      const measured = { ...geometry, position }
+      expect(visualLineCursor(line, measured, 0, 'down', 6, true)).toBe(0)
+      expect(visualLineCursor(line, measured, 80, 'up', 646)).toBeUndefined()
+      expect(position).not.toHaveBeenCalled()
+
+      expect(visualLineCursor(line, measured, 0, 'up', 646, true)).toBe(80)
+      expect(position.mock.calls.length).toBeLessThanOrEqual(2 * Math.ceil(Math.log2(line.length)) + 3)
+
+      position.mockClear()
+
+      expect(visualLineCursor(line, measured, 0, 'down', 960, true)).toBe(astronaut)
+      expect(position.mock.calls.length).toBeLessThanOrEqual(2 * Math.ceil(Math.log2(line.length)) + 3)
+    } finally {
+      geometry.dispose()
+    }
+  })
+
   it('measures a textarea through a disposable mirror without changing its selection', () => {
     const input = document.createElement('textarea')
     input.value = 'before 👩‍💻 after'
@@ -134,6 +166,7 @@ describe('visual text geometry', () => {
     }
   })
 
+  // @requirement PRODUCT.md §22.2
   it('uses an isolated row with the destination indentation and removes it after measurement', () => {
     const list = document.createElement('section')
     list.className = 'node-list'
@@ -142,9 +175,14 @@ describe('visual text geometry', () => {
     const content = document.createElement('div')
     column.append(content)
     list.append(column)
-    document.body.append(list)
+    const styles = document.createElement('style')
+    styles.textContent =
+      '.node-input { direction: ltr; line-height: 20px; text-align: left; text-indent: 0; padding: 0; border-width: 0 }'
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 960, 20))
+    document.body.append(styles, list)
     try {
-      const geometry = unmountedNodeGeometry(node('long text'), 3)
+      const text = 'A note — https://example.test'
+      const geometry = unmountedNodeGeometry(node(text), 3)
 
       expect(geometry).toBeDefined()
 
@@ -153,11 +191,21 @@ describe('visual text geometry', () => {
       expect(row.style.getPropertyValue('--row-depth')).toBe('3')
       expect(row.getAttribute('aria-hidden')).toBe('true')
 
+      const position = vi.fn((offset: number) => ({ top: 0, left: offset * 10 }))
+      const measured = { ...geometry, position }
+      expect(visualLineCursor(text, measured, 0, 'down', 0, true)).toBe(0)
+      expect(position).not.toHaveBeenCalled()
+
+      expect(visualLineCursor(text, measured, 0, 'up', 950, true)).toBe(text.length - 1)
+      expect(position.mock.calls.length).toBeLessThanOrEqual(2 * Math.ceil(Math.log2(text.length)) + 3)
+
       geometry?.dispose()
 
       expect(content.children).toHaveLength(0)
       expect(list.firstElementChild).toBe(column)
     } finally {
+      bounds.mockRestore()
+      styles.remove()
       list.remove()
     }
   })
@@ -646,6 +694,26 @@ describe('editor DOM adapters', () => {
     expect(link.classList.contains('link-selected')).toBe(false)
   })
 
+  // @requirement PRODUCT.md §13
+  // @requirement PRODUCT.md §22.2
+  it('clears an old mark without comparing every link for a selection inside one text node', () => {
+    const element = document.createElement('div')
+    element.innerHTML = 'a<a class="link-selected" href="https://example.test">link</a>z'
+    document.body.append(element)
+    const link = element.querySelector('a')!
+    setDomSelection(link.firstChild!, 0, link.firstChild!, 4)
+    const createRange = vi.spyOn(document, 'createRange')
+
+    try {
+      updateSelectedLinks(element)
+
+      expect(link.classList.contains('link-selected')).toBe(false)
+      expect(createRange).not.toHaveBeenCalled()
+    } finally {
+      createRange.mockRestore()
+    }
+  })
+
   it('does not mark a link missing its final character from the selection', () => {
     const element = document.createElement('div')
     element.innerHTML = 'a<a href="https://example.test">link</a>z'
@@ -752,6 +820,40 @@ describe('editor DOM adapters', () => {
       text: 'beforeinner deeplinked',
       links: [{ start: 16, end: 22, url: '' }],
     })
+  })
+
+  // @requirement PRODUCT.md §22.2
+  it('reads both endpoints of a rich selection without attaching temporary ranges to the document', () => {
+    const element = document.createElement('div')
+    element.innerHTML = '🌳 <a href="https://example.test">a<b>bc</b></a>def'
+    document.body.append(element)
+    setDomSelection(element.querySelector('b')!.firstChild!, 1, element.lastChild!, 2)
+    const createRange = vi.spyOn(document, 'createRange')
+
+    try {
+      expect(getCaret(element)).toBe(5)
+      expect(getSelectionRange(element)).toEqual({ start: 5, end: 8 })
+      expect(createRange).not.toHaveBeenCalled()
+    } finally {
+      createRange.mockRestore()
+    }
+  })
+
+  // @requirement PRODUCT.md §22.2
+  it('bounds sibling reads near the end of a note with many links', () => {
+    const element = document.createElement('div')
+    const count = 200
+    element.innerHTML = '<a>🌳</a> '.repeat(count) + 'end'
+    document.body.append(element)
+    setDomSelection(element.lastChild!, 2, element, element.childNodes.length)
+    const previous = vi.spyOn(Node.prototype, 'previousSibling', 'get')
+
+    try {
+      expect(getSelectionRange(element)).toEqual({ start: count * 3 + 1, end: count * 3 + 3 })
+      expect(previous.mock.calls.length).toBeLessThan(20)
+    } finally {
+      previous.mockRestore()
+    }
   })
 
   it('computes caret offsets through nested inline elements and first-level children', () => {

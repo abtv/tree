@@ -12,6 +12,7 @@ type NodeRows = readonly Pick<VisibleRow, 'node'>[]
 
 interface RowOrder {
   lastPosition?: number
+  visualAnchor?: number
 }
 
 const orders = new WeakMap<readonly object[], RowOrder>()
@@ -79,9 +80,17 @@ export function selectedSubtreeRowRange(
   selection: { anchorId: string; focusId: string } | undefined,
 ): { start: number; end: number } | undefined {
   if (selection === undefined) return undefined
-  const anchor = rows.findIndex((row) => row.node.id === selection.anchorId)
-  const focus = rows.findIndex((row) => row.node.id === selection.focusId)
+  // The list and the focus guard both resolve this range on every Visual move.
+  // The anchor usually stays put, but swapping ends or starting over changes its ID.
+  const order = orderFor(rows)
+  const focus = findVisibleRowIndex(rows, selection.focusId)
+  let anchor = order.visualAnchor
+  if (anchor === undefined || rows[anchor]!.node.id !== selection.anchorId)
+    anchor =
+      selection.anchorId === selection.focusId ? focus : rows.findIndex((row) => row.node.id === selection.anchorId)
   if (anchor < 0 || focus < 0 || rows[anchor]!.parentId !== rows[focus]!.parentId) return undefined
+  order.visualAnchor = anchor
+
   const start = Math.min(anchor, focus)
   let end = Math.max(anchor, focus)
   const depth = rows[end]!.depth

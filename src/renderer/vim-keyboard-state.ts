@@ -25,7 +25,7 @@ interface VimKeyboardStateDeps {
   changeVimMode: VimKeyboardState['setMode']
   onPreviewAttachment: VimKeyboardState['openAttachment']
   schedulePendingCaret: (pending: Pick<PendingCaret, 'nodeId' | 'input' | 'cursor' | 'reveal'>) => void
-  nodeVisualSelection: NodeVisualSelection | undefined
+  getNodeVisualSelection: () => NodeVisualSelection | undefined
   setNodeVisualSelection: (selection: NodeVisualSelection | undefined) => void
   moveNodeVisual: VimKeyboardState['nodeVisual']['move']
   commandNodeVisual: VimKeyboardState['nodeVisual']['command']
@@ -52,7 +52,7 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
     changeVimMode,
     onPreviewAttachment,
     schedulePendingCaret,
-    nodeVisualSelection,
+    getNodeVisualSelection,
     setNodeVisualSelection,
     moveNodeVisual,
     commandNodeVisual,
@@ -140,6 +140,7 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       },
       move: moveNodeVisual,
       swap: () => {
+        const nodeVisualSelection = getNodeVisualSelection()
         if (nodeVisualSelection === undefined) return
         const { anchorId, focusId } = nodeVisualSelection
         // A one-node range has nothing to exchange, and focusing its node again would move the caret.
@@ -150,7 +151,7 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       },
       command: commandNodeVisual,
       shift: shiftNodeVisual,
-      selection: () => nodeVisualSelection,
+      selection: getNodeVisualSelection,
     },
     shiftCurrentNode,
     verticalOperator,

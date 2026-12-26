@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { GlobalSearchPopup } from './GlobalSearchPopup'
+import { ResultTextPieces } from './search-result-pieces'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { APPLE_SHORTCUTS } from './shortcut-profile'
 import { createVimCommandState } from './vim-command-state'
@@ -492,6 +493,65 @@ it('mounts newly visible results before the resize notification returns', () => 
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+// @requirement PRODUCT.md §20.14
+// @requirement PRODUCT.md §22.1
+it('highlights repeated matches without splitting unstruck titles or paths into pieces', () => {
+  const { store } = setup()
+  const text = 'Ab '.repeat(40) + 'tail'
+  vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
+    publish([{ id: 'one', text, path: 'Cabin' }])
+    return vi.fn()
+  })
+  const split = vi.spyOn(ResultTextPieces.prototype, 'split')
+
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ab' } })
+
+  const result = screen.getByRole('option')
+  const title = result.querySelector('.recent-node-text')!
+  expect(title.textContent).toBe(text)
+  expect(title.querySelectorAll('strong')).toHaveLength(40)
+  expect(result.querySelector('.recent-node-path strong')).toHaveTextContent('ab')
+  expect(split).not.toHaveBeenCalled()
+})
+
+// @requirement PRODUCT.md §20.14
+// @requirement PRODUCT.md §22.1
+it('skips unchanged result highlights on arrow keys but refreshes them for a new query', () => {
+  const { store } = setup()
+  let reads = 0
+  const struck = {
+    get start() {
+      reads++
+      return 0
+    },
+    end: 6,
+  }
+  vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
+    publish([
+      { id: 'first', text: 'Parent note 1', path: null },
+      { id: 'second', text: 'Parent note 2', path: null },
+      { id: 'third', text: 'Note 3', path: 'Parent note', pathStruckMatches: [struck] },
+    ])
+    return vi.fn()
+  })
+  const input = screen.getByRole('searchbox')
+  fireEvent.change(input, { target: { value: 'note' } })
+  const path = screen.getAllByRole('option')[2]!.querySelector('.recent-node-path')!
+  expect(path.querySelector('strong')).toHaveTextContent('note')
+  expect(reads).toBeGreaterThan(0)
+  reads = 0
+
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+
+  expect(screen.getAllByRole('option')[1]).toHaveAttribute('aria-selected', 'true')
+  expect(reads).toBe(0)
+
+  fireEvent.change(input, { target: { value: 'parent' } })
+
+  expect(path.querySelector('strong .node-text-struck')).toHaveTextContent('Parent')
+  expect(reads).toBeGreaterThan(0)
 })
 
 it('reveals an already highlighted selection without scheduling a second layout update', () => {

@@ -29,12 +29,19 @@ export function unmountedNodeGeometry(
   const input = document.createElement('div')
   input.className = 'node-input'
   input.innerHTML = richTextHtml(node)
+  if (node.children.length > 0) {
+    // The desktop stylesheet uses this sibling to set the branch's font weight and wrapping.
+    const marker = document.createElement('span')
+    marker.className = 'node-enter-control-has-children'
+    marker.hidden = true
+    row.append(marker)
+  }
   row.append(input)
   content.append(row)
   try {
     const geometry = visualTextGeometry(input)
     return {
-      position: geometry.position,
+      ...geometry,
       dispose: () => {
         geometry.dispose()
         row.remove()
@@ -69,7 +76,7 @@ export function textCellAtPoint(element: HTMLElement, x: number, y: number): num
 
 interface LineGeometry {
   position: (offset: number) => { top: number; left: number }
-  /** Only this exact text has one UTF-16 unit per cell and increasing columns within each line. */
+  /** Only this exact text has nondecreasing columns within each line. */
   orderedText?: string | undefined
   /** A single line can have unordered columns. Its first position is known only for simple text. */
   singleLine?: { text: string; firstLeft: number | undefined } | undefined
@@ -83,11 +90,14 @@ function isSingleLineEditor(element: HTMLElement, bounds: DOMRect, lineHeight: n
   )
 }
 
-function textareaLines(input: HTMLTextAreaElement): Pick<LineGeometry, 'orderedText' | 'singleLine'> {
+function editorLines(input: HTMLElement): Pick<LineGeometry, 'orderedText' | 'singleLine'> | undefined {
+  if (!(input instanceof HTMLTextAreaElement) && !input.classList.contains('node-input')) return undefined
   const style = getComputedStyle(input)
-  const text = input.value
-  // Combining marks, bidi overrides and reordered runs require the full character search.
-  const orderedText = style.direction === 'ltr' && !/[^\t\n -~\u0400-\u045f]/.test(text) ? text : undefined
+  const text = nodeText(input)
+  // Tree's links preserve direction. Restrict binary search to known left-to-right runs.
+  // All offsets of a joined emoji share one box, and ties return its first offset.
+  const unordered = /[^\ufe0f\t\n -~\u00a0«»\u00c0-\u024f\u0400-\u045f\u2010-\u2015\u2018-\u201f•…\p{Emoji}\u200d]/u
+  const orderedText = style.direction === 'ltr' && !unordered.test(text) ? text : undefined
   if (!isSingleLineEditor(input, input.getBoundingClientRect(), Number.parseFloat(style.lineHeight))) {
     return { orderedText }
   }
@@ -106,7 +116,7 @@ function textareaLines(input: HTMLTextAreaElement): Pick<LineGeometry, 'orderedT
 
 /** Measure wrapped text without changing the live selection. Dispose after a vertical command. */
 export function visualTextGeometry(element: HTMLElement): LineGeometry & { dispose: () => void } {
-  const lines = element instanceof HTMLTextAreaElement ? textareaLines(element) : undefined
+  const lines = editorLines(element)
   // Leaving a single line or entering it at the first column may need no measured positions.
   let measured = lines?.singleLine === undefined ? measureTextGeometry(element) : undefined
   // The ten steps of J/K probe many of the same offsets. Bound even a line of zero-width glyphs.
@@ -601,17 +611,28 @@ export function getCaret(element: HTMLElement): number {
 /** Read a boundary's UTF-16 text offset without changing the live selection. */
 function textOffsetAtBoundary(element: HTMLElement, container: Node, boundaryOffset: number): number {
   if (!element.contains(container)) return 0
+  // A native prefix read is cheaper than walking many inline siblings in JavaScript.
+  // Keep it for fragmented notes, except at the first run where there is no prefix.
+  if (container !== element.firstChild && element.childNodes.length > 16) {
+    const prefix = element.ownerDocument.createRange()
+    prefix.selectNodeContents(element)
+    prefix.setEnd(container, boundaryOffset)
+    return prefix.toString().length
+  }
+
+  // Each live Range stays attached until collection, making later row removal more expensive.
+  // The native offset counts UTF-16 units in text nodes and children in elements.
+  let offset = container.nodeType === Node.TEXT_NODE ? boundaryOffset : 0
   if (container.nodeType === Node.ELEMENT_NODE) {
     const children = container.childNodes
-    let offset = 0
     for (let index = 0; index < boundaryOffset; index += 1) offset += children[index]?.textContent?.length ?? 0
-    const prefix = container === element ? 0 : getCaretPrefix(element, container)
-    return prefix + offset
   }
-  const before = element.ownerDocument.createRange()
-  before.selectNodeContents(element)
-  before.setEnd(container, boundaryOffset)
-  return before.toString().length
+  for (let current: Node | null = container; current !== null && current !== element; current = current.parentNode) {
+    for (let sibling = current.previousSibling; sibling !== null; sibling = sibling.previousSibling) {
+      if (sibling.nodeType !== Node.COMMENT_NODE) offset += sibling.textContent?.length ?? 0
+    }
+  }
+  return offset
 }
 
 export function getSelectionRange(element: HTMLElement): { start: number; end: number } {
@@ -813,14 +834,19 @@ export function collapseSelectionToAnchor(element: HTMLElement): void {
   selection.collapse(selection.anchorNode, selection.anchorOffset)
 }
 
+export function selectedLinkRange(): Range | undefined {
+  const selection = globalThis.getSelection()
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return undefined
+  const range = selection.getRangeAt(0)
+  // Even the full label of a link lies inside its element boundaries. A selection confined
+  // to one text node cannot cover an anchor by the boundary rule below.
+  return range.commonAncestorContainer.nodeType === Node.TEXT_NODE ? undefined : range
+}
+
 export function updateSelectedLinks(element: HTMLElement): void {
   const links = element.querySelectorAll('a')
-  // Every selection change runs this for every mounted input, and each Range stays attached to the
-  // document until garbage collection, slowing every later DOM removal; create one only when needed.
   if (links.length === 0) return
-  const selection = globalThis.getSelection()
-  const range =
-    selection !== null && selection.rangeCount > 0 && !selection.isCollapsed ? selection.getRangeAt(0) : undefined
+  const range = selectedLinkRange()
   if (!range?.intersectsNode(element)) {
     for (const link of links) if (link.classList.contains('link-selected')) link.classList.remove('link-selected')
     return
@@ -892,27 +918,6 @@ export function setSelectionRange(element: HTMLElement, anchor: number, focus: n
 export function isCollapsedSelection(): boolean {
   const selection = globalThis.getSelection()
   return selection === null || selection.isCollapsed
-}
-
-function getCaretPrefix(element: HTMLElement, container: Node): number {
-  let offset = 0
-  let current: Node | null = container
-  while (current !== null && current.parentNode !== null && current.parentNode !== element) {
-    let sibling = current.previousSibling
-    while (sibling !== null) {
-      offset += sibling.textContent?.length ?? 0
-      sibling = sibling.previousSibling
-    }
-    current = current.parentNode
-  }
-  if (current !== null && current.parentNode === element) {
-    let sibling = current.previousSibling
-    while (sibling !== null) {
-      offset += sibling.textContent?.length ?? 0
-      sibling = sibling.previousSibling
-    }
-  }
-  return element === container ? 0 : offset
 }
 
 function escapeHtml(value: string): string {

@@ -169,7 +169,6 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
     cursor,
     imageActive: false,
   }
-  let previousCaret = initialCaret
   const measure: MeasureRow = (target) => {
     const element =
       target.id === node.id
@@ -195,6 +194,11 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
     let preferredLeft = goalMatches ? goal.left : undefined
     if (cursor === 0) preferredLeft ??= startingGeometry?.singleLine?.firstLeft
     preferredLeft ??= startingGeometry?.position(cursor).left
+    // A native selection in a rich editor takes focus. Keep the intermediate steps of J/K
+    // local so they don't move focus or scroll through every editor on the way.
+    let destinationId: string | undefined
+    let destinationCaret = initialCaret
+    let movedFocus = false
     navigateVertically({
       store,
       node,
@@ -202,23 +206,17 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
       direction,
       count,
       applyCaretState: (nodeId, caret, fromFocus) => {
-        const state = store.getSnapshot()
-        if (canMeasureLines && state.status === 'ready' && fromFocus && previousCaret.imageActive && !caret.imageActive)
-          preferredLeft =
-            geometry(requireNode(state.document, nodeId).node)?.position(caret.cursor).left ?? preferredLeft
-        previousCaret = caret
-        if (fromFocus === undefined) vim.applyCaretState?.(nodeId, caret)
-        else vim.applyCaretState?.(nodeId, caret, fromFocus)
-        if (state.status === 'ready' && canMeasureLines) {
-          vim.commandState.verticalGoal = {
-            nodeId,
-            cursor: caret.cursor,
-            left: preferredLeft ?? 0,
-            viewportWidth,
-            focusToken: state.focus.token,
-            text: requireNode(state.document, nodeId).node.text,
+        if (fromFocus) {
+          movedFocus = true
+          if (canMeasureLines && destinationCaret.imageActive && !caret.imageActive) {
+            const state = store.getSnapshot()
+            if (state.status === 'ready')
+              preferredLeft =
+                geometry(requireNode(state.document, nodeId).node)?.position(caret.cursor).left ?? preferredLeft
           }
         }
+        destinationId = nodeId
+        destinationCaret = caret
       },
       textLineCursor: (target, offset, entering, resetColumn) => {
         if (!canMeasureLines) return undefined
@@ -230,6 +228,22 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
         return next === undefined ? undefined : normalLineCursor(target.text, next)
       },
     })
+
+    if (destinationId === undefined) return
+    const state = store.getSnapshot()
+    // A last step within a node still belongs to the focus request that reached it.
+    if (movedFocus) vim.applyCaretState?.(destinationId, destinationCaret, true)
+    else vim.applyCaretState?.(destinationId, destinationCaret)
+    if (canMeasureLines && state.status === 'ready') {
+      vim.commandState.verticalGoal = {
+        nodeId: destinationId,
+        cursor: destinationCaret.cursor,
+        left: preferredLeft ?? 0,
+        viewportWidth,
+        focusToken: state.focus.token,
+        text: requireNode(state.document, destinationId).node.text,
+      }
+    }
   })
   vim.revealCaret?.()
 }

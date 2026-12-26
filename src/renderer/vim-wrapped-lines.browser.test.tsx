@@ -167,9 +167,39 @@ describe.each([false, true])('wrapped lines (rich %s)', (rich) => {
 })
 
 // @requirement PRODUCT.md §20.2.9
+// @requirement PRODUCT.md §22.2
+it('moves native focus directly to the destination of a ten-line motion through linked notes', async () => {
+  const text = 'Follow https://example.test for details'
+  const roots = Array.from({ length: 11 }, (_, index) => ({ id: String(index), text, children: [] }))
+  const { container } = await renderApp({ vimEnabled: true, document: { roots } })
+  const first = await editorAt(container, 1)
+  const last = await editorAt(container, 11)
+  await expect.element(first).toHaveFocus()
+  expect(first).toHaveAttribute('contenteditable', 'true')
+  setCaret(first, 12)
+  const focused: EventTarget[] = []
+  container.addEventListener('focusin', (event) => focused.push(event.target!))
+
+  await userEvent.keyboard('{Shift>}J{/Shift}')
+
+  expect(last).toHaveFocus()
+  expect(caretOffset(last)).toBe(12)
+  expect(focused).toEqual([last])
+
+  await userEvent.keyboard('{Shift>}K{/Shift}')
+
+  expect(first).toHaveFocus()
+  expect(caretOffset(first)).toBe(12)
+  expect(focused).toEqual([last, first])
+})
+
+// @requirement PRODUCT.md §20.2.9
 it.each([
   ['abc אבגדהוזחט xyz', 5],
   ['abc é 👩🏽‍🚀 xyz', 7],
+  ['Plan — 👩🏽‍🚀 xyz', 7],
+  ['Plan — 👩🏽‍🚀 https://example.test', 7],
+  ['abc אבגדהוזחט https://example.test', 5],
 ] as const)('keeps the visual column across single-line notes containing %s', async (line, offset) => {
   const roots = ['first', 'second'].map((id) => ({ id, text: line, children: [] }))
   const { container } = await renderApp({ vimEnabled: true, document: { roots } })

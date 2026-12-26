@@ -1,5 +1,6 @@
 import {
   Fragment,
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -142,7 +143,7 @@ interface SearchMeasurement {
   viewportHeight: number
 }
 
-function SearchResultText({
+const SearchResultText = memo(function SearchResultText({
   text,
   query,
   revealKey,
@@ -176,10 +177,12 @@ function SearchResultText({
   }, [matches, onReveal, revealKey])
 
   // The spans below are rendered in text order, so one cursor walks the struck ranges once.
-  const pieces = new ResultTextPieces(struckMatches)
+  const pieces = struckMatches.length === 0 ? undefined : new ResultTextPieces(struckMatches)
 
   /** Splits a span at struck-through boundaries. */
   function renderText(start: number, end: number): React.ReactNode {
+    // Plain results need no intermediate pieces or arrays for each match and gap.
+    if (pieces === undefined) return text.slice(start, end)
     return pieces.split(start, end).map(({ start: from, end: to, struck }) =>
       struck ? (
         <span className="node-text-struck" key={from}>
@@ -210,7 +213,7 @@ function SearchResultText({
       {to < text.length && '…'}
     </>
   )
-}
+})
 
 export function GlobalSearchPopup({
   store,

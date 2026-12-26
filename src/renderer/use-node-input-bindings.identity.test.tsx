@@ -91,10 +91,19 @@ describe('input bindings callback identity', () => {
     expectStableControls(before, f.result.current)
   })
 
+  it('keeps bindings and controls stable when only the whole-node range changes', async () => {
+    const f = await fixture()
+    const before = f.result.current
+
+    f.rerender({ ...f.options, nodeVisualSelection: { anchorId: 'second', focusId: 'first' } })
+
+    expect(f.result.current.bindings).toBe(before.bindings)
+    expectStableControls(before, f.result.current)
+  })
+
   const changes: { name: keyof Options; patch: Partial<Options> }[] = [
     { name: 'vimEnabled', patch: { vimEnabled: false } },
     { name: 'persistenceLocked', patch: { persistenceLocked: true } },
-    { name: 'nodeVisualSelection', patch: { nodeVisualSelection: { anchorId: 'first', focusId: 'second' } } },
     { name: 'onPreviewAttachment', patch: { onPreviewAttachment: () => undefined } },
     { name: 'onFoldCommand', patch: { onFoldCommand: () => undefined } },
   ]

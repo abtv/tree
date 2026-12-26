@@ -58,7 +58,7 @@ async function fixture(selection?: NodeVisualSelection, text = 'hello', unavaila
     changeVimMode: vi.fn(),
     onPreviewAttachment: vi.fn(),
     schedulePendingCaret: vi.fn(),
-    nodeVisualSelection: selection,
+    getNodeVisualSelection: vi.fn(() => selection),
     setNodeVisualSelection: vi.fn(),
     moveNodeVisual: vi.fn(),
     commandNodeVisual: vi.fn(),
@@ -311,8 +311,11 @@ describe('whole-node Visual and structural owners', () => {
     expect(f.store.getSnapshot()).toBe(before)
   })
 
-  it('swaps the render-time selection only when present', async () => {
-    const f = await fixture({ anchorId: 'node', focusId: 'child' })
+  it('swaps the latest selection only when present', async () => {
+    const f = await fixture()
+    const selected = { anchorId: 'node', focusId: 'child' }
+    f.deps.getNodeVisualSelection.mockReturnValue(selected)
+    expect(f.vim.nodeVisual.selection()).toEqual(selected)
 
     f.vim.nodeVisual.swap()
 

@@ -15,6 +15,7 @@ import {
   getSelectionRange,
   hasAttachmentCharacter,
   isCollapsedSelection,
+  selectedLinkRange,
   setCaret,
   setNormalCaret,
   isSelectionWithin,
@@ -494,12 +495,19 @@ export function useNodeInputBindings({
     applyCaretState(target.id, next)
   }, [store, applyCaretState])
 
+  // Only the rows whose focus or highlight changes need new props. The handlers on every
+  // other row must still act on the range that App most recently committed.
+  const committedNodeSelection = useRef(nodeVisualSelection)
+  useLayoutEffect(() => {
+    committedNodeSelection.current = nodeVisualSelection
+  }, [nodeVisualSelection])
+
   const moveNodeVisual = useCallback(
     (direction: 'up' | 'down' | 'first' | 'last', steps = 1): void => {
       nodeVisualCommands.moveNodeVisual(
         {
           store,
-          nodeVisualSelection,
+          nodeVisualSelection: committedNodeSelection.current,
           setNodeVisualSelection,
           syncImageCaretToFocus,
         },
@@ -507,7 +515,7 @@ export function useNodeInputBindings({
         steps,
       )
     },
-    [store, nodeVisualSelection, setNodeVisualSelection, syncImageCaretToFocus],
+    [store, setNodeVisualSelection, syncImageCaretToFocus],
   )
 
   const commandNodeVisual = useCallback(
@@ -517,14 +525,14 @@ export function useNodeInputBindings({
           store,
           session: vimSession.current,
           commandState: vimCommandState.current,
-          nodeVisualSelection,
+          nodeVisualSelection: committedNodeSelection.current,
           changeVimMode,
           syncImageCaretToFocus,
         },
         command,
       )
     },
-    [store, nodeVisualSelection, changeVimMode, syncImageCaretToFocus, vimSession, vimCommandState],
+    [store, changeVimMode, syncImageCaretToFocus, vimSession, vimCommandState],
   )
 
   const verticalOperator = useCallback(
@@ -547,12 +555,12 @@ export function useNodeInputBindings({
   const shiftNodeVisual = useCallback(
     (direction: 'in' | 'out', confineOutdentToCurrentParent = false): void => {
       nodeVisualCommands.shiftNodeVisual(
-        { store, commandState: vimCommandState.current, nodeVisualSelection },
+        { store, commandState: vimCommandState.current, nodeVisualSelection: committedNodeSelection.current },
         direction,
         confineOutdentToCurrentParent,
       )
     },
-    [store, nodeVisualSelection],
+    [store],
   )
 
   const shiftCurrentNode = useCallback(
@@ -893,11 +901,20 @@ export function useNodeInputBindings({
 
   useEffect(() => {
     const update = (): void => {
+      const active = document.activeElement
+      let links: { range: Range | undefined; hasHighlights: boolean } | undefined
       for (const input of inputs.current.values()) {
-        if (!(input instanceof HTMLTextAreaElement)) updateSelectedLinks(input)
-        if (input === document.activeElement) {
+        if (input === active) {
           input.classList.toggle('node-input-text-selected', hasMultiCharacterSelection(input))
         }
+        if (input instanceof HTMLTextAreaElement) continue
+        // Only rich fields share the document selection. It can span several editors.
+        links ??= {
+          range: selectedLinkRange(),
+          hasHighlights: document.getElementsByClassName('link-selected').length > 0,
+        }
+        if (links.range?.intersectsNode(input) || (links.hasHighlights && input.querySelector('a.link-selected')))
+          updateSelectedLinks(input)
       }
     }
     document.addEventListener('selectionchange', update)
@@ -1182,7 +1199,7 @@ export function useNodeInputBindings({
                   changeVimMode,
                   onPreviewAttachment,
                   schedulePendingCaret,
-                  nodeVisualSelection,
+                  getNodeVisualSelection: () => committedNodeSelection.current,
                   setNodeVisualSelection,
                   moveNodeVisual,
                   commandNodeVisual,
@@ -1215,7 +1232,6 @@ export function useNodeInputBindings({
       shiftFocusedNode,
       standardActions,
       repeatStructural,
-      nodeVisualSelection,
       onFoldCommand,
       registerHandle,
       setNodeVisualSelection,

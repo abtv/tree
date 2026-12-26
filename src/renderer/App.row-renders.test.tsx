@@ -66,6 +66,80 @@ it('renders only the rows a Vim row move leaves and reaches', async () => {
 })
 
 // @requirement PRODUCT.md §22.2
+it('keeps a plain text selection local when there are no linked editors', async () => {
+  await fixture()
+  const active = document.activeElement as HTMLTextAreaElement
+  active.setSelectionRange(0, 3)
+  const readSelection = vi.spyOn(window, 'getSelection')
+
+  try {
+    document.dispatchEvent(new Event('selectionchange'))
+
+    expect(readSelection).not.toHaveBeenCalled()
+    expect(active).toHaveClass('node-input-text-selected')
+  } finally {
+    readSelection.mockRestore()
+  }
+})
+
+// @requirement PRODUCT.md §13
+// @requirement PRODUCT.md §22.2
+it('refreshes link highlights only where a selection arrived or left', async () => {
+  const roots = ['a', 'b', 'c'].map((id) => ({ ...textRow(id), text: `Read https://example.test/${id}` }))
+  await fixture(roots)
+  const [first, second, third] = screen.getAllByRole('link')
+  const untouched = vi.spyOn(third!.closest('.node-input')!, 'querySelectorAll')
+  const selection = window.getSelection()!
+  const select = (link: HTMLElement) => {
+    selection.selectAllChildren(link.closest('.node-input')!)
+    document.dispatchEvent(new Event('selectionchange'))
+  }
+
+  try {
+    select(first!)
+
+    expect(first).toHaveClass('link-selected')
+    expect(second).not.toHaveClass('link-selected')
+
+    select(second!)
+
+    expect(first).not.toHaveClass('link-selected')
+    expect(second).toHaveClass('link-selected')
+
+    selection.removeAllRanges()
+    document.dispatchEvent(new Event('selectionchange'))
+
+    expect(second).not.toHaveClass('link-selected')
+    expect(untouched).not.toHaveBeenCalledWith('a')
+  } finally {
+    untouched.mockRestore()
+  }
+})
+
+// @requirement PRODUCT.md §20.2.23
+// @requirement PRODUCT.md §22.2
+it('renders only the rows whose focus or highlight changes in whole-node Visual mode', async () => {
+  const f = await fixture()
+  const step = async (key: string, focus: string, selected: string[], rendered: string[]) => {
+    renderedRows.ids = []
+
+    await f.press(document.activeElement as HTMLElement, key)
+
+    expect(f.snapshot().location.selectedNodeId).toBe(focus)
+    const rows = document.querySelectorAll<HTMLElement>('.node-row-visual-selected')
+    expect([...rows].map((row) => row.dataset.nodeId)).toEqual(selected)
+    expect(renderedAgain()).toEqual(rendered)
+  }
+
+  await step('V', 'a', ['a'], ['a'])
+  await step('j', 'b', ['a', 'b'], ['a', 'b'])
+  await step('j', 'c', ['a', 'b', 'c'], ['b', 'c'])
+  await step('o', 'a', ['a', 'b', 'c'], ['a', 'c'])
+  await step('j', 'b', ['b', 'c'], ['a', 'b'])
+  await step('Escape', 'b', [], ['b', 'c'])
+})
+
+// @requirement PRODUCT.md §22.2
 it('renders no row again when only the Vim mode changes', async () => {
   const f = await fixture()
   const mode = (): string | null => screen.getByLabelText('Vim mode').textContent
