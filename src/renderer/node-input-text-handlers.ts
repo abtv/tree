@@ -3,7 +3,7 @@ import type { EditorStore } from '../application/editor-store'
 import { hasHttpLink, type TreeNode } from '../domain/document'
 import type { NodeInputBindings } from './NodeInput'
 import type { PendingCaret } from './node-input-types'
-import { getCaret, nodeText, readEditableContent } from './editor-dom'
+import { getCaret, nodeText } from './editor-dom'
 import { clearPending, type VimCommandState } from './vim-command-state'
 import type { EditorComposition } from './editor-composition'
 
@@ -42,7 +42,7 @@ export function createTextEditHandlers(
     onContentInput: (event: FormEvent<HTMLElement>) => {
       const native = event.nativeEvent as Partial<InputEvent> | undefined
       const composingNow = composition.owns(event.currentTarget) || native?.isComposing === true
-      const text = readEditableContent(event.currentTarget).text
+      const text = nodeText(event.currentTarget)
       // Native composition owns its selection, and a no-op edit triggers no render to consume a pending caret.
       if (!composingNow && text !== node.text)
         schedulePendingCaret({
@@ -73,7 +73,7 @@ export function createTextEditHandlers(
     },
     onCompositionStart: (event) => {
       const input = event.currentTarget
-      const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
+      const text = nodeText(input)
       clearPending(commandState)
       composition.start(input, text)
     },

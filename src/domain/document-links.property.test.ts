@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { applyTextEdits, isHttpUrl, nodeLinks, type TextEdit } from './document-links'
+import { applyTextEdits, hasHttpLink, isHttpUrl, nodeLinks, type TextEdit } from './document-links'
 import { propertyRuns } from '../test/property-runs'
 
 const address = fc.webUrl().filter(isHttpUrl)
@@ -43,15 +43,22 @@ describe('hyperlinks of a text', () => {
   })
 
   it('gives ordered whole words that are valid addresses, whatever the text and its edits', () => {
+    const fragment = fc.constantFrom(' ', '\n', '\r\n', '\u00a0', '\u2028', '(', 'x', '🪿', 'HTTPs://a.io', 'http:')
     const scenario = fc
-      .array(fc.oneof(fc.string({ maxLength: 12 }), address, fc.constantFrom(' ', '\n', '(', 'x')), { maxLength: 8 })
+      .array(fc.oneof(fc.string({ maxLength: 12 }), address, fragment), { maxLength: 8 })
       .map((parts) => parts.join(''))
       .chain((text) => orderedEdits(text).map((edits) => applyTextEdits(text, edits)))
 
     fc.assert(
       fc.property(scenario, (text) => {
+        const expected = text.split(/\s+/).filter(isHttpUrl)
+        const links = nodeLinks({ text })
+
+        expect(links.map((link) => link.url)).toEqual(expected)
+        expect(hasHttpLink(text)).toBe(expected.length > 0)
+
         let previousEnd = 0
-        for (const link of nodeLinks({ text })) {
+        for (const link of links) {
           expect(link.start).toBeGreaterThanOrEqual(previousEnd)
           expect(link.end).toBeGreaterThan(link.start)
           expect(text.slice(link.start, link.end)).toBe(link.url)

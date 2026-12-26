@@ -50,14 +50,18 @@ export interface TextSpan {
 
 /** The span of `next` that one contiguous edit of `previous` wrote: what lies between their shared ends. */
 function insertedSpan(previous: string, next: string): TextSpan {
+  // Appending and backspacing at the end can compare the entire shared prefix at once.
+  if (next.startsWith(previous)) return { start: previous.length, end: next.length }
+  if (previous.startsWith(next)) return { start: next.length, end: next.length }
+
   let prefix = 0
   const shared = Math.min(previous.length, next.length)
-  while (prefix < shared && previous[prefix] === next[prefix]) prefix += 1
+  while (prefix < shared && previous.charCodeAt(prefix) === next.charCodeAt(prefix)) prefix += 1
   let suffix = 0
   while (
     suffix < previous.length - prefix &&
     suffix < next.length - prefix &&
-    previous[previous.length - 1 - suffix] === next[next.length - 1 - suffix]
+    previous.charCodeAt(previous.length - 1 - suffix) === next.charCodeAt(next.length - 1 - suffix)
   ) {
     suffix += 1
   }

@@ -18,18 +18,19 @@ export function isHttpUrl(value: string): boolean {
   }
 }
 
-/** Scan pasted or edited words without retaining unrelated text tokens. */
+/** Only complete whitespace-delimited words starting with an HTTP(S) scheme can be links. */
 export function* recognizeHttpLinks(text: string): Generator<LinkRange> {
-  for (const match of text.matchAll(/\S+/g)) {
-    const url = match[0]
+  for (const match of text.matchAll(/(?:^|\s)(https?:\/\/\S+)/gi)) {
+    const url = match[1]!
     if (!isHttpUrl(url)) continue
-    yield { start: match.index, end: match.index + url.length, url }
+    const end = match.index + match[0].length
+    yield { start: end - url.length, end, url }
   }
 }
 
 /** Most text has no scheme at all, which spares it the scan of its words. */
 function mayHoldHttpLink(text: string): boolean {
-  return /https?:/i.test(text)
+  return /https?:\/\//i.test(text)
 }
 
 /** Whether any whitespace-delimited word of the text is a hyperlink. */

@@ -22,11 +22,11 @@ export class CompletionController {
     nodeId: string,
     text: string,
     caret: number,
-    excluded: readonly { start: number; end: number }[],
+    readExcluded: () => readonly { start: number; end: number }[],
     initialEmoji?: readonly EmojiSuggestion[],
   ): void {
     const match = suggestEmoji(text, caret, initialEmoji)
-    if (match === undefined || excluded.some((range) => range.start < match.end && range.end > match.start)) {
+    if (match === undefined || readExcluded().some((range) => range.start < match.end && range.end > match.start)) {
       this.close()
       return
     }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { EditorStore } from '../application/editor-store'
 import { requireNode, type TreeNode } from '../domain/document'
 import { CompletionController } from './completion-controller'
-import { expressionPosition, getCaret, getSelectionRange, readEditableContent } from './editor-dom'
+import { expressionPosition, getSelectionRange, nodeText, readEditableContent } from './editor-dom'
 import type { NodeInputBindings } from './NodeInput'
 import type { CompletionPopupPresentation } from './CompletionPopup'
 import type { VimMode } from './vim-editing'
@@ -66,7 +66,7 @@ export function useCompletion(
     const popup = owner.current.popup
     if (popup === undefined || element === undefined) return
     const selection = getSelectionRange(element)
-    const text = element instanceof HTMLTextAreaElement ? element.value : readEditableContent(element).text
+    const text = nodeText(element)
     owner.current.observe(
       popup.nodeId,
       text,
@@ -150,14 +150,19 @@ export function useCompletion(
         close()
         return
       }
-      const content =
-        element instanceof HTMLTextAreaElement ? { text: element.value, links: [] } : readEditableContent(element)
       const selection = getSelectionRange(element)
       if (selection.start !== selection.end) {
         close()
         return
       }
-      owner.current.edit(node.id, content.text, getCaret(element), content.links, store.emojiHistory.suggestions)
+      // Only an actual shortcode match needs the live link ranges of a rich editor.
+      owner.current.edit(
+        node.id,
+        nodeText(element),
+        selection.start,
+        () => (element instanceof HTMLTextAreaElement ? [] : readEditableContent(element).links),
+        store.emojiHistory.suggestions,
+      )
       const state = store.getSnapshot()
       context.current = state.status === 'ready' ? { parentId: state.location.currentParentId } : undefined
       project()
@@ -192,10 +197,7 @@ export function useCompletion(
       onCompositionEnd: (event) => {
         const initialText = composition.initialText(event.currentTarget)
         bindings.onCompositionEnd(event)
-        const text =
-          event.currentTarget instanceof HTMLTextAreaElement
-            ? event.currentTarget.value
-            : readEditableContent(event.currentTarget).text
+        const text = nodeText(event.currentTarget)
         if (text !== initialText) edit(node, event.currentTarget, event.nativeEvent)
       },
       onBlur: (event) => {

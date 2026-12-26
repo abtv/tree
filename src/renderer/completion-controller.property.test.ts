@@ -9,7 +9,7 @@ it('retains literal emoji fragments and bounds selection across arbitrary popup 
     fc.property(fc.constantFrom(':roc', ':ma', ':woman_techn'), fc.array(fc.constantFrom(-1, 1)), (text, commands) => {
       const assist = new CompletionController()
 
-      assist.edit('n', text, text.length, [])
+      assist.edit('n', text, text.length, () => [])
       const count = assist.popup!.suggestions.length
       let selected = 0
       for (const direction of commands) {
@@ -33,7 +33,7 @@ it('never reopens a dismissed popup through arbitrary observation and navigation
   fc.assert(
     fc.property(fc.array(fc.integer({ min: -1, max: 1 })), (commands) => {
       const assist = new CompletionController()
-      assist.edit('n', ':rocke', 6, [])
+      assist.edit('n', ':rocke', 6, () => [])
       const count = assist.popup!.suggestions.length
       let selected = 0
       for (const direction of commands) {
