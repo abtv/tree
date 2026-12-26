@@ -162,11 +162,14 @@ test('empty Search shows current stars on first opening and after editing in a l
   expect(editedFocusMs).toBeLessThan(24)
 })
 
-async function layouts(session: CDPSession): Promise<number> {
+async function renderingCounts(session: CDPSession) {
   const { metrics } = await session.send('Performance.getMetrics')
-  const count = metrics.find((metric) => metric.name === 'LayoutCount')
-  if (count === undefined) throw new Error('Missing renderer layout count')
-  return count.value
+  const count = (name: string) => {
+    const metric = metrics.find((item) => item.name === name)
+    if (metric === undefined) throw new Error(`Missing renderer metric: ${name}`)
+    return metric.value
+  }
+  return { layouts: count('LayoutCount'), styles: count('RecalcStyleCount') }
 }
 
 // Sum CPU time in the main, renderer and GPU processes. This excludes work on GPU hardware.
@@ -226,7 +229,7 @@ for (const rate of [1, 4]) {
         const column = Math.abs(step) === 1 ? 0 : 7
         const start = step < 0 ? -count * step : 0
         const destination = start + count * step
-        const before = await layouts(session)
+        const before = await renderingCounts(session)
         const cpuBefore = rate === 1 ? await processCpu(tree) : undefined
 
         await sendVerticalBurst(app, key, count, 16)
@@ -235,7 +238,9 @@ for (const rate of [1, 4]) {
           { samples, key, count },
         )
         const cpuAfter = cpuBefore ? await processCpu(tree) : undefined
-        const layoutsPerKey = round(((await layouts(session)) - before) / count)
+        const after = await renderingCounts(session)
+        const layoutsPerKey = round((after.layouts - before.layouts) / count)
+        const stylesPerKey = round((after.styles - before.styles) / count)
         const series = await samples.evaluate((groups, key) => groups[key]!, key)
         const name = Math.abs(step) === 1 ? key : 'fast-' + key.toLowerCase()
         writeFileSync(info.outputPath(name + '.json'), JSON.stringify(series, null, 2))
@@ -272,6 +277,7 @@ for (const rate of [1, 4]) {
             p95ProcessingMs,
             p95TwoRafMs,
             layoutsPerKey,
+            stylesPerKey,
             ...(cpuMsPerKey === undefined ? {} : { cpuMsPerKey }),
           },
         })
@@ -289,6 +295,12 @@ for (const rate of [1, 4]) {
         expect.soft(p95TwoRafMs, key).toBeLessThan(60)
         expect.soft(layoutsPerKey, key).toBeGreaterThan(0)
         expect.soft(layoutsPerKey, key).toBeLessThan(8)
+        if (Math.abs(step) === 1) {
+          // Reading the new row before clearing the old tint takes three style passes
+          // per step, plus one while scrolling. Clearing it first adds a pass to every key.
+          expect.soft(stylesPerKey, key).toBeGreaterThan(0)
+          expect.soft(stylesPerKey, key).toBeLessThan(4.1)
+        }
         if (cpuMsPerKey !== undefined) {
           expect.soft(cpuMsPerKey, key).toBeGreaterThan(0)
           expect.soft(cpuMsPerKey, key).toBeLessThan(17)

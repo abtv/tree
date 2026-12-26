@@ -980,7 +980,17 @@ export function setNormalCaret(element: HTMLElement, position: number): void {
     setCaret(element, target.position)
     return
   }
-  setSelectionRange(element, target.start, target.end)
+  // Focus, the commit pass and ResizeObserver can project the same block in one move.
+  // Reuse only the exact forward block. A native selection can have the opposite direction.
+  if (element instanceof HTMLTextAreaElement) {
+    if (
+      element.selectionStart === target.start &&
+      element.selectionEnd === target.end &&
+      element.selectionDirection === 'forward'
+    )
+      return
+    element.setSelectionRange(target.start, target.end, 'forward')
+  } else setRichRange(element, target.start, target.end, true)
 }
 
 /** Whether the element's row owns a terminal image character after its text. */
@@ -993,11 +1003,27 @@ export function setSelectionRange(element: HTMLElement, anchor: number, focus: n
     element.setSelectionRange(Math.min(anchor, focus), Math.max(anchor, focus), anchor > focus ? 'backward' : 'forward')
     return
   }
+  setRichRange(element, anchor, focus, false)
+}
+
+function setRichRange(element: HTMLElement, anchor: number, focus: number, normalBlock: boolean): void {
   const selection = globalThis.getSelection()
   if (selection === null) return
+  const [anchorNode, anchorOffset] = richBoundary(element, anchor)
+  const [focusNode, focusOffset] = richBoundary(element, focus)
+  // Writing a shared selection can itself focus another editor. Preserve that transition.
+  if (
+    normalBlock &&
+    element.ownerDocument.activeElement === element &&
+    selection.anchorNode === anchorNode &&
+    selection.anchorOffset === anchorOffset &&
+    selection.focusNode === focusNode &&
+    selection.focusOffset === focusOffset
+  )
+    return
   // One write: a native drag that is still extending must never see a collapsed caret in between,
   // because Chromium then turns the drag into a caret move.
-  selection.setBaseAndExtent(...richBoundary(element, anchor), ...richBoundary(element, focus))
+  selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset)
 }
 
 export function isCollapsedSelection(): boolean {

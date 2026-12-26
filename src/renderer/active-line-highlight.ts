@@ -16,12 +16,16 @@ export function createActiveLineHighlight() {
     layout = undefined
   }
 
-  const clear = (): void => {
-    releaseLayout()
+  const clearPaint = (): void => {
     previous?.removeAttribute('data-active-line')
     previous?.style.removeProperty('--active-line-top')
     previous?.style.removeProperty('--active-line-height')
     previous = undefined
+  }
+
+  const clear = (): void => {
+    releaseLayout()
+    clearPaint()
   }
 
   const observe = (element: HTMLElement | undefined): void => {
@@ -33,6 +37,8 @@ export function createActiveLineHighlight() {
   }
 
   const paint = (row: HTMLElement, top: number, height: number): void => {
+    // Read the destination first. Removing the previous tint before measuring it forces a style pass.
+    if (row !== previous) clearPaint()
     const nextTop = `${top}px`
     const nextHeight = `${height}px`
     if (row.style.getPropertyValue('--active-line-top') !== nextTop) row.style.setProperty('--active-line-top', nextTop)
@@ -46,7 +52,6 @@ export function createActiveLineHighlight() {
     const active = root?.ownerDocument.activeElement
     const input = active instanceof HTMLElement && active.matches('.node-input, .read-only-node') ? active : null
     const row = input?.closest<HTMLElement>('.node-row,.current-parent') ?? null
-    if (row !== previous) clear()
     if (root === null || input === null || row === null || !root.contains(row)) {
       observe(undefined)
       clear()

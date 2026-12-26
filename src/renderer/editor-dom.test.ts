@@ -567,6 +567,54 @@ describe('editor DOM adapters', () => {
     expect(getSelectionRange(element)).toEqual({ start: 4, end: 5 })
   })
 
+  it('reuses the exact native block on repeated Normal redraws and corrects its direction', () => {
+    const element = document.createElement('textarea')
+    element.value = 'a🎯z'
+    element.setSelectionRange(1, 3, 'backward')
+    const write = vi.spyOn(element, 'setSelectionRange')
+
+    setNormalCaret(element, 1)
+    setNormalCaret(element, 1)
+
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(getSelectionRange(element)).toEqual({ start: 1, end: 3 })
+    expect(element.selectionDirection).toBe('forward')
+
+    setNormalCaret(element, 3)
+
+    expect(getSelectionRange(element)).toEqual({ start: 3, end: 4 })
+  })
+
+  it('reuses the focused rich block, but restores the exact link boundary and a displaced selection', () => {
+    const element = document.createElement('div')
+    element.tabIndex = 0
+    element.innerHTML = 'a<a href="https://example.test">link</a>z'
+    document.body.append(element)
+    element.focus()
+    const link = element.querySelector('a')!.firstChild!
+    const selection = getSelection()!
+    selection.setBaseAndExtent(element.firstChild!, 1, link, 1)
+    const write = vi.spyOn(selection, 'setBaseAndExtent')
+    try {
+      setNormalCaret(element, 1)
+      setNormalCaret(element, 1)
+
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(selection.anchorNode).toBe(link)
+      expect(selection.anchorOffset).toBe(0)
+      expect(selection.focusNode).toBe(link)
+      expect(selection.focusOffset).toBe(1)
+
+      selection.collapse(link, 0)
+      setNormalCaret(element, 1)
+
+      expect(selection.toString()).toBe('l')
+    } finally {
+      write.mockRestore()
+      element.remove()
+    }
+  })
+
   it('keeps the DOM caret after text when the image is the active Normal-mode character', () => {
     const row = document.createElement('div')
     row.className = 'node-row'
