@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { Document, TreeNode } from '../domain/document'
+import * as textSearch from '../domain/text-search'
 import { runGlobalSearch, searchNodes } from './node-search'
 
 function node(id: string, text: string, children: TreeNode[] = [], flags: Partial<TreeNode> = {}): TreeNode {
@@ -12,6 +13,46 @@ function ids(roots: Document['roots'], query: string): string[] {
   while (!step.done) step = work.next()
   return step.value.map((result) => result.id)
 }
+
+// @requirement PRODUCT.md §20.14.3
+// @requirement PRODUCT.md §22.1
+it('ranks a single term in one scan per note and keeps the earliest match for opening', () => {
+  const roots = [
+    node('inside', 'xana'),
+    node('later', '🍌 banAna'),
+    node('early', 'ana plan'),
+    node('full', '  aNa\n'),
+    node('absent', 'no fruit'),
+  ]
+  const scans = vi.spyOn(textSearch, 'searchText')
+  try {
+    const work = searchNodes({ roots }, '  ana\t')
+    let step = work.next()
+    while (!step.done) step = work.next()
+
+    expect(step.value.map(({ id, firstMatch }) => [id, firstMatch])).toEqual([
+      ['full', 2],
+      ['early', 0],
+      ['later', 4],
+      ['inside', 1],
+    ])
+    expect(scans.mock.calls.map(([text]) => text)).toEqual(roots.map((node) => node.text))
+  } finally {
+    scans.mockRestore()
+  }
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('orders single-term text matches before a shorter image-only match', () => {
+  const roots = [
+    node('image', '', [], { attachment: { id: 'a', mimeType: 'image/png', searchText: 'Plan' } }),
+    node('inside', 'explanation'),
+    node('starts', 'ProjectPlan for Friday'),
+    node('full', ' Plan '),
+  ]
+
+  expect(ids(roots, 'plan')).toEqual(['full', 'starts', 'inside', 'image'])
+})
 
 // @requirement PRODUCT.md §20.14.3
 it('orders the five match levels from the full match to an ancestor or image match', () => {

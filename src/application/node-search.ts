@@ -135,6 +135,25 @@ function startsWord(text: string, offset: number): boolean {
  */
 const everyOccurrence = { overlapping: true }
 
+// A single term contains no spaces. Folding whitespace cannot affect a match or its
+// word boundary. Keep the first offset for opening even if a later overlap ranks better.
+function* singleTermMatch(
+  text: string,
+  term: SearchPattern,
+): Generator<undefined, { start: number; level: MatchLevel } | undefined> {
+  let first: number | undefined
+  for (const match of searchText(text, term, everyOccurrence)) {
+    if (match !== undefined) {
+      first ??= match.start
+      if (startsWord(text, match.start)) {
+        return { start: first, level: match.end - match.start === text.trim().length ? 1 : 2 }
+      }
+    }
+    yield undefined
+  }
+  if (first !== undefined) return { start: first, level: 4 }
+}
+
 function* hasWordStartMatch(text: string, term: SearchPattern): Generator<undefined, boolean> {
   for (const match of searchText(text, term, everyOccurrence)) {
     if (match !== undefined && startsWord(text, match.start)) return true
@@ -182,7 +201,8 @@ function* matchLevel(
 export function* searchNodes(document: Document, query: string): Generator<undefined, readonly NodeResult[]> {
   const terms = yield* prepareNodeSearch(query)
   if (terms.length === 0) return []
-  const phrase = yield* prepareSearch(query.trim().replace(/\s+/gu, ' '), { nativeShortText: true })
+  const normalized = query.trim().replace(/\s+/gu, ' ')
+  const phrase = normalized.includes(' ') ? yield* prepareSearch(normalized, { nativeShortText: true }) : undefined
   const counts = terms.map(() => 0)
   const imageMatches = new Map<number, ImageEvidence[]>()
   let covered = 0
@@ -217,17 +237,20 @@ export function* searchNodes(document: Document, query: string): Generator<undef
     let ownImage: ImageEvidence | undefined
     // The earliest match of any term in the node's own text: where opening the result places the caret.
     let firstVisible: number | undefined
+    let singleLevel: MatchLevel = 5
     let visibleTerms = 0
     let insideWordTerms: number[] | undefined
     const recognizedText = node.attachment?.searchText
     for (let index = 0; index < terms.length; index++) {
       yield undefined
       const term = terms[index]!
-      const visible = yield* firstMatch(searchText(node.text, term))
+      const visible =
+        phrase === undefined ? yield* singleTermMatch(node.text, term) : yield* firstMatch(searchText(node.text, term))
       if (visible !== undefined) {
         if (firstVisible === undefined || visible.start < firstVisible) firstVisible = visible.start
         visibleTerms++
-        if (!startsWord(node.text, visible.start)) (insideWordTerms ??= []).push(index)
+        if ('level' in visible) singleLevel = visible.level
+        else if (!startsWord(node.text, visible.start)) (insideWordTerms ??= []).push(index)
       } else {
         if (!recognizedText) continue
         const range = yield* firstMatch(searchText(recognizedText, term))
@@ -256,7 +279,8 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       // Consecutive hits under the same parent share the path.
       // Keep one projection, without retaining paths for unrelated branches or other queries.
       if (parent?.frame !== frame) parent = { frame, presentation: parentPresentation(ancestors) }
-      const level = yield* matchLevel(node.text, terms, phrase, visibleTerms, insideWordTerms)
+      const level =
+        phrase === undefined ? singleLevel : yield* matchLevel(node.text, terms, phrase, visibleTerms, insideWordTerms)
       const excerpt = image === undefined ? undefined : yield* imageExcerpt(image, node, terms)
       const result: NodeResult = {
         id: node.id,

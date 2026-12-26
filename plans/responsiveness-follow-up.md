@@ -22,6 +22,8 @@ Next task: S3. Guard first Search focus and sustained Vim motion in a large wind
 
 S1 prepares the live star order on demand, shares only the IDs across content edits and resolves current labels and paths when Search needs them. A star toggle invalidates that order without discarding the parent index. Structural edits discard both. This avoids per-leaf cache entries, keeps launch and closed-popup edits independent of Search traversal, and preserves the current document and Archive boundary.
 
+Checking the first key after opening Search exposed a related S1 cost. For a single term, one scan now keeps both the earliest text match for navigation and the best word boundary for ranking. The original phrase path remains for multiple words. Canceled queries, image matches and ordering retain their existing rules. See [Search matching](../docs/architecture/search.md).
+
 S2 keeps the existing Vim transitions and sticky viewport. It verifies an incoming column, measures adjacent one-line notes together on demand, reuses a DOM range and keeps the active row above adjacent text during Normal navigation. Textarea value ranges reduced synchronous layout but increased the cost of later row removal, so they were discarded. See [Vim navigation](../docs/architecture/vim.md) and [active-line rendering](../docs/architecture/list-rendering.md).
 
 ## Owner involvement
