@@ -15,36 +15,33 @@ import type { EditorSnapshot } from '../application/editor-store-types'
 import { isNodeExpanded } from '../application/expansion-state'
 import { displayedNodes, nodePath, requireNode, type TreeNode } from '../domain/document'
 import { blockingSurfaceOpen } from './blocking-surface'
-import { caretLineRect, getSelectionEndpoints, richTextHtml } from './editor-dom'
+import { caretLineRect, richTextHtml, textCellAtPoint } from './editor-dom'
 import { LocationBar } from './LocationBar'
 import { AttachmentImage } from './AttachmentPreview'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import { NodeList } from './NodeList'
 import { EmptyArchiveIcon } from './ArchiveIcon'
 import { StatusNotice } from './StatusBar'
-import type { ShortcutProfile } from './shortcut-profile'
+import { matchesShortcut, type ShortcutProfile } from './shortcut-profile'
 import {
   createOutlineInput,
   interruptOutline,
   outlineKey,
-  outlineMarks,
   outlineRow,
-  type OutlineCaret,
-  selectOutlineText,
+  type OutlinePosition,
+  selectOutlinePosition,
   type OutlineMode,
 } from './outline-input'
-import { copyRange } from './row-caret'
 import { createViewportReveal } from './viewport-reveal'
 import { navigateReadOnlyOutline } from './read-only-outline-navigation'
 import type { DeletedNodeCommands } from './deleted-node-commands'
-import { pointerSelectionTransition } from './vim-caret-transition'
 import type { VimTextCommandState } from './vim-session-finish'
 
 export interface ReadOnlyOutlineControls {
   vim: Pick<VimTextCommandState, 'mode' | 'commandState'>
   prepareOverlay(): void
   focusSelectedRow(): void
-  edit(command: 'copy' | 'selectAll' | 'undo' | 'redo'): void
+  edit(command: 'undo' | 'redo'): void
   disableVim(): void
 }
 
@@ -86,7 +83,6 @@ export interface ReadOnlyOutlineProps {
   /** Going back from the top list: the notes place Archive was opened from. */
   onLeaveTop?(): void
   branches: DeletedNodeCommands
-  onTextSelection?(hasSelection: boolean): void
   onHistory?(action: 'undo' | 'redo'): void
 }
 
@@ -122,7 +118,6 @@ function ReadyReadOnlyOutline({
   onLeaveTop,
   branches,
   onHistory,
-  onTextSelection,
   vimEnabled,
   images,
   onPreview,
@@ -133,7 +128,7 @@ function ReadyReadOnlyOutline({
   const selected = requireNode(state.document, selectedNodeId).node
   const [input, setInput] = useState(createOutlineInput)
   const { commands: commandState } = input
-  const { mode, caret } = outlineRow(
+  const { mode, position } = outlineRow(
     input,
     state.focus,
     selected.text,
@@ -141,10 +136,10 @@ function ReadyReadOnlyOutline({
     empty === true,
     selected.attachment !== undefined,
   )
-  const imageActive = caret.image !== undefined
-  const vimMode = mode === 'visual' || mode === 'visual-node' ? mode : 'normal'
+  const imageActive = position.image !== undefined
+  const vimMode = mode === 'visual-node' ? mode : 'normal'
   const nodeSelection =
-    caret.nodeAnchorId === undefined ? undefined : { anchorId: caret.nodeAnchorId, focusId: selectedNodeId }
+    position.nodeAnchorId === undefined ? undefined : { anchorId: position.nodeAnchorId, focusId: selectedNodeId }
   const resetAssembly = useCallback(() => interruptOutline(input, 'borrow'), [input])
   const navigate = useCallback(() => setInput(interruptOutline(input, 'navigate')), [input, setInput])
   const view = useRef<HTMLElement>(null)
@@ -158,14 +153,14 @@ function ReadyReadOnlyOutline({
     (id: string) => view.current?.querySelector<HTMLElement>(`[data-read-only-node="${CSS.escape(id)}"]`) ?? null,
     [],
   )
-  const place = (next: OutlineCaret, nextMode: OutlineMode): void => {
+  const place = (next: OutlinePosition, nextMode: OutlineMode): void => {
     const before = store.getSnapshot()
     if (before.status !== 'ready') return
-    if (before.location.selectedNodeId !== next.key || before.focus.cursor !== next.focus)
-      store.selectNode(next.key, next.focus)
+    if (before.location.selectedNodeId !== next.key || before.focus.cursor !== next.offset)
+      store.selectNode(next.key, next.offset)
     const after = store.getSnapshot()
     if (after.status !== 'ready' || after.location.selectedNodeId !== next.key) return
-    setInput(selectOutlineText(input, after.focus.token, next, nextMode))
+    setInput(selectOutlinePosition(input, after.focus.token, next, nextMode))
   }
 
   useLayoutEffect(() => {
@@ -174,16 +169,8 @@ function ReadyReadOnlyOutline({
       prepareOverlay: resetAssembly,
       focusSelectedRow: () => rowElement(selectedNodeId)?.focus({ preventScroll: true }),
       edit(command) {
-        if (command === 'undo' || command === 'redo') {
-          navigate()
-          onHistory?.(command)
-        } else if (command === 'selectAll') {
-          place({ key: selected.id, anchor: 0, focus: selected.text.length }, 'standard')
-        } else {
-          const range = copyRange(caret, selected.text, 'insert')
-          const value = window.getSelection()?.toString() || selected.text.slice(range.start, range.end)
-          if (value) branches.copyText(value)
-        }
+        navigate()
+        onHistory?.(command)
       },
       disableVim: navigate,
     }
@@ -210,22 +197,29 @@ function ReadyReadOnlyOutline({
     if (keyboard && !image) {
       reveal.beginLine(
         () => rowElement(selectedNodeId) ?? undefined,
-        caret.focus,
+        position.offset,
         () => document.activeElement === row,
         { scroller },
       )
       return
     }
-    const line = image?.getBoundingClientRect() ?? caretLineRect(row, caret.focus)
+    const line = image?.getBoundingClientRect() ?? caretLineRect(row, position.offset)
     const viewport = scroller.getBoundingClientRect()
     if (line.top < viewport.top) scroller.scrollBy(0, line.top - viewport.top)
     else if (line.bottom > viewport.bottom) scroller.scrollBy(0, line.bottom - viewport.bottom)
-  }, [caret.focus, imageActive, currentParentId, rowElement, selectedNodeId, state.focus.token, keyboardTarget, reveal])
+  }, [
+    position.offset,
+    imageActive,
+    currentParentId,
+    rowElement,
+    selectedNodeId,
+    state.focus.token,
+    keyboardTarget,
+    reveal,
+  ])
 
-  // Moving a drawn caret can update just this outline without a native selectionchange or an App render.
+  // Moving the selected line can update just this outline without a native selectionchange or an App render.
   useLayoutEffect(refreshActiveLine)
-  const hasSelection = mode === 'standard' && caret.anchor !== caret.focus
-  useLayoutEffect(() => onTextSelection?.(hasSelection), [onTextSelection, hasSelection])
 
   const goTo = (id: string | null): void => {
     navigate()
@@ -237,15 +231,10 @@ function ReadyReadOnlyOutline({
       <OutlineNodeText
         node={node}
         parent={parent}
-        selected={node.id === selectedNodeId}
-        caret={caret}
-        mode={mode}
-        onSelect={(anchor, focus) => {
+        line={node.id !== selectedNodeId ? undefined : imageActive ? 'image' : position.offset}
+        onSelect={(offset) => {
           resetAssembly()
-          const caret = { key: node.id, anchor, focus }
-          if (!vimEnabled) return place(caret, 'standard')
-          const next = pointerSelectionTransition(node.text, caret)
-          place(next.mode === 'visual' ? { key: node.id, anchor: next.anchor, focus: next.focus } : caret, next.mode)
+          place({ key: node.id, offset }, vimEnabled ? 'normal' : 'standard')
         }}
       />
       {node.attachment && onPreview && (
@@ -295,12 +284,15 @@ function ReadyReadOnlyOutline({
             event.stopPropagation()
             if (mode === 'visual-node') {
               resetAssembly()
-              place(caret, 'normal')
+              place(position, 'normal')
             } else if (commandState.pending !== undefined) resetAssembly()
-            else if (mode === 'visual' || caret.anchor !== caret.focus) navigate()
             return
           }
-          if (!onRow) return
+          if (!onRow) {
+            // Select All selects no text of the page from a control of the outline, such as an image.
+            if (matchesShortcut(shortcuts, event, { key: 'a' })) event.preventDefault()
+            return
+          }
           if (onHistory && !event.altKey) {
             const primaryZ = shortcuts.isPrimary(event) && event.key.toLowerCase() === 'z'
             const historyKey = vimNormal && !event.metaKey && !event.shiftKey
@@ -317,7 +309,9 @@ function ReadyReadOnlyOutline({
             }
           }
           if (!vimEnabled && event.key.length === 1 && !shortcuts.isPrimary(event)) {
-            if (!event.ctrlKey && !event.metaKey && event.key !== ' ') onBlockedEdit()
+            // Space does nothing, so it must not scroll the list either.
+            if (event.key === ' ') event.preventDefault()
+            else if (!event.ctrlKey && !event.metaKey) onBlockedEdit()
             return
           }
           const key = outlineKey(input, mode, place, navigate, branches.register)
@@ -325,19 +319,16 @@ function ReadyReadOnlyOutline({
             ...key,
             place(next, preserveViewport = false) {
               // A motion clamped at the first line still reveals it after manual scrolling.
-              if (vimNormal && key.vim.mode === 'normal') setKeyboardTarget({ preserveViewport })
+              setKeyboardTarget({ preserveViewport })
               key.place(next)
             },
             event,
             store,
             node: selected,
-            caret,
+            position,
             shortcuts,
             viewport: event.currentTarget,
             rowElement,
-            copy: (text) => {
-              if (text) void window.treeApi.writeClipboardContent({ kind: 'text', text }).catch(() => undefined)
-            },
             onBlockedEdit,
             branches: vimEnabled && !empty ? branches : undefined,
             onLeaveTop:
@@ -399,48 +390,42 @@ function ReadyReadOnlyOutline({
   )
 }
 
+/** The text of a row. It shows no caret and no selection: the selected row names its line for the tint. */
 function OutlineNodeText({
   node,
   parent,
-  selected,
-  caret,
-  mode,
+  line,
   onSelect,
 }: {
   node: TreeNode
   parent: boolean
-  selected: boolean
-  caret: OutlineCaret
-  mode: OutlineMode
-  onSelect(anchor: number, focus: number): void
+  /** The selected display line as the offset of a character on it, or the image; absent on other rows. */
+  line: number | 'image' | undefined
+  onSelect(offset: number): void
 }): React.JSX.Element {
   const classes = [
     'node-text read-only-node',
     node.struckThrough && 'node-text-struck',
     parent && 'current-parent-input',
     node.text.length === 0 && node.attachment !== undefined && 'node-input-image-only',
-    selected && caret.image && 'node-input-image-caret',
+    line === 'image' && 'node-input-image-caret',
   ]
   const Tag = parent ? 'h1' : 'span'
   return (
     <Tag
       className={classes.filter(Boolean).join(' ')}
       data-read-only-node={node.id}
-      data-caret-end={selected && caret.focus < caret.anchor ? 'start' : undefined}
-      data-read-only-cursor={selected && (mode === 'standard' || mode === 'visual-node') ? caret.focus : undefined}
-      tabIndex={selected ? 0 : -1}
-      onClick={(event) => {
-        const text = document.getSelection()
-        if (text?.anchorNode === null || !event.currentTarget.contains(text?.anchorNode ?? null)) {
-          onSelect(0, 0)
-          return
-        }
-        const { anchor, focus } = getSelectionEndpoints(event.currentTarget)
-        onSelect(anchor, focus)
+      data-read-only-line={typeof line === 'number' ? line : undefined}
+      tabIndex={line === undefined ? -1 : 0}
+      // A press selects the row and the display line under the pointer, never text. It does so at once, because a
+      // drag or a secondary press is followed by no click. The row takes the focus itself: a pressed hyperlink
+      // would keep it, and the click that follows still opens the address.
+      onMouseDown={(event) => {
+        event.preventDefault()
+        event.currentTarget.focus({ preventScroll: true })
+        onSelect(textCellAtPoint(event.currentTarget, event.clientX, event.clientY))
       }}
-      dangerouslySetInnerHTML={{
-        __html: richTextHtml(node, selected ? outlineMarks(mode, caret, node.text) : []),
-      }}
+      dangerouslySetInnerHTML={{ __html: richTextHtml(node) }}
     />
   )
 }

@@ -31,11 +31,6 @@ describe('apple shortcut profile', () => {
     expect(APPLE_SHORTCUTS.isContextMenuClick({ ctrlKey: false })).toBe(false)
   })
 
-  it('takes word motion from Option alone', () => {
-    expect(APPLE_SHORTCUTS.isWordMotion({ altKey: true, ctrlKey: false })).toBe(true)
-    expect(APPLE_SHORTCUTS.isWordMotion({ altKey: false, ctrlKey: true })).toBe(false)
-  })
-
   it('formats shortcut labels with the Command symbol', () => {
     expect(APPLE_SHORTCUTS.format({ key: 'Q' })).toBe('⌘Q')
     expect(APPLE_SHORTCUTS.format({ key: 'p', shift: true })).toBe('⇧⌘P')

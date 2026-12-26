@@ -10,9 +10,9 @@ import {
   interruptOutline,
   outlineKey,
   outlineRow,
-  selectOutlineText,
-  type OutlineCaret,
+  selectOutlinePosition,
   type OutlineMode,
+  type OutlinePosition,
 } from './outline-input'
 import { navigateReadOnlyOutline } from './read-only-outline-navigation'
 import { APPLE_SHORTCUTS } from './shortcut-profile'
@@ -33,22 +33,21 @@ function outline(length: number, text: string) {
   }
   const place = vi.fn<Parameters<typeof outlineKey>[2]>((next, mode) => {
     const focus = current()
-    if (focus.nodeId !== next.key || focus.cursor !== next.focus) store.selectNode(next.key, next.focus)
-    input = selectOutlineText(input, current().token, next, mode)
+    if (focus.nodeId !== next.key || focus.cursor !== next.offset) store.selectNode(next.key, next.offset)
+    input = selectOutlinePosition(input, current().token, next, mode)
   })
   const press = (key: string) => {
-    const { mode, caret } = outlineRow(input, current(), text, true, false)
+    const { mode, position } = outlineRow(input, current(), text, true, false)
     navigateReadOnlyOutline({
       ...outlineKey(input, mode, place, vi.fn()),
       event: { key, nativeEvent: {}, preventDefault: vi.fn() } as unknown as KeyboardEvent<HTMLElement>,
       store,
-      node: nodes[Number(caret.key)]!,
-      caret,
+      node: nodes[Number(position.key)]!,
+      position,
       shortcuts: APPLE_SHORTCUTS,
       viewport,
       rowElement: () => viewport,
       onBlockedEdit: vi.fn(),
-      copy: vi.fn(),
       branches: undefined,
     })
   }
@@ -58,38 +57,54 @@ function outline(length: number, text: string) {
 
 afterEach(() => vi.restoreAllMocks())
 
-function shortMiddleLine() {
-  const { press, place, viewport } = outline(1, 'abcdef\nx\nabcdef')
-  vi.spyOn(editorDom, 'visualTextGeometry').mockReturnValue({
+const THREE_LINES = 'abcdef\nx\nabcdef'
+
+/** Three display lines that start at the offsets 0, 7 and 9. */
+function threeLineGeometry() {
+  return vi.spyOn(editorDom, 'visualTextGeometry').mockReturnValue({
     position: (offset) => {
       const start = offset < 7 ? 0 : offset < 9 ? 7 : 9
       return { top: start * 10, left: (offset - start) * 10 }
     },
     dispose: vi.fn(),
   })
-
-  return { press, place, viewport }
 }
 
+/** Every row is one display line, as a mounted row of short text is. */
+function oneLineGeometry() {
+  return vi.spyOn(editorDom, 'visualTextGeometry').mockReturnValue({
+    position: (offset) => ({ top: 0, left: offset * 10 }),
+    dispose: vi.fn(),
+  })
+}
+
+function threeLines() {
+  const { store, press, place } = outline(1, THREE_LINES)
+  threeLineGeometry()
+
+  return { store, press, place }
+}
+
+// @requirement PRODUCT.md §27.6.1
 // @requirement PRODUCT.md §20.2.9
-// @requirement PRODUCT.md §20.2.33
-it('clamps Normal j to the final character before a line break and restores its column', () => {
-  const { press, place } = shortMiddleLine()
+it('moves j and k by display line and names each line by its first character', () => {
+  const { store, press, place } = threeLines()
+  store.selectNode('0', 4)
 
-  for (const key of 'llllj') press(key)
+  press('j')
 
-  expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 7, focus: 7 }, 'normal')
-  // An ignored digit keeps the column too.
-  for (const key of '5j') press(key)
-  expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 13, focus: 13 }, 'normal')
+  expect(place).toHaveBeenLastCalledWith({ key: '0', offset: 7 }, 'normal')
+  // An ignored digit moves nothing, and the last line is the end.
+  for (const key of '5jj') press(key)
+  expect(place).toHaveBeenLastCalledWith({ key: '0', offset: 9 }, 'normal')
   for (const key of 'kk') press(key)
-  expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 4, focus: 4 }, 'normal')
+  expect(place).toHaveBeenLastCalledWith({ key: '0', offset: 0 }, 'normal')
 })
 
 // @requirement PRODUCT.md §20.2.27
-it.each(['gj', 'gk'])('gives Normal %s no command and forgets the column', (keys) => {
-  const { press, place } = shortMiddleLine()
-  for (const key of 'llllj') press(key)
+it.each(['gj', 'gk'])('gives Normal %s no command', (keys) => {
+  const { press, place } = threeLines()
+  press('j')
   place.mockClear()
 
   for (const key of keys) press(key)
@@ -98,61 +113,23 @@ it.each(['gj', 'gk'])('gives Normal %s no command and forgets the column', (keys
 
   press('j')
 
-  expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 9, focus: 9 }, 'normal')
-})
-
-// @requirement PRODUCT.md §20.2.27
-it.each(['gj', 'gk'])('gives character Visual %s no command', (keys) => {
-  const { press, place } = shortMiddleLine()
-  for (const key of 'llllvj') press(key)
-  place.mockClear()
-
-  for (const key of keys) press(key)
-
-  expect(place).not.toHaveBeenCalled()
-
-  press('h')
-
-  expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 4, focus: 7 }, 'visual')
-})
-
-// @requirement PRODUCT.md §20.2.20
-it.each([
-  ['j', 8],
-  ['J', 13],
-  ['jjk', 8],
-])('moves the Visual end by exactly the lines of %s and stops at the last one', (keys, focus) => {
-  const { press, place } = shortMiddleLine()
-
-  for (const key of 'llllv' + keys) press(key)
-
-  expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 4, focus }, 'visual')
-})
-
-// @requirement PRODUCT.md §20.2.20
-it.each(['jj', 'J', 'j5j'])('keeps the Visual column across a short line with %s', (keys) => {
-  const { press, place } = shortMiddleLine()
-
-  for (const key of 'llllv' + keys) press(key)
-
-  expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 4, focus: 13 }, 'visual')
+  expect(place).toHaveBeenLastCalledWith({ key: '0', offset: 9 }, 'normal')
 })
 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §22.1
 describe('Archive navigation work per command', () => {
-  it('handles digits and local text motions without reading the visible list', () => {
+  it('takes digits and the keys of text motions without reading the visible list or moving', () => {
     const { store, press, place } = outline(1_000, 'abc')
     const rows = vi.spyOn(store, 'getVisibleRows')
 
-    press('2')
-    press('l')
+    for (const key of '2lw$') press(key)
 
-    expect(place).toHaveBeenCalledWith({ key: '0', anchor: 1, focus: 1 }, 'normal')
+    expect(place).not.toHaveBeenCalled()
     expect(rows).not.toHaveBeenCalled()
   })
 
-  it('crosses to the next row with one lookup and constant work after it', () => {
+  it('crosses to the next row with one lookup of its own and constant work after it', () => {
     const { store, press, place } = outline(1_000, 'x')
     let reads = 0
     let visits = 0
@@ -174,12 +151,13 @@ describe('Archive navigation work per command', () => {
     })
     const visible = vi.spyOn(store, 'getVisibleRows').mockReturnValue(rows)
 
-    press('l')
+    press('j')
 
-    expect(place).toHaveBeenCalledWith({ key: '1', anchor: 0, focus: 0 }, 'normal')
-    expect(visible).toHaveBeenCalledOnce()
-    expect(visits).toBeLessThanOrEqual(2)
-    expect(reads).toBeLessThanOrEqual(rows.length + 1)
+    expect(place).toHaveBeenCalledWith({ key: '1', offset: 0 }, 'normal')
+    // The key reads the list once, and the store reads it once more to move the selection.
+    expect(visible).toHaveBeenCalledTimes(2)
+    expect(visits).toBeLessThanOrEqual(4)
+    expect(reads).toBeLessThanOrEqual(4)
   })
 
   it('keeps at most one mounted row measurement during a ten-line vertical motion', () => {
@@ -198,7 +176,7 @@ describe('Archive navigation work per command', () => {
 
     press('J')
 
-    expect(place).toHaveBeenLastCalledWith({ key: '10', anchor: 0, focus: 0 }, 'normal')
+    expect(place).toHaveBeenLastCalledWith({ key: '10', offset: 0 }, 'normal')
     expect(peak).toBe(1)
     expect(active).toBe(0)
   })
@@ -239,7 +217,6 @@ async function archive(options: ArchiveOptions = {}) {
   const viewport = document.createElement('div')
   const blocked = vi.fn()
   const leaveTop = vi.fn()
-  const copy = vi.fn()
   const kept = vi.fn()
   let input = createOutlineInput()
 
@@ -253,14 +230,14 @@ async function archive(options: ArchiveOptions = {}) {
     const { node } = requireNode(document, focus.nodeId)
     return { node, ...outlineRow(input, focus, node.text, !standard, false, node.attachment !== undefined) }
   }
-  const place = (next: OutlineCaret, mode: OutlineMode) => {
+  const place = (next: OutlinePosition, mode: OutlineMode) => {
     const { focus } = ready()
-    if (focus.nodeId !== next.key || focus.cursor !== next.focus) store.selectNode(next.key, next.focus)
-    input = selectOutlineText(input, ready().focus.token, next, mode)
+    if (focus.nodeId !== next.key || focus.cursor !== next.offset) store.selectNode(next.key, next.offset)
+    input = selectOutlinePosition(input, ready().focus.token, next, mode)
   }
   /** Returns whether the key was kept from the browser. */
   const press = (key: string, event: Partial<KeyboardEvent<HTMLElement>> = {}): boolean => {
-    const { node, mode, caret } = current()
+    const { node, mode, position } = current()
     const preventDefault = vi.fn()
     const row = outlineKey(input, mode, place, () => (input = interruptOutline(input, 'navigate')), shared.register)
     navigateReadOnlyOutline({
@@ -282,12 +259,11 @@ async function archive(options: ArchiveOptions = {}) {
       } as unknown as KeyboardEvent<HTMLElement>,
       store,
       node,
-      caret,
+      position,
       shortcuts: APPLE_SHORTCUTS,
       viewport,
       rowElement: () => (measured ? viewport : null),
       onBlockedEdit: blocked,
-      copy,
       branches: withoutBranches || standard ? undefined : deletedNodeCommands(notes.store, store, shared),
       onLeaveTop: leaveTop,
     })
@@ -302,20 +278,18 @@ async function archive(options: ArchiveOptions = {}) {
     viewport,
     blocked,
     leaveTop,
-    copy,
     kept,
     press,
     type: (keys: string) => {
       for (const key of keys) press(key)
     },
     pending: () => input.commands.pending,
-    /** The row, its caret or range and the mode, as the outline draws them. */
+    /** The row, its selected line or image and the mode, as the outline shows them. */
     at: () => {
-      const { mode, caret } = current()
-      const range = caret.anchor === caret.focus ? caret.focus : [caret.anchor, caret.focus]
-      return [caret.key, caret.image === undefined ? range : 'image', mode]
+      const { mode, position } = current()
+      return [position.key, position.image === undefined ? position.offset : 'image', mode]
     },
-    nodeRange: () => [current().caret.nodeAnchorId, current().caret.key],
+    nodeRange: () => [current().position.nodeAnchorId, current().position.key],
     heading: () => ready().location.currentParentId,
     archived: () => (notes.snapshot().document.trash ?? []).map((root) => root.id),
     yanked: () => {
@@ -330,9 +304,11 @@ async function archive(options: ArchiveOptions = {}) {
 }
 
 // @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §27.6.1
 describe('Archive row motions', () => {
   it('moves by rows with letters and arrows and by ten rows with J and K', async () => {
-    const f = await archive({ trash: numbered(25) })
+    oneLineGeometry()
+    const f = await archive({ trash: numbered(25), measured: true })
 
     f.press('ArrowDown')
     expect(f.at()).toEqual(['r1', 0, 'normal'])
@@ -346,13 +322,15 @@ describe('Archive row motions', () => {
     expect(f.at()).toEqual(['r14', 0, 'normal'])
   })
 
-  it('goes to both edges and lands on the first visible character', async () => {
+  it('goes to both edges and selects the first line there', async () => {
     const f = await archive({ trash: [row('a', ' alpha'), row('b'), row('c', '  gamma')] })
+    f.store.selectNode('a', 3)
 
     f.type('G')
-    expect(f.at()).toEqual(['c', 2, 'normal'])
+    expect(f.at()).toEqual(['c', 0, 'normal'])
+    f.store.selectNode('c', 4)
     f.type('gg')
-    expect(f.at()).toEqual(['a', 1, 'normal'])
+    expect(f.at()).toEqual(['a', 0, 'normal'])
   })
 
   // @requirement PRODUCT.md §20.2.10
@@ -363,7 +341,7 @@ describe('Archive row motions', () => {
     ['jj2gg', ['r0', 0, 'normal']],
     ['3', ['r0', 0, 'normal']],
     ['l20', ['r0', 0, 'normal']],
-    ['v5l', ['r0', [0, 1], 'visual']],
+    ['v5l', ['r0', 0, 'normal']],
   ] as const)('gives the digits in %s no command', async (keys, at) => {
     const f = await archive({ trash: numbered(12) })
 
@@ -398,33 +376,52 @@ describe('Archive row motions', () => {
     f.type('j')
     expect(f.at()).toEqual(['one', 0, 'normal'])
 
-    f.type('dddd$')
+    f.type('dddd')
+    f.store.selectNode('parent', 5)
     expect(f.at()).toEqual(['parent', 5, 'normal'])
     f.type('G')
     expect(f.at()).toEqual(['parent', 0, 'normal'])
   })
 
-  it('moves by characters and to the line edges', async () => {
-    const f = await archive({ trash: [row('a', 'first words')] })
+  it.each([
+    ...['h', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', ';', ',', 'v', 'Y'],
+    ...['ArrowLeft', 'ArrowRight', 'Home', 'End'],
+    ...['fo', 'Fi', 'to', 'Ti'],
+  ])('takes %s, which acts inside a line, and stays in place', async (keys) => {
+    const f = await archive({ trash: [{ ...row('a', 'first words'), attachment: image }, row('b')] })
+    f.store.selectNode('a', 4)
+    const clipboard = f.notes.clipboard.content
 
-    f.press('ArrowRight')
-    f.press('l')
-    expect(f.at()).toEqual(['a', 2, 'normal'])
-    f.press('ArrowLeft')
-    expect(f.at()).toEqual(['a', 1, 'normal'])
-    f.press('h')
-    expect(f.at()).toEqual(['a', 0, 'normal'])
-    f.press('End')
-    expect(f.at()).toEqual(['a', 10, 'normal'])
-    f.press('Home')
-    expect(f.at()).toEqual(['a', 0, 'normal'])
+    if (keys.length === 2) f.type(keys)
+    else expect(f.press(keys)).toBe(true)
+
+    expect(f.at()).toEqual(['a', 4, 'normal'])
+    expect(f.pending()).toBeUndefined()
+    expect(f.yanked()).toBeUndefined()
+    expect(f.notes.clipboard.content).toBe(clipboard)
+    expect(f.blocked).not.toHaveBeenCalled()
+  })
+
+  it('takes the character of a find motion as data, whatever command it names', async () => {
+    const f = await archive()
+
+    f.type('fdtdFjTV')
+
+    expect(f.at()).toEqual(['r0', 0, 'normal'])
+    expect(f.pending()).toBeUndefined()
+    expect(f.archived()).toHaveLength(4)
+
+    f.type('d')
+
+    expect(f.pending()).toEqual({ operator: 'd' })
   })
 
   // @requirement PRODUCT.md §20.2.27
   it('gives ge no command, alone and after an operator', async () => {
     const f = await archive({ trash: [row('a', 'first words')] })
+    f.store.selectNode('a', 10)
 
-    f.type('$ge')
+    f.type('ge')
 
     expect(f.at()).toEqual(['a', 10, 'normal'])
     expect(f.pending()).toBeUndefined()
@@ -437,43 +434,83 @@ describe('Archive row motions', () => {
     expect(f.at()).toEqual(['a', 10, 'normal'])
   })
 
-  it('stops on the image of a row and returns to the character it left', async () => {
+  it('stops on the image of a row and returns to the line it left', async () => {
+    oneLineGeometry()
     const f = await archive({
       trash: [
         { ...row('a', 'abc'), attachment: image },
         { ...row('b', ''), attachment: image },
       ],
+      measured: true,
     })
+    f.store.selectNode('a', 1)
 
-    f.type('ll')
-    expect(f.at()).toEqual(['a', 2, 'normal'])
-    f.type('l')
+    f.type('j')
     expect(f.at()).toEqual(['a', 'image', 'normal'])
-    f.type('l')
+    f.type('j')
     expect(f.at()).toEqual(['b', 'image', 'normal'])
-    f.type('h')
+    f.type('k')
     expect(f.at()).toEqual(['a', 'image', 'normal'])
-    f.type('h')
-    expect(f.at()).toEqual(['a', 2, 'normal'])
+    f.type('k')
+    expect(f.at()).toEqual(['a', 0, 'normal'])
 
-    // A vertical motion reaches the image from any character and h returns to that character.
-    f.type('hj')
-    expect(f.at()).toEqual(['a', 'image', 'normal'])
-    f.type('h')
-    expect(f.at()).toEqual(['a', 1, 'normal'])
+    // The image keeps the line it was reached from.
+    f.store.selectNode('a', 2)
+    f.type('jk')
+    expect(f.at()).toEqual(['a', 2, 'normal'])
   })
 
-  it('starts the row below an image at its first character', async () => {
-    vi.spyOn(editorDom, 'visualTextGeometry').mockReturnValue({
-      position: (offset) => ({ top: 0, left: offset * 10 }),
-      dispose: vi.fn(),
-    })
-    const f = await archive({ trash: [{ ...row('a', 'abc'), attachment: image }, row('b', 'abcdef')], measured: true })
+  it('walks every display line of a row before its image, and back', async () => {
+    threeLineGeometry()
+    const f = await archive({ trash: [{ ...row('a', THREE_LINES), attachment: image }, row('b')], measured: true })
 
-    f.type('llj')
+    f.type('j')
+    expect(f.at()).toEqual(['a', 7, 'normal'])
+    f.type('j')
+    expect(f.at()).toEqual(['a', 9, 'normal'])
+    f.type('j')
     expect(f.at()).toEqual(['a', 'image', 'normal'])
     f.type('j')
     expect(f.at()).toEqual(['b', 0, 'normal'])
+
+    f.type('k')
+    expect(f.at()).toEqual(['a', 'image', 'normal'])
+    f.type('k')
+    expect(f.at()).toEqual(['a', 9, 'normal'])
+    f.type('kk')
+    expect(f.at()).toEqual(['a', 0, 'normal'])
+  })
+
+  it('starts the row below an image at its first line', async () => {
+    oneLineGeometry()
+    const f = await archive({ trash: [{ ...row('a', 'abc'), attachment: image }, row('b', 'abcdef')], measured: true })
+    f.store.selectNode('a', 2)
+
+    f.type('j')
+    expect(f.at()).toEqual(['a', 'image', 'normal'])
+    f.type('j')
+    expect(f.at()).toEqual(['b', 0, 'normal'])
+  })
+
+  // @requirement PRODUCT.md §27.6.1
+  it('enters a row that is not mounted at its first line from above and at its last line from below', async () => {
+    const tall = { ...row('b', THREE_LINES), attachment: image }
+    const f = await archive({ trash: [row('a', 'abcdefghijklmnopqrst'), tall, row('c', 'abcdef'), row('d', 'abc')] })
+    f.store.selectNode('a', 16)
+
+    f.type('j')
+    expect(f.at()).toEqual(['b', 0, 'normal'])
+
+    // From below, the image comes first and returns to the last line.
+    f.store.selectNode('c', 0)
+    f.type('k')
+    expect(f.at()).toEqual(['b', 'image', 'normal'])
+    f.type('k')
+    expect(f.at()).toEqual(['b', THREE_LINES.length - 1, 'normal'])
+
+    f.store.selectNode('d', 0)
+    f.type('k')
+    expect(f.at()).toEqual(['c', 5, 'normal'])
   })
 
   it('opens a branch and goes back, but keeps a leaf and the heading in place', async () => {
@@ -567,43 +604,51 @@ describe('Archive row motions', () => {
     }
     f.press('O', { ctrlKey: true, shiftKey: true })
     f.press('o', { ctrlKey: true, metaKey: true })
-    f.type('v')
-    f.press('o', { ctrlKey: true })
 
     expect(f.heading()).toBe('a')
-    expect(f.at()).toEqual(['child', 0, 'visual'])
+    expect(f.at()).toEqual(['child', 0, 'normal'])
   })
 })
 
-// @requirement PRODUCT.md §27.6
-describe('Archive vertical column', () => {
-  it('forgets the column after a command that leaves the caret in place', () => {
-    const { press, place } = shortMiddleLine()
-
-    for (const key of 'llllj0j') press(key)
-
-    expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 9, focus: 9 }, 'normal')
-  })
-
-  it('measures the column again when the window width changes', () => {
-    const { press, place, viewport } = shortMiddleLine()
-
-    for (const key of 'llllj') press(key)
-    Object.defineProperty(viewport, 'clientWidth', { value: 300 })
-    press('j')
-
-    expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 9, focus: 9 }, 'normal')
-  })
-
-  it('reaches the end of a short line in standard editing', async () => {
-    shortMiddleLine()
-    const f = await archive({ trash: [row('a', 'abcdef\nx\nabcdef')], standard: true, measured: true })
+// @requirement PRODUCT.md §27.6.1
+describe('Archive display lines in standard editing', () => {
+  it('moves by display line with the vertical arrows', async () => {
+    threeLineGeometry()
+    const f = await archive({ trash: [row('a', THREE_LINES)], standard: true, measured: true })
     f.store.selectNode('a', 4)
 
     f.press('ArrowDown')
-    expect(f.at()).toEqual(['a', 8, 'standard'])
+    expect(f.at()).toEqual(['a', 7, 'standard'])
     f.press('ArrowDown')
-    expect(f.at()).toEqual(['a', 13, 'standard'])
+    expect(f.at()).toEqual(['a', 9, 'standard'])
+    f.press('ArrowUp')
+    expect(f.at()).toEqual(['a', 7, 'standard'])
+  })
+
+  it('has no stop on an image: the last line leads to the next row and back', async () => {
+    threeLineGeometry()
+    const f = await archive({
+      trash: [{ ...row('a', THREE_LINES), attachment: image }, row('b')],
+      standard: true,
+      measured: true,
+    })
+    f.store.selectNode('a', 9)
+
+    f.press('ArrowDown')
+    expect(f.at()).toEqual(['b', 0, 'standard'])
+    f.press('ArrowUp')
+    expect(f.at()).toEqual(['a', 9, 'standard'])
+  })
+
+  it.each(['ArrowLeft', 'ArrowRight', 'Home', 'End'])('takes %s and stays in place', async (key) => {
+    const f = await archive({ trash: [row('a', 'first words'), row('b')], standard: true })
+    f.store.selectNode('a', 4)
+
+    expect(f.press(key)).toBe(true)
+    expect(f.press(key, { shiftKey: true })).toBe(true)
+
+    expect(f.at()).toEqual(['a', 4, 'standard'])
+    expect(f.blocked).not.toHaveBeenCalled()
   })
 })
 
@@ -626,23 +671,28 @@ describe('Archive branch selection', () => {
     f.type('gg')
     expect(f.nodeRange()).toEqual(['r4', 'r0'])
 
+    // A motion clamped at the edge places the row again, which reveals it after manual scrolling.
     f.kept.mockClear()
     f.type('k')
-    expect(f.kept).not.toHaveBeenCalled()
+    expect(f.nodeRange()).toEqual(['r4', 'r0'])
+    expect(f.kept.mock.calls.flat()).toEqual([false])
     f.type('G')
     expect(f.nodeRange()).toEqual(['r4', 'r24'])
+    // Ending the selection moves nothing and leaves the list where it is.
+    f.kept.mockClear()
     f.type('V')
     expect(f.at()).toEqual(['r24', 0, 'normal'])
+    expect(f.kept.mock.calls.flat()).toEqual([true])
 
     // A digit belongs to no command, before V or inside the selection.
     f.type('gg3V5j')
     expect(f.nodeRange()).toEqual(['r0', 'r1'])
   })
 
-  it.each(['V', 'y'])('keeps the image under the caret when %s ends the selection', async (key) => {
+  it.each(['V', 'y'])('keeps the selected image when %s ends the selection', async (key) => {
     const f = await archive({ trash: [{ ...row('a', 'abc'), attachment: image }, row('b')] })
 
-    f.type('lllV' + key)
+    f.type('jV' + key)
 
     expect(f.at()).toEqual(['a', 'image', 'normal'])
   })
@@ -712,43 +762,42 @@ describe('Archive branch selection', () => {
   })
 
   // @requirement PRODUCT.md §20.2.27
-  it.each(['Vjoy', 'vly'])('gives gv no command after %s, and the next key starts a new command', async (selection) => {
-    const f = await archive({ trash: [row('a', 'alpha'), row('b', 'bravo'), row('c', 'charlie')] })
-    f.type(selection)
+  it('gives gv no command after a selection, and the next key starts a new command', async () => {
+    oneLineGeometry()
+    const f = await archive({ trash: [row('a', 'alpha'), row('b', 'bravo'), row('c', 'charlie')], measured: true })
+    f.type('Vjoy')
 
     f.type('Ggv')
 
     expect(f.at()).toEqual(['c', 0, 'normal'])
 
-    f.type('l')
+    f.type('k')
 
-    expect(f.at()).toEqual(['c', 1, 'normal'])
+    expect(f.at()).toEqual(['b', 0, 'normal'])
   })
 })
 
 // @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §27.6.1
 describe('Archive operators', () => {
   const words = () => archive({ trash: [row('a', 'one two-three two'), row('b'), row('c'), row('d')] })
 
-  it.each([
-    ['yw', 'one ', 0],
-    ['$yb', 'tw', 14],
-    ['Y', 'one two-three two', 0],
-    ['wyiw', 'two', 4],
-    ['wlyiw', 'two', 4],
-    ['yft', 'one t', 0],
-    ['ft0y;', 'one t', 0],
-    ['ft$y,', 'tw', 14],
-  ])('copies text with %s and leaves the caret at its start', async (keys, value, cursor) => {
-    const f = await words()
+  it.each(['yw', 'yb', 'y$', 'y0', 'Y', 'yiw', 'yaw', 'yft', 'yTo', 'y;', 'y,', 'yh', 'yl'])(
+    'yanks no text with %s and stays in place',
+    async (keys) => {
+      const f = await words()
+      f.store.selectNode('a', 5)
+      const clipboard = f.notes.clipboard.content
 
-    f.type(keys)
+      f.type(keys)
 
-    expect(f.yanked()).toBe(value)
-    expect(f.at()).toEqual(['a', cursor, 'normal'])
-    await vi.waitFor(() => expect(f.notes.clipboard.content).toEqual({ kind: 'text', text: value }))
-    expect(f.blocked).not.toHaveBeenCalled()
-  })
+      expect(f.yanked()).toBeUndefined()
+      expect(f.pending()).toBeUndefined()
+      expect(f.at()).toEqual(['a', 5, 'normal'])
+      expect(f.notes.clipboard.content).toBe(clipboard)
+      expect(f.blocked).not.toHaveBeenCalled()
+    },
+  )
 
   it('keeps the register after an empty, cancelled or unknown yank', async () => {
     const f = await words()
@@ -762,24 +811,17 @@ describe('Archive operators', () => {
     expect(f.blocked).not.toHaveBeenCalled()
   })
 
-  it('stops a yanked word at the end of its line', async () => {
-    const f = await archive({ trash: [row('a', 'one\ntwo'), row('b')] })
-
-    f.type('yw')
-    expect(f.yanked()).toBe('one')
-  })
-
-  it('copies no text from the image, and copies or cuts that image with the branch', async () => {
+  it('copies or cuts the image with the branch while the image is selected', async () => {
     const pictures = ['a', 'b', 'c'].map((id) => ({ ...row(id, 'abc'), attachment: image }))
     const f = await archive({ trash: pictures })
-    f.type('lll')
+    f.type('j')
     expect(f.at()).toEqual(['a', 'image', 'normal'])
 
     f.type('y0')
     expect(f.yanked()).toBeUndefined()
 
     const copied = vi.spyOn(f.notes.store, 'copyVimContent')
-    f.type('yyddlll.')
+    f.type('yyddj.')
     expect(copied.mock.calls.map(([content]) => content)).toEqual([
       { kind: 'image', attachmentId: 'photo' },
       { kind: 'image', attachmentId: 'photo' },
@@ -790,7 +832,7 @@ describe('Archive operators', () => {
     expect(copied).toHaveBeenLastCalledWith({ kind: 'text', text: 'abc' })
   })
 
-  it('exports the row text when the caret is on it', async () => {
+  it('exports the row text when a line of it is selected', async () => {
     const f = await archive({ trash: [{ ...row('a', 'abc'), attachment: image }, row('b')] })
     const copied = vi.spyOn(f.notes.store, 'copyVimContent')
 
@@ -859,7 +901,7 @@ describe('Archive operators', () => {
   })
 
   // @requirement PRODUCT.md §20.2.27
-  it.each(['gu', 'gU', 'g~'])('gives %s no command, in Normal and character Visual mode', async (keys) => {
+  it.each(['gu', 'gU', 'g~'])('gives %s no command', async (keys) => {
     const f = await words()
 
     f.type(keys)
@@ -867,17 +909,6 @@ describe('Archive operators', () => {
     expect(f.blocked).not.toHaveBeenCalled()
     expect(f.pending()).toBeUndefined()
     expect(f.at()).toEqual(['a', 0, 'normal'])
-
-    f.type('vl' + keys)
-
-    expect(f.blocked).not.toHaveBeenCalled()
-    expect(f.pending()).toBeUndefined()
-    expect(f.at()).toEqual(['a', [0, 1], 'visual'])
-
-    // The key alone is still an edit, which Archive explains.
-    f.type(keys[1]!)
-
-    expect(f.blocked).toHaveBeenCalledOnce()
   })
 
   // @requirement PRODUCT.md §20.2.27
@@ -892,20 +923,7 @@ describe('Archive operators', () => {
     expect(f.archived()).toHaveLength(4)
   })
 
-  it.each(['d', 'x', 'c', 's', 'u', 'U', '~', 'p', 'P', '>', '<'])(
-    'explains the blocked Visual edit %s and keeps the range',
-    async (keys) => {
-      const f = await words()
-
-      f.type('vl' + keys)
-
-      expect(f.blocked).toHaveBeenCalledOnce()
-      expect(f.pending()).toBeUndefined()
-      expect(f.at()).toEqual(['a', [0, 1], 'visual'])
-    },
-  )
-
-  it.each(['q', 'R', '2q', 'dq', 'cq', 'cd', 'dz', 'diz', 'dgx', 'gq', 'gp', 'gP', 'u', 'zz'])(
+  it.each(['q', 'R', '2q', 'dq', 'cq', 'cd', 'dz', 'diz', 'dgx', 'gq', 'gp', 'gP', 'u', 'U', '>', '<', 'zz'])(
     'keeps the unknown command %s silent',
     async (keys) => {
       const f = await words()
@@ -921,7 +939,7 @@ describe('Archive operators', () => {
   it('blocks Delete but not a named key that cancels an awaited character', async () => {
     const f = await words()
 
-    for (const start of ['r', 'df']) {
+    for (const start of ['r', 'f', 'df', 'yf']) {
       f.type(start)
       f.press('ArrowLeft')
     }
@@ -946,20 +964,19 @@ describe('Archive operators', () => {
     expect(f.archived()).toEqual(['b', 'c', 'd'])
   })
 
-  it('has no branch or text commands without branch access', async () => {
+  it('has no branch commands without branch access', async () => {
     const f = await archive({ withoutBranches: true })
 
-    f.type('Vddyyyw.gvyfryiw')
+    f.type('Vddyyyw.gvyfryiwdjyk')
 
     expect(f.at()).toEqual(['r0', 0, 'normal'])
     expect(f.archived()).toHaveLength(4)
     expect(f.yanked()).toBeUndefined()
-    f.type('$vy')
-    expect(f.copy).toHaveBeenCalledWith('0')
   })
 })
 
 // @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §27.6.1
 describe('Archive shortcuts with modifiers', () => {
   const primary = { metaKey: true }
 
@@ -1010,12 +1027,9 @@ describe('Archive shortcuts with modifiers', () => {
   )
 
   // @requirement PRODUCT.md §20.2.27
-  it.each([
-    ['vl', ['r0', [0, 1], 'visual']],
-    ['Vj', ['r1', 0, 'visual-node']],
-  ] as const)('cancels an unfinished prefix after %s and keeps the selection', async (keys, at) => {
+  it('cancels an unfinished prefix in a whole-node selection and keeps the selection', async () => {
     const f = await archive()
-    f.type(keys)
+    f.type('Vj')
 
     for (const [key, modifiers] of [
       ['ArrowDown', { altKey: true }],
@@ -1027,7 +1041,7 @@ describe('Archive shortcuts with modifiers', () => {
       expect(f.press(key, modifiers), key).toBe(true)
 
       expect(f.pending(), key).toBeUndefined()
-      expect(f.at(), key).toEqual(at)
+      expect(f.at(), key).toEqual(['r1', 0, 'visual-node'])
     }
   })
 
@@ -1049,15 +1063,14 @@ describe('Archive shortcuts with modifiers', () => {
 
     navigateReadOnlyOutline({
       ...outlineKey(createOutlineInput(), 'normal', place, vi.fn()),
-      event: { key: 'l', nativeEvent: {}, preventDefault } as unknown as KeyboardEvent<HTMLElement>,
+      event: { key: 'j', nativeEvent: {}, preventDefault } as unknown as KeyboardEvent<HTMLElement>,
       store: createOutlineStore(),
       node: row('a', 'text'),
-      caret: { key: 'a', anchor: 0, focus: 0 },
+      position: { key: 'a', offset: 0 },
       shortcuts: APPLE_SHORTCUTS,
       viewport: document.createElement('div'),
       rowElement: () => null,
       onBlockedEdit: vi.fn(),
-      copy: vi.fn(),
       branches: undefined,
     })
 
@@ -1079,7 +1092,7 @@ describe('Archive shortcuts with modifiers', () => {
     expect(f.press('a', { ctrlKey: true })).toBe(true)
     f.press('x', { ctrlKey: true })
     expect(f.blocked).toHaveBeenCalledTimes(2)
-    f.type('v')
+    f.type('V')
     f.press('a', { ctrlKey: true })
     expect(f.blocked).toHaveBeenCalledTimes(2)
   })
@@ -1108,56 +1121,46 @@ describe('Archive shortcuts with modifiers', () => {
     expect(f.blocked).not.toHaveBeenCalled()
   })
 
-  it('selects and copies the row text in both editing modes', async () => {
+  it('keeps Cmd+A and Cmd+C from the browser and selects or copies nothing in both editing modes', async () => {
     const vim = await archive({ trash: [row('a', 'alpha'), row('b')] })
-    vim.type('Vj2')
+    const clipboard = vim.notes.clipboard.content
+    vim.type('Vjg')
+
+    expect(vim.press('c', primary)).toBe(true)
+    expect(vim.pending()).toEqual({ prefix: 'g' })
     expect(vim.press('a', primary)).toBe(true)
     expect(vim.pending()).toBeUndefined()
-    expect(vim.at()).toEqual(['b', 0, 'visual'])
-    vim.type('vgg')
-    vim.press('a', primary)
-    expect(vim.at()).toEqual(['a', [0, 4], 'visual'])
-    expect(vim.press('c', primary)).toBe(true)
-    expect(vim.copy.mock.calls).toEqual([['alpha']])
+
+    expect(vim.at()).toEqual(['b', 0, 'visual-node'])
+    expect(vim.nodeRange()).toEqual(['a', 'b'])
+    expect(vim.yanked()).toBeUndefined()
+    expect(vim.notes.clipboard.content).toBe(clipboard)
+    expect(vim.blocked).not.toHaveBeenCalled()
 
     const standard = await archive({ trash: [row('a', 'alpha')], standard: true })
-    standard.press('a', primary)
-    expect(standard.at()).toEqual(['a', [0, 5], 'standard'])
-    standard.press('c', primary)
-    expect(standard.copy.mock.calls).toEqual([['alpha']])
+    standard.store.selectNode('a', 2)
+
+    expect(standard.press('a', primary)).toBe(true)
+    expect(standard.press('c', primary)).toBe(true)
+
+    expect(standard.at()).toEqual(['a', 2, 'standard'])
+    expect(standard.notes.clipboard.content).toBe(clipboard)
+    expect(standard.blocked).not.toHaveBeenCalled()
   })
 
-  it('leaves Cmd+C to a native selection, and Cmd+A replaces that selection', async () => {
-    const f = await archive({ trash: [row('a', 'alpha')] })
-    const text = document.createElement('p')
-    text.textContent = 'native'
-    document.body.append(text)
-    document.getSelection()!.selectAllChildren(text)
-
-    expect(f.press('c', primary)).toBe(false)
-    expect(f.press('e', primary)).toBe(true)
-    expect(f.copy).not.toHaveBeenCalled()
-
-    f.press('a', primary)
-    expect(document.getSelection()!.rangeCount).toBe(0)
-    f.press('c', primary)
-    expect(f.copy.mock.calls).toEqual([['alpha']])
-    text.remove()
-  })
-
-  it('ends Visual on Cmd+. and Cmd+, but keeps it on Cmd+E', async () => {
+  it('ends a whole-node selection on Cmd+. and Cmd+, but keeps it on Cmd+E', async () => {
     const f = await archive({ trash: [row('a', 'alpha')] })
 
-    f.type('vl2')
+    f.type('V2')
     expect(f.press('e', primary)).toBe(true)
     expect(f.pending()).toBeUndefined()
-    expect(f.at()).toEqual(['a', [0, 1], 'visual'])
+    expect(f.at()).toEqual(['a', 0, 'visual-node'])
 
     expect(f.press('.', primary)).toBe(true)
-    expect(f.at()).toEqual(['a', 1, 'normal'])
-    f.type('v')
+    expect(f.at()).toEqual(['a', 0, 'normal'])
+    f.type('V')
     f.press(',', primary)
-    expect(f.at()).toEqual(['a', 1, 'normal'])
+    expect(f.at()).toEqual(['a', 0, 'normal'])
     expect(f.leaveTop).toHaveBeenCalledOnce()
   })
 })

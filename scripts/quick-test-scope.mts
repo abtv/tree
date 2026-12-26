@@ -81,7 +81,7 @@ export const samples: { sources: string[]; tests: string[] }[] = [
   },
   { sources: renderer('SearchPendingLabel'), tests: renderer('GlobalSearchPopup.test.tsx') },
   {
-    sources: renderer('ReadOnlyOutline', 'row-text-keys'),
+    sources: renderer('ReadOnlyOutline', 'read-only-outline-navigation', 'outline-input'),
     tests: [app('archive-view'), ...renderer('read-only-outline-navigation.test.ts')],
   },
   { sources: renderer('StatusBar', 'StatusToggle', 'AlwaysOnTopToggle'), tests: browser('sticky-bars') },
@@ -109,7 +109,7 @@ export const samples: { sources: string[]; tests: string[] }[] = [
     tests: [app('vim-text-editing'), ...browser('vim-text-editing')],
   },
   {
-    sources: renderer('caret-projection-state', 'caret-projection-rules', 'row-caret'),
+    sources: renderer('caret-projection-state', 'caret-projection-rules'),
     tests: browser('vim-image-caret', 'emoji-caret'),
   },
   { sources: renderer('external-drop'), tests: ['e2e/electron/external-drop.spec.ts'] },

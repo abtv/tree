@@ -1,5 +1,4 @@
 import { nodeLinks, type LinkRange, type TreeNode } from '../domain/document'
-import { markedPieces, type CaretMark } from './row-caret'
 import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
 import { cellAtPoint, type CellBox } from './text-cell-hit'
 
@@ -398,27 +397,18 @@ export function hasMultiCharacterSelection(input: HTMLElement): boolean {
   )
 }
 
-export function richTextHtml(node: TreeNode, marks: readonly CaretMark[] = []): string {
-  const links = nodeLinks(node)
+export function richTextHtml(node: TreeNode): string {
+  const { text } = node
   const parts: string[] = []
   let position = 0
-  // Marks nest inside links, so Tree's markup is unchanged when there are none.
-  const markedHtml = (start: number, end: number, includeEnd: boolean): string =>
-    markedPieces(node.text, start, end, marks, includeEnd)
-      .map((piece) =>
-        piece.className === undefined
-          ? escapeHtml(piece.text)
-          : `<span class="${piece.className}">${escapeHtml(piece.text)}</span>`,
-      )
-      .join('')
-  for (const link of links) {
-    if (link.start > position) parts.push(markedHtml(position, link.start, false))
+  for (const link of nodeLinks(node)) {
+    if (link.start > position) parts.push(escapeHtml(text.slice(position, link.start)))
     parts.push(
-      `<a href="${escapeHtml(link.url)}" rel="noreferrer" target="_blank">${markedHtml(link.start, link.end, false)}</a>`,
+      `<a href="${escapeHtml(link.url)}" rel="noreferrer" target="_blank">${escapeHtml(text.slice(link.start, link.end))}</a>`,
     )
     position = link.end
   }
-  parts.push(markedHtml(position, node.text.length, true))
+  parts.push(escapeHtml(text.slice(position)))
   return parts.join('')
 }
 

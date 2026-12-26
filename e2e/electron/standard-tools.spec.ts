@@ -196,18 +196,23 @@ test.describe('Standard editing', () => {
     await clickApplicationMenuItem(second.app, 'Outline', 'Show Archive')
     const archive = page.getByRole('region', { name: 'Archive' })
     await expect(archive.getByText('Travel plans', { exact: true })).toBeVisible()
-    await clickApplicationMenuItem(second.app, 'Edit', 'Select All')
-    await expect(archive.locator('.row-selection')).toHaveText('Travel plans')
-    await writeClipboardText(second.app, 'before')
-    await clickApplicationMenuItem(second.app, 'Edit', 'Copy')
-    await expect.poll(() => second.app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Travel plans')
-    unlockSystemClipboard()
+    // Archive text is never selected or copied, so the menu offers neither command there (§27.6).
+    const editEnabled = (label: string) =>
+      second.app.evaluate(
+        ({ Menu }, name) =>
+          Menu.getApplicationMenu()
+            ?.items.find((item) => item.label === 'Edit')
+            ?.submenu?.items.find((item) => item.label === name)?.enabled,
+        label,
+      )
+    await expect(archive.getByText('Travel plans', { exact: true })).toBeFocused()
+    await expect.poll(() => editEnabled('Select All')).toBe(false)
+    await expect.poll(() => editEnabled('Copy')).toBe(false)
     await archive.getByRole('button', { name: 'Actions for Travel plans' }).click()
     await expect(page.getByRole('menuitem', { name: 'Cut branch' })).toBeVisible()
     await page.keyboard.press('Meta+-')
 
     await expect(page.getByRole('menu')).toHaveCSS('font-size', '12px')
-    await expect(archive.locator('.row-selection')).toHaveText('Travel plans')
 
     await page.keyboard.press('Meta+=')
     await expect(page.getByRole('menu')).toHaveCSS('font-size', '13px')

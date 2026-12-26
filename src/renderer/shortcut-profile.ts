@@ -31,8 +31,6 @@ export interface ShortcutProfile {
   hasNonPrimaryCtrl(event: ShortcutModifierEvent): boolean
   /** Whether a press with this event is the context-menu gesture, Ctrl+click. */
   isContextMenuClick(event: { ctrlKey: boolean }): boolean
-  /** Whether the event carries the word-motion modifier, Option. */
-  isWordMotion(event: { altKey: boolean; ctrlKey: boolean }): boolean
   /** The command-panel label of a shortcut. */
   format(shortcut: ShortcutLabelSource): string
 }
@@ -43,7 +41,6 @@ export const APPLE_SHORTCUTS: ShortcutProfile = {
   isPrimary: (event) => event.metaKey,
   hasNonPrimaryCtrl: (event) => event.ctrlKey,
   isContextMenuClick: (event) => event.ctrlKey,
-  isWordMotion: (event) => event.altKey,
   // Modifiers in the macOS order: Shift, then Control or Command.
   format: (shortcut) =>
     `${shortcut.shift === true ? '⇧' : ''}${shortcut.control ? '⌃' : '⌘'}${shortcut.key.toUpperCase()}`,

@@ -2,6 +2,7 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { HISTORY_LIMIT } from '../application/editor-history'
+import * as editorDom from './editor-dom'
 import { createAppHarness, settleApp } from './test/app-harness'
 
 type Harness = Awaited<ReturnType<typeof createAppHarness>>
@@ -66,28 +67,55 @@ const selectedRows = () =>
 
 const readOnlyMessage = 'Archived nodes are read-only'
 
+/** The row with a selected display line and the character that names the line. An image stop has no line. */
+const selectedLine = (): [string | null, string | null] | undefined => {
+  const row = document.querySelector('.read-only-outline [data-read-only-line]')
+  return row ? [row.getAttribute('data-read-only-node'), row.getAttribute('data-read-only-line')] : undefined
+}
+
+/** Presses the text of a row at the given character, which jsdom cannot find from a point. */
+async function pressText(text: string, offset: number): Promise<void> {
+  const cell = vi.spyOn(editorDom, 'textCellAtPoint').mockReturnValue(offset)
+  fireEvent.mouseDown(screen.getByText(text))
+  await settleApp()
+  cell.mockRestore()
+}
+
 // @requirement PRODUCT.md §27.6
-it('returns to the same Archive child and character after an unrelated deletion in notes', async () => {
+it('returns to the same Archive child and line after an unrelated deletion in notes', async () => {
   const f = await openDeletedNodes()
-  await f.keys('zaj0ll')
-  const child = document.activeElement
-  expect(child).toHaveAttribute('data-read-only-node', 'child')
-  expect(child?.querySelector('.row-caret')).toHaveTextContent('i')
+  await f.keys('za')
+  await pressText('Child', 2)
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'child')
+  expect(selectedLine()).toEqual(['child', '2'])
 
   await f.toNotes()
   await f.keys('dd')
   await f.toArchive()
 
   expect(f.snapshot().document.trash?.[0]?.id).toBe('live')
-  const caret = document.querySelector('.read-only-outline .row-caret')
-  expect(caret?.closest('[data-read-only-node]')).toHaveAttribute('data-read-only-node', 'child')
-  expect(caret).toHaveTextContent('i')
+  expect(selectedLine()).toEqual(['child', '2'])
+})
+
+// @requirement PRODUCT.md §27.6.1
+it('draws no caret and no selection in a row, and keeps its text out of the native selection', async () => {
+  const f = await openDeletedNodes()
+  await pressText('First match', 3)
+  const row = document.activeElement as HTMLElement
+
+  await f.keys('vlwe$')
+  await f.press(row, 'a', { metaKey: true })
+
+  expect(selectedLine()).toEqual(['first', '3'])
+  expect(row.innerHTML).toBe('First match')
+  expect(document.getSelection()?.toString()).toBe('')
+  expect(vimModeBadge()).toHaveTextContent('NORMAL')
 })
 
 // @requirement PRODUCT.md §27.6
-it('explains blocked Insert for five seconds from the last attempt without moving the caret', async () => {
+it('explains blocked Insert for five seconds from the last attempt without moving the selected line', async () => {
   const f = await openDeletedNodes()
-  await f.keys('l')
+  await pressText('First match', 1)
   const row = document.activeElement!
   const original = f.snapshot().document
 
@@ -97,7 +125,7 @@ it('explains blocked Insert for five seconds from the last attempt without movin
   expect(screen.getByText(readOnlyMessage).closest('.status-bar')).not.toBeNull()
   expect(screen.getByText('NORMAL')).toBeVisible()
   expect(row).toHaveFocus()
-  expect(row.querySelector('.row-caret')).toHaveTextContent('i')
+  expect(selectedLine()).toEqual(['first', '1'])
 
   await act(async () => vi.advanceTimersByTimeAsync(4_000))
   fireEvent.keyDown(row, { key: 'a' })
@@ -120,14 +148,12 @@ it.each(['x', 'p', 'dw', 'ciw', 'df.', 'r.'])('explains the blocked edit %s', as
   expect(f.snapshot().document).toBe(original)
 })
 
-it('preserves both Visual selections on blocked edits and clears the message on a view change', async () => {
+it('preserves a branch selection on a blocked edit and clears the message on a view change', async () => {
   const f = await openDeletedNodes()
-  await f.keys('vld')
+  await f.keys('x')
 
   expect(screen.getByText(readOnlyMessage)).toBeVisible()
-  expect(document.querySelector('.read-only-node .row-selection')).toHaveTextContent('Fi')
 
-  await f.keys('v')
   await f.toNotes()
   expect(screen.queryByText(readOnlyMessage)).toBeNull()
   await f.toArchive()
@@ -165,16 +191,74 @@ it('never runs undo or explains an edit for gu, and the u after it is a plain un
   expect(screen.queryByText(readOnlyMessage)).toBeNull()
 })
 
-it('explains a blocked paste in standard editing without changing the selection', async () => {
+it('explains a blocked paste in standard editing, and Select All and Copy do nothing', async () => {
   const f = await openDeletedNodes(false, false)
   const row = document.activeElement as HTMLElement
   await f.press(row, 'a', { metaKey: true })
+  await f.press(row, 'c', { metaKey: true })
   expect(screen.queryByText(readOnlyMessage)).toBeNull()
+  expect(f.clipboard.content).toBeUndefined()
 
   await f.press(row, 'v', { metaKey: true })
 
   expect(screen.getByText(readOnlyMessage)).toBeVisible()
-  expect(row.querySelector('.row-selection')).toHaveTextContent('First match')
+  expect(selectedLine()).toEqual(['first', '0'])
+  expect(row.innerHTML).toBe('First match')
+  expect(document.getSelection()?.toString()).toBe('')
+})
+
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §27.6.1
+it('keeps Space from scrolling the list in standard editing, and Select All from the page on a control', async () => {
+  await openDeletedNodes(false, false)
+  const row = document.activeElement as HTMLElement
+  const control = screen.getByRole('button', { name: 'Actions for First match' })
+
+  const handled = [
+    fireEvent.keyDown(row, { key: ' ' }),
+    fireEvent.keyDown(row, { key: ' ', shiftKey: true }),
+    fireEvent.keyDown(control, { key: 'a', code: 'KeyA', metaKey: true }),
+  ]
+  const left = fireEvent.keyDown(control, { key: 'a', code: 'KeyA' })
+
+  // `fireEvent` returns false for a key whose default action was prevented.
+  expect(handled).toEqual([false, false, false])
+  expect(left).toBe(true)
+  expect(screen.queryByText(readOnlyMessage)).toBeNull()
+  expect(selectedLine()).toEqual(['first', '0'])
+})
+
+// @requirement PRODUCT.md §27.6.1
+it('selects the row of a pressed hyperlink and leaves the click to the hyperlink', async () => {
+  const url = 'https://example.com/page'
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [{ id: 'live', text: 'Live', children: [] }],
+      trash: [
+        { id: 'plain', text: 'Plain', children: [] },
+        { id: 'linked', text: `See ${url}`, children: [] },
+      ],
+    },
+  })
+  act(() => f.store.openArchive(0))
+  await settleApp()
+  const link = screen.getByRole('link', { name: url })
+  let canceled: boolean | undefined
+  // Read the outcome after every handler of the page, and keep jsdom from following the address.
+  const watch = (event: Event): void => {
+    canceled = event.defaultPrevented
+    event.preventDefault()
+  }
+  window.addEventListener('click', watch, { once: true })
+
+  fireEvent.mouseDown(link)
+  await settleApp()
+  fireEvent.click(link)
+
+  expect(canceled).toBe(false)
+  expect(link).toHaveAttribute('target', '_blank')
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'linked')
 })
 
 // @requirement PRODUCT.md §2.5
@@ -323,27 +407,34 @@ it('retains a reversed branch selection through folds and Search cancellation un
 it('keeps a clamped selection inside one branch and rejects its heading', async () => {
   const f = await openDeletedNodes()
   await f.press(document.activeElement as HTMLElement, 'Enter')
-  await f.keys('llVJKggGV')
+  await pressText('Child', 2)
+  await f.keys('VJKggGV')
 
-  expect(document.querySelector('.read-only-node .row-caret')).toHaveTextContent('i')
+  expect(selectedLine()).toEqual(['child', '2'])
   await f.keys('ddVdjj.')
   expect(selectedRows()).toEqual([])
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
   expect(f.snapshot().document.trash).toHaveLength(2)
 })
 
-it('ends branch selection on a click or select all', async () => {
+it('ends branch selection on a press, and Select All and Copy leave it alone', async () => {
   const f = await openDeletedNodes()
   await f.keys('Vj')
 
-  fireEvent.click(screen.getByText('First match'))
+  // The press alone selects: a drag or a secondary press is followed by no click.
+  fireEvent.mouseDown(screen.getByText('First match'), { button: 2 })
   await settleApp()
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
   expect(selectedRows()).toEqual([])
-  await f.keys('V')
+  expect(vimModeBadge()).toHaveTextContent('NORMAL')
+  await f.keys('Vj')
   await f.press(document.activeElement as HTMLElement, 'a', { metaKey: true })
+  await f.press(document.activeElement as HTMLElement, 'c', { metaKey: true })
 
-  expect(selectedRows()).toEqual([])
-  expect(document.querySelector('.read-only-node .row-selection')).toHaveTextContent('First match')
+  expect(selectedRows()).toEqual(['first', 'second'])
+  expect(vimModeBadge()).toHaveTextContent('VISUAL NODE')
+  expect(f.clipboard.content).toBeUndefined()
+  expect(document.getSelection()?.toString()).toBe('')
 })
 
 it.each([
@@ -362,33 +453,34 @@ it.each([
   expect(f.snapshot().document.trash).toBe(original)
 })
 
-it.each([
-  ['vlly', 'Fir'],
-  ['llvly', 'rs'],
-  ['yiw', 'First'],
-  ['yf ', 'First '],
-  ['wY', 'match'],
-])('shares deleted text copied with %s with the notes register', async (keys, text) => {
-  const f = await openDeletedNodes()
+// @requirement PRODUCT.md §27.6.1
+it.each(['vlly', 'llvl', 'yiw', 'yf ', 'wY', 'y$'])(
+  'copies no deleted text with %s, to the clipboard or to the notes register',
+  async (keys) => {
+    const f = await openDeletedNodes()
+    const original = f.snapshot().document
 
-  await f.keys(keys)
+    await f.keys(keys)
 
-  expect(f.clipboard.content).toEqual({ kind: 'text', text })
-  await f.toNotes()
-  await f.keys('p')
-  expect(f.snapshot().document.roots[0]?.text).toBe('L' + text + 'ive')
-})
+    expect(f.clipboard.content).toBeUndefined()
+    expect(selectedLine()).toEqual(['first', '0'])
+    expect(screen.queryByText(readOnlyMessage)).toBeNull()
+    await f.toNotes()
+    await f.keys('p')
+    expect(f.snapshot().document).toBe(original)
+  },
+)
 
-it('reports a refused text yank export without losing the register', async () => {
+it('reports a refused branch yank export without losing the register', async () => {
   const f = await openDeletedNodes()
   vi.spyOn(f.store, 'copyVimContent').mockRejectedValueOnce(new Error('Clipboard unavailable'))
 
-  await f.keys('yiw')
+  await f.keys('jyy')
 
   expect(f.snapshot().operationError).toBe('Clipboard unavailable')
   await f.toNotes()
   await f.keys('p')
-  expect(f.snapshot().document.roots[0]?.text).toBe('LFirstive')
+  expect(f.snapshot().document.roots.map((node) => node.text)).toEqual(['Live', 'Second match'])
 })
 
 // @requirement PRODUCT.md §17
@@ -525,17 +617,15 @@ it.each(['f/', 't/', 'n', 'N', 'Cmd+G', 'Shift+Cmd+G', 'Cmd+;', 'Shift+Cmd+F', '
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.2.6
 // @requirement PRODUCT.md §20.14
-it.each(['/', 'n', 'N', 'Cmd+E'])('keeps the visible Visual range in Archive after %s', async (key) => {
+it.each(['/', 'n', 'N'])('keeps the whole-node range in Archive after %s', async (key) => {
   const f = await openDeletedNodes()
-  await f.keys('lvl')
+  await f.keys('Vj')
 
-  if (key === 'Cmd+E') await f.press(document.activeElement as HTMLElement, 'e', { metaKey: true })
-  else await f.keys(key)
+  await f.keys(key)
 
   expect(screen.queryByRole('searchbox', { name: 'Search query' })).toBeNull()
-  if (key === 'Cmd+E') expect(screen.getByText('Child')).toBeVisible()
-  expect(document.querySelector('.read-only-node .row-selection')).toHaveTextContent('ir')
-  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('VISUAL')
+  expect(selectedRows()).toEqual(['first', 'second'])
+  expect(vimModeBadge()).toHaveTextContent('VISUAL NODE')
 })
 
 // Notes keep the same range in src/renderer/App.vim-navigation.test.tsx.
@@ -558,44 +648,40 @@ it('keeps a whole-node range in Archive after Cmd+E', async () => {
 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.2.6
-it.each(['gg', 'gd'])('ignores Normal navigation %s during a deleted row selection', async (keys) => {
+it('does not open a branch with gd during a whole-node selection', async () => {
   const f = await openDeletedNodes()
-  if (keys === 'gg') await f.keys('j')
-  await f.keys('vl')
+  await f.keys('V')
   const row = document.activeElement
-  const selection = () => document.querySelector('.read-only-node .row-selection')?.textContent
-  const before = selection()
 
-  await f.keys(keys)
+  await f.keys('gd')
 
   expect(document.activeElement).toBe(row)
-  expect(selection()).toBe(before)
-  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('VISUAL')
+  expect(document.querySelector('.read-only-outline .current-parent-input')).toBeNull()
+  expect(selectedRows()).toEqual(['first'])
+  expect(vimModeBadge()).toHaveTextContent('VISUAL NODE')
 })
 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.14
-it('keeps a Visual range through Search cancellation and ends it on an opened result', async () => {
-  const f = await openDeletedNodes()
-  const selection = () => document.querySelector('.read-only-node .row-selection')
-  await f.keys('lvl')
-  expect(selection()).toHaveTextContent('ir')
+it('keeps a whole-node range through Search cancellation and ends it on an opened result', async () => {
+  const f = await openDeletedNodes(false, true, 1)
+  await f.keys('Vj')
 
-  await f.press(await searchFor(f, 'Second'), 'Escape')
-  await settleApp()
-  await f.keys('l')
-
-  expect(selection()).toHaveTextContent('irs')
-  await f.press(await searchFor(f, 'Second'), 'Enter')
+  await f.press(await searchFor(f, 'Extra'), 'Escape')
   await settleApp()
 
-  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
-  expect(selection()).toBeNull()
-  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('NORMAL')
+  expect(selectedRows()).toEqual(['first', 'second'])
+  await f.press(await searchFor(f, 'Extra'), 'Enter')
+  await settleApp()
+
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'extra-0')
+  expect(selectedRows()).toEqual([])
+  expect(vimModeBadge()).toHaveTextContent('NORMAL')
 })
 
 // @requirement PRODUCT.md §27.6
-it('selects the whole deleted row without entering Visual in standard editing', async () => {
+// @requirement PRODUCT.md §27.6.1
+it('has no branch selection and no text selection in standard editing', async () => {
   const f = await openDeletedNodes(false, false)
   const original = f.snapshot().document
   await f.keys('Vjdd.')
@@ -605,9 +691,11 @@ it('selects the whole deleted row without entering Visual in standard editing', 
   expect(selectedRows()).toEqual([])
 
   await f.press(document.activeElement as HTMLElement, 'a', { metaKey: true })
+  await f.press(document.activeElement as HTMLElement, 'ArrowRight', { shiftKey: true })
 
-  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('READ ONLY')
-  expect(document.querySelector('.read-only-node .row-selection')).toHaveTextContent('First match')
+  expect(vimModeBadge()).toHaveTextContent('READ ONLY')
+  expect(selectedLine()).toEqual(['first', '0'])
+  expect(document.getSelection()?.toString()).toBe('')
 })
 
 // @requirement PRODUCT.md §27.6
@@ -726,7 +814,7 @@ it.each([true, false])('searches deleted branches from Archive and opens a resul
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'child')
   expect(f.snapshot().location.selectedNodeId).toBe('live')
 
-  // The caret goes to the first match in the deleted node's text (§20.14.7).
+  // The line of the first match in the deleted node's text is selected (§20.14.7).
   await f.keys(vim ? '/' : '')
   if (!vim) await f.press(document.activeElement as HTMLElement, 'f', { metaKey: true })
   const again = screen.getByRole('searchbox', { name: 'Search query' })
@@ -737,8 +825,7 @@ it.each([true, false])('searches deleted branches from Archive and opens a resul
 
   const row = document.activeElement
   expect(row).toHaveAttribute('data-read-only-node', 'child')
-  if (vim) expect(row?.querySelector('.row-caret')).toHaveTextContent('i')
-  else expect(row).toHaveAttribute('data-read-only-cursor', '2')
+  expect(selectedLine()).toEqual(['child', '2'])
 })
 
 // @requirement PRODUCT.md §20.14
@@ -787,8 +874,8 @@ it('keeps the empty outline and the restored selection through standard undo and
 
   await undo()
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
-  await f.keys('v')
-  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('VISUAL')
+  await f.keys('V')
+  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('VISUAL NODE')
   await redo()
   expect(screen.getByText('Archive is empty')).toHaveFocus()
   expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('READ ONLY')
@@ -797,9 +884,10 @@ it('keeps the empty outline and the restored selection through standard undo and
   await f.keys('u')
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
 
-  await f.keys('vl')
+  await f.keys('Vj')
   await undo()
   expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('NORMAL')
+  expect(selectedRows()).toEqual([])
 })
 
 // @requirement PRODUCT.md §27.6

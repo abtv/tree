@@ -254,7 +254,7 @@ describe('running note actions', () => {
   })
 
   // @requirement PRODUCT.md §13.2
-  it('runs text commands on the focused editor and Archive text on its outline', async () => {
+  it('runs text commands on the focused editor and none of them in Archive', async () => {
     const f = await setup()
     const input = focusEditor('a', 0, 1)
     f.actions.textTarget = 'range'
@@ -271,10 +271,13 @@ describe('running note actions', () => {
     expect(f.edit).not.toHaveBeenCalled()
 
     const archive = await setupArchive()
-    archive.actions.textTarget = 'range'
+    const copied = archive.clipboard.current
     for (const command of ['copy', 'selectAll', 'cut', 'paste'] as const) archive.run(command, 'old')
+    await Promise.resolve()
 
-    expect(archive.edit.mock.calls).toEqual([['copy'], ['selectAll']])
+    expect(archive.edit).not.toHaveBeenCalled()
+    expect(archive.clipboard.current).toBe(copied)
+    expect(archive.actions.setSelectAllNodeId).not.toHaveBeenCalled()
   })
 
   // @requirement PRODUCT.md §13.2
@@ -560,18 +563,14 @@ describe('text target of the note actions', () => {
   )
 
   // @requirement PRODUCT.md §27.6
-  it('reads an Archive row from its native selection or from the outline selection', () => {
+  it('finds no text target in Archive, whatever is focused or selected there', () => {
     const { result } = renderHook(() => useStandardTextTarget(true, true))
     const row = focusRow('read-only-node')
     select(row, 1, 1)
-    expect(result.current.textTarget).toBe('caret')
+    expect(result.current.textTarget).toBe('outside')
 
     select(row, 1, 3)
-    expect(result.current.textTarget).toBe('range')
-
-    select(row, 1, 1)
-    act(() => result.current.setArchiveRange(true))
-    expect(result.current.textTarget).toBe('range')
+    expect(result.current.textTarget).toBe('outside')
 
     focusText(0, 2)
     expect(result.current.textTarget).toBe('outside')

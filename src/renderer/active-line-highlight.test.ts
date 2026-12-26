@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import './test/setup'
 import { createActiveLineHighlight } from './active-line-highlight'
+import * as editorDom from './editor-dom'
 
 const rect = (top: number, height = 16): DOMRect => new DOMRect(100, top, 200, height)
 let dispose: (() => void) | undefined
@@ -48,7 +49,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** A node row with its editor, or with `synthetic`, a read-only Trash heading with drawn caret and selection marks. */
+/** A node row with its editor, or with `synthetic`, a read-only Archive heading, which has no caret. */
 function fixture(synthetic = false) {
   const root = document.createElement('main')
   root.className = 'tree-app vim-state-normal'
@@ -112,22 +113,23 @@ it('removes the active line when a button in that row receives focus', () => {
   expect(row).toHaveAttribute('data-active-line')
 })
 
-it('follows either endpoint of rendered synthetic selection marks and releases image feedback', () => {
+// @requirement PRODUCT.md §27.6.1
+it('follows the display line that an Archive row names, without a selection, and releases image feedback', () => {
   const { row, input, owner } = fixture(true)
-  const first = document.createElement('span')
-  first.className = 'row-selection'
-  const last = first.cloneNode() as HTMLElement
-  vi.spyOn(first, 'getClientRects').mockReturnValue([rect(102)] as unknown as DOMRectList)
-  vi.spyOn(last, 'getClientRects').mockReturnValue([rect(142)] as unknown as DOMRectList)
-  input.replaceChildren(first, last)
+  document.getSelection()!.removeAllRanges()
+  const line = vi.spyOn(editorDom, 'caretLineRect').mockReturnValue(rect(142))
+  input.dataset.readOnlyLine = '25'
 
   owner.update()
 
+  expect(line).toHaveBeenLastCalledWith(input, 25)
   expect(row.style.getPropertyValue('--active-line-top')).toBe('40px')
 
-  input.dataset.caretEnd = 'start'
+  line.mockReturnValue(rect(102))
+  input.dataset.readOnlyLine = '3'
   owner.update()
 
+  expect(line).toHaveBeenLastCalledWith(input, 3)
   expect(row.style.getPropertyValue('--active-line-top')).toBe('0px')
 
   input.classList.add('node-input-image-caret')

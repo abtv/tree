@@ -275,6 +275,36 @@ it('chooses Archive H and L destinations outside the edge context without scroll
   }
 })
 
+// @requirement PRODUCT.md §20.8
+it.each([
+  ['the arrows of standard editing', false, '{ArrowDown}'],
+  ['whole-node Visual mode', true, 'j'],
+  ['Normal mode', true, 'j'],
+] as const)('keeps one context below the Archive row reached with %s', async (motion, vimEnabled, key) => {
+  await page.viewport(720, 500)
+  const trash = Array.from({ length: 70 }, (_, i) => ({ id: 'a' + i, text: 'Archived ' + i, children: [] }))
+  const { store, container } = await renderApp({
+    vimEnabled,
+    document: { roots: [{ id: 'root', text: 'Notes', children: [] }], trash },
+  })
+  await editorAt(container, 1)
+  store.openArchive(0)
+  const row = () => document.activeElement?.getAttribute('data-read-only-node')
+  await expect.poll(row).toBe('a0')
+  const list = container.querySelector<HTMLElement>('.read-only-outline')!
+  const context = list.querySelector<HTMLElement>('.node-row')!.getBoundingClientRect().height
+  // The context is kept below the selected line of text, which ends above the bottom of its row.
+  const below = () =>
+    Math.round(list.getBoundingClientRect().bottom - document.activeElement!.getBoundingClientRect().bottom)
+  if (motion === 'whole-node Visual mode') await userEvent.keyboard('{Shift>}V{/Shift}')
+
+  await userEvent.keyboard(key.repeat(30))
+
+  await expect.poll(row).toBe('a30')
+  expect(list.scrollTop).toBeGreaterThan(0)
+  await expect.poll(below).toBeGreaterThanOrEqual(context)
+})
+
 it('a click on a fully visible row near the edge does not move the content', async () => {
   const { geometry, viewport } = await mountNested()
   await userEvent.keyboard('{Shift>}JJJJJJJ{/Shift}')

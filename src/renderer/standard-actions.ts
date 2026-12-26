@@ -18,18 +18,16 @@ type TextTarget = 'outside' | 'caret' | 'range'
 
 // Keep only command availability, never offsets or text. Read the live selection when executing.
 // The command palette borrows focus, so its own input cannot replace the editor's selection here.
-export function useStandardTextTarget(enabled: boolean, archive: boolean) {
+// Archive text has no caret and no selection (`docs/PRODUCT.md` §27.6), so it is never a text target.
+export function useStandardTextTarget(enabled: boolean, archive: boolean): { textTarget: TextTarget } {
   const [textTarget, setTextTarget] = useState<TextTarget>('outside')
-  const [archiveRange, setArchiveRange] = useState(false)
 
   useEffect(() => {
     if (!enabled) return
     const update = () => {
       const input = document.activeElement
       if (input?.closest('.action-palette, .command-input-line, .outline-popover')) return
-      if (archive && input?.matches('.read-only-node')) {
-        setTextTarget(archiveRange || window.getSelection()?.isCollapsed === false ? 'range' : 'caret')
-      } else if (!archive && input instanceof HTMLElement && input.matches('.node-input')) {
+      if (!archive && input instanceof HTMLElement && input.matches('.node-input')) {
         const selected =
           input instanceof HTMLTextAreaElement
             ? input.selectionStart !== input.selectionEnd
@@ -46,8 +44,8 @@ export function useStandardTextTarget(enabled: boolean, archive: boolean) {
       document.removeEventListener('selectionchange', update)
       document.removeEventListener('select', update, true)
     }
-  }, [enabled, archive, archiveRange])
-  return { textTarget, setArchiveRange }
+  }, [enabled, archive])
+  return { textTarget }
 }
 
 interface Target {
@@ -148,7 +146,6 @@ export function runStandardAction(
   if (!node) return
   if (command === 'cut' || command === 'copy' || command === 'paste' || command === 'selectAll') {
     if (inEditor) executeEditorContextMenuCommand(command, store, node, input, undefined, actions.setSelectAllNodeId)
-    else if (archive && (command === 'copy' || command === 'selectAll')) outlineControls.current?.edit(command)
     return
   }
   if (command === 'star') {

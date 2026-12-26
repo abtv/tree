@@ -204,41 +204,71 @@ describeForEachEditingMode('Archive history and persistence', (mode) => {
 test.describe('Archive in standard editing', () => {
   test.use({ editingMode: 'standard' })
 
-  // Only the real renderer can check the selection after native focus and clipboard dispatch.
-  test('copies the selected row', { tag: ['@render', '@native-clipboard'] }, async ({ userDataDir }, testInfo) => {
-    seedDocument(userDataDir, {
-      document: { roots: [notebook], trash: [note('first', 'Field notes'), archived] },
-      location: { currentParentId: null, selectedNodeId: notebook.id },
-    })
-    const { app, window } = await launchTree(userDataDir)
-    await openTrash(window)
-    const list = outline(window)
-    const selection = list.locator('.row-selection')
-    const second = list.locator('[data-read-only-node="older"]')
+  // @requirement PRODUCT.md §27.6.1
+  // Only the real renderer can check the native selection and the clipboard after real keys and a real drag.
+  test(
+    'selects and copies no row text with the keyboard or the pointer',
+    { tag: ['@render', '@native-clipboard'] },
+    async ({ userDataDir }, testInfo) => {
+      seedDocument(userDataDir, {
+        document: { roots: [notebook], trash: [note('first', 'Field notes'), archived] },
+        location: { currentParentId: null, selectedNodeId: notebook.id },
+      })
+      const { app, window } = await launchTree(userDataDir)
+      await openTrash(window)
+      const list = outline(window)
+      const first = list.locator('[data-read-only-node="first"]')
+      const second = list.locator('[data-read-only-node="older"]')
+      const selectedText = () => window.evaluate(() => getSelection()!.toString())
+      const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
+      await expect(first).toBeFocused()
 
-    await window.evaluate(() => {
-      document.addEventListener('copy', (event) => event.preventDefault(), true)
-    })
-    await window.keyboard.press('Meta+a')
-    await expect(selection).toHaveText('Field notes')
-    await expect(window.locator('.status-controls .vim-mode')).toHaveText('READ ONLY')
-    await window.screenshot({ path: testInfo.outputPath('selected-first.png') })
-    await writeClipboardText(app, 'Before copying')
-    await window.keyboard.press('Meta+c')
-    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Field notes')
-    unlockSystemClipboard()
-    await expect(selection).toHaveText('Field notes')
+      await writeClipboardText(app, 'Before copying')
+      await window.keyboard.press('Meta+a')
+      await window.keyboard.press('Shift+ArrowRight')
+      await window.keyboard.press('Shift+End')
+      await window.keyboard.press('Meta+c')
+      // A later key is handled after the copy shortcut, so an export would have reached the clipboard by now.
+      await window.keyboard.press('ArrowDown')
+      await expect(second).toBeFocused()
 
-    await window.keyboard.press('ArrowDown')
-    await expect(second).toBeFocused()
-    await expect(selection).toHaveCount(0)
-    await window.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
-    await window.emulateMedia({ colorScheme: 'dark' })
-    await expect(window.locator('html')).toHaveAttribute('data-appearance', 'dark')
-    await window.keyboard.press('Meta+a')
-    await expect(selection).toHaveText('Previous outline')
-    await window.screenshot({ path: testInfo.outputPath('selected-second.png') })
-  })
+      expect(await selectedText()).toBe('')
+      expect(await clipboard()).toBe('Before copying')
+      await expect(window.locator('.status-controls .vim-mode')).toHaveText('READ ONLY')
+      await expect(list.locator('.node-text > *')).toHaveCount(0)
+
+      // A drag across the text and a double click select nothing, and the press selects the row.
+      const box = (await first.boundingBox())!
+      await window.mouse.move(box.x + 4, box.y + box.height / 2)
+      await window.mouse.down()
+      await window.mouse.move(box.x + 70, box.y + box.height / 2, { steps: 4 })
+      await window.mouse.up()
+      await expect(first).toBeFocused()
+      await second.dblclick({ position: { x: 12, y: 8 } })
+      await expect(second).toBeFocused()
+
+      expect(await selectedText()).toBe('')
+      await window.keyboard.press('Meta+c')
+      await window.keyboard.press('ArrowUp')
+      await expect(first).toBeFocused()
+      expect(await clipboard()).toBe('Before copying')
+      unlockSystemClipboard()
+      await window.screenshot({ path: testInfo.outputPath('no-text-selection.png') })
+
+      // A press released on another row, and a secondary press, select the pressed row at once.
+      const target = (await second.boundingBox())!
+      await window.mouse.move(target.x + 4, target.y + target.height / 2)
+      await window.mouse.down()
+      await window.mouse.move(box.x + 40, box.y + box.height / 2, { steps: 4 })
+      await window.mouse.up()
+      await expect(second).toBeFocused()
+      await expect(second).toHaveAttribute('data-read-only-line', '0')
+      await first.click({ button: 'right', position: { x: 12, y: 8 } })
+      await expect(first).toBeFocused()
+      await expect(first).toHaveAttribute('data-read-only-line', '0')
+      expect(await selectedText()).toBe('')
+    },
+  )
 
   // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §20.2.28
@@ -276,10 +306,9 @@ test.describe('Archive in standard editing', () => {
       await window.keyboard.press('Meta+f')
       await expect(search).toHaveValue('')
       await window.keyboard.press('Escape')
-      await older.dblclick({ position: { x: 12, y: 8 } })
+      await older.click({ position: { x: 12, y: 8 } })
 
       await expect(older).toBeFocused()
-      await expect(older.locator('.row-selection')).toHaveText('Previous')
     },
   )
 
@@ -327,8 +356,9 @@ test.describe('Archive Vim navigation', () => {
   test.use({ editingMode: 'vim' })
 
   // @requirement PRODUCT.md §20.8
+  // @requirement PRODUCT.md §27.6.1
   // Real wrapped rows change the windowed list height after a distant jump.
-  test('reveals the Archive caret after jumps and a clamped k', { tag: '@render' }, async ({ userDataDir }) => {
+  test('reveals the selected Archive line after jumps and a clamped k', { tag: '@render' }, async ({ userDataDir }) => {
     const trash = Array.from({ length: 150 }, (_, i) =>
       note('old-' + i, 'Create a new project with a long wrapping title '.repeat(3) + i),
     )
@@ -341,7 +371,17 @@ test.describe('Archive Vim navigation', () => {
     await openTrash(window)
     const list = outline(window)
     const offset = () => list.evaluate((element) => element.scrollTop)
-    const caret = (i: number) => list.locator(`[data-read-only-node="old-${i}"] .row-caret`)
+    /** Whether the tint of the selected line of a row lies wholly inside the Archive viewport. */
+    const lineShown = (i: number) =>
+      list.evaluate((scroller, id) => {
+        const text = scroller.querySelector(`[data-read-only-node="${id}"][data-read-only-line]`)
+        const row = text?.closest('.node-row')
+        if (!row) return false
+        const band = getComputedStyle(row, '::after')
+        const top = row.getBoundingClientRect().top + parseFloat(band.top)
+        const view = scroller.getBoundingClientRect()
+        return band.content !== 'none' && top >= view.top && top + parseFloat(band.height) <= view.bottom
+      }, `old-${i}`)
 
     await window.keyboard.type('G')
 
@@ -354,11 +394,11 @@ test.describe('Archive Vim navigation', () => {
     await window.evaluate(
       () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     )
-    await expect(caret(149)).toBeInViewport({ ratio: 1 })
+    await expect.poll(() => lineShown(149)).toBe(true)
 
     await window.keyboard.type('gg')
 
-    await expect(caret(0)).toBeInViewport({ ratio: 1 })
+    await expect.poll(() => lineShown(0)).toBe(true)
     await expect.poll(offset).toBe(0)
 
     await list.evaluate((element) => element.scrollTo(0, 46))
@@ -366,43 +406,70 @@ test.describe('Archive Vim navigation', () => {
     await window.keyboard.press('k')
 
     await expect.poll(offset).toBe(0)
-    await expect(caret(0)).toBeInViewport({ ratio: 1 })
+    await expect.poll(() => lineShown(0)).toBe(true)
+
+    // Each j shows the next display line of the wrapped row before it leaves the row.
+    const first = list.locator('[data-read-only-node="old-0"]')
+    const lineHeight = await first.evaluate((row) => parseFloat(getComputedStyle(row).lineHeight))
+    const lines = await first.evaluate((row, height) => Math.round(row.clientHeight / height), lineHeight)
+    const band = (row: Element) => parseFloat(getComputedStyle(row.closest('.node-row')!, '::after').top)
+    const bandTop = () => first.evaluate(band)
+    const start = await bandTop()
+    for (let line = 1; line < lines; line++) {
+      await window.keyboard.press('j')
+      await expect.poll(bandTop).toBe(start + line * lineHeight)
+      await expect(first).toBeFocused()
+    }
+    await window.keyboard.press('j')
+    await expect(list.locator('[data-read-only-node="old-1"]')).toBeFocused()
+    await window.keyboard.press('k')
+    await expect(first).toBeFocused()
+    await expect.poll(bandTop).toBe(start + (lines - 1) * lineHeight)
   })
 
   // @requirement PRODUCT.md §27.6
   // The notes editor stays mounted and inert. Only a real window verifies the returning row owns focus.
-  test('keeps the Archive caret after a background deletion', { tag: '@input' }, async ({ userDataDir }, testInfo) => {
-    seedDocument(userDataDir, {
-      document: { roots: [notebook, archived], trash: [fieldNotes] },
-      location: { currentParentId: null, selectedNodeId: notebook.id },
-    })
-    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
-    writeFileSync(attachmentPath(userDataDir, 'retained-photo'), solidPng(40, 24))
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await openTrash(window)
-    const list = outline(window)
-    const child = list.locator('[data-read-only-node="site"]')
-    await window.keyboard.type('zaj0ll')
-    await expect(child).toBeFocused()
-    // `gt` has no command; `Ctrl+o` at the top list returns to the notes place.
-    await window.keyboard.type('gt')
-    await expect(child).toBeFocused()
-    await expect(child.locator('.row-caret')).toHaveText('r')
-    await window.keyboard.press('Escape')
-    await window.keyboard.press('Control+o')
-    await expect(list).toHaveCount(0)
-    await expect(node(window, 1)).toBeFocused()
+  test(
+    'keeps the selected Archive line after a background deletion',
+    { tag: '@input' },
+    async ({ userDataDir }, testInfo) => {
+      const site = note('site', 'North entrance\nSouth exit')
+      const branch = { ...fieldNotes, children: [site, fieldNotes.children[1]!] }
+      seedDocument(userDataDir, {
+        document: { roots: [notebook, archived], trash: [branch] },
+        location: { currentParentId: null, selectedNodeId: notebook.id },
+      })
+      mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+      writeFileSync(attachmentPath(userDataDir, 'retained-photo'), solidPng(40, 24))
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await openTrash(window)
+      const list = outline(window)
+      const child = list.locator('[data-read-only-node="site"]')
+      // The second line starts after the fourteen characters of the first and the line break.
+      const secondLine = String(site.text.indexOf('South'))
+      await window.keyboard.type('zajj')
+      await expect(child).toBeFocused()
+      // `gt` has no command; `Ctrl+o` at the top list returns to the notes place.
+      await window.keyboard.type('gt')
+      await expect(child).toBeFocused()
+      await expect(child).toHaveAttribute('data-read-only-line', secondLine)
+      await window.keyboard.press('Escape')
+      await window.keyboard.press('Control+o')
+      await expect(list).toHaveCount(0)
+      await expect(node(window, 1)).toBeFocused()
 
-    await window.keyboard.press('Meta+Backspace')
-    await openTrash(window)
+      await window.keyboard.press('Meta+Backspace')
+      await openTrash(window)
 
-    await expect(list.locator('.node-row').first()).toHaveText(notebook.text)
-    await expect(child).toBeFocused()
-    await expect(child.locator('.row-caret')).toHaveText('r')
-    await window.screenshot({ path: testInfo.outputPath('archive-return.png') })
-    await window.keyboard.press('l')
-    await expect(child.locator('.row-caret')).toHaveText('t')
-  })
+      await expect(list.locator('.node-row').first()).toHaveText(notebook.text)
+      await expect(child).toBeFocused()
+      await expect(child).toHaveAttribute('data-read-only-line', secondLine)
+      await window.screenshot({ path: testInfo.outputPath('archive-return.png') })
+      await window.keyboard.press('k')
+      await expect(child).toBeFocused()
+      await expect(child).toHaveAttribute('data-read-only-line', '0')
+    },
+  )
 
   // @requirement PRODUCT.md §20.2.19
   // @requirement PRODUCT.md §20.2.23
@@ -441,9 +508,12 @@ test.describe('Archive Vim navigation', () => {
     const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
     await expect.poll(clipboard).toBe(`Previous outline\n    ${url}\nSecond branch`)
     await expect(selected).toHaveCount(0)
-    await window.keyboard.type('yiw')
-    await expect.poll(clipboard).toBe('Previous')
+    // A yank of text inside the row takes nothing: the clipboard still holds the branches until the cut.
+    await window.keyboard.type('yiwyw')
+    await expect(focus('older')).toBeFocused()
+    expect(await clipboard()).toBe(`Previous outline\n    ${url}\nSecond branch`)
     await window.keyboard.type('dddf.')
+    await expect.poll(clipboard).toBe('Previous outline')
     await expect(focus('second')).toBeFocused()
     await window.keyboard.press('.')
     await expect(focus('third')).toBeFocused()
@@ -486,10 +556,11 @@ test.describe('Archive Vim navigation', () => {
 
   // @requirement PRODUCT.md §2.1
   // @requirement PRODUCT.md §2.5
+  // @requirement PRODUCT.md §27.6.1
   // Inspect the painted line, heading marker and link contrast together in the production renderer.
   test('draws a deleted heading and wrapped link', { tag: '@render' }, async ({ userDataDir }) => {
     const url = 'https://example.com/notes'
-    const text = url + '/a-long-path-that-wraps-in-the-narrow-column'
+    const text = url + '/a-long-path-in-the-narrow-column and the words after it wrap onto a second line of the row'
     const branch = {
       id: 'trip',
       text: 'Trip 2026-12-13',
@@ -508,9 +579,23 @@ test.describe('Archive Vim navigation', () => {
     await setMainWindowBounds(app, { width: 660, height: 480 })
     await openTrash(window)
 
+    // The tint follows the second display line of the row that starts with a link, and the row draws no caret.
+    const path = outline(window).locator('[data-read-only-node="path"]')
     await window.keyboard.press('Enter')
+    await expect(path).toBeFocused()
+    await window.keyboard.press('j')
     await window.keyboard.press('End')
-    await expect(outline(window).locator('.row-caret')).toHaveText('n')
+    await expect(path).toBeFocused()
+    await expect(path).not.toHaveAttribute('data-read-only-line', '0')
+    const band = await path.evaluate((row) => {
+      const style = getComputedStyle(row.closest('.node-row')!, '::after')
+      const lineHeight = parseFloat(getComputedStyle(row).lineHeight)
+      const text = row.getBoundingClientRect().top - row.closest('.node-row')!.getBoundingClientRect().top
+      return { line: (parseFloat(style.top) - text) / lineHeight, height: parseFloat(style.height) / lineHeight }
+    })
+    expect(band.height).toBe(1)
+    expect(Math.round(band.line)).toBe(1)
+    await expect(path.locator(':scope > :not(a)')).toHaveCount(0)
     await expect(outline(window).locator('a')).toHaveCount(2)
     // Keep the pointer below the captured area.
     await window.mouse.move(600, 460)
@@ -520,6 +605,21 @@ test.describe('Archive Vim navigation', () => {
       await window.emulateMedia({ colorScheme })
       await expect(window).toHaveScreenshot(`trash-branch-${colorScheme}.png`, { clip })
     }
+
+    // A plain click on a hyperlink selects its row and opens the address once.
+    await app.evaluate(({ shell }) => {
+      const control = globalThis as typeof globalThis & { __openedUrls?: string[] }
+      control.__openedUrls = []
+      shell.openExternal = async (opened: string): Promise<void> => {
+        control.__openedUrls!.push(opened)
+      }
+    })
+    const opened = () => app.evaluate(() => (globalThis as { __openedUrls?: string[] }).__openedUrls)
+    const done = outline(window).locator('[data-read-only-node="done"]')
+    await done.getByRole('link').click()
+
+    await expect(done).toBeFocused()
+    await expect.poll(opened).toEqual([url])
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -543,24 +643,27 @@ test.describe('Archive Vim navigation', () => {
       expect(await editor.evaluate((field: HTMLTextAreaElement) => field.selectionStart)).toBe(5)
 
       await openTrash(window)
-      const list = outline(window)
-      await window.keyboard.type('0f')
+      const row = outline(window).locator('[data-read-only-node="old"]')
+      await expect(row).toBeFocused()
+      // A find motion goes nowhere in Archive, but it still takes the colon as its character.
+      await window.keyboard.type('f')
       await pressShifted(window, 'Semicolon')
+      await window.keyboard.type('d')
 
-      await expect(list.locator('.row-caret')).toHaveText(':')
+      await expect(row).toBeFocused()
       await expect(command).toHaveCount(0)
 
+      await window.keyboard.press('Escape')
       await pressShifted(window, 'Semicolon')
       await expect(command).toBeFocused()
       await window.keyboard.press('Escape')
-      await window.keyboard.press('l')
-      await expect(list.locator('.row-caret')).toHaveText('4')
+      await expect(row).toBeFocused()
     },
   )
 
   // @requirement PRODUCT.md §20.2.9
   test(
-    'crosses an attached image with horizontal and vertical motions',
+    'stops on an attached image between the lines of two rows',
     { tag: ['@input', '@render', '@boundary'] },
     async ({ userDataDir }, info) => {
       const photo = fieldNotes.children[1]!
@@ -575,12 +678,16 @@ test.describe('Archive Vim navigation', () => {
       await openTrash(window)
       const list = outline(window)
       const image = list.locator('.attachment-image-caret')
-      const text = list.locator('.row-caret')
+      // The row whose text has a selected line. A row with its image selected has none.
+      const text = list.locator('[data-read-only-line]')
+      const row = (id: string) => list.locator(`[data-read-only-node="${id}"]`)
       await expect(list.getByRole('img', { name: 'Attached image' }).first()).toBeVisible()
+      await expect(text).toHaveAttribute('data-read-only-node', photo.id)
 
-      await window.keyboard.type('llj')
+      await window.keyboard.type('j')
 
       await expect(image).toBeInViewport()
+      await expect(row(photo.id)).toBeFocused()
       await expect(text).toHaveCount(0)
       await pressShifted(window, 'V')
       await window.keyboard.press('k')
@@ -606,36 +713,39 @@ test.describe('Archive Vim navigation', () => {
       await window.keyboard.press('Control+r')
       await expect(image).toBeVisible()
       await window.keyboard.press('k')
-      await expect(text).toHaveText('f')
+      await expect(text).toHaveAttribute('data-read-only-node', photo.id)
       await expect(image).toHaveCount(0)
 
-      for (const keys of ['$ll', 'jj']) {
-        await window.keyboard.type('gg' + keys)
-        await expect(list.locator('[data-read-only-node="older"]')).toBeFocused()
-        await expect(text).toHaveText('P')
-        await expect(image).toHaveCount(0)
-      }
+      // The keys that crossed onto the image from inside the text stay on the line.
+      await window.keyboard.type('$ll')
+      await window.keyboard.press('ArrowRight')
+      await expect(row(photo.id)).toBeFocused()
+      await expect(text).toHaveAttribute('data-read-only-node', photo.id)
+      await expect(image).toHaveCount(0)
 
-      await window.keyboard.press('ArrowLeft')
-      await expect(image).toBeVisible()
-      await window.keyboard.press('h')
-      await expect(text).toHaveText('e')
-      await window.keyboard.type('ll')
+      await window.keyboard.type('ggjj')
+      await expect(row('older')).toBeFocused()
+      await expect(text).toHaveAttribute('data-read-only-node', 'older')
+      await expect(image).toHaveCount(0)
+
       await window.keyboard.press('ArrowUp')
+      await expect(row(photo.id)).toBeFocused()
       await expect(image).toBeVisible()
       await window.keyboard.press('k')
-      await expect(text).toHaveText('R')
+      await expect(text).toHaveAttribute('data-read-only-node', photo.id)
+      await expect(image).toHaveCount(0)
       await window.keyboard.press('G')
       await window.keyboard.press('j')
-      await expect(list.locator('[data-read-only-node="image-only"]')).toBeFocused()
+      await expect(row('image-only')).toBeFocused()
       await expect(image).toBeVisible()
       await expect(text).toHaveCount(0)
       await expectFrame(true)
       await window.screenshot({ path: info.outputPath('deleted-image-only.png') })
       await window.keyboard.press('k')
-      await expect(list.locator('[data-read-only-node="older"]')).toBeFocused()
+      await expect(row('older')).toBeFocused()
 
-      await window.keyboard.type('gg$l')
+      await window.keyboard.type('ggj')
+      await expect(image).toBeVisible()
       const hasPng = () =>
         app.evaluate(async ({ clipboard }) => (await clipboard.read()).some((item) => item.types.includes('image/png')))
       await lockSystemClipboard()
@@ -836,8 +946,8 @@ test.describe('Archive Vim navigation', () => {
         'North entrance',
         'Previous outline',
       ])
-      await restarted.window.keyboard.press('v')
-      await expect(restarted.window.locator('.status-controls .vim-mode')).toHaveText('VISUAL')
+      await pressShifted(restarted.window, 'V')
+      await expect(restarted.window.locator('.status-controls .vim-mode')).toHaveText('VISUAL NODE')
       await restarted.window.keyboard.press('Meta+Shift+z')
       await expect(outline(restarted.window).getByText('Archive is empty')).toBeFocused()
       await expect(restarted.window.locator('.status-controls .vim-mode')).toHaveText('READ ONLY')
@@ -874,9 +984,12 @@ test.describe('Archive Vim navigation', () => {
 
       await window.keyboard.press('Enter')
       await expect(list.getByText('Line 1', { exact: true })).toBeFocused()
-      await window.keyboard.press('h')
+      // The keys that moved a caret through the text stay on the row; k and j cross to the heading and back.
+      await window.keyboard.type('hlwb$0')
+      await expect(list.getByText('Line 1', { exact: true })).toBeFocused()
+      await window.keyboard.press('k')
       await expect(list.locator('.current-parent .read-only-node')).toBeFocused()
-      await window.keyboard.type('lllllll')
+      await window.keyboard.type('jj')
       await expect(list.getByText('Line 2', { exact: true })).toBeFocused()
       await window.keyboard.type('gg')
       await expect(list.locator('.current-parent .read-only-node')).toBeFocused()
@@ -889,13 +1002,14 @@ test.describe('Archive Vim navigation', () => {
       await expect(list.getByText('Field notes', { exact: true })).toBeFocused()
       await window.keyboard.press('Escape')
 
-      await window.keyboard.type('v:')
-      await expect(vimMode).toHaveText('VISUAL')
+      await pressShifted(window, 'V')
+      await window.keyboard.type(':')
+      await expect(vimMode).toHaveText('VISUAL NODE')
       await expect(command).toHaveCount(0)
       await window.keyboard.press('Meta+Shift+p')
       await expect(command).toBeFocused()
       await window.keyboard.press('Escape')
-      await expect(vimMode).toHaveText('VISUAL')
+      await expect(vimMode).toHaveText('VISUAL NODE')
       await expect(list.getByText('Field notes', { exact: true })).toBeFocused()
       await window.keyboard.press('Escape')
       await window.keyboard.press(':')

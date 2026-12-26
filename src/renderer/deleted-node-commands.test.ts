@@ -103,10 +103,7 @@ describe('Archive sibling ranges', () => {
 
     f.commands.range('y', 'a', 'b')
     await vi.waitFor(() => expect(report.mock.calls).toEqual([[failure]]))
-    f.commands.copyText('text')
-    await vi.waitFor(() => expect(report.mock.calls).toEqual([[failure], [failure]]))
 
-    expect(f.copied).toHaveBeenCalledWith({ kind: 'text', text: 'text' })
     expect(f.vim.register.current).toMatchObject({ value: { sourceIds: ['a', 'b'] } })
   })
 })

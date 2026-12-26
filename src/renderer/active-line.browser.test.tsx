@@ -54,8 +54,8 @@ it('reserves a line for a blank Archive heading and a focused standard image cap
 })
 
 // @requirement PRODUCT.md §2.1
-// @requirement PRODUCT.md §27.6
-it('tracks a wrapped standard Archive cursor without a visible caret', async () => {
+// @requirement PRODUCT.md §27.6.1
+it('moves the tint by line in standard Archive, with the arrows and the pointer, and selects no text', async () => {
   const { store, container } = await renderApp({
     vimEnabled: false,
     document: {
@@ -69,22 +69,47 @@ it('tracks a wrapped standard Archive cursor without a visible caret', async () 
   await expect.element(entry).toHaveFocus()
   const text = entry.element()
   const height = Number.parseFloat(getComputedStyle(text).lineHeight)
+  const drawsOnlyText = () => {
+    expect(text.childElementCount).toBe(0)
+    expect(document.getSelection()!.toString()).toBe('')
+  }
+  expect(lineTop(text)).toBe(0)
 
-  await userEvent.keyboard('{Meta>}{ArrowRight}{/Meta}')
+  await userEvent.keyboard('{ArrowDown}')
 
   expect(highlight(text).height).toBe(height + 'px')
   expect(lineTop(text)).toBe(height)
-  expect(text.querySelector('.row-caret')).toBeNull()
+  drawsOnlyText()
 
-  await userEvent.keyboard('{Meta>}{Shift>}{ArrowLeft}{/Shift}{/Meta}')
+  // The keys that moved a caret or selected text leave the line where it is.
+  await userEvent.keyboard('{Shift>}{ArrowLeft}{Home}{/Shift}{End}{Meta>}a{/Meta}')
 
-  expect(text.querySelector('.row-selection')).toHaveTextContent('Start End')
+  expect(lineTop(text)).toBe(height)
+  drawsOnlyText()
+
+  await userEvent.keyboard('{ArrowUp}')
+
   expect(lineTop(text)).toBe(0)
+
+  // A press selects the line under the pointer, and a drag across the text selects nothing.
+  const box = text.getBoundingClientRect()
+  const point = (line: number, x: number) => ({ x: box.left + x, y: box.top + height * (line + 0.5) })
+  await userEvent.pointer([
+    { keys: '[MouseLeft>]', coords: point(0, 4) },
+    { coords: point(1, 20) },
+    { keys: '[/MouseLeft]', coords: point(1, 20) },
+  ])
+  drawsOnlyText()
+  await userEvent.pointer({ keys: '[MouseLeft]', coords: point(1, 4) })
+
+  await expect.poll(() => lineTop(text)).toBe(height)
+  expect(entry.element()).toHaveFocus()
+  drawsOnlyText()
 })
 
 // @requirement PRODUCT.md §2.1
-// @requirement PRODUCT.md §27.6
-it('tints only the active line of wrapped Archive text and follows both selection directions', async () => {
+// @requirement PRODUCT.md §27.6.1
+it('tints only the selected line of wrapped Archive text and walks its lines with j and k', async () => {
   await page.viewport(650, 480)
   const { store, container } = await renderApp({
     vimEnabled: true,
@@ -102,22 +127,43 @@ it('tints only the active line of wrapped Archive text and follows both selectio
   await expect.element(first).toHaveFocus()
   const row = first.element()
   const height = Number.parseFloat(getComputedStyle(row).lineHeight)
-  const last = row.getBoundingClientRect().height - height
-  expect(last).toBeGreaterThan(0)
+  const lines = Math.round(row.getBoundingClientRect().height / height)
+  const last = (lines - 1) * height
+  expect(lines).toBeGreaterThan(2)
   expect(highlight(row).height).toBe(height + 'px')
-
-  await userEvent.keyboard('$')
-
-  expect(lineTop(row)).toBe(last)
-  await userEvent.keyboard('v0')
   expect(lineTop(row)).toBe(0)
-  await userEvent.keyboard('{Escape}v$')
-  expect(lineTop(row)).toBe(last)
 
-  await userEvent.keyboard('{Escape}j')
+  await userEvent.keyboard('j')
+
+  expect(lineTop(row)).toBe(height)
+  expect(row).toHaveFocus()
+
+  // The keys that moved a caret inside the text or selected it leave the line where it is.
+  await userEvent.keyboard('$wv0{Escape}fl')
+
+  expect(lineTop(row)).toBe(height)
+  expect(row.childElementCount).toBe(0)
+  expect(document.getSelection()!.toString()).toBe('')
+
+  await userEvent.keyboard('j'.repeat(lines - 2))
+
+  expect(lineTop(row)).toBe(last)
+  expect(row).toHaveFocus()
+
+  await userEvent.keyboard('k')
+
+  expect(lineTop(row)).toBe(last - height)
+
+  await userEvent.keyboard('jj')
 
   await expect.element(page.getByText('Next')).toHaveFocus()
   expect(highlight(row).content).toBe('none')
+
+  // A row entered from below shows its last line.
+  await userEvent.keyboard('k')
+
+  await expect.element(first).toHaveFocus()
+  expect(lineTop(row)).toBe(last)
 })
 
 // @requirement PRODUCT.md §2.1

@@ -1,6 +1,6 @@
 # Simpler hyperlinks and Archive
 
-Status: In progress
+Status: Awaiting owner acceptance
 
 ## Objective
 
@@ -47,10 +47,10 @@ Order: D0, L1, L2, L3, A1. L2 and L3 depend on L1. A1 is independent of the L ta
 | D0 | The unused command that deleted a whole hyperlink is gone | `src/application/editor-store.ts`, `src/domain/document-operations.ts`, `src/domain/document.ts` | No caller of `deleteLink` remains; `npm run check` passes. Commit `7aecf5b7` | Low | Done |
 | L1 | Hyperlinks that Tree shows, opens, protects from case commands and copies come from the node's text. Stored ranges are still written but nothing reads them for these purposes | `src/domain/document-links.ts`, `src/domain/document.ts`, `src/renderer/NodeInput.tsx`, `editor-dom.ts`, `node-input-text-handlers.ts`, `vim-keyboard-handler.ts`, `vim-text-commands.ts`, `src/application/editor-clipboard-transitions.ts` | See L1 below. Commit `e31f9341` | High | Done |
 | L2 | Paste ignores hyperlink markup in the clipboard; the pasted text decides. The main process no longer reads clipboard HTML | `src/shared/clipboard-links.ts` (removed), `src/shared/ipc.ts`, `src/infrastructure/main/clipboard.ts`, `src/electron/main/index.ts`, `src/application/editor-clipboard-transitions.ts`, `editor-content-changes.ts`, `editor-store.ts`, `src/domain/document-operations.ts`, `document-links.ts`, `src/renderer/test/real-store-harness.ts`, `scripts/check-application-imports.test.mts` | See L2 below. Commit `02f0dbaa` | High | Done |
-| L3 | A node stores no hyperlink ranges. A saved `links` field is ignored and the next save omits it. The save trigger for an inserted hyperlink is computed from the text | `src/domain/document-types.ts`, `document-links.ts`, `document.ts`, `document-operations.ts`, `document-serialization.ts`, `src/application/save-policy.ts`, `editor-store.ts`, `editor-content-changes.ts` (removed), `editor-clipboard-transitions.ts`, `editor-node-visual-transitions.ts`, `editor-undo-focus.ts`, `src/renderer/node-input-text-handlers.ts`, `link-caret.ts`, `use-node-input-bindings.ts`, `vim-text-commands.ts`, `vim-keyboard-handler.ts`, `scripts/regex-resource-probe.mts` | See L3 below | High | Done |
-| A1 | An Archive row has a selected display line and no caret inside its text | `src/renderer/ReadOnlyOutline.tsx`, `read-only-outline-navigation.ts`, `row-text-keys.ts`, `row-caret.ts`, `outline-input.ts`, `active-line-highlight.ts`, `standard-actions.ts`, `editor-dom.ts`, `App.tsx`, `styles.css` | See A1 below | Moderate, with independent review and product verification | Planned |
+| L3 | A node stores no hyperlink ranges. A saved `links` field is ignored and the next save omits it. The save trigger for an inserted hyperlink is computed from the text | `src/domain/document-types.ts`, `document-links.ts`, `document.ts`, `document-operations.ts`, `document-serialization.ts`, `src/application/save-policy.ts`, `editor-store.ts`, `editor-content-changes.ts` (removed), `editor-clipboard-transitions.ts`, `editor-node-visual-transitions.ts`, `editor-undo-focus.ts`, `src/renderer/node-input-text-handlers.ts`, `link-caret.ts`, `use-node-input-bindings.ts`, `vim-text-commands.ts`, `vim-keyboard-handler.ts`, `scripts/regex-resource-probe.mts` | See L3 below. Commit `b581c305` | High | Done |
+| A1 | An Archive row has a selected display line and no caret inside its text | `src/renderer/ReadOnlyOutline.tsx`, `read-only-outline-navigation.ts`, `row-text-keys.ts` (removed), `row-caret.ts` (removed), `outline-input.ts`, `active-line-highlight.ts`, `standard-actions.ts`, `deleted-node-commands.ts`, `editor-dom.ts`, `App.tsx`, `styles.css`, `shortcut-profile.ts`, `vim-command-state.ts`, `scripts/quick-test-scope.mts` | See A1 below | Moderate, with independent review and product verification | Done |
 
-Exact next task: A1. Before it, the Product Owner answers round 2 of the owner involvement table.
+Exact next task: none. The Product Owner makes the real-keyboard check of round 1, answers round 2 and accepts or returns the result.
 
 ### Validation for L1, L2 and L3
 
@@ -120,16 +120,19 @@ Documents: `docs/product/clipboard-and-paste.md` §12, §13, §13.1; `docs/produ
 * `j`, `k`, `J`, `K` and the vertical arrows move by display line and step onto and off an attached image as in notes. `gg`, `G`, `H`, `M`, `L`, `Ctrl+d`, `Ctrl+u`, `PageUp` and `PageDown`, the folds, `Enter`, `gd`, `Cmd+.`, `Ctrl+o`, `Cmd+,`, Search, whole-node Visual mode with its commands, `dd`, `yy`, `dj`, `dk`, `yj`, `yk`, `.`, `u` and `Ctrl+r` stay.
 * `h`, `l`, `w`, `b`, `e`, `W`, `B`, `E`, `0`, `^`, `$`, `f`, `F`, `t`, `T`, `;`, `,`, `v`, a `y` with a text motion, `Y`, text objects, the horizontal arrows, `Home` and `End` do nothing in Archive. In standard editing `Cmd+A` and `Cmd+C` do nothing there, and a pointer press selects the row and the line it hit without selecting text.
 * The tint follows the selected display line. A Search result selects the line of its first match.
+* The position is the offset of a character on the selected line, kept in the outline store's focus as before, so the place Archive returns to and the Search jump need no new state. `row-caret.ts` and `row-text-keys.ts` leave with the drawn caret, the drawn selection and the text commands.
 
 Acceptance evidence:
 
-* App and navigation tests for every key of the two lists above, in Vim and standard editing.
-* `e2e/electron/trash.spec.ts` keeps the reveal after a jump, the branch cut and yank, the image yank and the drawn heading and link, and loses the text copy cases.
-* A real Electron screenshot of a wrapped Archive row with the tint on its second display line and no caret.
+* Every key of the two lists above, in Vim and standard editing: `src/renderer/read-only-outline-navigation.test.ts` (“takes %s, which acts inside a line, and stays in place”, “yanks no text with %s and stays in place”, “moves by display line with the vertical arrows”, “keeps Cmd+A and Cmd+C from the browser and selects or copies nothing in both editing modes”) and `src/renderer/App.archive-view.test.tsx` (“draws no caret and no selection in a row, and keeps its text out of the native selection”, “copies no deleted text with %s, to the clipboard or to the notes register”).
+* Chromium walks the display lines of a wrapped row with real keys and a real pointer: `src/renderer/active-line.browser.test.tsx` (“tints only the selected line of wrapped Archive text and walks its lines with j and k”, “moves the tint by line in standard Archive, with the arrows and the pointer, and selects no text”).
+* `e2e/electron/trash.spec.ts` keeps the reveal after a jump, the branch cut and yank, the image yank and the drawn heading and link, and loses the text copy cases. “selects and copies no row text with the keyboard or the pointer” reads the native selection and the system clipboard after `Cmd+A`, `Cmd+C`, a drag and a double click; it fails without the `user-select` rule. `e2e/electron/standard-tools.spec.ts` finds Select All and Copy disabled in the Edit menu. The same `trash.spec.ts` test presses one row, releases on another and makes a secondary press; “draws a deleted heading and wrapped link” clicks a hyperlink and finds its row selected and the address opened once.
+* `src/renderer/vim-viewport.browser.test.tsx` “keeps one context below the Archive row reached with %s” for standard editing, whole-node Visual mode and Normal mode; the first two fail without the fix.
+* A real Electron screenshot of a wrapped Archive row with the tint on its second display line and no caret: the baselines `trash-branch-light-darwin.png` and `trash-branch-dark-darwin.png` of “draws a deleted heading and wrapped link”. The four `trash-*-vim-darwin.png` baselines lose the block caret and nothing else.
 
-Documents: `docs/product/workspace.md` §27.6, `search.md`, `application.md`, `interaction.md`, `vim.md`; `docs/architecture/interaction.md`; `docs/VIM_CONFORMANCE.md`.
+Documents: `docs/product/workspace.md` §27.6 and the new §27.6.1, `search.md` §20.14.7, `application.md` §9.3, `interaction.md` §20.8, `vim.md` §20.2.27; `docs/PRODUCT.md` (index); `docs/architecture/interaction.md`, `vim.md`, `list-rendering.md`; `docs/VIM_CONFORMANCE.md`.
 
-Validation: `npm run check`, `npm run test:e2e`, the independent reviewer and the product verifier.
+Validation: `npm run check`, `npm run test:e2e`, the system selection for the changed clipboard test, the independent reviewer and the product verifier.
 
 ## Decisions and findings
 
@@ -157,6 +160,23 @@ Minor gaps settled so far, with the recorded principle of each:
 | L2 | Pasted text with HTML anchors but without a separate address no longer saves at once | `docs/product/clipboard-and-paste.md` §12 and §13: the displayed link text is the URL itself, and only a word of its own is a hyperlink |
 | L3 | A broken address that becomes valid again counts as inserted and saves once | `docs/product/clipboard-and-paste.md` §13: link behavior returns immediately |
 | L3 | A space typed inside a hyperlink that leaves one hyperlink does not save at once | `docs/product/persistence.md` §16.1.1: editing an existing hyperlink is a text edit |
+| A1 | A vertical step in Archive lands on its display line without keeping a column, and `gg`, `G`, `H`, `M`, `L` and the half-page keys select the first line of their row | Authorization item 3: the caret leaves Archive, so no column is shown or kept |
+| A1 | `f`, `F`, `t`, `T` and a `y` with a motion still take their keys in Archive, and then do nothing | `docs/product/vim.md` §20.2.27 and the existing Archive rule for `d` and `c`: a command consumes its whole motion, so the next key is not run as a command |
+| A1 | `Cmd+A` and `Cmd+C` in Archive leave a whole-node selection in place | Authorization item 3: the two keys do nothing there, and ending a selection is something |
+| A1 | A press selects the row and the line at the moment of the press, with either button, and a drag changes nothing more | `docs/product/interaction.md` §20.7: the result does not depend on the input path; a press that no click follows must not leave the focus on one row and the selection on another |
+
+Found by the product verifier of A1 in real Electron and older than this plan; all four are fixed in A1, because they sit in the pointer and key handling that A1 redefines:
+
+* A press released outside its row, or a secondary press, moved the focus to the pressed row and left the selection on the old one, so no line was tinted and `dd` cut a row the user had not pressed. The row now selects on the press.
+* `Space` scrolled Archive in standard editing, against §27.6.
+* `Cmd+A` selected text of the page when a control of the list had the focus, for example after the image preview closed.
+* Only the motions of Vim Normal mode kept one context between the selected row and the window edge (§20.8). The vertical arrows of standard editing and the motions of whole-node Visual mode left the row in the faded edge.
+
+Found by the independent review of A1: a step into a row outside the mounted window carried the offset of the row it left, so `k` entered such a row at its first line. It now enters at the first line from above and at the last character from below. The code path is older than A1; the offset stopped being a column with A1.
+
+Left as it is, found by the same verifier and older than this plan by the code of `b581c305`: in standard editing a selected row that holds only an image shows an empty text line above the image while it has the focus. A press on the row below takes the focus, the line closes and the rows move up by 26 px, so a click on a hyperlink in that row lands beside it and opens nothing; the row is still selected, and the next click opens the address. Vim editing is not affected, because the image is its own stop there. The repair would change how such a row is tinted in standard editing, which is a visible change that this plan does not list.
+
+A1 changes two details of standard editing in Archive that follow from the missing caret: a row with an image is left with one press of `ArrowDown` from its last line, where the invisible caret first went to the end of the text, and a row entered from below shows its last line.
 
 ## Owner involvement
 

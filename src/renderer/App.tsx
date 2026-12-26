@@ -195,8 +195,6 @@ export function App({
   useEffect(() => {
     const resetColumn = () => {
       vimTextCommandState.commandState.verticalGoal = undefined
-      const outline = outlineControls.current
-      if (outline) outline.vim.commandState.verticalGoal = undefined
     }
     window.addEventListener(NOTE_SIZE_COMMAND, resetColumn)
     return () => window.removeEventListener(NOTE_SIZE_COMMAND, resetColumn)
@@ -247,7 +245,7 @@ export function App({
   }
   // Workspace commands need no update block (`docs/PRODUCT.md` §27).
   const workspaceReady = state.status === 'ready' && !updateBlocked
-  const { textTarget, setArchiveRange } = useStandardTextTarget(standardEnabled, trashOpen)
+  const { textTarget } = useStandardTextTarget(standardEnabled, trashOpen)
   const standardCommand = useRef<((command: OutlineCommand) => void) | null>(null)
   const archive = trashOpen ? trashStore : undefined
   const { bindInput: bindCommandInput, ...commandPanel } = useCommandPanel({
@@ -547,7 +545,6 @@ export function App({
           statusTarget={outlineStatusTarget}
           onBlockedEdit={() => showReadOnlyNotice.current?.()}
           controlsRef={outlineControls}
-          onTextSelection={setArchiveRange}
           onClose={showNotesRoot}
           onLeaveTop={() => store.closeArchive()}
           branches={deletedNodeCommands(store, trashStore, vimTextCommandState)}

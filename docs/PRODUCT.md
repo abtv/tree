@@ -28,7 +28,7 @@ Each section number is listed once, with the file that holds its heading.
 | 20.12 | [completion.md](product/completion.md) |
 | 22, 22.1, 22.2 | [non-functional.md](product/non-functional.md) |
 | 24, 24.2, 24.3, 24.4, 25, 25.1, 25.2, 25.3, 25.4 | [desktop-data.md](product/desktop-data.md) |
-| 27, 27.6 | [Workspace and Archive](product/workspace.md) |
+| 27, 27.6, 27.6.1 | [Workspace and Archive](product/workspace.md) |
 
 ## Retired Numbers
 

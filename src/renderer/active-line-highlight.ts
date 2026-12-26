@@ -76,18 +76,12 @@ export function createActiveLineHighlight() {
     if (!Number.isFinite(height) || bounds.height <= 0) return clear()
 
     let rect: DOMRect | undefined
-    const marks = row.querySelectorAll<HTMLElement>('.row-caret,.row-selection')
     if (bounds.height <= height + inset + 1) {
       // A single line needs no caret measurement or textarea mirror, but its row may be taller.
       rect = bounds
-    } else if (marks.length > 0) {
-      const backwards = input.dataset.caretEnd === 'start'
-      const mark = marks[backwards ? 0 : marks.length - 1]!
-      const rects = mark.getClientRects()
-      rect = rects[backwards ? 0 : rects.length - 1]
-    } else if (input.dataset.readOnlyCursor !== undefined) {
-      // A collapsed standard selection in Archive has no visible caret mark.
-      rect = caretLineRect(input, Number(input.dataset.readOnlyCursor))
+    } else if (input.dataset.readOnlyLine !== undefined) {
+      // An Archive row has no caret: it names a character on its selected display line.
+      rect = caretLineRect(input, Number(input.dataset.readOnlyLine))
     } else if (input instanceof HTMLTextAreaElement) {
       rect = textareaCaretRect(input, root.classList.contains('vim-state-normal') && !hasMultiCharacterSelection(input))
     } else {

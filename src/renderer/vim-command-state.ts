@@ -11,7 +11,7 @@ import { moveCharacterOffset } from '../domain/text-characters'
  * without a browser.
  */
 export interface VimCommandState {
-  /** Desired text-relative x for consecutive Normal motions and character Visual motions in either view. */
+  /** Desired text-relative x for consecutive Normal motions and character Visual motions in notes. */
   verticalGoal?:
     | {
         nodeId: string

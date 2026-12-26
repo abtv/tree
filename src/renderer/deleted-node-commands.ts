@@ -59,9 +59,6 @@ export function deletedNodeCommands(
     register,
     range,
     repeat,
-    copyText(text: string) {
-      void store.copyVimContent({ kind: 'text', text }).catch((error: unknown) => store.reportError(error))
-    },
     cut: (image: boolean) => cutDeletedNodes(store, outline, vim, 1, image),
     yank(node: TreeNode, image: boolean) {
       if (register) yankBranch(store, node, register, image)

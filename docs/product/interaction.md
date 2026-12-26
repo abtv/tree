@@ -180,7 +180,7 @@ A destination more than half the height of the content area beyond its nearest e
 
 * When a move in one direction would stop within two contexts of the start or end of the content, the content scrolls all the way to that edge.
 * Whole-node boundary navigation (`gg`/`G`) reaches the document start for the first node, including when it is taller than the area between the contexts. It reaches the document end for the last node when that node fits between the contexts; otherwise its visible start takes priority over reaching the end.
-* In Archive, Normal text motions reveal the caret line in the Archive list, including when `k` stays on the first line after manual scrolling. Keep that line visible as wrapped rows finish layout.
+* In Archive, every keyboard motion reveals the selected line in its list, including when `k` stays on the first line after manual scrolling. Keep that line visible as wrapped rows finish layout.
 * For Normal text-line navigation, reaching the first or last node is not itself an edge destination: the caret's line remains visible while traversing that node. Reaching its first or final text line uses the same directional document-edge snapping rule.
 * The content never scrolls against the direction of the move.
 * At the start or end of the content the selected node may lie closer to the edge than the context, because nothing can scroll further.

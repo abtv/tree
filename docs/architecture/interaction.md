@@ -25,14 +25,13 @@ Instead, it should invoke the appropriate application/domain operation.
 
 A top-level React error boundary wraps the application in `src/renderer/ErrorBoundary.tsx`. It catches render and lifecycle errors that would otherwise leave an empty window, logs diagnostics, and shows a fallback with a `Reload` action that restarts the renderer from persisted state. Errors from event handlers and asynchronous work flow through the application error surface rather than the boundary.
 
-`outline-input.ts` owns Archive command assembly and text selection. The outline store supplies the active end. Only an anchor with the current focus token extends it. The row mode follows the empty state, Vim preference and selection. Borrowing focus clears command assembly and preserves the selection. Navigation ends the selection. The owner retains one anchor and one command state, clamps offsets within the selected text and schedules no writes or syncs.
+`outline-input.ts` owns Archive command assembly and the position of the selected row. An Archive row has a selected display line and no caret (PRODUCT.md §27.6): the outline store's focus offset names that line by a character on it, and `lineOffset` normalises the offset. Only a whole-node anchor or an image stop with the current focus token applies. The row mode follows the empty state, the Vim preference and the whole-node selection; Archive has no character Visual mode. Borrowing focus clears command assembly and preserves the selection. Navigation ends the selection. The owner retains one anchor or image return and one command state, clamps the offset within the selected text and schedules no writes or syncs.
 
 ### 8.7 Shortcut Profile
 
-`shortcut-profile.ts` is the renderer's single answer to "is this key event a primary-modifier shortcut". Its constant `APPLE_SHORTCUTS` profile (Cmd) also supplies the bare-modifier key name, the left-modifier key code, the Ctrl+click context-menu test, the word-motion modifier and shortcut labels. It has no React, DOM or Electron imports. `App` passes the profile down as a dependency. Every module that tests for the primary modifier or shows a shortcut label receives it; a check that ignores a key with any modifier needs no profile:
+`shortcut-profile.ts` is the renderer's single answer to "is this key event a primary-modifier shortcut". Its constant `APPLE_SHORTCUTS` profile (Cmd) also supplies the bare-modifier key name, the left-modifier key code, the Ctrl+click context-menu test and shortcut labels. It has no React, DOM or Electron imports. `App` passes the profile down as a dependency. Every module that tests for the primary modifier or shows a shortcut label receives it; a check that ignores a key with any modifier needs no profile:
 
 * the input bindings with the Vim keyboard handler, the standard shortcut handlers, the pointer handlers and the left Command key hook;
-* the row text keys;
 * the completion and command-panel hooks and the command panel;
 * the Search popup;
 * the image preview and its transform hook;
