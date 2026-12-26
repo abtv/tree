@@ -11,7 +11,7 @@ function subtreeCount(node: TreeNode): number {
 }
 
 /**
- * The number of nodes in the document, an upper bound on Search results (`docs/PRODUCT.md` §20.14).
+ * Count nodes for an archive import without building a navigation index.
  * Unchanged branches reuse their counts, so a repeated call visits only top-level nodes and the
  * path of an edit.
  */

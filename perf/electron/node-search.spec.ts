@@ -28,9 +28,24 @@ for (const script of ['ASCII', 'Cyrillic'] as const) {
       location: { currentParentId: 'r0', selectedNodeId: 'n1' },
     })
     const { window } = await launchTree(userDataDir)
+    // Include the first empty Search, before the query timer and before the panel has been laid out.
+    await window.evaluate(() => {
+      globalThis.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === 'f') performance.mark('first-search-key', { startTime: event.timeStamp })
+        },
+        true,
+      )
+      globalThis.addEventListener('focusin', (event) => {
+        if (event.target instanceof HTMLInputElement && event.target.type === 'search')
+          performance.measure('first-search-focus', 'first-search-key')
+      })
+    })
     await window.keyboard.press('Meta+f')
     const input = window.getByRole('searchbox')
     await expect(input).toBeFocused()
+    const firstFocusMs = await window.evaluate(() => performance.getEntriesByName('first-search-focus')[0]!.duration)
     const start = performance.now()
 
     await input.fill(cyrillic ? 'отсутствует' : 'zzabsent')
@@ -42,9 +57,10 @@ for (const script of ['ASCII', 'Cyrillic'] as const) {
       kind: 'node-search',
       scenario: `absent-${script.toLowerCase()}-50200-mixed-length`,
       samples: 1,
-      metrics: { completeMs },
+      metrics: { firstFocusMs, completeMs },
     })
 
+    expect(firstFocusMs).toBeLessThan(100)
     expect(completeMs).toBeLessThan(5000)
   })
 }

@@ -721,6 +721,8 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 .node-search-footer,
 .action-palette footer {
   justify-content: center;
+  /* macOS uses Lucida Grande for ↵. Name it to avoid a font search when the first panel opens. */
+  font-family: var(--workspace-font), 'Lucida Grande';
   font-size: var(--panel-hint-size);
   line-height: calc(4 / 3);
   padding-block: 8px;

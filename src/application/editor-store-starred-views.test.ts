@@ -78,6 +78,33 @@ describe('expansion views of starred nodes', () => {
   })
 
   // @requirement PRODUCT.md §20.14.5
+  it('sizes the first Search counter without a second walk through collapsed branches', async () => {
+    const store = await open(
+      persistence({
+        version: 7,
+        document: document(),
+        location: { currentParentId: null, selectedNodeId: 'home' },
+        view: { expandedIds: [] },
+      }),
+    )
+    const branch = snapshot(store).document.roots[1]!
+    const children = branch.children
+    const readChildren = vi.fn(() => children)
+    Object.defineProperty(branch, 'children', { get: readChildren })
+    expect(store.initialSearchResults().map((entry) => entry.id)).toEqual(['work'])
+    readChildren.mockClear()
+
+    expect(store.searchResultCapacity()).toBe(8)
+    expect(readChildren).not.toHaveBeenCalled()
+
+    store.createSibling('after')
+    expect(store.searchResultCapacity()).toBe(9)
+
+    store.undo()
+    expect(store.searchResultCapacity()).toBe(8)
+  })
+
+  // @requirement PRODUCT.md §20.14.5
   it('lists only starred nodes when Search opens, not a node an older build marked', async () => {
     const services = persistence({
       version: 7,

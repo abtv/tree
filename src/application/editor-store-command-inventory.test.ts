@@ -50,7 +50,7 @@ const exclusions: Record<string, string> = {
   applyNodeVisual: 'Whole-node Visual commands need generated selection spans and register state.',
   canShiftNodeVisualOutWithinCurrentParent:
     'Read-only Tab shortcut boundary check is covered by focused store, property, and renderer tests.',
-  searchResultCapacity: 'Read-only node count is covered by node-count tests and the Search counter E2E.',
+  searchResultCapacity: 'Read-only capacity is covered by starred view tests and the Search counter E2E.',
   navigateToRoot: 'Convenience wrapper around navigateToAncestor, which the generator drives directly.',
   searchAll: 'Cancellable read-only search is covered by node-search, store nonmutation and popup lifecycle tests.',
   foldHidesRow: 'Read-only fold query; editor-store-fold tests and App collapse tests cover Tree folds.',

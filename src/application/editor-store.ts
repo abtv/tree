@@ -2,6 +2,7 @@ import {
   retainedAttachmentSummary,
   collectAttachmentIds,
   forestAttachmentSummary,
+  buildNodeIndex,
   createInitialDocument,
   applyTextEdits,
   displayedNodes,
@@ -74,7 +75,6 @@ import { EditorSaveScheduler, type SaveSchedulerResult } from './editor-save-sch
 import { changeSiteFocus, locateChangeSite } from './editor-undo-focus'
 import { EditorTextSession } from './editor-text-session'
 import { starredNodes } from './starred-nodes'
-import { countDocumentNodes } from './node-count'
 import {
   NotesRecoveryRequiredError,
   systemClock,
@@ -243,7 +243,8 @@ export class EditorStore {
 
   /** The largest possible Search result count, which sizes the stable result counter. */
   public searchResultCapacity(): number {
-    return countDocumentNodes(this.runtime.ready().document)
+    // The live document already indexes every node for navigation, including collapsed branches.
+    return buildNodeIndex(this.runtime.ready().document).size
   }
 
   public get starTarget(): TreeNode | undefined {
