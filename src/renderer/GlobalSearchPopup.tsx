@@ -249,11 +249,11 @@ export function GlobalSearchPopup({
   const session = useMemo(
     () =>
       new GlobalSearchSession({
-        initial: () => [...DESTINATIONS, ...store.initialSearchResults()],
+        initial: () => DESTINATIONS.concat(store.initialSearchResults()),
         search: (query, publish) => {
           const destinations = matchingSearchDestinations(query)
           return store.searchAll(query, (results) => {
-            publish(destinations.length === 0 ? results : [...destinations, ...results])
+            publish(destinations.length === 0 ? results : destinations.concat(results))
           })
         },
       }),
@@ -282,9 +282,15 @@ export function GlobalSearchPopup({
       SearchResultLayout.estimate(items?.length ?? 0, (index) => {
         const item = items![index]!
         const heading = item.path !== null ? ROW_HEIGHT_ESTIMATE : 0
-        const sectionHeading = index === 0 || hasSavedResultsHeading(items!, index) ? ROW_HEIGHT_ESTIMATE : 0
+        // Only the first result after the desktop destinations can start a second section.
+        const sectionHeading =
+          index === 0 || (index <= DESTINATIONS.length && hasSavedResultsHeading(items!, index))
+            ? ROW_HEIGHT_ESTIMATE
+            : 0
         // The first window should load images for the rows that actually fit in it.
-        const thumbnailHeight = estimateSearchThumbnailBlockHeight(item.attachment?.width, item.attachment?.height)
+        const thumbnailHeight = item.attachment
+          ? estimateSearchThumbnailBlockHeight(item.attachment.width, item.attachment.height)
+          : 0
         const excerptHeight = item.imageExcerpt && !item.imageExcerpt.replacesTitle ? IMAGE_EXCERPT_LINE_HEIGHT : 0
         return ROW_HEIGHT_ESTIMATE + heading + sectionHeading + thumbnailHeight + excerptHeight
       }),

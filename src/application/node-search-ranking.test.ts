@@ -260,3 +260,91 @@ it('needs every term at a word start for level 3 and any inside-word term makes 
 
   expect(order).toEqual(['starts', 'later', 'inside'])
 })
+
+function scheduleRanking(roots: TreeNode[]) {
+  const queue: (() => void)[] = []
+  let published: number | undefined
+  const cancel = runGlobalSearch(
+    { roots },
+    'plan',
+    (results) => {
+      published = results.length
+    },
+    {
+      schedule: (callback) => {
+        queue.push(callback)
+        return () => undefined
+      },
+    },
+  )
+
+  return { queue, cancel, published: () => published }
+}
+
+// Choose two complete ranking batches. Either the sibling list or the list of
+// parent runs is large. The last text read locates the end of the traversal.
+function pendingRanking(shape: 'siblings' | 'parents') {
+  const count = 16_384
+  const matches = Array.from({ length: count - 1 }, (_, i) => node(String(i), `plan ${(i * 7) % 123}`))
+  let scanned = false
+  matches.push({
+    id: 'last',
+    get text() {
+      scanned = true
+      return 'plan'
+    },
+    children: [],
+  })
+  const roots = shape === 'siblings' ? matches : matches.map((match) => node('p' + match.id, 'Team', [match]))
+  const search = scheduleRanking(roots)
+
+  // Stop on a stalled scheduler as well as an early or missing publication.
+  for (let turn = 0; !scanned && search.queue.length > 0 && turn < 100; turn++) search.queue.shift()!()
+  expect(scanned).toBe(true)
+
+  return { ...search, count }
+}
+
+// @requirement PRODUCT.md §20.14.3
+// @requirement PRODUCT.md §22.1
+it('lets the caller cancel ranking after the last matching node was read', () => {
+  const { queue, cancel, published } = pendingRanking('siblings')
+  expect(published()).toBeUndefined()
+  expect(queue).toHaveLength(1)
+
+  cancel()
+  queue.shift()!()
+
+  expect(published()).toBeUndefined()
+  expect(queue).toHaveLength(0)
+})
+
+// @requirement PRODUCT.md §22.1
+it.each(['siblings', 'parents'] as const)('keeps large groups of %s interruptible through publication', (shape) => {
+  const { queue, count, published } = pendingRanking(shape)
+  let turns = 0
+
+  while (queue.length > 0 && turns < 12) {
+    expect(published()).toBeUndefined()
+    queue.shift()!()
+    turns++
+  }
+
+  // Two opportunities for cancellation in each of grouping, reordering and
+  // assembly. Handing every result to the scheduler would also stall completion.
+  expect(turns).toBeGreaterThanOrEqual(6)
+  expect(turns).toBeLessThan(12)
+  expect(published()).toBe(count)
+  expect(queue).toHaveLength(0)
+})
+
+// @requirement PRODUCT.md §22.1
+it('finishes an ordinary list without an extra scheduling delay for ranking', () => {
+  const roots = Array.from({ length: 1_200 }, (_, i) => node(String(i), 'plan'))
+  const { queue, published } = scheduleRanking(roots)
+
+  queue.shift()!()
+
+  expect(published()).toBe(roots.length)
+  expect(queue).toHaveLength(0)
+})

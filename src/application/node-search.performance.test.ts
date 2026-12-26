@@ -103,12 +103,12 @@ it.each([
       },
     ],
   },
-])('ranks 50000 results $shape within one short final slice', ({ roots }) => {
+])('ranks 50000 results $shape in short slices', ({ roots }) => {
   const { count, longest } = slowestSlice({ roots }, 'needle')
 
   expect(count).toBe(50_000)
-  // The slowest slice, which includes the final ranking, measured 4.8 to 9.8 ms across 500 parents and 7.2 to 7.5 ms
-  // under one parent on an M4 (2026-12-18).
+  // Before ranking was split into batches, the slowest slice measured 4.8 to 9.8 ms across 500 parents
+  // and 7.2 to 7.5 ms under one parent on an M4 (2026-12-18). Keep the same limit for every slice.
   expect(longest).toBeLessThan(60)
 })
 

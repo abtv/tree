@@ -198,7 +198,8 @@ function* matchLevel(
   return 3
 }
 
-export function* searchNodes(document: Document, query: string): Generator<undefined, readonly NodeResult[]> {
+// A scan step counts toward the scheduler's budget. A whole ranking batch ends a slice.
+export function* searchNodes(document: Document, query: string): Generator<undefined | 'pause', readonly NodeResult[]> {
   const terms = yield* prepareNodeSearch(query)
   if (terms.length === 0) return []
   const normalized = query.trim().replace(/\s+/gu, ' ')
@@ -309,7 +310,7 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       }
     }
   }
-  return rankedResults(sections)
+  return yield* rankedResults(sections)
 }
 
 /** Runs and their members arrive in document order, so a stable sort keeps that order for equal ranks. */
@@ -326,13 +327,49 @@ function addToRun(frame: SearchFrame, runs: ResultRun[], section: number, ranked
   run.members.push(ranked)
 }
 
-function rankedResults(sections: readonly ResultRun[][]): readonly NodeResult[] {
+const nativeSortLimit = 1024
+const rankingBatch = 8192
+
+// Large sibling lists and parent groups usually contain many identical ranks.
+// Sort only the distinct lengths at each level. Append ties in document order.
+function* orderLargeGroup<T>(items: T[], rank: (item: T) => RankedResult): Generator<'pause', void> {
+  const levels: Map<number, T[]>[] = []
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index]!
+    const { level, length } = rank(item)
+    const lengths = (levels[level] ??= new Map<number, T[]>())
+    const ties = lengths.get(length)
+    if (ties === undefined) lengths.set(length, [item])
+    else ties.push(item)
+    if ((index + 1) % rankingBatch === 0) yield 'pause'
+  }
+
+  let index = 0
+  for (const lengths of levels) {
+    if (lengths === undefined) continue
+    for (const length of [...lengths.keys()].sort((left, right) => left - right)) {
+      for (const item of lengths.get(length)!) {
+        items[index++] = item
+        if (index % rankingBatch === 0) yield 'pause'
+      }
+    }
+  }
+}
+
+function* rankedResults(sections: readonly ResultRun[][]): Generator<'pause', readonly NodeResult[]> {
   const ordered: NodeResult[] = []
   for (const runs of sections) {
-    runs.sort((left, right) => compareRank(left.best, right.best))
+    if (runs.length > nativeSortLimit) yield* orderLargeGroup(runs, (run) => run.best)
+    else runs.sort((left, right) => compareRank(left.best, right.best))
+
     for (const run of runs) {
-      run.members.sort(compareRank)
-      for (const member of run.members) ordered.push(member.result)
+      if (run.members.length > nativeSortLimit) yield* orderLargeGroup(run.members, (member) => member)
+      else if (run.members.length > 1) run.members.sort(compareRank)
+
+      for (const member of run.members) {
+        ordered.push(member.result)
+        if (ordered.length % rankingBatch === 0) yield 'pause'
+      }
     }
   }
   return ordered
@@ -355,6 +392,7 @@ export function runGlobalSearch(
         publish(result.value)
         return
       }
+      if (result.value === 'pause') break
     }
     if (work !== undefined) cancel = scheduler.schedule(run)
   }

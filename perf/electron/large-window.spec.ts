@@ -311,3 +311,99 @@ for (const rate of [1, 4]) {
     })
   })
 }
+
+// @requirement PRODUCT.md §20.14.3
+// @requirement PRODUCT.md §22.1
+test('Search publishes a broad query without a long frame in a large window at 4x CPU throttling', async ({
+  userDataDir,
+}, info) => {
+  // Mix lengths and word boundaries so the first letter matches every note in unsorted order.
+  const titles = [
+    'Review the plan',
+    'Email the team about the meeting',
+    'Dinner with friends',
+    'Estimate the remaining work',
+    'Check the issue',
+    'Read the project brief',
+    'Edit the document',
+  ]
+  const details = ['', ' on Friday', ' with Alex', ' after lunch', ' in June', ' before the meeting']
+  const roots = Array.from({ length: 100_000 }, (_, i) => ({
+    id: `n${i}`,
+    text: `${titles[i % titles.length]}${details[i % details.length]} ${i}`,
+    children: [],
+  }))
+  const samples: { frameGapMs: number; completeMs: number; total: string }[] = []
+
+  for (let run = 0; run < 3; run++) {
+    const directory = join(userDataDir, String(run))
+    seedDocument(directory, {
+      version: 7,
+      document: { roots },
+      location: { currentParentId: null, selectedNodeId: 'n0' },
+    })
+
+    await inLargeWindow(directory, 4, async ({ window }) => {
+      const editor = window.locator('[data-node-id="n0"] .node-input')
+      await expect(editor).toBeFocused()
+      await window.keyboard.press('/')
+      const input = window.getByRole('searchbox')
+      await expect(input).toBeFocused()
+      const measurement = await input.evaluateHandle((element) => {
+        const list = document.querySelector('.node-search-results')!
+        const sample = { frameGapMs: 0, completeMs: 0, total: '' }
+        element.addEventListener(
+          'input',
+          (event) => {
+            let previous = event.timeStamp
+            const frame = () => {
+              const now = performance.now()
+              if (list.getAttribute('aria-busy') === 'true') {
+                previous = now
+                requestAnimationFrame(frame)
+                return
+              }
+              // Include both the last slice of ranking and the work to present the completed list.
+              sample.frameGapMs = now - previous
+              sample.total = document.querySelector('.node-search-position-total')?.textContent ?? ''
+              requestAnimationFrame(() => {
+                sample.completeMs = performance.now() - event.timeStamp
+              })
+            }
+            requestAnimationFrame(frame)
+          },
+          { once: true },
+        )
+        return sample
+      })
+
+      await window.keyboard.press('e')
+      await window.waitForFunction((sample) => sample.completeMs > 0, measurement)
+      const sample = await measurement.jsonValue()
+      await measurement.dispose()
+
+      expect(sample.total).toBe(String(roots.length + 2)) // Top level and Archive also match.
+      expect(sample.frameGapMs).toBeGreaterThan(0)
+      await expect(input).toBeFocused()
+      await window.keyboard.press('Escape')
+      await expect(editor).toBeFocused()
+      await expect(editor).toHaveValue(roots[0]!.text)
+      samples.push(sample)
+    })
+  }
+
+  writeFileSync(info.outputPath('publication.json'), JSON.stringify(samples, null, 2))
+  const frameGapMs = median(samples.map((sample) => sample.frameGapMs))
+  const completeMs = median(samples.map((sample) => sample.completeMs))
+  recordPerfResult({
+    kind: 'node-search',
+    scenario: 'large-window-broad-query-4x',
+    samples: samples.length,
+    metrics: { frameGapMs, completeMs },
+  })
+
+  // Across three fresh launches the median frame gap was 72–76 ms with a single
+  // sort, 27–34 ms with batches. Full results took about 375 ms in both cases.
+  expect(frameGapMs).toBeLessThan(60)
+  expect(completeMs).toBeLessThan(1500)
+})

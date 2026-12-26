@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import fc from 'fast-check'
 import type { TreeNode } from '../domain/document'
+import { propertyRuns } from '../test/property-runs'
 import { searchNodes } from './node-search'
 
 interface NodeSpec {
@@ -87,5 +88,45 @@ it('only reorders matching nodes, lists stars first and keeps each parent in at 
       })
       expect(Math.max(0, ...blocks.values())).toBeLessThanOrEqual(2)
     }),
+  )
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('keeps large groups in stable rank order both as siblings and as distinct parent runs', () => {
+  // Known ranks for "plan ready": full, phrase at a word start, then both words.
+  // Level takes precedence over length. Equal lengths retain their input order.
+  const examples = [
+    ['  plan ready  ', 0],
+    ['plan ready B', 1],
+    ['plan ready A', 1],
+    ['plan ready tomorrow', 2],
+    ['ready plan', 3],
+    ['ready for plan', 4],
+  ] as const
+  const order = (roots: TreeNode[]) => {
+    const work = searchNodes({ roots }, 'plan ready')
+    let step = work.next()
+    while (!step.done) step = work.next()
+    return step.value.map(({ id }) => id)
+  }
+
+  fc.assert(
+    fc.property(fc.array(fc.constantFrom(...examples), { minLength: 4, maxLength: 40 }), (cycle) => {
+      const entries = Array.from({ length: 1600 }, (_, index) => {
+        const [text, rank] = cycle[index % cycle.length]!
+        return { node: { id: String(index), text, children: [] }, rank }
+      })
+      const flat = entries.map(({ node }) => node)
+      const groups = flat.map((node) => ({
+        id: 'group' + node.id,
+        text: 'Team',
+        children: [{ id: 'last' + node.id, text: 'ready for the next project plan', children: [] }, node],
+      }))
+      const expected = [...entries].sort((a, b) => a.rank - b.rank).map(({ node }) => node.id)
+
+      expect(order(flat)).toEqual(expected)
+      expect(order(groups)).toEqual(expected.flatMap((id) => [id, 'last' + id]))
+    }),
+    { numRuns: propertyRuns(8) },
   )
 })
