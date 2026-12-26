@@ -4,7 +4,6 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Simpler hyperlinks and Archive](simpler-links-and-archive.md) | Awaiting owner acceptance | None. The Product Owner repeats the check of the two repaired parts (an address without its slashes, a hyperlink click in Archive) and accepts or returns the result |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
 
