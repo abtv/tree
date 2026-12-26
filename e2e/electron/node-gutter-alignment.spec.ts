@@ -392,7 +392,9 @@ test.describe('node gutter alignment (Vim editing only)', () => {
       await writeClipboardImageSized(app, 80, 80)
       await firePaste(editor)
 
-      await expect(window.locator('.node-row').nth(1)).toHaveClass(/node-row-image-only/)
+      const imageRow = window.locator('.node-row').nth(1)
+      await expect(imageRow).toHaveClass(/node-row-image-only/)
+      await expect(imageRow.locator('img.attachment-image')).toHaveJSProperty('naturalWidth', 80)
 
       await editor.focus()
       const text = await gutterAlignment(window, 0)
