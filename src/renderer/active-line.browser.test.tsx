@@ -69,6 +69,39 @@ it('reuses the focused plain text layout across repeated motions and releases it
 })
 
 // @requirement PRODUCT.md §2.1
+it('tracks the character at a wrap as typing and backspacing move it between lines', async () => {
+  const prefix = 'First\nabcdef'
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: { roots: [{ id: 'plain', text: prefix + 'X\nEnd', children: [] }] },
+  })
+  const input = await editorAt(container, 1)
+  await expect.element(input).toHaveFocus()
+  input.style.fontFamily = 'monospace'
+  input.style.width = 'calc(12.5ch + 12px)'
+  const height = Number.parseFloat(getComputedStyle(input).lineHeight)
+  setCaret(input, prefix.length)
+  await expect.poll(() => lineTop(input)).toBe(height)
+
+  for (const [keys, added, line] of [
+    ['12345', 5, 1],
+    ['6', 6, 2],
+    ['78', 8, 2],
+    ['{Backspace}{Backspace}', 6, 2],
+    ['{Backspace}', 5, 1],
+  ] as const) {
+    await userEvent.keyboard(keys)
+
+    const cursor = prefix.length + added
+    expect(input).toHaveFocus()
+    expect(getSelectionRange(input)).toEqual({ start: cursor, end: cursor })
+    // The character after the caret is always immediately before the final explicit line.
+    expect(input.getBoundingClientRect().height).toBe((line + 2) * height)
+    await expect.poll(() => lineTop(input)).toBe(line * height)
+  }
+})
+
+// @requirement PRODUCT.md §2.1
 it('uses current wrapping after editing inside a plain note and resizing without a focus change', async () => {
   await page.viewport(1100, 600)
   const prefix = 'a'.repeat(150)

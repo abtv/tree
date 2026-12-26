@@ -6,6 +6,7 @@ const TYPED = 'abcdefghijklmnopqrstuvwxyz'.repeat(4)
 interface TypingTarget {
   label: string
   initialText: string
+  offset?: number
   parentLabel?: string
   cpuRate?: number
 }
@@ -34,6 +35,12 @@ async function measureTyping(
 
   await expect(expected).toBeFocused()
   await expect(expected).toHaveValue(target.initialText)
+  if (target.offset !== undefined) {
+    await expected.evaluate((element, offset) => {
+      if (!(element instanceof HTMLTextAreaElement)) throw new Error('Expected a plain text editor')
+      element.setSelectionRange(offset, offset)
+    }, target.offset)
+  }
 
   const parentBefore = parentHeading === undefined ? undefined : await parentHeading.inputValue()
 
@@ -69,6 +76,13 @@ async function measureTyping(
   await session?.detach()
 
   await expect(expected).toHaveValue(new RegExp(TYPED))
+  if (target.offset !== undefined) {
+    const { initialText, offset } = target
+    await expect(expected).toBeFocused()
+    await expect(expected).toHaveValue(initialText.slice(0, offset) + TYPED + initialText.slice(offset))
+    const cursor = await expected.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)
+    expect(cursor).toBe(offset + TYPED.length)
+  }
   if (parentHeading !== undefined && parentBefore !== undefined) {
     await expect(parentHeading).toHaveValue(parentBefore)
   }
@@ -99,6 +113,25 @@ async function measureTyping(
 }
 
 test.describe('typing latency', () => {
+  // @requirement PRODUCT.md §22.2
+  test('typing inside a long wrapped note with emoji', async ({ userDataDir }) => {
+    const half = 'A synthetic example 🪿🪴 with an emoji. '.repeat(640)
+    const initialText = half + half
+    const seed = wideSeed(500)
+    const first = (seed.document as { roots: { children: { text: string }[] }[] }).roots[0]!.children[0]!
+    first.text = initialText
+
+    const typingMs = await measureTyping(userDataDir, 'plain-middle-emoji', seed, {
+      label: 'Node 1',
+      initialText,
+      offset: half.length,
+      parentLabel: 'Current parent',
+    })
+
+    // Reflowing a hidden copy for each edit took 2.43 s on an M4. Checking the live line took 0.8 s.
+    expect(typingMs).toBeLessThan(1_500)
+  })
+
   test('wide-1000', async ({ userDataDir }) => {
     await measureTyping(userDataDir, 'wide-1000', wideSeed(1_000), {
       label: 'Node 1',

@@ -155,17 +155,49 @@ function syncTextareaMirror(input: HTMLTextAreaElement, mirror: HTMLDivElement):
   if (!mirror.isConnected) input.ownerDocument.body.append(mirror)
 }
 
+/**
+ * Two hits on the same display line bracket only text on that line, in either direction.
+ * Keep wrap boundaries, obscured lines and offscreen positions on the full measurement path.
+ */
+function insideTextareaLine(input: HTMLTextAreaElement, bounds: DOMRect, cursor: number, y: number): boolean {
+  const document = input.ownerDocument
+  if (y <= bounds.top || y >= bounds.bottom || !('caretPositionFromPoint' in document)) return false
+  const left = document.caretPositionFromPoint(bounds.left + 1, y)
+  const right = document.caretPositionFromPoint(bounds.right - 1, y)
+  if (left?.offsetNode !== input || right?.offsetNode !== input) return false
+  return Math.min(left.offset, right.offset) < cursor && cursor < Math.max(left.offset, right.offset)
+}
+
 export function retainTextareaLayout(input: HTMLTextAreaElement) {
   const mirror = createTextareaMirror(input)
   activeMirrors.set(input, mirror)
+  let lastLine: number | undefined
   return {
-    characterTop(cursor: number): number {
+    highlightTop(cursor: number, bounds: DOMRect, height: number): number {
+      // A keystroke usually stays on the same line. Verify that in the live field before
+      // laying out the entire edited note again just to paint its highlight.
+      if (
+        lastLine !== undefined &&
+        input.selectionStart === input.selectionEnd &&
+        input.scrollTop === 0 &&
+        mirror.textContent !== input.value &&
+        insideTextareaLine(input, bounds, cursor, bounds.top + (lastLine + 0.5) * height)
+      ) {
+        // Release the old text. Navigation and other readers synchronize the copy on demand.
+        if (mirror.isConnected) {
+          mirror.remove()
+          mirror.replaceChildren()
+        }
+        return lastLine * height
+      }
       syncTextareaMirror(input, mirror)
       const text = mirror.firstChild!
       const range = input.ownerDocument.createRange()
       range.setStart(text, cursor)
       range.setEnd(text, cursor + (input.value.codePointAt(cursor)! > 0xffff ? 2 : 1))
-      return range.getBoundingClientRect().top - mirror.getBoundingClientRect().top
+      const top = range.getBoundingClientRect().top - mirror.getBoundingClientRect().top
+      lastLine = Math.round(top / height)
+      return top
     },
     dispose(): void {
       activeMirrors.delete(input)

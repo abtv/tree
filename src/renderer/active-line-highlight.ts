@@ -100,7 +100,7 @@ export function createActiveLineHighlight() {
         rect = lastLineRect(bounds, style, height)
       } else {
         layout ??= retainTextareaLayout(input)
-        const top = bounds.top + layout.characterTop(cursor) - input.scrollTop
+        const top = bounds.top + layout.highlightTop(cursor, bounds, height) - input.scrollTop
         rect = new DOMRect(bounds.left, top, bounds.width, height)
       }
     } else {
