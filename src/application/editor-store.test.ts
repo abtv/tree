@@ -1266,6 +1266,83 @@ describe('EditorStore', () => {
     })
   })
 
+  // @requirement PRODUCT.md §22.1
+  it('reuses unaffected visible rows while publishing the edited subtree and its ancestors', async () => {
+    const leaf = (id: string): TreeNode => ({ id, text: id, children: [] })
+    const branch = { ...leaf('branch'), children: [leaf('sibling'), leaf('target')] }
+    const parent = { ...leaf('parent'), children: [leaf('first'), branch] }
+    const roots = [{ ...leaf('heading'), children: [parent, leaf('last')] }]
+    const store = new EditorStore(
+      loadedState({ roots }, { currentParentId: 'heading', selectedNodeId: 'parent' }),
+      ids(),
+      new FakeClock(),
+    )
+    await store.initialize()
+    store.toggleExpansion('parent')
+    store.toggleExpansion('branch')
+    const before = store.getVisibleRows()
+
+    store.editText('target', 'Edited')
+    const edited = store.getVisibleRows()
+
+    const children = (store.getSnapshot() as ReadySnapshot).document.roots[0]!.children
+    expect(edited[0]!.node).toBe(children[0])
+    expect(edited[2]!.node).toBe(children[0]!.children[1])
+    expect(edited[4]!.node.text).toBe('Edited')
+    expect(before[4]!.node.text).toBe('target')
+    expect(edited[1]).toBe(before[1])
+    expect(edited[3]).toBe(before[3])
+    expect(edited[5]).toBe(before[5])
+    expect(store.getVisibleRows()).toBe(edited)
+
+    store.editText('last', 'New last')
+    const final = store.getVisibleRows()
+
+    expect(final[5]!.node.text).toBe('New last')
+    expect(edited[5]!.node.text).toBe('last')
+    expect(final[0]).toBe(edited[0])
+    expect(final[4]).toBe(edited[4])
+
+    store.editText('heading', 'New heading')
+
+    expect(store.getVisibleRows()).toBe(final)
+    expect((store.getSnapshot() as ReadySnapshot).document.roots[0]!.text).toBe('New heading')
+  })
+
+  it('keeps hidden edits and consecutive edits before the next read in the visible subtree', async () => {
+    const roots = [
+      { id: 'a', text: 'A', children: [{ id: 'child', text: 'Child', children: [] }] },
+      { id: 'b', text: 'B', children: [] },
+    ]
+    const store = new EditorStore(
+      loadedState({ roots }, { currentParentId: null, selectedNodeId: 'a' }),
+      ids(),
+      new FakeClock(),
+    )
+    await store.initialize()
+    const original = store.getVisibleRows()
+
+    store.editText('child', 'Hidden')
+    const collapsed = store.getVisibleRows()
+
+    expect(collapsed[0]!.node.children[0]!.text).toBe('Hidden')
+    expect(original[0]!.node.children[0]!.text).toBe('Child')
+
+    store.editText('a', 'First')
+    store.editText('b', 'Second')
+
+    expect(store.getVisibleRows().map((row) => row.node.text)).toEqual(['First', 'Second'])
+
+    store.undo()
+
+    expect(store.getVisibleRows().map((row) => row.node.text)).toEqual(['First', 'B'])
+
+    store.redo()
+    store.toggleExpansion('a')
+
+    expect(store.getVisibleRows().map((row) => row.node.text)).toEqual(['First', 'Hidden', 'Second'])
+  })
+
   it('gives the top-level rows the displayed parent as their parent id', async () => {
     const document = {
       roots: [
@@ -5081,8 +5158,15 @@ describe('EditorStore', () => {
 
       store.moveSelection('up', 3, index)
 
-      expect(find).toHaveBeenCalledOnce()
+      expect(find).not.toHaveBeenCalled()
       expect(store.getSnapshot()).toMatchObject({ focus: { nodeId: 'b', cursor: 3 } })
+
+      // Jump beyond the neighbors of the last lookup, keeping the same stale hint.
+      store.selectNode('a', 2)
+      store.moveSelection('down', 2, index)
+
+      expect(find).toHaveBeenCalledOnce()
+      expect(store.getSnapshot()).toMatchObject({ focus: { nodeId: 'b', cursor: 2 } })
     } finally {
       find.mockRestore()
     }

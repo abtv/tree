@@ -2,6 +2,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { propertyRuns } from '../test/property-runs'
 import { EditorStore, type EditorServices } from './editor-store'
+import { buildVisibleRows } from './visible-rows'
 import {
   allIds,
   applyCommand,
@@ -20,6 +21,7 @@ import {
 import {
   assertDocument,
   cloneNode,
+  displayedNodes,
   isValidLocation,
   locateNode,
   serializeState,
@@ -130,6 +132,10 @@ function assertInvariants(store: EditorStore): void {
   expect(isDisplayed(store)).toBe(true)
   expect(() => assertDocument(state.document)).not.toThrow()
   expect(() => serializeState(state.document, state.location, state.expansion)).not.toThrow()
+
+  const parent = state.location.currentParentId
+  const isExpanded = (id: string): boolean => state.expansion.expandedIds.has(id)
+  expect(store.getVisibleRows()).toEqual(buildVisibleRows(displayedNodes(state.document, parent), isExpanded, parent))
 }
 
 describe('EditorStore invariants under command sequences', () => {

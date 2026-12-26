@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { buildVisibleRows, rowsAfterTextEdit } from '../application/visible-rows'
+import { editNodeText, requireNode } from '../domain/document'
 import { breadcrumbAtPoint, buildLayout, EMPTY_LAYOUT, measureElement, measuredScrollDelta } from './node-list-layout'
 import { ROW_HEIGHT_ESTIMATE } from './list-window'
 
@@ -59,6 +61,59 @@ it('does not index unmeasured rows when opening a large list', () => {
 
   expect(reads).toBe(2)
   expect(measured.offsets[2]).toBe(ROW_HEIGHT_ESTIMATE + 40)
+})
+
+// @requirement PRODUCT.md §22.1
+it('places a wrapped focused row without indexing the preceding rows', () => {
+  let reads = 0
+  const rows = Array.from({ length: 10_000 }, (_, index) => ({
+    get key() {
+      reads++
+      return String(index)
+    },
+  }))
+
+  const wrapped = buildLayout(rows, new Map([['9999', 50]]), 25, 9999)
+
+  expect(wrapped.offsets[9999]).toBe(9999 * 25)
+  expect(wrapped.total).toBe(9999 * 25 + 50)
+  expect(reads).toBe(1)
+
+  const another = buildLayout(rows, new Map([['1', 75]]), 25, 9999)
+
+  expect(another.offsets[1]).toBe(25)
+  expect(another.offsets[2]).toBe(100)
+  expect(another.total).toBe(9999 * 25 + 75)
+})
+
+// @requirement PRODUCT.md §22.1
+it('reuses the row index across text edits but applies the current heights and order', () => {
+  let reads = 0
+  const document = {
+    roots: Array.from({ length: 1000 }, (_, index) => ({
+      get id() {
+        reads++
+        return String(index)
+      },
+      text: 'Text',
+      children: [],
+    })),
+  }
+  const rows = buildVisibleRows(document.roots, () => false)
+  const original = buildLayout(rows, new Map([['998', 60]]), 25)
+  const next = editNodeText(document, '999', 'Different text')
+  const edited = rowsAfterTextEdit(rows, requireNode(next, '999'))!
+  reads = 0
+
+  const resized = buildLayout(edited, new Map([['998', 40]]), 25)
+
+  expect(reads).toBe(0)
+  expect(original.offsets[999]).toBe(998 * 25 + 60)
+  expect(resized.offsets[999]).toBe(998 * 25 + 40)
+
+  const reordered = buildVisibleRows(next.roots.toReversed(), () => false)
+
+  expect(buildLayout(reordered, new Map([['998', 40]]), 25).offsets[2]).toBe(65)
 })
 
 // @requirement PRODUCT.md §22.1

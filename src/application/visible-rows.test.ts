@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeNode } from '../domain/document'
-import { buildVisibleRows, selectedSubtreeRowRange } from './visible-rows'
+import { buildVisibleRows, findVisibleRowIndex, selectedSubtreeRowRange } from './visible-rows'
 
 function node(id: string, children: TreeNode[] = []): TreeNode {
   return { id, text: id, children }
@@ -37,6 +37,41 @@ describe('buildVisibleRows', () => {
     })
 
     expect(asked).toEqual(['parent'])
+  })
+})
+
+// @requirement PRODUCT.md §22.2
+describe('findVisibleRowIndex', () => {
+  it('keeps repeated and adjacent lookups bounded at the end of a long list', () => {
+    let reads = 0
+    const rows = Array.from({ length: 10_000 }, (_, index) => {
+      const item = node(String(index))
+      return {
+        get node() {
+          reads += 1
+          return item
+        },
+      }
+    })
+    expect(findVisibleRowIndex(rows, '9998')).toBe(9998)
+    reads = 0
+
+    const positions = ['9998', '9999', '9998', '9997'].map((id) => findVisibleRowIndex(rows, id))
+
+    expect(positions).toEqual([9998, 9999, 9998, 9997])
+    expect(reads).toBeLessThanOrEqual(4 * positions.length)
+  })
+
+  it('checks stale hints against the requested identity after a jump or a change of rows', () => {
+    const nodes = [node('a', [node('child')]), node('b'), node('c'), node('d')]
+    const open = buildVisibleRows(nodes, () => true)
+    const closed = buildVisibleRows(nodes, () => false)
+
+    expect(findVisibleRowIndex(open, 'd', 4)).toBe(4)
+    expect(findVisibleRowIndex(open, 'a', 4)).toBe(0)
+    expect(findVisibleRowIndex(closed, 'b', 2)).toBe(1)
+    expect(findVisibleRowIndex(closed, 'child', 1)).toBe(-1)
+    expect(findVisibleRowIndex(open, 'child')).toBe(1)
   })
 })
 

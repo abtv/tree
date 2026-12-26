@@ -7,6 +7,7 @@ interface TypingTarget {
   label: string
   initialText: string
   parentLabel?: string
+  cpuRate?: number
 }
 
 function summarize(samples: number[]): { median: number; p95: number; max: number } {
@@ -49,6 +50,10 @@ async function measureTyping(
     })
   })
 
+  const rate = target.cpuRate ?? 1
+  const session = rate === 1 ? undefined : await window.context().newCDPSession(window)
+  await session?.send('Emulation.setCPUThrottlingRate', { rate })
+
   const typingStart = performance.now()
 
   await window.keyboard.type(TYPED)
@@ -61,6 +66,7 @@ async function measureTyping(
     const store = window as unknown as { inputTurnaround: number[]; paints: number[] }
     return { inputTurnaround: store.inputTurnaround.slice(), paints: store.paints.slice() }
   })
+  await session?.detach()
 
   await expect(expected).toHaveValue(new RegExp(TYPED))
   if (parentHeading !== undefined && parentBefore !== undefined) {
@@ -118,6 +124,22 @@ test.describe('typing latency', () => {
       parentLabel: 'Current parent',
     })
 
+    expect(typingMs).toBeLessThan(1_000)
+  })
+
+  // @requirement PRODUCT.md §22.1
+  test('wide-100000-tail-cpu-4x', async ({ userDataDir }) => {
+    const seed = wideSeed(99_999)
+    seed.location = { currentParentId: 'root', selectedNodeId: 'c99998' }
+
+    const typingMs = await measureTyping(userDataDir, 'wide-100000-tail-cpu-4x', seed, {
+      label: 'Node 99999',
+      initialText: 'Child 99998',
+      parentLabel: 'Current parent',
+      cpuRate: 4,
+    })
+
+    // Rebuilding the full list for each character took about 1.2 s on an M4, updating rows took 0.47 s.
     expect(typingMs).toBeLessThan(1_000)
   })
 

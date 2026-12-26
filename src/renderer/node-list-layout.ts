@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { computeListWindow, ROW_HEIGHT_ESTIMATE, type ListWindow } from './list-window'
-import type { VisibleRow } from '../application/visible-rows'
+import { visibleRowOrderKey, type VisibleRow } from '../application/visible-rows'
 
 export interface ListLayout {
   offsets: Float64Array
@@ -63,10 +63,9 @@ export function collectWindowIndices(windowRange: ListWindow): number[] {
 
 type KeyedRow = VisibleRow | { readonly key: string }
 
-// Row arrays are immutable projections. Weak keys release indexes with the retired projection;
-// only identities and uniform estimates are cached, never DOM measurements or document content.
+// Text edits preserve row order. Cache only identities and uniform estimates, never DOM measurements.
 const estimatedLayouts = new WeakMap<
-  readonly KeyedRow[],
+  object,
   { layout: ListLayout; height: number; indices: Map<string, number>; indexedCount: number }
 >()
 
@@ -78,8 +77,10 @@ export function buildLayout(
   rows: readonly KeyedRow[],
   heights: ReadonlyMap<string, number>,
   estimate = ROW_HEIGHT_ESTIMATE,
+  focusedIndex = -1,
 ): ListLayout {
-  let estimated = estimatedLayouts.get(rows)
+  const order = visibleRowOrderKey(rows)
+  let estimated = estimatedLayouts.get(order)
   if (estimated?.height !== estimate) {
     const offsets = new Float64Array(rows.length + 1)
     for (let index = 0; index < rows.length; index++) {
@@ -91,7 +92,7 @@ export function buildLayout(
       indices: estimated?.indices ?? new Map<string, number>(),
       indexedCount: estimated?.indexedCount ?? 0,
     }
-    estimatedLayouts.set(rows, estimated)
+    estimatedLayouts.set(order, estimated)
   }
 
   // Only nonuniform measurements need an identity lookup. Opening a large projection
@@ -100,7 +101,12 @@ export function buildLayout(
   for (const [key, height] of heights) {
     if (height !== estimate && !estimated.indices.has(key)) missing.add(key)
   }
-  // Retain the scanned prefix so later measurements never rescan the same row identities.
+  // When typing wraps the focused row, its known position can spare a scan to the end of the list.
+  if (missing.size > 0 && focusedIndex >= 0 && focusedIndex < rows.length) {
+    const key = rowKey(rows[focusedIndex]!)
+    if (missing.delete(key)) estimated.indices.set(key, focusedIndex)
+  }
+  // Retain the scanned prefix for later measurements.
   while (estimated.indexedCount < rows.length && missing.size > 0) {
     const index = estimated.indexedCount++
     const key = rowKey(rows[index]!)

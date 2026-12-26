@@ -2,7 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { flushSync } from 'react-dom'
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from 'react'
 import type { TreeNode } from '../domain/document'
-import { buildVisibleRows, selectedSubtreeRowRange, type VisibleRow } from '../application/visible-rows'
+import {
+  buildVisibleRows,
+  findVisibleRowIndex,
+  selectedSubtreeRowRange,
+  type VisibleRow,
+} from '../application/visible-rows'
 import { NodeRow } from './NodeRow'
 import { NOTE_SIZE_COMMAND, noteRowHeight } from './note-size'
 import type { NodeDragCaretFreeze } from './drag-caret-freeze'
@@ -271,11 +276,16 @@ function WindowedNodeList({
     }
   }, [publishMeasurements])
 
+  const focusedIndex =
+    windowed && focusedNodeId !== undefined && focusedNodeId !== visibleRows[0]?.parentId
+      ? findVisibleRowIndex(visibleRows, focusedNodeId)
+      : -1
+
   // Resolve the new offsets before committing its window. An effect would first commit a
   // window based on the previous (possibly empty) layout and remount still-visible editors.
   const layoutKey = `${structuralVersion}:${measureRevision}:${visibleRows.length}`
   if (layoutState.key !== layoutKey) {
-    const layout = windowed ? buildLayout(visibleRows, measuredHeights, estimatedHeight) : EMPTY_LAYOUT
+    const layout = windowed ? buildLayout(visibleRows, measuredHeights, estimatedHeight, focusedIndex) : EMPTY_LAYOUT
     const compatible =
       windowed && layoutState.structuralVersion === structuralVersion && layoutState.layout.count === layout.count
     const pending = layoutState.correction?.delta ?? 0
@@ -365,8 +375,6 @@ function WindowedNodeList({
   }, [recomputeDropIndex, layoutState.key, measureRevision, viewport])
 
   const layout = layoutState.layout
-  const focusedIndex =
-    windowed && focusedNodeId !== undefined ? visibleRows.findIndex((row) => row.node.id === focusedNodeId) : -1
   const listWindow = windowed
     ? computeListWindow({
         count: visibleRows.length,

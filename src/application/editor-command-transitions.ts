@@ -307,7 +307,7 @@ export function moveHorizontalTransition(
   const selected = requireNode(document, location.selectedNodeId)
   const atBoundary = direction === 'left' ? cursor === 0 : cursor === selected.node.text.length
   if (!atBoundary) return undefined
-  const index = visibleRows.findIndex((row) => row.node.id === location.selectedNodeId)
+  const index = findVisibleRowIndex(visibleRows, location.selectedNodeId)
   if (index < 0) return undefined
   const target = visibleRows[index + (direction === 'left' ? -1 : 1)]?.node
   if (target !== undefined) return { nodeId: target.id, cursor: direction === 'left' ? target.text.length : 0 }

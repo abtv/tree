@@ -44,7 +44,7 @@ Windowed lists expose their last committed viewport origin as `data-window-start
 
 #### 8.4.2 Offset Cache and Layout Snapshot
 
-`node-list-layout.ts` caches uniform estimated offsets with weak keys for immutable row arrays. Nonuniform measured heights request row-key indices; unmeasured layouts and heights matching the estimate need no identity lookup. The index grows through the row array only until all requested keys are found or the array ends. Later layouts and reopened views reuse that indexed prefix, so each row identity is read at most once per projection. First measurement of a distant row can still index the intervening rows.
+`node-list-layout.ts` caches uniform estimated offsets and row indices under a weak key for the row order. A text edit that preserves this order (§8.10) shares the key without retaining earlier arrays or documents. A fresh traversal starts a new order. Unmeasured layouts and heights matching the estimate need no identity lookup. For a nonuniform height, the focused row's known position can supply its index directly. For other missing keys the index grows through the row array until it finds all requested keys or reaches the end. Later layouts reuse that indexed prefix. First measurement of a distant unfocused row can still index the intervening rows.
 
 Each layout applies current measured heights to a fresh numeric offset array; measured geometry is never cached across mounts, document edits or width changes. Cached storage scales with live projections and their indexed prefixes and is collectible with the row arrays. Numeric offsets are linear in row count, while repeated measured-key lookup avoids document-scale string-map work. The layout cache causes no disk writes or syncs and has no persisted fields.
 

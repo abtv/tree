@@ -177,10 +177,9 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
         : target.id === (snapshot.status === 'ready' ? snapshot.location.currentParentId : null)
           ? input.ownerDocument.querySelector<HTMLElement>('.current-parent-input')
           : input.ownerDocument.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(target.id)}"] .node-input`)
-    if (element !== null && element.getBoundingClientRect().width === 0) return undefined
-    return element === null
-      ? unmountedNodeGeometry(target, store.getVisibleRows().find((row) => row.node.id === target.id)?.depth ?? 0)
-      : visualTextGeometry(element)
+    if (element !== null) return element.getBoundingClientRect().width === 0 ? undefined : visualTextGeometry(element)
+    const rows = store.getVisibleRows()
+    return unmountedNodeGeometry(target, rows[findVisibleRowIndex(rows, target.id)]?.depth ?? 0)
   }
 
   withRowGeometry(measure, (geometry) => {

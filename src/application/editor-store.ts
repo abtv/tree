@@ -20,6 +20,7 @@ import {
   type AttachmentId,
   type AttachmentReference,
   type Document,
+  type LocatedNode,
   type Location,
   type NodeId,
   type TextEdit,
@@ -107,7 +108,7 @@ import {
   type NodeFoldCommand,
 } from './expansion-state'
 import { departedViewOwners, releaseViews } from './expansion-view-retention'
-import { buildVisibleRows, type VisibleRow } from './visible-rows'
+import { buildVisibleRows, rowsAfterTextEdit, type VisibleRow } from './visible-rows'
 import { searchResultLocation, type WorkspacePlace } from './workspace-place'
 import { ReturnPositions } from './return-positions'
 import { EmojiHistory } from './emoji-history'
@@ -156,6 +157,7 @@ export class EditorStore {
         parentId: NodeId | null
         expansion: ExpansionState
         rows: readonly VisibleRow[]
+        textChange?: LocatedNode
       }
     | undefined
   private readonly runtime = new EditorRuntimeState((state) => {
@@ -422,16 +424,18 @@ export class EditorStore {
   public getVisibleRows(): readonly VisibleRow[] {
     const state = this.runtime.ready()
     const cached = this.visibleRowsCache
+    let rows: readonly VisibleRow[] | undefined
     if (
       cached?.document === state.document &&
       cached.parentId === state.location.currentParentId &&
       cached.expansion === state.expansion
-    )
-      return cached.rows
-    const isExpanded = (id: NodeId): boolean => isNodeExpanded(state.expansion, id)
-    const rows = buildVisibleRows(
+    ) {
+      if (cached.textChange === undefined) return cached.rows
+      rows = rowsAfterTextEdit(cached.rows, cached.textChange)
+    }
+    rows ??= buildVisibleRows(
       displayedNodes(state.document, state.location.currentParentId),
-      isExpanded,
+      (id) => isNodeExpanded(state.expansion, id),
       state.location.currentParentId,
     )
     this.visibleRowsCache = {
@@ -824,8 +828,16 @@ export class EditorStore {
       this.textSession.begin(nodeId)
     }
     const insertedWords = countInsertedWords(node.text, text)
+    const edited = requireNode(next, nodeId)
+
+    // Patch a single edit only on demand. Multiple unread edits fall back to a fresh traversal.
+    const cached = this.visibleRowsCache
+    if (cached?.document === state.document && cached.textChange === undefined) {
+      this.visibleRowsCache = { ...cached, document: next, textChange: edited }
+    }
+
     this.runtime.replaceReady({ ...state, document: next, expansion: this.retainedExpansion(state.expansion, next) })
-    this.noteChange(insertedWords, insertsHyperlink(node, requireNode(next, nodeId).node, written))
+    this.noteChange(insertedWords, insertsHyperlink(node, edited.node, written))
     this.textSession.scheduleBoundary()
     this.textSession.endIfStandalone()
   }
