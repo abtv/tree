@@ -81,6 +81,127 @@ function expectInView(viewport: HTMLElement, caret: ViewportEdges, step: string)
 }
 
 // @requirement PRODUCT.md §20.8
+it.each(['top', 'bottom'] as const)('shows the typed line clear of the %s fade in the first frame', async (edge) => {
+  const viewport = await mount(rows('n', 500), 'n200', false)
+  const input = field('n200')
+  input.setSelectionRange(1, 1)
+  const gap = () => elementEdges(input)[edge]
+  viewport.scrollTop += (edge === 'top' ? 1 : -1) * (gap() - 10)
+  await painted()
+  expect(Math.abs(gap() - 10)).toBeLessThanOrEqual(1)
+  const firstFrame = new Promise<number>((resolve) => {
+    input.addEventListener('input', () => requestAnimationFrame(() => resolve(gap())), { once: true })
+  })
+
+  await userEvent.keyboard('x')
+
+  expect(input).toHaveFocus()
+  expect(input.value).toBe('Rxow n200')
+  expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2])
+  expect(Math.abs((await firstFrame) - 25)).toBeLessThanOrEqual(1)
+
+  await painted()
+
+  expect(Math.abs(gap() - 25)).toBeLessThanOrEqual(1)
+})
+
+// @requirement PRODUCT.md §20.8
+it('moves the typed line in the frame that corrects a stopped page scroll', async () => {
+  const viewport = await mount(rows('n', 500), 'n200', false)
+  const input = field('n200')
+  viewport.scrollTop += elementEdges(input).top - 10
+  await painted()
+  const before = viewport.scrollTop
+  expect(Math.abs(elementEdges(input).top - 10)).toBeLessThanOrEqual(1)
+
+  // Report a recent page key without starting another animation. The viewport has
+  // already stopped, so its next movement is the deferred correction for this edit.
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))
+  const correction = new Promise<number>((resolve) => {
+    let frames = 0
+    const sample = () => {
+      if (viewport.scrollTop === before && ++frames < 10) requestAnimationFrame(sample)
+      else resolve(elementEdges(input).top)
+    }
+    input.addEventListener('input', () => requestAnimationFrame(sample), { once: true })
+  })
+
+  await userEvent.keyboard('x')
+
+  expect(Math.abs((await correction) - 25)).toBeLessThanOrEqual(1)
+  expect(input).toHaveFocus()
+})
+
+// @requirement PRODUCT.md §20.8
+it('keeps the selection when the first frame reveals the end of a line in a windowed list', async () => {
+  const viewport = await mount(rows('n', 500), 'n200', false)
+  const input = field('n200')
+  input.setSelectionRange(2, 2)
+  viewport.scrollTop -= elementEdges(input).bottom - 10
+  await painted()
+  expect(Math.abs(elementEdges(input).bottom - 10)).toBeLessThanOrEqual(1)
+  const firstFrame = new Promise<number>((resolve) => {
+    globalThis.addEventListener('keydown', () => requestAnimationFrame(() => resolve(elementEdges(input).bottom)), {
+      once: true,
+    })
+  })
+
+  await pressCaretKey('Shift+Cmd+Right')
+
+  expect(input).toHaveFocus()
+  expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
+    2,
+    input.value.length,
+    'forward',
+  ])
+  expect(Math.abs((await firstFrame) - 25)).toBeLessThanOrEqual(1)
+
+  await userEvent.keyboard('x')
+  await painted()
+
+  expect(input.value).toBe('Rox')
+  expect(Math.abs(elementEdges(input).bottom - 25)).toBeLessThanOrEqual(1)
+})
+
+// @requirement PRODUCT.md §20.8
+it.each([-1, 1])('keeps a returning caret visible when typing beats the scroll event (%i)', async (direction) => {
+  const viewport = await mount(rows('n', 500), 'n200', false)
+  const input = field('n200')
+  input.setSelectionRange(1, 1)
+  const top = () => elementEdges(input).top
+  const position = viewport.scrollTop + top() - 100
+  viewport.scrollTop = position + direction * 1600
+  await painted()
+  expect(input).toHaveFocus()
+  expect(input.closest('.node-row-pinned')).not.toBeNull()
+
+  // The first native scroll can have moved the viewport without delivering its event
+  // before the next character. Force that ordering in the same browser task.
+  input.addEventListener(
+    'beforeinput',
+    () => {
+      viewport.scrollTop = position
+    },
+    { once: true },
+  )
+
+  await userEvent.keyboard('x')
+  await painted()
+
+  expect(input).toHaveFocus()
+  expect(input.value).toBe('Rxow n200')
+  expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2])
+  expect(Math.abs(top() - 100)).toBeLessThanOrEqual(1)
+
+  await userEvent.keyboard('y')
+  await painted()
+
+  expect(input.value).toBe('Rxyow n200')
+  expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3])
+  expect(Math.abs(top() - 100)).toBeLessThanOrEqual(1)
+})
+
+// @requirement PRODUCT.md §20.8
 it.each([
   { name: 'in Vim Insert after A', vimEnabled: true, away: false },
   { name: 'in Vim Insert after the content was scrolled away', vimEnabled: true, away: true },

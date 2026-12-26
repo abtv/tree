@@ -7,6 +7,7 @@ import {
   revealInViewport,
   revealRectInViewport,
   stopAnimatedScroll,
+  SYNC_LIST_WINDOW,
   centerRectInViewport,
   viewportBounds,
   viewportContent,
@@ -59,6 +60,8 @@ interface RevealIntent {
   caret?: () => RevealedCaret | undefined
   /** Reveal a single time and leave the content alone when geometry changes later. */
   once?: boolean
+  /** A native caret reveal runs after scroll delivery, even when it waits for a page scroll. */
+  syncWindow?: boolean
   /** A remembered distance of the row from the top of the window (`docs/PRODUCT.md` §7.1). */
   top?: number
 }
@@ -181,7 +184,13 @@ export function createViewportReveal() {
         revealRectInViewport(rect, intent.keepContext, element)
       }
     }
-    if (intent.once) return relinquish()
+    if (intent.once) {
+      // Finish the intent before a synchronous update can publish new row measurements.
+      const moved = intent.syncWindow && currentViewport()?.scrollTop !== expectedScroll
+      relinquish()
+      if (moved) element.closest('[data-window-start]')?.dispatchEvent(new Event(SYNC_LIST_WINDOW))
+      return
+    }
     rememberScroll()
     if (typeof ResizeObserver === 'undefined' || observedElement === element) return
     observer ??= new ResizeObserver(correct)
@@ -296,7 +305,7 @@ export function createViewportReveal() {
       }
       // The line is not clear. This replaces a reveal that still shows the row or an earlier line.
       const isCurrent = (): boolean => input === document.activeElement
-      start({ element: () => input, cursor: cursor(), keepContext: true, isCurrent, once: true })
+      start({ element: () => input, cursor: cursor(), keepContext: true, isCurrent, once: true, syncWindow: true })
     }
     const expectCaretMove = (target: EventTarget | null, key?: { atLineEnd: boolean }): void => {
       const input = target instanceof HTMLElement && target.matches('.node-input') ? target : undefined

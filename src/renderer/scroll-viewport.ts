@@ -3,6 +3,9 @@ import { ROW_HEIGHT_ESTIMATE } from './list-window'
 /** Class of the element that scrolls the tree content below the location toolbar. */
 export const SCROLL_VIEWPORT_CLASS = 'scroll-viewport'
 
+/** A frame-time scroll correction needs the windowed rows at their new offset before paint. */
+export const SYNC_LIST_WINDOW = 'tree-sync-list-window'
+
 /** The scrolling content area, or undefined when the page has none (before the editor renders). */
 export function viewportScroller(): HTMLElement | undefined {
   return document.querySelector<HTMLElement>(`.${SCROLL_VIEWPORT_CLASS}`) ?? undefined

@@ -28,6 +28,7 @@ import {
   notifyViewportLayout,
   onViewportScroll,
   scrollViewportAfterMeasurement,
+  SYNC_LIST_WINDOW,
   viewportBounds,
 } from './scroll-viewport'
 import { useNodeListDrag } from './use-node-list-drag'
@@ -330,17 +331,27 @@ function WindowedNodeList({
 
   useLayoutEffect(() => {
     if (!readOnly) notifyViewportLayout()
+  }, [layoutState.key, measureRevision, readOnly, structuralVersion, windowed])
+
+  // Native typing can move the viewport twice before the first scroll event. On a text
+  // edit, align the sticky rows with the current scroll before Chromium reveals the caret.
+  const editableWindow = windowed && !readOnly ? visibleRows : undefined
+  useLayoutEffect(() => {
     // Revealing a grown row can scroll synchronously; anchor to that resulting position.
     // Keep the ordinary list ready for its first transition to a window too.
     updateViewport()
-  }, [layoutState.key, measureRevision, readOnly, structuralVersion, updateViewport, windowed])
+  }, [editableWindow, layoutState.key, measureRevision, readOnly, structuralVersion, updateViewport, windowed])
 
   useEffect(() => {
     // Commit the rows and their anchored offset together when native scroll is delivered.
-    const unsubscribe = onViewportScroll(() => flushSync(updateViewport), windowIn)
+    const list = listRef.current
+    const sync = () => flushSync(updateViewport)
+    const unsubscribe = onViewportScroll(sync, windowIn)
+    list?.addEventListener(SYNC_LIST_WINDOW, sync)
     globalThis.addEventListener('resize', updateViewport)
     return () => {
       unsubscribe()
+      list?.removeEventListener(SYNC_LIST_WINDOW, sync)
       globalThis.removeEventListener('resize', updateViewport)
     }
   }, [updateViewport, windowIn])
