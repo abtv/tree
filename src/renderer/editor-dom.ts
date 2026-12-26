@@ -115,7 +115,10 @@ function editorLines(input: HTMLElement): Pick<LineGeometry, 'orderedText' | 'si
 }
 
 /** Measure wrapped text without changing the live selection. Dispose after a vertical command. */
-export function visualTextGeometry(element: HTMLElement): LineGeometry & { dispose: () => void } {
+export function visualTextGeometry(
+  element: HTMLElement,
+  batch?: TextareaMirrorBatch,
+): LineGeometry & { dispose: () => void } {
   const lines = editorLines(element)
   // Leaving a single line or entering it at the first column may need no measured positions.
   let measured = lines?.singleLine === undefined ? measureTextGeometry(element) : undefined
@@ -126,7 +129,7 @@ export function visualTextGeometry(element: HTMLElement): LineGeometry & { dispo
     position: (offset) => {
       const known = positions?.get(offset)
       if (known !== undefined) return known
-      measured ??= measureTextGeometry(element)
+      measured ??= measureTextGeometry(element, batch)
       const point = measured.position(offset)
       positions ??= new Map()
       if (positions.size < 256) positions.set(offset, point)
@@ -183,14 +186,61 @@ function createTextareaMirror(input: HTMLTextAreaElement): HTMLDivElement {
   return mirror
 }
 
-function syncTextareaMirror(input: HTMLTextAreaElement, mirror: HTMLDivElement): void {
+function configureTextareaMirror(
+  input: HTMLTextAreaElement,
+  mirror: HTMLDivElement,
+  style = getComputedStyle(input),
+  width = input.getBoundingClientRect().width,
+): void {
   // Keep live layout, not cached coordinates. Text, width and typography can
   // all change without a focus change, including between two geometry reads.
-  copyEditorMetrics(getComputedStyle(input), mirror)
-  mirror.style.width = `${input.getBoundingClientRect().width}px`
+  copyEditorMetrics(style, mirror)
+  mirror.style.width = `${width}px`
   if (mirror.textContent !== input.value) mirror.textContent = input.value
+}
+
+function syncTextareaMirror(input: HTMLTextAreaElement, mirror: HTMLDivElement): void {
+  configureTextareaMirror(input, mirror)
   if (!mirror.isConnected) input.ownerDocument.body.append(mirror)
 }
+
+// J/K often cross a run of single-line notes. Read their styles before inserting any mirrors
+// so the first glyph read can lay them all out together. The actual motion still visits each row.
+export function createTextareaMirrorBatch(direction: 'up' | 'down', remainingSteps: number) {
+  const mirrors = new Map<HTMLTextAreaElement, HTMLDivElement>()
+  return {
+    finishStep(): void {
+      // Empty notes, images and wrapped lines can consume steps before the first glyph read.
+      remainingSteps -= 1
+    },
+    get(input: HTMLTextAreaElement): HTMLDivElement | undefined {
+      if (mirrors.size > 0) return mirrors.get(input)
+      let row = input.closest('.node-row')
+      for (let i = 0; i < remainingSteps && row !== null; i += 1) {
+        if (row.matches('.node-row-pinned, [data-has-attachment="true"]')) break
+        const field = row.querySelector('.node-input')
+        if (!(field instanceof HTMLTextAreaElement) || activeMirrors.has(field)) break
+        const bounds = field.getBoundingClientRect()
+        const style = getComputedStyle(field)
+        if (!isSingleLineEditor(field, bounds, Number.parseFloat(style.lineHeight))) break
+        if (field.value.length > 0) {
+          const mirror = createTextareaMirror(field)
+          configureTextareaMirror(field, mirror, style, bounds.width)
+          mirrors.set(field, mirror)
+        }
+        row = direction === 'down' ? row.nextElementSibling : row.previousElementSibling
+      }
+      if (mirrors.size > 0) input.ownerDocument.body.append(...mirrors.values())
+      return mirrors.get(input)
+    },
+    dispose(): void {
+      for (const mirror of mirrors.values()) mirror.remove()
+      mirrors.clear()
+    },
+  }
+}
+
+type TextareaMirrorBatch = ReturnType<typeof createTextareaMirrorBatch>
 
 /**
  * Two hits on the same display line bracket only text on that line, in either direction.
@@ -243,7 +293,23 @@ export function retainTextareaLayout(input: HTMLTextAreaElement) {
   }
 }
 
-function measureTextGeometry(element: HTMLElement): {
+// Each live DOM range adds work to later text mutations until collection, even after detach().
+// Each read sets both endpoints synchronously. Release the text when the measurement ends.
+const measurementRanges = new WeakMap<Node, Range>()
+
+function measurementRange(element: HTMLElement): Range {
+  const root = element.getRootNode()
+  const cached = measurementRanges.get(root)
+  if (cached !== undefined) return cached
+  const range = element.ownerDocument.createRange()
+  measurementRanges.set(root, range)
+  return range
+}
+
+function measureTextGeometry(
+  element: HTMLElement,
+  batch?: TextareaMirrorBatch,
+): {
   position: (offset: number) => { top: number; left: number }
   /** The box of the character that starts at a grapheme offset, relative to the editor's border box. */
   box: (offset: number) => CellBox
@@ -253,10 +319,14 @@ function measureTextGeometry(element: HTMLElement): {
   let temporary: HTMLDivElement | undefined
   if (element instanceof HTMLTextAreaElement) {
     const retained = activeMirrors.get(element)
-    const mirror = retained ?? createTextareaMirror(element)
-    if (retained === undefined) temporary = mirror
-    syncTextareaMirror(element, mirror)
-    measured = mirror
+    const prepared = retained === undefined ? batch?.get(element) : undefined
+    if (prepared !== undefined && prepared.textContent === element.value) measured = prepared
+    else {
+      const mirror = retained ?? createTextareaMirror(element)
+      if (retained === undefined) temporary = mirror
+      syncTextareaMirror(element, mirror)
+      measured = mirror
+    }
   }
   const text = nodeText(element)
   // Resolve the index once for this DOM snapshot. A large textarea value can be a different
@@ -272,7 +342,8 @@ function measureTextGeometry(element: HTMLElement): {
     start = end
     child = walker.nextNode()
   }
-  const range = document.createRange()
+  const range = measurementRange(element)
+  let mirrorOrigin: DOMRect | undefined
   const characterBox = (index: number): CellBox => {
     const cursor = boundaries[index]!
     const part = textNodes.find((part) => cursor >= part.start && cursor < part.end)
@@ -282,7 +353,9 @@ function measureTextGeometry(element: HTMLElement): {
     const last = textNodes.find((part) => end > part.start && end <= part.end) ?? part
     range.setEnd(last.node, end - last.start)
     const rect = range.getBoundingClientRect()
-    const origin = measured.getBoundingClientRect()
+    // A fixed mirror cannot move between character reads in a single synchronous measurement.
+    const origin =
+      measured === element ? measured.getBoundingClientRect() : (mirrorOrigin ??= measured.getBoundingClientRect())
     return {
       top: rect.top - origin.top,
       bottom: rect.bottom - origin.top,
@@ -298,7 +371,8 @@ function measureTextGeometry(element: HTMLElement): {
     },
     box: (offset) => characterBox(characterIndexAtOffset(boundaries, offset)),
     dispose: () => {
-      range.detach()
+      range.setStart(element.ownerDocument, 0)
+      range.collapse(true)
       temporary?.remove()
     },
   }
@@ -444,6 +518,17 @@ export function visualLineCursor(
   if (singleLine?.text === text) {
     if (!entering) return undefined
     if (singleLine.firstLeft !== undefined && preferredLeft <= singleLine.firstLeft) return 0
+    // Matching columns often have the same offset. Verify it and the preceding offset:
+    // the earliest tie is always the start of a whole character, even with zero-width glyphs.
+    if (
+      orderedText === text &&
+      cursor > 0 &&
+      cursor < text.length &&
+      position(cursor).left === preferredLeft &&
+      position(cursor - 1).left < preferredLeft
+    ) {
+      return cursor
+    }
   } else {
     let target: number
     if (entering) target = direction === 'down' ? 0 : characterStart(text, text.length - 1)

@@ -194,6 +194,40 @@ it('moves native focus directly to the destination of a ten-line motion through 
 })
 
 // @requirement PRODUCT.md §20.2.9
+it('keeps a grapheme column through shorter rows, a search return and a ten-line reversal', async () => {
+  const text = 'Review 👩🏽‍🚀 schedule'
+  const roots = Array.from({ length: 11 }, (_, index) => ({
+    id: String(index),
+    text: index === 3 ? 'Hi' : index === 6 ? '' : text,
+    children: [],
+  }))
+  const { container } = await renderApp({ vimEnabled: true, document: { roots } })
+  const first = await editorAt(container, 1)
+  const last = await editorAt(container, 11)
+  await expect.element(first).toHaveFocus()
+  const start = text.indexOf('👩')
+  setCaret(first, start)
+
+  await userEvent.keyboard('{Shift>}J{/Shift}')
+
+  expect(last).toHaveFocus()
+  expect(caretOffset(last)).toBe(start)
+  await userEvent.keyboard('/')
+  await expect.element(page.getByRole('searchbox')).toHaveFocus()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(last).toHaveFocus()
+  expect(caretOffset(last)).toBe(start)
+
+  await userEvent.keyboard('{Shift>}K{/Shift}')
+
+  expect(first).toHaveFocus()
+  expect(caretOffset(first)).toBe(start)
+  await userEvent.keyboard('x')
+  await expect.element(first).toHaveValue('Review  schedule')
+  await expect.element(last).toHaveValue(text)
+})
+
+// @requirement PRODUCT.md §20.2.9
 it.each([
   ['abc אבגדהוזחט xyz', 5],
   ['abc é 👩🏽‍🚀 xyz', 7],

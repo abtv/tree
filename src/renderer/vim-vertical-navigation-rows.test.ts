@@ -415,6 +415,79 @@ describe('Normal-mode vertical motion between rows', () => {
     expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'b', left: 2 * CELL })
   })
 
+  // @requirement PRODUCT.md §22.2
+  it.each([0, 4, 9])(
+    'measures only reached text after %i empty rows and releases it even on interruption',
+    async (empty) => {
+      const actual = await vi.importActual<typeof import('./editor-dom')>('./editor-dom')
+      vi.mocked(visualTextGeometry).mockImplementation(actual.visualTextGeometry)
+      vi.mocked(visualLineCursor).mockImplementation(actual.visualLineCursor)
+      const notes = Array.from({ length: 20 }, (_, i) => node('n' + i, i > 0 && i <= empty ? '' : 'Task ' + i))
+      const f = await createRealStoreHarness({ document: { roots: notes } })
+      const vim = vimFixture()
+      const inputs = notes.map((note) => {
+        const row = document.createElement('div')
+        row.className = 'node-row'
+        row.dataset.nodeId = note.id
+        const input = document.createElement('textarea')
+        input.value = note.text
+        input.className = 'node-input'
+        input.style.lineHeight = '20px'
+        input.getBoundingClientRect = () => new DOMRect(0, 0, 200, 20)
+        row.append(input)
+        document.body.append(row)
+        return input
+      })
+      const move = (from: number, direction: 'up' | 'down') =>
+        navigateNormalRows({
+          store: f.store,
+          node: notes[from]!,
+          input: inputs[from]!,
+          cursor: 2,
+          count: 10,
+          direction,
+          vim,
+        })
+      const original = Object.getOwnPropertyDescriptor(Range.prototype, 'getBoundingClientRect')
+      const rect = vi.fn(function (this: Range) {
+        return new DOMRect(this.startOffset * CELL, 0, CELL, 20)
+      })
+      Object.defineProperty(Range.prototype, 'getBoundingClientRect', { configurable: true, value: rect })
+      const append = vi.spyOn(document.body, 'append')
+      const batches = () =>
+        append.mock.calls.map((call) => call.map((item) => (typeof item === 'string' ? item : item.textContent)))
+      const texts = notes.map((note) => note.text)
+
+      try {
+        move(0, 'down')
+
+        expect(f.snapshot().location.selectedNodeId).toBe('n10')
+        expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'n10', cursor: 2, left: 2 * CELL })
+        // Measure the origin, then only the nonempty destinations. Leave the following notes untouched.
+        expect(batches()).toEqual([[texts[0]], texts.slice(empty + 1, 11)])
+        expect(document.body.childElementCount).toBe(notes.length)
+        append.mockClear()
+
+        move(10, 'up')
+
+        expect(f.snapshot().location.selectedNodeId).toBe('n0')
+        expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'n0', cursor: 2, left: 2 * CELL })
+        expect(batches()).toEqual([texts.slice(0, 10).filter(Boolean).reverse()])
+        expect(document.body.childElementCount).toBe(notes.length)
+        rect.mockImplementationOnce(() => {
+          throw new Error('interrupted')
+        })
+
+        expect(() => move(0, 'down')).toThrow('interrupted')
+        expect(document.body.childElementCount).toBe(notes.length)
+      } finally {
+        if (original === undefined) Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+        else Object.defineProperty(Range.prototype, 'getBoundingClientRect', original)
+        append.mockRestore()
+      }
+    },
+  )
+
   it('releases the measured row after the motion, including when it fails', async () => {
     const { f, input, vim } = await treeFixture()
     const disposables: Array<ReturnType<typeof vi.fn>> = []

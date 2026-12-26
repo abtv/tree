@@ -2,7 +2,7 @@ import type { EditorSnapshot } from '../application/editor-store-types'
 import type { EditorStore } from '../application/editor-store'
 import { findVisibleRowIndex } from '../application/visible-rows'
 import { requireNode, type TreeNode } from '../domain/document'
-import { unmountedNodeGeometry, visualLineCursor, visualTextGeometry } from './editor-dom'
+import { createTextareaMirrorBatch, unmountedNodeGeometry, visualLineCursor, visualTextGeometry } from './editor-dom'
 import { focusCaretTransition, verticalCaretTransition, type VimCaretState } from './vim-caret-transition'
 import { normalLineCursor } from './vim-editing'
 import type { VimTextCommandState } from './vim-session-finish'
@@ -161,7 +161,20 @@ interface NormalRowMotion {
 }
 
 /** Vertical row motion from an editor, with its text geometry and caret authority. */
-export function navigateNormalRows({ store, input, node, cursor, direction, count, vim }: NormalRowMotion): void {
+export function navigateNormalRows(options: NormalRowMotion): void {
+  const batch = options.count > 1 ? createTextareaMirrorBatch(options.direction, options.count) : undefined
+  try {
+    navigateMeasuredRows(options, batch)
+  } finally {
+    batch?.dispose()
+  }
+  options.vim.revealCaret?.()
+}
+
+function navigateMeasuredRows(
+  { store, input, node, cursor, direction, count, vim }: NormalRowMotion,
+  batch: ReturnType<typeof createTextareaMirrorBatch> | undefined,
+): void {
   const snapshot = store.getSnapshot()
   const goal = vim.commandState.verticalGoal
   const viewportWidth = input.ownerDocument.documentElement.clientWidth
@@ -176,7 +189,10 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
         : target.id === (snapshot.status === 'ready' ? snapshot.location.currentParentId : null)
           ? input.ownerDocument.querySelector<HTMLElement>('.current-parent-input')
           : input.ownerDocument.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(target.id)}"] .node-input`)
-    if (element !== null) return element.getBoundingClientRect().width === 0 ? undefined : visualTextGeometry(element)
+    if (element !== null) {
+      if (element.getBoundingClientRect().width === 0) return undefined
+      return batch === undefined || element === input ? visualTextGeometry(element) : visualTextGeometry(element, batch)
+    }
     const rows = store.getVisibleRows()
     return unmountedNodeGeometry(target, rows[findVisibleRowIndex(rows, target.id)]?.depth ?? 0)
   }
@@ -217,6 +233,7 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
         }
         destinationId = nodeId
         destinationCaret = caret
+        batch?.finishStep()
       },
       textLineCursor: (target, offset, entering, resetColumn) => {
         if (!canMeasureLines) return undefined
@@ -245,5 +262,4 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
       }
     }
   })
-  vim.revealCaret?.()
 }

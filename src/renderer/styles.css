@@ -760,6 +760,16 @@ body:not(.node-drag-active) .location-link:hover {
   background: var(--color-text);
 }
 
+/* Paint the current row last inside the sticky window. Its full-width tint extends beyond
+   the text column. Keeping later rows below it avoids splitting those rows into new layers
+   every time Vim focus moves. Leave drag feedback and attachment compositing alone. */
+body:not(.node-drag-active)
+  .vim-state-normal
+  .node-list-window-anchor
+  .node-row[data-has-attachment='false']:has(> .node-focus-marker) {
+  z-index: 1;
+}
+
 /* Keep the measured active line when the native window loses focus. */
 body:not(.node-drag-active)
   .tree-app:not(.vim-state-visual-node)

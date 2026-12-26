@@ -116,6 +116,36 @@ describe('visual text geometry', () => {
     }
   })
 
+  // @requirement PRODUCT.md §22.2
+  it('reuses a measurement range across rows without retaining the measured text', () => {
+    const list = document.createElement('div')
+    const plain = Object.assign(document.createElement('textarea'), { value: 'Lunch' })
+    const rich = document.createElement('div')
+    rich.innerHTML = 'See <a>here</a>'
+    list.append(plain, rich)
+    const range = document.createRange()
+    Object.assign(range, { getBoundingClientRect: () => new DOMRect(range.startOffset * 8, 0, 8, 20) })
+    const create = vi.spyOn(document, 'createRange').mockReturnValue(range)
+
+    try {
+      for (const editor of [plain, rich, plain]) {
+        const geometry = visualTextGeometry(editor)
+        try {
+          expect(geometry.position(2).left).toBe(16)
+          expect(range.toString()).toBe(editor === plain ? 'n' : 'e')
+        } finally {
+          geometry.dispose()
+        }
+      }
+
+      expect(create).toHaveBeenCalledOnce()
+      expect(range.collapsed).toBe(true)
+      expect(range.startContainer).toBe(document)
+    } finally {
+      create.mockRestore()
+    }
+  })
+
   it('measures a textarea through a disposable mirror without changing its selection', () => {
     const input = document.createElement('textarea')
     input.value = 'before 👩‍💻 after'
@@ -250,6 +280,11 @@ describe('visual line cursor', () => {
     expect(result).toBe(80)
     // Two binary searches suffice even when the closest position has tied offsets.
     expect(position.mock.calls.length).toBeLessThanOrEqual(2 * Math.ceil(Math.log2(line.length)) + 3)
+
+    position.mockClear()
+
+    expect(visualLineCursor(line, geometry, 80, 'up', 646, true)).toBe(80)
+    expect(position).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the first exact column without measuring the rest of a wide destination line', () => {

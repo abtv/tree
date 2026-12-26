@@ -9,7 +9,8 @@ describe('visual line motion invariants', () => {
       fc.property(
         fc.array(fc.nat(100), { minLength: 1, maxLength: 120 }),
         fc.integer({ min: -10, max: 110 }),
-        (columns, goal) => {
+        fc.nat(140),
+        (columns, goal, incoming) => {
           const left = columns.toSorted((a, b) => a - b)
           const text = 'a'.repeat(left.length)
           const position = (offset: number) => ({ top: 0, left: left[offset]! })
@@ -17,10 +18,13 @@ describe('visual line motion invariants', () => {
 
           const result = visualLineCursor(text, { position, orderedText: text }, 0, 'down', goal, true)
           const measured = { position, orderedText: text, singleLine: { text, firstLeft: left[0] } }
-          const fromBelow = visualLineCursor(text, measured, 0, 'up', goal, true)
+          const fromBelow = visualLineCursor(text, measured, incoming, 'up', goal, true)
 
           expect(result).toBe(distances.indexOf(Math.min(...distances)))
           expect(fromBelow).toBe(result)
+          const candidate = incoming % left.length
+          const exact = visualLineCursor(text, measured, candidate, 'down', left[candidate]!, true)
+          expect(exact).toBe(left.indexOf(left[candidate]!))
           expect(visualLineCursor(text, measured, 0, 'down', goal)).toBeUndefined()
         },
       ),
