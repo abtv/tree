@@ -52,8 +52,6 @@ export function createTreeApiStub(overrides: Partial<TreeApi> = {}): TreeApi {
     setAlwaysOnTop: done,
     getVimEnabled: async () => false,
     setVimEnabled: done,
-    getLineNumbers: async () => false,
-    setLineNumbers: done,
     getNoteSize: async () => DEFAULT_NOTE_SIZE,
     setNoteSize: done,
     onAlwaysOnTopChanged: noListener,

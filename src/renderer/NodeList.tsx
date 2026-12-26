@@ -29,8 +29,6 @@ import { useNodeListDrag } from './use-node-list-drag'
 
 interface EditableNodeListProps {
   readOnly?: false
-  lineNumbers?: boolean
-  lineNumberDigits?: number
   nodes: readonly TreeNode[]
   visibleRows?: readonly VisibleRow[]
   colorDepthOffset?: number
@@ -56,7 +54,6 @@ interface ReadOnlyNodeListProps {
   readOnly: true
   visualNodeSelection?: EditableNodeListProps['visualNodeSelection']
   nodes: readonly TreeNode[]
-  lineNumbers?: boolean
   colorDepthOffset?: number
   isExpanded: (nodeId: string) => boolean
   onToggleExpansion: (node: TreeNode) => void
@@ -97,7 +94,6 @@ export function NodeList(props: EditableNodeListProps | ReadOnlyNodeListProps): 
     isExpanded,
     onToggleExpansion,
     onEnter,
-    lineNumbers = false,
     colorDepthOffset = 0,
     focusedNodeId,
     renderText = renderReadOnlyText,
@@ -105,7 +101,7 @@ export function NodeList(props: EditableNodeListProps | ReadOnlyNodeListProps): 
   const visibleRows = buildVisibleRows(nodes, isExpanded)
 
   return (
-    <NodeListFrame lineNumbers={lineNumbers} lineNumberDigits={Math.max(2, String(visibleRows.length).length)}>
+    <NodeListFrame>
       {visibleRows.map(({ node, depth }, index) => (
         <NodeRow
           readOnly
@@ -115,7 +111,6 @@ export function NodeList(props: EditableNodeListProps | ReadOnlyNodeListProps): 
           depth={depth}
           guideEnd={endsGuide(visibleRows, index)}
           colorDepth={depth + colorDepthOffset}
-          lineNumber={lineNumbers ? index + 1 : undefined}
           focused={node.id === focusedNodeId}
           expanded={isExpanded(node.id)}
           onEnter={onEnter}
@@ -130,8 +125,6 @@ export function NodeList(props: EditableNodeListProps | ReadOnlyNodeListProps): 
 function WindowedNodeList({
   readOnly = false,
   windowIn,
-  lineNumbers = false,
-  lineNumberDigits: suppliedLineNumberDigits,
   nodes,
   visibleRows: suppliedVisibleRows,
   colorDepthOffset = 0,
@@ -170,7 +163,6 @@ function WindowedNodeList({
   // expanded node's descendants (docs/PRODUCT.md §2.4), not `nodes` itself; a collapsed subtree still
   // costs exactly one row here regardless of its own size (`buildVisibleRows`).
   const visibleRows = suppliedVisibleRows ?? buildVisibleRows(nodes, isExpanded)
-  const lineNumberDigits = suppliedLineNumberDigits ?? Math.max(2, String(visibleRows.length).length)
   const [layoutState, setLayoutState] = useState<LayoutState>(() => ({
     key: `initial:${visibleRows.length}`,
     layout: shouldWindow(visibleRows.length) ? buildLayout(visibleRows, EMPTY_HEIGHTS, estimatedHeight) : EMPTY_LAYOUT,
@@ -425,7 +417,6 @@ function WindowedNodeList({
       imageCaretActive={activeImageNodeId !== undefined && node.id === activeImageNodeId}
       visualSelected={visualRange !== undefined && index >= visualRange.start && index <= visualRange.end}
       index={index}
-      lineNumber={lineNumbers ? index + 1 : undefined}
       key={node.id}
       node={node}
       {...(onActivate === undefined ? {} : { onActivate })}
@@ -441,8 +432,6 @@ function WindowedNodeList({
 
   return (
     <NodeListFrame
-      lineNumbers={lineNumbers}
-      lineNumberDigits={lineNumberDigits}
       windowed={listWindow !== undefined}
       invalidDrop={invalidDrop}
       data-window-start={listWindow === undefined ? undefined : viewport.start}
@@ -502,16 +491,12 @@ function WindowedNodeList({
 }
 
 function NodeListFrame({
-  lineNumbers,
-  lineNumberDigits,
   windowed = false,
   invalidDrop = false,
   style,
   children,
   ...sectionProps
 }: ComponentPropsWithRef<'section'> & {
-  lineNumbers: boolean
-  lineNumberDigits: number
   windowed?: boolean
   invalidDrop?: boolean
 }): React.JSX.Element {
@@ -519,18 +504,14 @@ function NodeListFrame({
     <section
       {...sectionProps}
       aria-label="Nodes"
-      className={`node-list${lineNumbers ? ' line-numbered' : ''}${windowed ? ' node-list-windowed' : ''}${invalidDrop ? ' node-list-drop-invalid' : ''}`}
+      className={`node-list${windowed ? ' node-list-windowed' : ''}${invalidDrop ? ' node-list-drop-invalid' : ''}`}
       style={
         {
           ...style,
           '--row-indent': `var(--compact-row-indent, ${DROP_LEVEL_STEP_PX}px)`,
-          '--line-number-digits': lineNumberDigits,
         } as CSSProperties
       }
     >
-      <span aria-hidden="true" className="line-number-sizer">
-        {'9'.repeat(lineNumberDigits)}
-      </span>
       <div className={`outline-content${windowed ? ' node-list-window-anchor' : ''}`}>{children}</div>
     </section>
   )

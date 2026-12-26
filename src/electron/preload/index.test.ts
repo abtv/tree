@@ -45,8 +45,6 @@ const desktopMembers = {
   setAlwaysOnTop: true,
   getVimEnabled: true,
   setVimEnabled: true,
-  getLineNumbers: true,
-  setLineNumbers: true,
   getNoteSize: true,
   setNoteSize: true,
   onAlwaysOnTopChanged: true,
@@ -446,8 +444,6 @@ describe('preload bridge', () => {
     await treeApi.dragWindow('move')
     await treeApi.getVimEnabled()
     await treeApi.setVimEnabled(true)
-    await treeApi.getLineNumbers()
-    await treeApi.setLineNumbers(true)
     await treeApi.getNoteSize()
     await treeApi.setNoteSize(21)
     await treeApi.getAppearance()
@@ -483,8 +479,6 @@ describe('preload bridge', () => {
       ['tree:drag-window', 'move'],
       [ipcChannels.getVimEnabled],
       [ipcChannels.setVimEnabled, true],
-      [ipcChannels.getLineNumbers],
-      [ipcChannels.setLineNumbers, true],
       [ipcChannels.getNoteSize],
       [ipcChannels.setNoteSize, 21],
       [ipcChannels.getAppearance],

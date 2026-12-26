@@ -27,7 +27,6 @@ function clearSelectionOutsideFocusedEditor(): void {
 
 interface NodeRowProps {
   readOnly?: boolean
-  lineNumber?: number | undefined
   node: TreeNode
   index: number
   depth?: number
@@ -56,7 +55,6 @@ interface NodeRowProps {
 
 export const NodeRow = memo(function NodeRow({
   readOnly = false,
-  lineNumber,
   node,
   index,
   depth = 0,
@@ -137,11 +135,6 @@ export const NodeRow = memo(function NodeRow({
           <span className="node-rule-tail" />
         </span>
       ) : null}
-      {lineNumber === undefined ? null : (
-        <span aria-hidden="true" className="line-number">
-          {lineNumber}
-        </span>
-      )}
       {hasChildren && expanded ? <span aria-hidden="true" className="node-guide" /> : null}
       {focused ? <span aria-hidden="true" className="node-focus-marker" /> : null}
       {actions && (

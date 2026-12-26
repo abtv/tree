@@ -21,7 +21,6 @@ const context: CommandContext = {
   alwaysOnTop: false,
   appearance: 'system',
   vimEnabled: false,
-  lineNumbers: false,
 }
 
 describe('command panel presentation', () => {

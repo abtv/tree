@@ -155,13 +155,13 @@ export async function happyPath(driver: SmokeDriver) {
   await restored.press(':focus', ':')
   await restored.waitFor(`return document.activeElement?.matches(${JSON.stringify(commandInput)}) &&
     !!document.querySelector('.command-panel')`)
-  await restored.type(commandInput, 'line-numbers')
+  await restored.type(commandInput, 'appearance-gray')
   await restored.waitFor(`return document.querySelectorAll('.command-panel [role="option"]').length === 1 &&
-    document.querySelector('.command-panel [aria-selected="true"] .command-name')?.textContent === 'toggle-line-numbers'`)
+    document.querySelector('.command-panel [aria-selected="true"] .command-name')?.textContent === 'set-appearance-gray'`)
   await restored.press(commandInput, 'Enter')
   await restored.waitFor(`return !document.querySelector('.command-panel') &&
     !document.querySelector(${JSON.stringify(commandInput)}) &&
-    !!document.querySelector('.line-number') &&
+    document.documentElement.dataset.appearance === 'gray' &&
     ${textAt(focused)} === ${JSON.stringify(parentText)}`)
   const treeChild = 'Vim ' + childText
 

@@ -30,8 +30,9 @@
   --heading-line: calc(var(--note-size) * 2);
   --breadcrumb-divider-width: 18px;
   --workspace-heading-start: 48px;
-  /* Heading starts one tree level (20px) past the number rail, which starts at 4px. */
-  --number-column-min: calc(var(--workspace-heading-start) - 20px - 4px);
+  /* The outline starts one tree level (20px) before the heading, inside the shell's 4px inset. The drag grip uses
+     this space. */
+  --outline-start: calc(var(--workspace-heading-start) - 20px - 4px);
 }
 
 :root[data-desktop]:is([data-appearance='gray'], [data-appearance='white']) {
@@ -147,7 +148,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 }
 .status-controls .vim-mode {
   margin-right: 4px;
-  font-size: min(var(--line-number-size), 15px);
+  font-size: min(var(--indicator-size), 15px);
   line-height: round(nearest, 1.27em, 1px);
 }
 .window-pin {
@@ -188,12 +189,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 }
 .command-shortcut,
 .outline-popover kbd,
-.command-input-line > span,
-.line-number,
-.line-number-sizer,
-.line-numbered .branch-grip,
-.node-selection,
-.node-row[data-active-line]::after {
+.command-input-line > span {
   font-family: 'JetBrains Mono', monospace;
 }
 .location-bar {
@@ -352,10 +348,6 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   left: 0;
   translate: calc(8.5px - 50% + var(--chevron-shift)) calc(8.5px - 50%);
 }
-/* A top-level row has no guide, so its chevron keeps its distance from the line number. */
-.line-numbered .node-row[data-depth='0'] > .node-disclosure-triangle::before {
-  translate: calc(8.5px - 50% + max(0px, var(--chevron-shift))) calc(8.5px - 50%);
-}
 /* Center the painted point, which fills only one half of its rotated box. */
 .node-disclosure-triangle[aria-expanded='false']::before {
   transform: translateX(calc(-0.35 * var(--arrow-size))) rotate(-45deg);
@@ -368,16 +360,9 @@ body:not(.node-drag-active) .location-root:enabled:hover {
   }
   .tree-app:not(:has(.outline-tools)) .editor-shell {
     --workspace-heading-start: 42px;
-    --number-column-min: 14px;
+    --outline-start: 0px;
     --editor-inset: 2px;
     padding-inline: var(--editor-inset) 12px;
-  }
-  .tree-app:not(:has(.outline-tools)) .node-list:not(.line-numbered) {
-    --number-column: 0px;
-
-    .line-number-sizer {
-      display: none;
-    }
   }
   .tree-app:not(:has(.outline-tools)) .editor-shell > .current-parent {
     margin-inline-start: calc(var(--workspace-heading-start) - 2px - 6px);
@@ -427,7 +412,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 .current-parent[data-starred='true'] {
   --color-gutter-mark: var(--workspace-star);
 }
-.node-row :is(.node-input, .node-text, .node-rule-text, .line-number) {
+.node-row :is(.node-input, .node-text, .node-rule-text) {
   line-height: var(--note-line);
 }
 .node-rule {
@@ -818,7 +803,7 @@ body:not(.node-drag-active) .location-root:enabled:hover {
 }
 .action-palette .command-count {
   margin: 0 auto 0 0;
-  font-size: min(var(--line-number-size), var(--panel-hint-size));
+  font-size: min(var(--indicator-size), var(--panel-hint-size));
 }
 .node-search-input::placeholder,
 .action-palette input::placeholder {

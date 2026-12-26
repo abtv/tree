@@ -113,7 +113,6 @@ test.describe('node gutter alignment', { tag: '@render' }, () => {
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', appearance: 'light' })
     await setMainWindowBounds(app, { width: 320, height: 520 })
     await window.mouse.move(290, 30)
-    await window.keyboard.press('Control+l')
     const parent = window.locator('[data-node-id="projects"]')
     const child = window.locator('[data-node-id="trip"]')
     const button = child.locator('.node-enter-control')
@@ -134,11 +133,9 @@ test.describe('node gutter alignment', { tag: '@render' }, () => {
 
     for (let i = 0; i < 3; i++) await window.keyboard.press('Meta+-')
 
-    await expect(parent.locator('.line-number')).toHaveCSS('font-size', '10px')
+    await expect(button).toHaveCSS('width', '12px')
     expect(await indent()).toBe(13)
     expect((await parent.boundingBox())!.height).toBe(17)
-    const small = (await button.boundingBox())!
-    expect(small.width).toBe(12)
     const hitsOutsideRing = await button.evaluate((el) => {
       const box = el.getBoundingClientRect()
       return document.elementFromPoint(box.left - 1, box.top + box.height / 2) === el
@@ -147,11 +144,10 @@ test.describe('node gutter alignment', { tag: '@render' }, () => {
 
     for (let i = 0; i < 14; i++) await window.keyboard.press('Meta+=')
 
-    await expect(parent.locator('.line-number')).toHaveCSS('font-size', '18px')
+    await expect(button).toHaveCSS('width', '22px')
     expect(await indent()).toBe(20)
     const ring = (await button.boundingBox())!
     const chevron = (await arrow.boundingBox())!
-    expect(ring.width).toBe(22)
     expect(ring.x - chevron.x - chevron.width).toBeGreaterThanOrEqual(3)
     expect(chevron.y + chevron.height / 2).toBeCloseTo(ring.y + ring.height / 2, 0)
 
@@ -174,7 +170,6 @@ test.describe('node gutter alignment', { tag: '@render' }, () => {
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await window.locator('[data-node-id="parent"] .node-disclosure-triangle').click()
-    await window.keyboard.press('Control+l')
     await window.locator('.node-input').evaluateAll((inputs) => {
       for (const input of inputs) (input as HTMLElement).style.setProperty('caret-animation', 'manual')
     })

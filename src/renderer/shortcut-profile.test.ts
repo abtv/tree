@@ -36,20 +36,6 @@ describe('apple shortcut profile', () => {
     expect(APPLE_SHORTCUTS.format({ key: 'p', shift: true })).toBe('⇧⌘P')
   })
 
-  // @requirement PRODUCT.md §20.2.30
-  it.each([{ key: 'L', control: true }])('rejects Cmd+$key when the shortcut requires Control', (shortcut) => {
-    const event = {
-      key: shortcut.key.toLowerCase(),
-      code: `Key${shortcut.key}`,
-      metaKey: true,
-      ctrlKey: false,
-      altKey: false,
-      shiftKey: false,
-    }
-
-    expect(matchesShortcut(APPLE_SHORTCUTS, event, shortcut)).toBe(false)
-  })
-
   it('matches a Cmd shortcut only with exactly its Shift and without Option or Ctrl', () => {
     const press = (flags: Partial<Flags & { key: string }>) => ({
       key: 'f',
@@ -89,11 +75,6 @@ describe('apple shortcut profile', () => {
     // A shortcut on a non-letter key matches only its character.
     expect(matchesShortcut(APPLE_SHORTCUTS, press('.', 'Period'), { key: '.' })).toBe(true)
     expect(matchesShortcut(APPLE_SHORTCUTS, press('ю', 'Period'), { key: '.' })).toBe(false)
-  })
-
-  // @requirement PRODUCT.md §20.2.30
-  it('labels the line-number shortcut with Control', () => {
-    expect(APPLE_SHORTCUTS.format({ key: 'l', control: true })).toBe('⌃L')
   })
 
   it('names the Control keys that move the caret of a text field by themselves', () => {

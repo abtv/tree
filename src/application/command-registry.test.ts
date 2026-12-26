@@ -20,7 +20,7 @@ describe('command registry', () => {
     const copy = commands.find((command) => command.name === 'copy')!
 
     expect(copy.enabled).toBe(true)
-    expect(copy.active({ alwaysOnTop: false, appearance: 'light', vimEnabled: false, lineNumbers: false })).toBe(false)
+    expect(copy.active({ alwaysOnTop: false, appearance: 'light', vimEnabled: false })).toBe(false)
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -88,7 +88,6 @@ describe('command registry', () => {
     expect(Object.fromEntries(toggles.map((command) => [command.name, actionLabel(command)]))).toEqual({
       'toggle-star-node': 'Toggle Star',
       'toggle-vim-editing': 'Toggle Vim Editing',
-      'toggle-line-numbers': 'Toggle Line Numbers',
       'toggle-always-on-top': 'Toggle Always on Top',
       'toggle-strikethrough': 'Toggle Strikethrough',
     })
@@ -99,15 +98,15 @@ describe('command registry', () => {
   it('keeps quit unchecked in every context', () => {
     const quit = commandRegistry.find((command) => command.name === 'quit')!
 
-    expect(quit.active({ alwaysOnTop: false, appearance: 'light', vimEnabled: false, lineNumbers: false })).toBe(false)
-    expect(quit.active({ alwaysOnTop: true, appearance: 'dark', vimEnabled: true, lineNumbers: true })).toBe(false)
+    expect(quit.active({ alwaysOnTop: false, appearance: 'light', vimEnabled: false })).toBe(false)
+    expect(quit.active({ alwaysOnTop: true, appearance: 'dark', vimEnabled: true })).toBe(false)
   })
 
   // @requirement PRODUCT.md §20.2.28
   it('filters capabilities before matching and history ordering', () => {
     const commands = availableCommands({})
 
-    expect(commands).toHaveLength(13)
+    expect(commands).toHaveLength(12)
 
     const history = ['toggle-always-on-top', 'toggle-vim-editing', 'set-appearance-dark']
     const matches = (query: string) => matchCommands(query, history, commands).map((command) => command.name)
@@ -127,7 +126,6 @@ describe('command registry', () => {
       'set-appearance-light',
       'set-appearance-white',
       'show-archive',
-      'toggle-line-numbers',
       'toggle-star-node',
     ])
     expect(history).toEqual(['toggle-always-on-top', 'toggle-vim-editing', 'set-appearance-dark'])
@@ -140,7 +138,6 @@ describe('command registry', () => {
     expect(shortcuts.map((command) => [command.name, command.shortcut])).toEqual([
       ['search-all-nodes', { key: 'F' }],
       ['quit', { key: 'Q' }],
-      ['toggle-line-numbers', { key: 'L', control: true }],
     ])
   })
 
@@ -162,7 +159,8 @@ describe('command registry', () => {
     expect(desktop.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search')
   })
 
-  // The tab, sidebar and pane commands are gone, so a saved history drops them as it drops any unknown name.
+  // The tab, sidebar, pane, mark and line-number commands are gone, so a saved history drops them
+  // as it drops any unknown name.
   // @requirement PRODUCT.md §20.2.28
   it('forgets removed commands in a saved history', () => {
     expect(
@@ -174,6 +172,7 @@ describe('command registry', () => {
         'focus-next-pane',
         'focus-previous-pane',
         'toggle-mark-node',
+        'toggle-line-numbers',
         'show-archive',
       ]),
     ).toEqual(['show-archive'])
@@ -209,7 +208,7 @@ describe('command registry', () => {
     ['show', ['show-archive']],
     ['tree', ['about-tree']],
     ['about', ['about-tree']],
-    ['toggle', ['toggle-always-on-top', 'toggle-line-numbers', 'toggle-star-node', 'toggle-vim-editing']],
+    ['toggle', ['toggle-always-on-top', 'toggle-star-node', 'toggle-vim-editing']],
     ['mark', []],
     ['pin', []],
     ['keyword', []],
@@ -239,7 +238,6 @@ describe('command registry', () => {
       'set-appearance-white',
       'show-archive',
       'toggle-always-on-top',
-      'toggle-line-numbers',
       'toggle-star-node',
       'toggle-vim-editing',
     ])
@@ -290,7 +288,6 @@ describe('command registry', () => {
       'show-archive',
       'show-shortcuts',
       'toggle-always-on-top',
-      'toggle-line-numbers',
       'toggle-vim-editing',
       'undo',
     ])
@@ -318,14 +315,12 @@ describe('command registry', () => {
       toggleAlwaysOnTop: vi.fn(async () => undefined),
       setAppearance: vi.fn(async () => undefined),
       setVimEnabled: vi.fn(async () => undefined),
-      setLineNumbers: vi.fn(async () => undefined),
     }
     for (const command of commandRegistry)
       await command.run(services, {
         alwaysOnTop: true,
         appearance: 'dark',
         vimEnabled: true,
-        lineNumbers: true,
       })
 
     expect(services.reindexAllImages).toHaveBeenCalledExactlyOnceWith()
@@ -335,7 +330,6 @@ describe('command registry', () => {
     expect(services.quit).toHaveBeenCalledExactlyOnceWith()
     expect(services.toggleAlwaysOnTop).toHaveBeenCalledExactlyOnceWith()
     expect(services.setVimEnabled).toHaveBeenCalledExactlyOnceWith(false)
-    expect(services.setLineNumbers).toHaveBeenCalledExactlyOnceWith(false)
 
     const toggleVim = commandRegistry.find((command) => command.name === 'toggle-vim-editing')!
 
@@ -343,18 +337,15 @@ describe('command registry', () => {
       alwaysOnTop: false,
       appearance: 'system',
       vimEnabled: false,
-      lineNumbers: false,
     })
 
     expect(services.setVimEnabled).toHaveBeenLastCalledWith(true)
     expect(services.setAppearance.mock.calls).toEqual([['system'], ['light'], ['dark'], ['gray'], ['white']])
     expect(
       commandRegistry
-        .filter((command) =>
-          command.active({ alwaysOnTop: true, appearance: 'dark', vimEnabled: true, lineNumbers: true }),
-        )
+        .filter((command) => command.active({ alwaysOnTop: true, appearance: 'dark', vimEnabled: true }))
         .map((command) => command.name),
-    ).toEqual(['toggle-always-on-top', 'toggle-vim-editing', 'toggle-line-numbers', 'set-appearance-dark'])
+    ).toEqual(['toggle-always-on-top', 'toggle-vim-editing', 'set-appearance-dark'])
     expect(commandRegistry.flatMap((command) => command.aliases)).toEqual(['q'])
     expect(new Set(commandRegistry.map((command) => command.name)).size).toBe(commandRegistry.length)
   })
@@ -365,13 +356,11 @@ describe('command registry', () => {
       toggleAlwaysOnTop: vi.fn(async () => undefined),
       setAppearance: vi.fn(async () => undefined),
       setVimEnabled: vi.fn(async () => undefined),
-      setLineNumbers: vi.fn(async () => undefined),
     }
     const state = {
       alwaysOnTop: false,
       appearance: 'system',
       vimEnabled: false,
-      lineNumbers: false,
     } as const
 
     for (const name of ['toggle-star-node', 'reindex-all-images', 'about-tree', 'search-all-nodes']) {

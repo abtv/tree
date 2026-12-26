@@ -48,9 +48,7 @@ const appearanceItems: ReadonlyArray<{ label: string; value: AppearancePreferenc
 
 /** The Electron accelerator of a command registry shortcut, whose primary modifier is implied. */
 export function electronAccelerator(shortcut: CommandShortcut): string {
-  const modifier = shortcut.control === true ? 'Control' : 'CommandOrControl'
-
-  return `${modifier}+${shortcut.shift === true ? 'Shift+' : ''}${shortcut.key}`
+  return `CommandOrControl+${shortcut.shift === true ? 'Shift+' : ''}${shortcut.key}`
 }
 
 // A menu item shows the shortcut of the command panel command that runs the same action

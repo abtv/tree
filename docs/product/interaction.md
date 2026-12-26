@@ -46,7 +46,7 @@ At or below 100 visible rows, the list renders every row, including inline desce
 
 ### 20.3 Typography
 
-Desktop uses the proportional system font for notes, paths, and action names. Keyboard shortcuts, line numbers, and Vim indicators use JetBrains Mono. The bundled
+Desktop uses the proportional system font for notes, paths, and action names. Keyboard shortcuts and Vim indicators use JetBrains Mono. The bundled
 font is distributed under the SIL Open Font License 1.1; the application source remains under the
 project's MIT license.
 
@@ -54,7 +54,7 @@ project's MIT license.
 
 The shortcuts work inside each panel, including its fields. Keep it open with focus, query, text selection, highlighted action or result and underlying editor selection and mode intact. Keep the selected item visible after reflow. Image preview zooms only the image (§17.1). A dialog over it changes text size instead.
 
-The current-parent heading scales proportionally. Each note line uses four thirds of the text size rounded up to a whole pixel. The gap between ordinary notes uses one third rounded to the nearest pixel. Line numbers, outline markers, the Vim badge and size feedback scale with the text. Inline images keep their size within the available width. Search and action names and inputs use the note size. Their icons, secondary text, counters and hints scale with it. Narrow windows limit the size of inputs and magnifiers and keep keyboard hints on one line.
+The current-parent heading scales proportionally. Each note line uses four thirds of the text size rounded up to a whole pixel. The gap between ordinary notes uses one third rounded to the nearest pixel. Outline markers, the Vim badge and size feedback scale with the text. Inline images keep their size within the available width. Search and action names and inputs use the note size. Their icons, secondary text, counters and hints scale with it. Narrow windows limit the size of inputs and magnifiers and keep keyboard hints on one line.
 
 About Tree (§9.4), branch actions, Move to, Tree shortcuts, import and quit scale text, icons, buttons and spacing. Keep their default layout at 15 px. Allow wrapping and scrolling in small windows (§25.3).
 

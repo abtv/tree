@@ -35,7 +35,6 @@ import { APPLE_SHORTCUTS } from './shortcut-profile'
 import type { DesktopDataOperations } from '../application/notes-archive/desktop-data-operations'
 import { DesktopDataActivity } from './DataActivityPanel'
 import { usePopupNavigation } from './use-popup-navigation'
-import { useLineNumbers } from './use-line-numbers'
 import { BooleanPreference, type EditingPreferences } from './editing-preferences'
 import { UpdateStatus } from './UpdateStatus'
 import { useActiveLineHighlight } from './use-active-line-highlight'
@@ -53,7 +52,6 @@ interface AppProps {
   store: EditorStore
   /** The saved Vim editing preference, read before the first render so no frame shows the wrong mode. */
   initialVimEnabled?: boolean
-  initialLineNumbers?: boolean
   dataOperations?: DesktopDataOperations
   updateFeedback?: import('./update-feedback').UpdateFeedback
 }
@@ -67,13 +65,11 @@ export function App({
   initialVimEnabled = false,
   startupPreferences,
   onContentReady,
-  initialLineNumbers = false,
   dataOperations,
   updateFeedback,
   menuCommands,
   onQuitDialogChange,
 }: AppProps): React.JSX.Element {
-  const { lineNumbers, applyLineNumbers } = useLineNumbers(initialLineNumbers, store)
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
   const [previewAttachmentId, setPreviewAttachmentId] = useState<string>()
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
@@ -272,8 +268,6 @@ export function App({
     alwaysOnTopLocked: compactWindow,
     toggleAlwaysOnTop: requestAlwaysOnTopToggle,
     applyVimEnabled,
-    lineNumbers,
-    applyLineNumbers,
     captureReturn: () => captureEditorReturn('native'),
     beforeOpen: () => {
       updateFeedback?.dismissError()
@@ -307,7 +301,7 @@ export function App({
     return remove
   }, [preferences, setVimEditing, trashOpen])
   // Called after the input bindings so the restore aligns the selected row after their initial focus.
-  useScrollRestoration(store, state.status === 'ready', lineNumbers)
+  useScrollRestoration(store, state.status === 'ready')
   useLayoutEffect(() => {
     if (state.status === 'loading') return
     onContentReady?.()
@@ -540,7 +534,6 @@ export function App({
           vimEnabled={vimEnabled}
           images={attachmentImages}
           onPreview={setPreviewAttachmentId}
-          lineNumbers={lineNumbers}
           shortcuts={shortcuts}
           statusTarget={outlineStatusTarget}
           onBlockedEdit={() => showReadOnlyNotice.current?.()}
@@ -634,7 +627,6 @@ export function App({
             </section>
           )}
           <NodeList
-            lineNumbers={lineNumbers}
             colorDepthOffset={path.length}
             breadcrumbTargets={breadcrumbTargets}
             onBreadcrumbTarget={setBreadcrumbTarget}

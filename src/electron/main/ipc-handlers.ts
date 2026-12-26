@@ -71,8 +71,6 @@ export interface IpcHandlerDependencies {
   setAlwaysOnTop: (alwaysOnTop: boolean) => void
   getVimEnabled: () => boolean
   setVimEnabled: (vimEnabled: boolean) => void
-  getLineNumbers: () => boolean
-  setLineNumbers: (value: boolean) => void
   getNoteSize: () => number
   setNoteSize: (value: number) => void
   notesArchive: NotesArchiveController
@@ -108,8 +106,6 @@ export function registerIpcHandlers({
   setAlwaysOnTop,
   getVimEnabled,
   setVimEnabled,
-  getLineNumbers,
-  setLineNumbers,
   getNoteSize,
   setNoteSize,
   notesArchive,
@@ -337,17 +333,6 @@ export function registerIpcHandlers({
   ipcMain.handle(ipcChannels.getVimEnabled, (event) => {
     requireTrustedRenderer(event)
     return getVimEnabled()
-  })
-  ipcMain.handle(ipcChannels.getLineNumbers, (event, ...args) => {
-    requireTrustedRenderer(event)
-    requireNoArguments(args)
-    return getLineNumbers()
-  })
-  ipcMain.handle(ipcChannels.setLineNumbers, (event, value, ...args) => {
-    requireTrustedRenderer(event)
-    requireNoArguments(args)
-    if (typeof value !== 'boolean') throw new Error('Invalid line numbers setting.')
-    setLineNumbers(value)
   })
   ipcMain.handle(ipcChannels.getNoteSize, (event, ...args) => {
     requireTrustedRenderer(event)

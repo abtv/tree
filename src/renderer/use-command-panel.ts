@@ -40,8 +40,6 @@ export function useCommandPanel(options: {
   alwaysOnTopLocked: boolean
   toggleAlwaysOnTop(): Promise<void>
   applyVimEnabled(value: boolean): Promise<void>
-  lineNumbers: boolean
-  applyLineNumbers(value: boolean): Promise<void>
   beforeOpen?: () => void
   /** Captures the focus and selection that closing the panel returns to. */
   captureReturn?: () => () => void
@@ -52,7 +50,7 @@ export function useCommandPanel(options: {
 }) {
   const { store, vimEnabled, getVimState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
-  const { lineNumbers, applyLineNumbers, alwaysOnTopLocked } = options
+  const { alwaysOnTopLocked } = options
   const { beforeOpen, captureReturn } = options
   const { isEditorComposing } = options
   const openSearch = options.openSearch
@@ -181,11 +179,10 @@ export function useCommandPanel(options: {
             searchAllNodes: async () => openSearch?.(),
             quit: () => quitTree(store),
             setVimEnabled: applyVimEnabled,
-            setLineNumbers: applyLineNumbers,
             toggleAlwaysOnTop,
             setAppearance: applyAppearance,
           },
-          { alwaysOnTop, appearance, vimEnabled, lineNumbers, starred },
+          { alwaysOnTop, appearance, vimEnabled, starred },
         )
         if (command.name !== 'quit') {
           const name = command.name
@@ -213,9 +210,7 @@ export function useCommandPanel(options: {
       store,
       toggleAlwaysOnTop,
       applyVimEnabled,
-      applyLineNumbers,
       applyAppearance,
-      lineNumbers,
       vimEnabled,
       menuCommands,
       menuEntries,
@@ -375,7 +370,6 @@ export function useCommandPanel(options: {
       alwaysOnTop,
       appearance,
       vimEnabled,
-      lineNumbers,
       starred,
     },
     changeInput: (value: string) => {

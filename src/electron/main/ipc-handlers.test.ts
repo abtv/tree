@@ -46,8 +46,6 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
   const setAlwaysOnTop = vi.fn()
   const getVimEnabled = vi.fn(() => true)
   const setVimEnabled = vi.fn()
-  const getLineNumbers = vi.fn(() => false)
-  const setLineNumbers = vi.fn()
   const getNoteSize = vi.fn(() => 19)
   const setNoteSize = vi.fn()
   const decodePng = vi.fn(decodePngWithZlib)
@@ -108,8 +106,6 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     setAlwaysOnTop,
     getVimEnabled,
     setVimEnabled,
-    getLineNumbers,
-    setLineNumbers,
     getNoteSize,
     setNoteSize,
     notesArchive,
@@ -144,8 +140,6 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     setAlwaysOnTop,
     getVimEnabled,
     setVimEnabled,
-    getLineNumbers,
-    setLineNumbers,
     getNoteSize,
     setNoteSize,
   }
@@ -353,30 +347,6 @@ describe('main IPC handlers', () => {
       ),
     ).toThrow('Invalid notes menu state.')
     expect(setNotesMenuState).not.toHaveBeenCalled()
-  })
-
-  it('validates line number preferences before reading or writing and propagates save failures', () => {
-    const { handlers, getLineNumbers, setLineNumbers } = createHarness()
-    const event = { senderFrame: { url: rendererUrl } }
-    const get = handlers.get(ipcChannels.getLineNumbers)!
-    const set = handlers.get(ipcChannels.setLineNumbers)!
-
-    expect(get(event)).toBe(false)
-    set(event, true)
-
-    expect(getLineNumbers).toHaveBeenCalledOnce()
-    expect(setLineNumbers).toHaveBeenCalledExactlyOnceWith(true)
-    expect(() => set(event, 'true')).toThrow('Invalid line numbers setting.')
-    expect(() => set(event, true, 'extra')).toThrow()
-    expect(() => get(event, 'extra')).toThrow()
-    expect(() => set({ senderFrame: { url: 'https://example.com' } }, true)).toThrow('Untrusted')
-    expect(setLineNumbers).toHaveBeenCalledOnce()
-
-    setLineNumbers.mockImplementation(() => {
-      throw new Error('Disk full')
-    })
-
-    expect(() => set(event, false)).toThrow('Disk full')
   })
 
   it('validates the caller, arguments and pixel range before accessing the note size', () => {

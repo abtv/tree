@@ -150,11 +150,10 @@ function presentFirstContent(): void {
 // Restore preferences before measuring the first rows. Unreadable settings use first-run defaults.
 void Promise.all([
   vim.ready,
-  window.treeApi.getLineNumbers().catch(() => false),
   window.treeApi.getAppearance().catch((): AppearancePreference => 'system'),
   window.treeApi.getNoteSize().catch(() => DEFAULT_NOTE_SIZE),
   editorFontReady,
-]).then(([, initialLineNumbers, initialAppearance, initialNoteSize]) => {
+]).then(([, initialAppearance, initialNoteSize]) => {
   if (!appearanceChanged) applyAppearance(initialAppearance)
   applyNoteSize(initialNoteSize)
 
@@ -166,7 +165,6 @@ void Promise.all([
           showAbout={about.show}
           onQuitDialogChange={syncModal}
           startupPreferences={preferences}
-          initialLineNumbers={initialLineNumbers}
           store={store}
           dataOperations={dataOperations}
           menuCommands={menuCommands}

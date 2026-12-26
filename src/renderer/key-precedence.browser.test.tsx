@@ -22,7 +22,6 @@ const LISTENERS: { module: string; registrations: number; role: Role; covers: st
   { module: 'renderer/StandardTools.tsx', registrations: 1, role: 'owner', covers: 'branch menus, move and shortcuts' },
   { module: 'renderer/use-command-panel.ts', registrations: 1, role: 'owner', covers: 'the command panel' },
   { module: 'renderer/GlobalSearchPopup.tsx', registrations: 1, role: 'owner', covers: 'Search' },
-  { module: 'renderer/use-line-numbers.ts', registrations: 1, role: 'owner', covers: 'Ctrl+L' },
   { module: 'renderer/note-size.ts', registrations: 1, role: 'owner', covers: 'desktop note size' },
   { module: 'renderer/QuitWithoutSavingPrompt.tsx', registrations: 1, role: 'owner', covers: 'the quit prompt' },
   { module: 'renderer/AttachmentPreview.tsx', registrations: 2, role: 'owner', covers: 'the image preview' },

@@ -57,8 +57,6 @@ async function setup(
       alwaysOnTopLocked: false,
       toggleAlwaysOnTop: async () => undefined,
       applyVimEnabled: async () => undefined,
-      lineNumbers: false,
-      applyLineNumbers: async () => undefined,
       shortcuts,
       menuCommands,
       workspaceReady,
@@ -127,8 +125,8 @@ describe('command panel owner', () => {
       fireEvent.keyDown(input, { key: 'Enter' })
     }
 
-    run('toggle-line-numbers')
-    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-line-numbers']))
+    run('toggle-vim-editing')
+    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-vim-editing']))
     run('toggle-always-on-top')
     run('quit')
     await act(async () => {})
@@ -140,7 +138,7 @@ describe('command panel owner', () => {
       await act(async () => release(undefined))
     }
     expect(close).toHaveBeenCalledOnce()
-    expect(historyWrite).toHaveBeenLastCalledWith(['toggle-always-on-top', 'toggle-line-numbers'])
+    expect(historyWrite).toHaveBeenLastCalledWith(['toggle-always-on-top', 'toggle-vim-editing'])
     expect(save).not.toHaveBeenCalled()
   })
 
@@ -155,7 +153,7 @@ describe('command panel owner', () => {
     )
     fireEvent.keyDown(editor, { key: ':' })
     const input = screen.getByLabelText('Command')
-    fireEvent.change(input, { target: { value: 'toggle-line-numbers' } })
+    fireEvent.change(input, { target: { value: 'toggle-vim-editing' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(historyWrite).toHaveBeenCalledOnce())
 
@@ -188,8 +186,8 @@ describe('command panel owner', () => {
       fireEvent.keyDown(input, { key: 'Enter' })
     }
 
-    run('toggle-line-numbers')
-    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-line-numbers']))
+    run('toggle-vim-editing')
+    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-vim-editing']))
     run('import-notes')
 
     try {
@@ -199,7 +197,7 @@ describe('command panel owner', () => {
     } finally {
       await act(async () => finishWrite(undefined))
     }
-    expect(historyWrite).toHaveBeenLastCalledWith(['import-notes', 'toggle-line-numbers'])
+    expect(historyWrite).toHaveBeenLastCalledWith(['import-notes', 'toggle-vim-editing'])
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -210,11 +208,11 @@ describe('command panel owner', () => {
     })
     const { editor, historyWrite } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, () => initial)
     fireEvent.keyDown(editor, { key: ':' })
-    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'toggle-line-numbers' } })
+    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'toggle-vim-editing' } })
     await act(async () => fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' }))
     await act(async () => finishRead(['about-tree']))
 
-    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-line-numbers', 'about-tree'])
+    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-vim-editing', 'about-tree'])
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -228,18 +226,20 @@ describe('command panel owner', () => {
     fireEvent.keyDown(editor, { key: ':' })
     const input = screen.getByLabelText('Command')
     fireEvent.change(input, { target: { value: 'toggle-' } })
-    const [first, second, ...rest] = screen.getByLabelText('Commands').textContent.split(',')
-    expect([first, second]).toEqual(['toggle-always-on-top', 'toggle-line-numbers'])
-    fireEvent.keyDown(input, { key: 'ArrowDown' })
-    expect(screen.getByLabelText('Selected row').textContent).toBe('1')
-
-    await act(async () => finishRead(['toggle-line-numbers']))
     expect(screen.getByLabelText('Commands').textContent).toBe(
-      ['toggle-line-numbers', 'toggle-always-on-top', ...rest].join(','),
+      'toggle-always-on-top,toggle-star-node,toggle-vim-editing',
+    )
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(screen.getByLabelText('Selected row').textContent).toBe('2')
+
+    await act(async () => finishRead(['toggle-vim-editing']))
+    expect(screen.getByLabelText('Commands').textContent).toBe(
+      'toggle-vim-editing,toggle-always-on-top,toggle-star-node',
     )
     await act(async () => fireEvent.keyDown(input, { key: 'Enter' }))
 
-    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-line-numbers'])
+    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-vim-editing'])
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -260,12 +260,12 @@ describe('command panel owner', () => {
     }
 
     run('set-appearance-dark')
-    run('toggle-line-numbers')
-    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-line-numbers']))
+    run('toggle-vim-editing')
+    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-vim-editing']))
     await act(async () => finishAppearance())
 
     expect(historyWrite).toHaveBeenCalledTimes(2)
-    expect(historyWrite).toHaveBeenLastCalledWith(['set-appearance-dark', 'toggle-line-numbers'])
+    expect(historyWrite).toHaveBeenLastCalledWith(['set-appearance-dark', 'toggle-vim-editing'])
   })
 
   // @requirement PRODUCT.md §20.2.28

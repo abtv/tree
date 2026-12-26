@@ -29,8 +29,7 @@ function shortcutKeydown(shortcut: CommandShortcut): KeyboardEventInit & { key: 
   return {
     key: shortcut.key.toLowerCase(),
     code: `Key${shortcut.key}`,
-    metaKey: shortcut.control !== true,
-    ctrlKey: shortcut.control === true,
+    metaKey: true,
     shiftKey: shortcut.shift === true,
   }
 }
@@ -61,14 +60,6 @@ const CASES: Readonly<Record<string, (f: Harness, press: () => Promise<void>) =>
     await press()
 
     expect(searchPopup()).toHaveFocus()
-  },
-  'toggle-line-numbers': async (_f, press) => {
-    const setLineNumbers = vi.fn(async () => undefined)
-    Object.assign(window.treeApi, { setLineNumbers })
-
-    await press()
-
-    expect(setLineNumbers).toHaveBeenCalledExactlyOnceWith(true)
   },
 }
 

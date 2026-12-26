@@ -42,7 +42,7 @@ Windowed lists expose their last committed viewport origin as `data-window-start
 
 `node-list-layout.ts` caches uniform estimated offsets with weak keys for immutable row arrays. Nonuniform measured heights request row-key indices; unmeasured layouts and heights matching the estimate need no identity lookup. The index grows through the row array only until all requested keys are found or the array ends. Later layouts and reopened views reuse that indexed prefix, so each row identity is read at most once per projection. First measurement of a distant row can still index the intervening rows.
 
-Each layout applies current measured heights to a fresh numeric offset array; measured geometry is never cached across mounts, document edits, width changes or line-number changes. Cached storage scales with live projections and their indexed prefixes and is collectible with the row arrays. Numeric offsets are linear in row count, while repeated measured-key lookup avoids document-scale string-map work. The layout cache causes no disk writes or syncs and has no persisted fields.
+Each layout applies current measured heights to a fresh numeric offset array; measured geometry is never cached across mounts, document edits or width changes. Cached storage scales with live projections and their indexed prefixes and is collectible with the row arrays. Numeric offsets are linear in row count, while repeated measured-key lookup avoids document-scale string-map work. The layout cache causes no disk writes or syncs and has no persisted fields.
 
 The numeric offset array is a full immutable layout snapshot. Profiles of wrapped text and image loading at large document sizes showed a small absolute cost for rebuilding it compared with total renderer work. Incremental mutable offsets would add invalidation and snapshot-lifetime rules without a demonstrated interaction benefit; reconsider them only with new measurements identifying this work as a bottleneck.
 
@@ -58,19 +58,11 @@ Each correction captures the live native scroll position immediately before its 
 
 Performance assessment (PRODUCT.md §22.1): the correction costs a binary search per layout change and constant transient state. It mounts no extra rows, does not traverse the document and has no save channel: coalesced viewport persistence owns scroll-position saves.
 
-#### 8.4.5 Row Grid and Number Column
+#### 8.4.5 Outline Start and Row Indent
 
-The list uses a two-column grid: a hidden number-font sizer and the outline content. The sizer uses the digit count of the full displayed list. When compact desktop Vim hides numbers, CSS removes the sizer from layout and sets `--number-column` to zero so the active line still reaches the leading edge. All other layouts reserve the column in both states. Number glyphs and the selected-row background use that same font cell width; on desktop the column also has a minimum width (`--number-column-min`). CSS caps editable text at `120ch` of the editor font without capping row feedback. The grid uses no DOM polling or font-measurement loop. The digit count is constant retained state and causes no document copies, disk writes or syncs.
+The desktop stylesheet sets `--outline-start`, the fixed space before the outline content. The active line and the selection extend back through it to the leading edge. Compact desktop Vim sets it to zero because it has no drag grip. CSS caps editable text at `120ch` of the editor font without capping row feedback.
 
 `NodeListFrame` exposes the resolved indent as `--row-indent`. The desktop stylesheet sets it through `--compact-row-indent`, which follows the note size at every width and narrows in small windows. `useNodeListDrag` reads the computed step once on drag activation so pointer movement uses the same distance as the visible levels without measuring on every move.
-
----
-
-### 8.5 Line Numbers
-
-`use-line-numbers.ts` owns the line-number preference and its literal Control shortcut. The command panel uses the same setter. The renderer entry reads it before mounting the editor from the boolean preference store (§16.3) through validated IPC. Numbering uses visible-row indices independently of the mounted window. Only rendered rows receive number elements.
-
-Each toggle writes one boolean preference, with no document write or sync. On a toggle, `useScrollRestoration` waits for fresh user input before counting scroll events again. This excludes automatic scrolling when the compact number column changes wrapping and leaves pending saves intact. Numbering is constant work per mounted row. No per-edit history or unbounded cache is retained. Large-list rendering coverage guards mounting bounds and numbering across window boundaries.
 
 ---
 

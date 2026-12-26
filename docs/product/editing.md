@@ -388,7 +388,7 @@ External drops are not accepted anywhere in the window, including the node list,
 
 Mouse drag-and-drop moves one node together with its subtree. Between-row gaps can reorder siblings or move the node to another parent. Dropping onto the middle of a node row makes the dragged node its last child. Dropping onto an ancestor breadcrumb segment or the root glyph appends to that destination and follows it, as specified in §2.2.
 
-In standard desktop editing, dragging the grip at the left of a row starts immediately on primary press. When line numbers are visible, the number serves as the grip. The grip uses the same targets, feedback, cancellation and drop rules as a held press. The row menu button never starts a drag.
+In standard desktop editing, dragging the grip at the left of a row starts immediately on primary press. The grip uses the same targets, feedback, cancellation and drop rules as a held press. The row menu button never starts a drag.
 
 Elsewhere, node movement begins when the primary mouse button is pressed and held on a node row for 200 ms. A quick press and release edits text and places the caret at the clicked position. Pointer movement within 4 pixels does not cancel the pending hold, but moving farther before the threshold cancels the pending drag so the gesture selects text instead; the pending hold also cancels if the pointer leaves the row. A key typed before the threshold, other than a modifier key alone, cancels it too: the key goes to the text, and the press does not become a node movement.
 

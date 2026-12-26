@@ -25,7 +25,6 @@ export interface CommandServices {
   toggleAlwaysOnTop(): Promise<void>
   setAppearance(value: CommandAppearance): Promise<void>
   setVimEnabled(value: boolean): Promise<void>
-  setLineNumbers(value: boolean): Promise<void>
 }
 
 export interface CommandContext {
@@ -33,15 +32,12 @@ export interface CommandContext {
   alwaysOnTop: boolean
   appearance: CommandAppearance
   vimEnabled: boolean
-  lineNumbers: boolean
 }
 
 /** A keyboard shortcut as data: the primary modifier is implied; the renderer formats the label per platform. */
 export interface CommandShortcut {
   key: string
   shift?: boolean
-  /** Control in place of the primary modifier. */
-  control?: boolean
 }
 
 export interface ApplicationCommand {
@@ -171,14 +167,6 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     active: (context) => context.vimEnabled,
     run: (services, context) => services.setVimEnabled(!context.vimEnabled),
   },
-  {
-    name: 'toggle-line-numbers',
-    aliases: [],
-    description: 'Show line numbers',
-    shortcut: { key: 'L', control: true },
-    active: (context) => context.lineNumbers,
-    run: (services, context) => services.setLineNumbers(!context.lineNumbers),
-  },
   ...appearanceCommands.map(([name, value, description]): ApplicationCommand => ({
     name: `set-appearance-${name}`,
     aliases: [],
@@ -250,8 +238,6 @@ export function actionLabel(command: ApplicationCommand): string {
       return 'Toggle Star'
     case 'toggle-vim-editing':
       return 'Toggle Vim Editing'
-    case 'toggle-line-numbers':
-      return 'Toggle Line Numbers'
     case 'toggle-always-on-top':
       return 'Toggle Always on Top'
     case 'toggle-strikethrough':

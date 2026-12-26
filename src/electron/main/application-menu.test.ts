@@ -204,20 +204,18 @@ describe('application menu template', () => {
     expect(SHORTCUT_ITEMS.map(([, , name]) => electronAccelerator(registryShortcut(name)))).toEqual(
       SHORTCUT_ITEMS.map(([, , , accelerator]) => accelerator),
     )
-    // Line numbers have no menu item, so their shortcut appears in the command panel alone.
+    // Every registry shortcut has a menu item.
     expect(
       commandRegistry
         .filter((command) => command.shortcut !== undefined)
         .map((command) => command.name)
         .filter((name) => !SHORTCUT_ITEMS.some(([, , item]) => item === name)),
-    ).toEqual(['toggle-line-numbers'])
+    ).toEqual([])
   })
 
   it.each([
     [{ key: 'Q' }, 'CommandOrControl+Q'],
     [{ key: 'G', shift: true }, 'CommandOrControl+Shift+G'],
-    [{ key: 'L', control: true }, 'Control+L'],
-    [{ key: 'L', control: true, shift: true }, 'Control+Shift+L'],
   ] as const)('writes the registry shortcut %j as the accelerator %s', (shortcut, accelerator) => {
     expect(electronAccelerator(shortcut)).toBe(accelerator)
   })

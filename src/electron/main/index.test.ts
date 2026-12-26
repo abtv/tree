@@ -1158,16 +1158,6 @@ describe('desktop entry wiring', () => {
     await expect(read('/renderer/index.html')).rejects.toBe(failure)
   })
 
-  it('loads and saves line-number preferences through the profile store', async () => {
-    const f = await setup()
-    mocks.booleanStore.load.mockReturnValueOnce(true)
-
-    expect(f.ipc.getLineNumbers!()).toBe(true)
-    f.ipc.setLineNumbers!(true)
-
-    expect(mocks.booleanStore.save).toHaveBeenCalledExactlyOnceWith(true)
-  })
-
   it('loads and saves the desktop note size through the profile store', async () => {
     const f = await setup()
 
@@ -1195,7 +1185,6 @@ describe('desktop entry wiring', () => {
       ['emoji', '/profile/userData/data/emoji-history.json'],
       ['boolean', '/profile/userData/data/window-always-on-top.json'],
       ['boolean', '/profile/userData/data/vim-enabled.json'],
-      ['boolean', '/profile/userData/data/line-numbers.json'],
       ['note-size', '/profile/userData/data/note-size.json'],
       ['appearance', '/profile/userData/data/appearance.json'],
       ['bounds', '/profile/userData/data/window-bounds.json'],

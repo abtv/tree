@@ -76,7 +76,6 @@ export interface ReadOnlyOutlineProps {
   vimEnabled: boolean
   images?: AttachmentImageCache
   onPreview?: (id: string) => void
-  lineNumbers: boolean
   shortcuts: ShortcutProfile
   statusTarget: HTMLElement | null
   onBlockedEdit(): void
@@ -112,7 +111,6 @@ function ReadyReadOnlyOutline({
   state,
   title,
   empty,
-  lineNumbers,
   shortcuts,
   statusTarget,
   onBlockedEdit,
@@ -362,7 +360,6 @@ function ReadyReadOnlyOutline({
               windowIn={viewportElement}
               visibleRows={store.getVisibleRows()}
               structuralVersion={state.structuralVersion}
-              lineNumbers={lineNumbers}
               nodes={displayedNodes(state.document, currentParentId)}
               colorDepthOffset={path.length}
               focusedNodeId={selectedNodeId}

@@ -10,11 +10,10 @@ export interface ShortcutModifierEvent {
   ctrlKey: boolean
 }
 
-/** A shortcut as data: the key, whether Shift joins the primary modifier, and whether Control replaces it. */
+/** A shortcut as data: the key and whether Shift joins the primary modifier. */
 export interface ShortcutLabelSource {
   key: string
   shift?: boolean
-  control?: boolean
 }
 
 export interface ShortcutProfile {
@@ -41,9 +40,8 @@ export const APPLE_SHORTCUTS: ShortcutProfile = {
   isPrimary: (event) => event.metaKey,
   hasNonPrimaryCtrl: (event) => event.ctrlKey,
   isContextMenuClick: (event) => event.ctrlKey,
-  // Modifiers in the macOS order: Shift, then Control or Command.
-  format: (shortcut) =>
-    `${shortcut.shift === true ? '⇧' : ''}${shortcut.control ? '⌃' : '⌘'}${shortcut.key.toUpperCase()}`,
+  // Modifiers in the macOS order: Shift, then Command.
+  format: (shortcut) => `${shortcut.shift === true ? '⇧' : ''}⌘${shortcut.key.toUpperCase()}`,
 }
 
 /** The keydown parts that `matchesShortcut` reads. */
@@ -83,7 +81,6 @@ export function matchesShortcut(
   event: ShortcutKeyEvent,
   shortcut: ShortcutLabelSource,
 ): boolean {
-  if (shortcut.control === true) return false
   if (!profile.isPrimary(event) || profile.hasNonPrimaryCtrl(event)) return false
   if (event.shiftKey !== (shortcut.shift === true) || event.altKey) return false
   const key = shortcut.key.toLowerCase()

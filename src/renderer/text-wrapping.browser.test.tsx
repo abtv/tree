@@ -60,7 +60,7 @@ it('caps text at 120 character cells in a wide window and wraps earlier in a nar
   await expect.poll(() => editor.value).toBe('x'.repeat(121))
   await expect.poll(() => metrics(editor).height).toBe(40)
 
-  await page.viewport(640, 800)
+  await page.viewport(600, 800)
 
   await expect.poll(() => metrics(editor).clientWidth).toBeLessThan(wide.clientWidth)
   await expect.poll(() => metrics(editor).height).toBeGreaterThan(40)

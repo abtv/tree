@@ -81,7 +81,6 @@ let sizeBeforeCompact: WindowSize | undefined
 let quitControl!: QuitControl
 let alwaysOnTopStore: BooleanPreferenceStore | null = null
 let vimEnabledStore: BooleanPreferenceStore | null = null
-let lineNumbersStore: BooleanPreferenceStore | null = null
 let appearanceStore: AppearancePreferenceStore | null = null
 let selectedAppearance: AppearancePreference = 'system'
 let requestQuitFromMenu: () => void = () => undefined
@@ -532,7 +531,6 @@ bootstrapApplication({
     const emojiHistory = createEmojiHistoryStore(join(app.getPath('userData'), 'data', 'emoji-history.json'))
     alwaysOnTopStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'window-always-on-top.json'))
     vimEnabledStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'vim-enabled.json'))
-    lineNumbersStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'line-numbers.json'))
     const noteSize = createNoteSizePreferenceStore(join(app.getPath('userData'), 'data', 'note-size.json'))
     appearanceStore = createAppearancePreferenceStore(join(app.getPath('userData'), 'data', 'appearance.json'))
     // Leave the default untouched for Automatic so the system appearance applies as Electron starts it.
@@ -594,8 +592,6 @@ bootstrapApplication({
         rebuildApplicationMenu()
       },
       getVimEnabled: isVimEnabled,
-      getLineNumbers: () => lineNumbersStore?.load() ?? false,
-      setLineNumbers: (value) => lineNumbersStore?.save(value),
       getNoteSize: noteSize.load,
       setNoteSize: noteSize.save,
       setVimEnabled: (value) => {

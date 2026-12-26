@@ -90,7 +90,7 @@
      selection, selected hyperlinks, and the Vim mode badge. */
   --color-grid-dot: #e6dfd0;
   --node-row-min-height: 25px;
-  --line-number-size: max(10px, round(nearest, var(--note-size, 15px) * 11 / 15, 1px));
+  --indicator-size: max(10px, round(nearest, var(--note-size, 15px) * 11 / 15, 1px));
   --color-text: #3b3833;
   --color-background: #fbf8f1;
   --color-shell-text: #857f74;
@@ -500,48 +500,15 @@ body:not(.node-drag-active) .location-link:hover {
 }
 
 .node-list {
+  --row-gutter: 16px;
   position: relative;
 }
 
-.node-list {
-  --row-gutter: 16px;
-  --number-column: max(var(--number-column-min, 0px), var(--line-number-digits) * 1ch);
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-}
-
-.line-number-sizer {
-  min-width: var(--number-column-min, 0px);
-  grid-column: 1;
-  grid-row: 1;
-  height: 0;
-  visibility: hidden;
-  pointer-events: none;
-  font-size: var(--line-number-size);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
+/* The margin is the space before the outline. The active line and the selection extend through it to the leading
+   edge. Contain the drop zones' negative margins, which would otherwise move the whole list during a drag. */
 .outline-content {
-  grid-column: 2;
-  min-width: 0;
-}
-
-.line-number {
-  position: absolute;
-  top: 0;
-  left: calc(
-    0px - var(--row-gutter) - var(--row-base-indent, 0px) - var(--row-depth, 0) * var(--row-indent) -
-      var(--number-column)
-  );
-  width: var(--number-column);
-  color: var(--color-secondary);
-  font-size: var(--line-number-size);
-  line-height: 20px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  user-select: none;
-  pointer-events: none;
+  display: flow-root;
+  margin-left: var(--outline-start, 0px);
 }
 
 /* Keep the previous painted rows in place until scroll commits their replacement and offset. */
@@ -643,11 +610,10 @@ body:not(.node-drag-active) .location-link:hover {
 .node-selection {
   position: absolute;
   z-index: -1;
-  font-size: var(--line-number-size);
   inset: 0 -28px 0
     calc(
-      0px - var(--row-leading-space, 20px) - var(--number-column) - var(--row-base-indent, 0px) - var(--row-depth, 0) *
-        var(--row-indent)
+      0px - var(--row-leading-space, 20px) - var(--outline-start, 0px) - var(--row-base-indent, 0px) -
+        var(--row-depth, 0) * var(--row-indent)
     );
   background: var(--highlight-background);
   pointer-events: none;
@@ -811,13 +777,11 @@ body:not(.node-drag-active)
   &::after {
     content: '';
     position: absolute;
-    /* Use the number font so ch measures the same column as the hidden sizer. */
-    font-size: var(--line-number-size);
     inset: var(--active-line-top, 0px) -28px 0
       var(
         --active-line-left,
         calc(
-          0px - var(--row-leading-space, 20px) - var(--number-column) - var(--row-base-indent, 0px) -
+          0px - var(--row-leading-space, 20px) - var(--outline-start, 0px) - var(--row-base-indent, 0px) -
             var(--row-depth, 0) * var(--row-indent)
         )
       );

@@ -23,7 +23,7 @@ Desktop centers a compact action palette in the window space above any visible s
 
 The palette shares Search's responsive margins and padding (§20.14) and the desktop text size (§20.3). Its footer shows the count and the hints `↑↓ Select`, `↵ Run` and `Esc Close`. Only visible icons, check marks and shortcuts take space. Long action names and empty-state messages wrap. Resizing the window or changing the text size keeps the selected action in view.
 
-Desktop toggle names stay the same in both states. The palette uses `Toggle Line Numbers`, `Toggle Always on Top`, `Toggle Vim Editing`, `Toggle Star` and `Toggle Strikethrough`. A check mark shows the active state where defined in §20.2.30.
+Desktop toggle names stay the same in both states. The palette uses `Toggle Always on Top`, `Toggle Vim Editing`, `Toggle Star` and `Toggle Strikethrough`. A check mark shows the active state where defined in §20.2.30.
 
 In Archive, disabled node actions show no star from the notes, even when the archive is empty.
 
@@ -61,7 +61,6 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `about-tree` | — | About Tree | — | — | Open About (§9.4) |
 | `toggle-always-on-top` | — | Float the window above other windows | Pinned | — | Same as the pin toggle and Window > Float on Top (§2.2, §9.3); disabled while the window is compact (§9) |
 | `toggle-vim-editing` | — | Use Vim editing | Vim enabled | — | Same preference change as Edit > Vim Editing (§20.2.1–3) |
-| `toggle-line-numbers` | — | Show line numbers | Numbers visible | `⌃L` (`Ctrl+L`) | Toggle visible-node numbering (§2.1) |
 | `toggle-star-node` | — | Star or unstar the selected node | Selected node starred | — | Toggle the star of the selected real node (§2.6) |
 | `set-appearance-auto` | — | Follow the system appearance | Automatic | — | Same as View > Appearance > Automatic (§20.5) |
 | `set-appearance-light` | — | Use the light appearance | Light | — | Same as View > Appearance > Light |

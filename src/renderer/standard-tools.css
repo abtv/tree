@@ -149,20 +149,6 @@
 .node-row:has(.node-focus-marker) :is(.branch-grip, .branch-more) {
   opacity: 1;
 }
-/* With line numbers, the number itself is the grip. Keep every digit visible. */
-.line-numbered .branch-grip {
-  left: calc(
-    0px - var(--row-gutter) - var(--row-base-indent, 0px) - var(--row-depth, 0) * var(--row-indent) -
-      var(--number-column)
-  );
-  width: var(--number-column);
-  font-size: var(--line-number-size);
-  top: 0;
-  height: var(--note-line);
-}
-.line-numbered .branch-grip::before {
-  content: none;
-}
 .node-drag-active .branch-more {
   visibility: hidden;
 }

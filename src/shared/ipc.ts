@@ -44,8 +44,6 @@ export const ipcChannels = {
   setAlwaysOnTop: 'tree:set-always-on-top',
   getVimEnabled: 'tree:get-vim-enabled',
   setVimEnabled: 'tree:set-vim-enabled',
-  getLineNumbers: 'tree:get-line-numbers',
-  setLineNumbers: 'tree:set-line-numbers',
   getNoteSize: 'tree:get-note-size',
   setNoteSize: 'tree:set-note-size',
   getAppearance: 'tree:get-appearance',
@@ -266,8 +264,6 @@ export interface TreeApi {
   setAlwaysOnTop(alwaysOnTop: boolean): Promise<void>
   getVimEnabled(): Promise<boolean>
   setVimEnabled(vimEnabled: boolean): Promise<void>
-  getLineNumbers(): Promise<boolean>
-  setLineNumbers(value: boolean): Promise<void>
   getNoteSize(): Promise<number>
   setNoteSize(value: number): Promise<void>
   /** Fires when the application menu changes the setting, so the renderer can follow it. */

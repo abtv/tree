@@ -65,7 +65,7 @@ Node text wraps and the whole text is always shown; a node grows in height to fi
 
 The editor uses the window width without a fixed centered page cap. Rows retain 28px of trailing space, reduced to 12px in compact desktop Vim editing (§2.1.1). The text editor keeps its ordinary inner padding. The bullet remains aligned with the first text line, and an attached image remains beneath the full text. The editable current-parent heading wraps under the same width limit.
 
-While the node list contains keyboard focus, only its selected row has a subtle background tint extending from the leading to the trailing edge of the scrolling content area, including the number column, side margins and indentation. When the window loses focus, the current line keeps its tint so the user can still see their place. Moving keyboard focus to another control in the window still removes the tint. Its width does not shrink to the text-width limit. The tint mixes the ordinary text color at 8% over the document surface in either appearance.
+While the node list contains keyboard focus, only its selected row has a subtle background tint extending from the leading to the trailing edge of the scrolling content area, including the space before the outline, side margins and indentation. When the window loses focus, the current line keeps its tint so the user can still see their place. Moving keyboard focus to another control in the window still removes the tint. Its width does not shrink to the text-width limit. The tint mixes the ordinary text color at 8% over the document surface in either appearance.
 
 * For all text, including soft wrapping, the tint matches the current visual text line's height and position and follows the caret or active selection end.
 * A Normal block caret identifies its character's line.
@@ -88,50 +88,14 @@ At the root level, the first root node is positioned at the same height as the f
 * In standard editing and Insert, the focused empty editor displays a normal-height text line with the current mode's caret (§20.2.4). The same presentation applies when the node is shown as the current parent.
 * In Normal mode, the image can be the active character after the node's text; the image is visibly marked while active. For an image-only node, the image is its sole character.
 
-#### 2.1.1 Line Numbers
+#### 2.1.1 Outline Indentation
 
-`Ctrl+L` and the `toggle-line-numbers` command toggle ordinary line numbers
-in standard editing and every Vim mode. Control is literal on
-every platform. Numbers are off initially; the preference survives restarts
-separately from the document and does not add undo history or save the document.
+Text starts 68px from the leading edge of the window before indentation at the default size. This leaves space for the drag handle, the disclosure chevron and the bullet. Larger text gets more room between the chevron, circle and text. The start does not depend on the number of rows.
 
-Each visible node receives one number, starting at 1 in the current view and
-following its displayed order, including expanded descendants. Wrapped text and
-image-only nodes each receive one number. Collapsed descendants are excluded;
-scrolling and list virtualization do not restart numbering. The parent
-heading is not numbered. Changing view, location or folds
-recomputes the numbers for that view.
-
-Numbering stays independent of wrapping. In Vim Normal, `j`/`k` still follow
-visual text lines (§20.2.9), so the caret can move while the node's number
-stays the same.
-
-Numbers occupy a separate, muted, right-aligned column to the left of the outline,
-aligned with each node's first text line. They do not replace bullets or fold
-controls, enter copied text, or change selection, caret, editing mode or pending
-Vim commands. Holding the shortcut does not repeatedly toggle. Modal dialogs,
-composition and command/search input keep their own keyboard handling.
-
-The number column fits the digit count of the full visible list, with a
-two-digit minimum. Only counting mounted rows would make the column change
-width during scrolling. Before hierarchy indentation, text begins 40px after
-the column's right edge at the default size. Larger text gets more room between
-the chevron, circle and text. Number, disclosure, bullet and text remain separate.
-
-* The usual indent is 20px per level, reducing to 14px at the smallest desktop font. The number column starts 4px from the
-  leading edge and keeps its space when numbers are hidden. Toggling numbers
-  preserves wrapping and the positions of the controls and text.
-* Desktop windows up to and including 400px wide use a 16px indent at the default size, 13px at the smallest size and 20px at the
-  largest in both editing modes. This keeps chevrons on the guides and clear of their rings. Standard editing keeps space for the drag handle and branch
-  menu. Vim starts the column 2px from the leading edge with a minimum width
-  of 14px. Hiding numbers in compact Vim releases the entire column. Text then
-  starts at 42px before indentation at the default size and can rewrap. The caret stays at the same
-  text offset. The font, line height and outline control sizes stay the same.
-* Resizing the window across this threshold restores the corresponding layout.
-  Adding rows or changing location or folds may change the column width when
-  another digit is needed.
-
-This explicit Control shortcut follows the keyboard-first model (§1.3).
+* The usual indent is 20px per level, reducing to 14px at the smallest desktop font.
+* Desktop windows up to and including 400px wide use a 16px indent at the default size, 13px at the smallest size and 20px at the largest in both editing modes. This keeps chevrons on the guides and clear of their rings.
+* In these windows, standard editing keeps space for the drag handle and branch menu. Vim editing has no drag handle, so its text starts at 42px before indentation at the default size.
+* Resizing the window across this threshold restores the corresponding layout. Text can rewrap. The caret stays at the same text offset. The font, line height and outline control sizes stay the same.
 
 ### 2.2 Location Path
 
