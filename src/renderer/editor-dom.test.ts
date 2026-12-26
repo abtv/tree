@@ -154,21 +154,21 @@ describe('visual line cursor', () => {
     const bidiPosition = (offset: number) => ({ top: Math.floor(offset / 4) * 20, left: left[offset % 4]! })
     const column = left.indexOf(20)
 
-    expect(visualLineCursor('abcdefgh', bidiPosition, column, 'down', 20)).toBe(column + 4)
-    expect(visualLineCursor('abcdefgh', bidiPosition, column + 4, 'up', 20)).toBe(column)
+    expect(visualLineCursor('abcdefgh', { position: bidiPosition }, column, 'down', 20)).toBe(column + 4)
+    expect(visualLineCursor('abcdefgh', { position: bidiPosition }, column + 4, 'up', 20)).toBe(column)
   })
 
   it('moves within wrapped text in both directions and stops at its edges', () => {
-    expect(visualLineCursor(text, position, 1, 'down', 10)).toBe(5)
-    expect(visualLineCursor(text, position, 5, 'up', 10)).toBe(1)
-    expect(visualLineCursor(text, position, 1, 'up', 10)).toBeUndefined()
-    expect(visualLineCursor(text, position, 9, 'down', 10)).toBeUndefined()
+    expect(visualLineCursor(text, { position }, 1, 'down', 10)).toBe(5)
+    expect(visualLineCursor(text, { position }, 5, 'up', 10)).toBe(1)
+    expect(visualLineCursor(text, { position }, 1, 'up', 10)).toBeUndefined()
+    expect(visualLineCursor(text, { position }, 9, 'down', 10)).toBeUndefined()
   })
 
   it('enters the first or last displayed line and clamps to a short line', () => {
-    expect(visualLineCursor(text, position, 0, 'up', 20, true)).toBe(10)
-    expect(visualLineCursor(text, position, 0, 'down', 20, true)).toBe(2)
-    expect(visualLineCursor(text.slice(0, 10), position, 6, 'down', 20)).toBe(9)
+    expect(visualLineCursor(text, { position }, 0, 'up', 20, true)).toBe(10)
+    expect(visualLineCursor(text, { position }, 0, 'down', 20, true)).toBe(2)
+    expect(visualLineCursor(text.slice(0, 10), { position }, 6, 'down', 20)).toBe(9)
   })
 
   it('keeps the first exact column without measuring the rest of a wide destination line', () => {
@@ -180,8 +180,8 @@ describe('visual line cursor', () => {
       return { top: Math.floor(offset / 120) * 20, left: column === 2 ? 0 : column * 10 }
     }
 
-    expect(visualLineCursor(wide, columns, 20, 'down', 0, true)).toBe(0)
-    expect(visualLineCursor(wide, columns, 20, 'down', 0)).toBe(120)
+    expect(visualLineCursor(wide, { position: columns }, 20, 'down', 0, true)).toBe(0)
+    expect(visualLineCursor(wide, { position: columns }, 20, 'down', 0)).toBe(120)
 
     expect(measurements).toBeLessThan(60)
   })

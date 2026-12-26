@@ -166,6 +166,25 @@ describe.each([false, true])('wrapped lines (rich %s)', (rich) => {
   })
 })
 
+// @requirement PRODUCT.md §20.2.9
+it.each([
+  ['ab\tЖёлтый текст', 4],
+  ['abc אבגדהוזחט xyz', 5],
+  ['abc é 👩🏽‍🚀 xyz', 7],
+] as const)('keeps the exact character between identical plain lines containing %s', async (line, offset) => {
+  await page.viewport(680, 640)
+  const { first } = await mountWrapped(false, line + '\n' + line + '\n', 'Next')
+  setCaret(first, offset)
+
+  await userEvent.keyboard('j')
+
+  expect(caretOffset(first)).toBe(line.length + 1 + offset)
+
+  await userEvent.keyboard('k')
+
+  expect(caretOffset(first)).toBe(offset)
+})
+
 it('keeps the visual column across wrapped bidirectional text', async () => {
   await page.viewport(680, 640)
   const url = 'https://example.com'

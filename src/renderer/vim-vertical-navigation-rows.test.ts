@@ -396,7 +396,14 @@ describe('Normal-mode vertical motion details', () => {
 
     navigateNormalRows({ store: f.store, input, node: first, cursor: 8, direction: 'down', count: 1, vim })
 
-    expect(visualLineCursor).toHaveBeenCalledWith('ijklmnop', expect.any(Function), expect.any(Number), 'down', 0, true)
+    expect(visualLineCursor).toHaveBeenCalledWith(
+      'ijklmnop',
+      expect.objectContaining({ position: expect.any(Function) }),
+      0,
+      'down',
+      0,
+      true,
+    )
     expect(vim.applyCaretState).toHaveBeenLastCalledWith('b', { cursor: 0, imageActive: false }, true)
     expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'b', cursor: 0, left: inset })
   })

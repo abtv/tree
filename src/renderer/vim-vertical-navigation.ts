@@ -223,7 +223,7 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
         if (resetColumn) preferredLeft = 0
         const measured = geometry(target)
         if (measured === undefined) return undefined
-        const next = visualLineCursor(target.text, measured.position, offset, direction, preferredLeft ?? 0, entering)
+        const next = visualLineCursor(target.text, measured, offset, direction, preferredLeft ?? 0, entering)
         // The caret rests before a line break, so the desired column must remember that same position.
         return next === undefined ? undefined : normalLineCursor(target.text, next)
       },

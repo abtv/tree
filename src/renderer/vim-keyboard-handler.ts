@@ -394,7 +394,7 @@ export function handleVimKey(
     try {
       const steps = event.key === 'J' || event.key === 'K' ? 10 : 1
       for (let step = 0; step < steps; step += 1) {
-        const next = visualLineCursor(node.text, measured.position, target, direction, left)
+        const next = visualLineCursor(node.text, measured, target, direction, left)
         if (next === undefined) break
         target = next
       }

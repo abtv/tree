@@ -1,5 +1,10 @@
 import { nodeLinks, type LinkRange, type TreeNode } from '../domain/document'
-import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
+import {
+  characterBoundaries,
+  characterIndexAtOffset,
+  characterStart,
+  moveCharacterOffset,
+} from '../domain/text-characters'
 import { cellAtPoint, type CellBox } from './text-cell-hit'
 
 /** Measure a windowed-out Tree row with the same row styles and indentation as a mounted row. */
@@ -62,13 +67,36 @@ export function textCellAtPoint(element: HTMLElement, x: number, y: number): num
   }
 }
 
-/** Measure wrapped text without changing the live selection. Dispose after a vertical command. */
-export function visualTextGeometry(element: HTMLElement): {
+interface LineGeometry {
   position: (offset: number) => { top: number; left: number }
-  dispose: () => void
-} {
+  /** Only this exact text has one UTF-16 unit per cell and increasing columns within each line. */
+  orderedText?: string | undefined
+}
+
+/** Measure wrapped text without changing the live selection. Dispose after a vertical command. */
+export function visualTextGeometry(element: HTMLElement): LineGeometry & { dispose: () => void } {
   const { position, dispose } = measureTextGeometry(element)
-  return { position, dispose }
+  // In a plain left-to-right editor these cells stay ordered even with variable widths. Other text
+  // can contain combining marks, bidi overrides or runs whose visual order differs from the text.
+  const orderedText =
+    element instanceof HTMLTextAreaElement &&
+    getComputedStyle(element).direction === 'ltr' &&
+    !/[^\t\n -~\u0400-\u045f]/.test(element.value)
+      ? element.value
+      : undefined
+  // The ten steps of J/K probe many of the same offsets. Bound even a line of zero-width glyphs.
+  const positions = new Map<number, ReturnType<typeof position>>()
+  return {
+    orderedText,
+    position: (offset) => {
+      const known = positions.get(offset)
+      if (known !== undefined) return known
+      const point = position(offset)
+      if (positions.size < 256) positions.set(offset, point)
+      return point
+    },
+    dispose,
+  }
 }
 
 function copyEditorMetrics(style: CSSStyleDeclaration, mirror: HTMLElement): void {
@@ -162,6 +190,9 @@ function measureTextGeometry(element: HTMLElement): {
     measured = mirror
   }
   const text = nodeText(element)
+  // Resolve the index once for this DOM snapshot. A large textarea value can be a different
+  // string from the document text, so even checking a shared cache on every probe can be costly.
+  const boundaries = characterBoundaries(text)
   const textNodes: { node: Node; start: number; end: number }[] = []
   const walker = document.createTreeWalker(measured, NodeFilter.SHOW_TEXT)
   let child = walker.nextNode()
@@ -173,11 +204,12 @@ function measureTextGeometry(element: HTMLElement): {
     child = walker.nextNode()
   }
   const range = document.createRange()
-  const box = (cursor: number): CellBox => {
+  const characterBox = (index: number): CellBox => {
+    const cursor = boundaries[index]!
     const part = textNodes.find((part) => cursor >= part.start && cursor < part.end)
     if (part === undefined) return { top: 0, bottom: 0, left: 0, right: 0 }
     range.setStart(part.node, cursor - part.start)
-    const end = moveCharacterOffset(text, cursor, 1)
+    const end = boundaries[index + 1] ?? text.length
     const last = textNodes.find((part) => end > part.start && end <= part.end) ?? part
     range.setEnd(last.node, end - last.start)
     const rect = range.getBoundingClientRect()
@@ -191,10 +223,11 @@ function measureTextGeometry(element: HTMLElement): {
   }
   return {
     position: (offset) => {
-      const { top, left } = box(characterStart(text, Math.min(offset, Math.max(0, text.length - 1))))
+      const index = characterIndexAtOffset(boundaries, Math.min(offset, text.length - 1))
+      const { top, left } = characterBox(index)
       return { top, left }
     },
-    box,
+    box: (offset) => characterBox(characterIndexAtOffset(boundaries, offset)),
     dispose: () => {
       range.detach()
       temporary?.remove()
@@ -210,7 +243,7 @@ export function caretLineRect(element: HTMLElement, cursor: number): DOMRect {
   const style = getComputedStyle(element)
   const height = Number.parseFloat(style.lineHeight) || bounds.height
   const text = nodeText(element)
-  const geometry = visualTextGeometry(element)
+  const geometry = measureTextGeometry(element)
   try {
     const position = geometry.position(cursor)
     const offsetTop = text.length === 0 ? Number.parseFloat(style.paddingTop) || 0 : position.top
@@ -316,7 +349,7 @@ export function caretLineIsBetween(
 /** Find a character on the adjacent visual line, or on the entry line of another node. */
 export function visualLineCursor(
   text: string,
-  position: (offset: number) => { top: number; left: number },
+  { position, orderedText }: LineGeometry,
   cursor: number,
   direction: 'up' | 'down',
   preferredLeft: number,
@@ -327,9 +360,7 @@ export function visualLineCursor(
   const currentTop = position(cursor).top
   // Find the first character satisfying a monotonic condition, in UTF-16 offsets. Normalize the
   // final result to a grapheme boundary, so emoji are never split by a motion.
-  const lowerBound = (predicate: (offset: number) => boolean): number => {
-    let low = 0
-    let high = text.length
+  const lowerBound = (predicate: (offset: number) => boolean, low = 0, high = text.length): number => {
     while (low < high) {
       const middle = Math.floor((low + high) / 2)
       if (predicate(middle)) high = middle
@@ -350,11 +381,22 @@ export function visualLineCursor(
   const targetTop = position(target).top
   const lineStart = lowerBound((offset) => position(offset).top >= targetTop - 1)
   const lineEnd = lowerBound((offset) => position(offset).top > targetTop + 1)
+  if (orderedText === text && lineStart < lineEnd) {
+    // Compare the two neighbors of the goal, preferring the earliest offset on ties.
+    if (position(lineStart).left >= preferredLeft) return lineStart
+    const right = lowerBound((offset) => position(offset).left >= preferredLeft, lineStart + 1, lineEnd)
+    const left = position(right - 1).left
+    if (right < lineEnd && position(right).left - preferredLeft < preferredLeft - left) return right
+    return lowerBound((offset) => position(offset).left >= left, lineStart, right - 1)
+  }
+
   // Logical offsets remain ordered by line, but bidi runs can reverse their x coordinates.
   // Inspect only the destination line to choose the nearest whole character in either direction.
   let nearest = lineStart
   let distance = Infinity
-  for (const offset of characterBoundaries(text)) {
+  const boundaries = characterBoundaries(text)
+  for (let index = characterIndexAtOffset(boundaries, lineStart); index < boundaries.length; index += 1) {
+    const offset = boundaries[index]!
     if (offset < lineStart) continue
     if (offset >= lineEnd) break
     const candidateDistance = Math.abs(position(offset).left - preferredLeft)

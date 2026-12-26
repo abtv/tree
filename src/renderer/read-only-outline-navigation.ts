@@ -270,7 +270,7 @@ export function navigateReadOnlyOutline({
         // A row outside the mounted window has no layout. It is entered at its first line from above and at the
         // line of its last character from below, never at the offset carried over from the row that was left.
         if (!measured) return entering ? lineOffset(row.text, direction === 'down' ? 0 : row.text.length) : undefined
-        const target = visualLineCursor(row.text, measured.position, offset, direction, 0, entering)
+        const target = visualLineCursor(row.text, measured, offset, direction, 0, entering)
         return target === undefined ? undefined : lineOffset(row.text, target)
       }
       navigateVertically({

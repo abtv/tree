@@ -94,6 +94,38 @@ describe('horizontal navigation', () => {
     expect(navigate(image, 0, 1, 'right', 1).caret).toMatchObject({ cursor: 3, imageActive: true })
   })
 
+  it('steps between whole characters, empty lines and a final image', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom('a', ' ', 'Ж', 'é', '👩🏽‍🚀', '\n'), { minLength: 1, maxLength: 30 }),
+        fc.boolean(),
+        fc.nat(100),
+        (characters, image, initial) => {
+          const text = characters.join('')
+          const current = node('a', text, image)
+          const stops: number[] = []
+          let offset = 0
+          for (const [index, character] of characters.entries()) {
+            if (character !== '\n' || index === 0 || characters[index - 1] === '\n') stops.push(offset)
+            offset += character.length
+          }
+          const index = initial % stops.length
+          const start = stops[index]!
+          if (image) stops.push(text.length)
+
+          for (const direction of ['left', 'right'] as const) {
+            const target = stops[index + (direction === 'left' ? -1 : 1)] ?? start
+            const { caret } = navigate([current], 0, start, direction, 1)
+
+            expect(caret.cursor).toBe(target)
+            expect(caret.imageActive).toBe(image && target === text.length)
+          }
+        },
+      ),
+      { numRuns: propertyRuns(250) },
+    )
+  })
+
   it('matches a flattened visible-character model in both directions', () => {
     fc.assert(
       fc.property(

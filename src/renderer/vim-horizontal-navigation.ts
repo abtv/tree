@@ -1,7 +1,7 @@
 import type { EditorStore } from '../application/editor-store'
 import { findVisibleRowIndex } from '../application/visible-rows'
 import { requireNode, type TreeNode } from '../domain/document'
-import { characterBoundaries, characterStart } from '../domain/text-characters'
+import { characterBoundaries, characterIndexAtOffset, characterStart } from '../domain/text-characters'
 import { horizontalCaretTransition, type VimCaretState } from './vim-caret-transition'
 import { normalLineCursor } from './vim-editing'
 
@@ -56,20 +56,20 @@ export function horizontalNavigation<T extends CharacterRow>({
     return { node, caret: horizontalCaretTransition(caret, direction, 1, node.text, true) }
 
   const boundaries = characterBoundaries(node.text)
-  const last = boundaries.length - (node.attachment === undefined ? 2 : 1)
-  // Caret stops: every character, the image, and an empty line, but not the line break that ends a
-  // nonempty line, which `h` and `l` cross like Vim's `whichwrap+=h,l`.
-  const stops = boundaries.filter(
-    (boundary, index) => index <= Math.max(0, last) && normalLineCursor(node.text, boundary) === boundary,
-  )
-  const index = Math.max(
-    0,
-    stops.findLastIndex((stop) => stop <= caret.cursor),
-  )
-  const target = stops[index + (direction === 'left' ? -1 : 1)]
-  if (target !== undefined) {
-    // Crossing a line break passes two graphemes: the break and the character beyond it.
-    const graphemes = Math.abs(boundaries.indexOf(target) - Math.max(0, boundaries.indexOf(caret.cursor)))
+  const last = Math.max(0, boundaries.length - (node.attachment === undefined ? 2 : 1))
+  const current = characterIndexAtOffset(boundaries, caret.cursor)
+  const step = direction === 'left' ? -1 : 1
+  // Only a newline ending a nonempty line is skipped. Consecutive newlines have a stop between them.
+  const isStop = (index: number) => normalLineCursor(node.text, boundaries[index]!) === boundaries[index]
+  let start = Math.min(current, last)
+  if (!isStop(start)) start -= 1
+  let target = start + step
+  if (target >= 0 && target <= last && !isStop(target)) target += step
+
+  if (target >= 0 && target <= last) {
+    // Preserve the fallback for a native selection that starts inside a grapheme.
+    const source = boundaries[current] === caret.cursor ? current : 0
+    const graphemes = Math.abs(target - source)
     return {
       node,
       caret: horizontalCaretTransition(caret, direction, graphemes, node.text, node.attachment !== undefined),

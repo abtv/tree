@@ -4,6 +4,25 @@ import { characterBoundaries } from '../domain/text-characters'
 import { visualLineCursor } from './editor-dom'
 
 describe('visual line motion invariants', () => {
+  it('keeps the earliest nearest column across gaps and ties in ordered text', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.nat(100), { minLength: 1, maxLength: 120 }),
+        fc.integer({ min: -10, max: 110 }),
+        (columns, goal) => {
+          const left = columns.toSorted((a, b) => a - b)
+          const text = 'a'.repeat(left.length)
+          const position = (offset: number) => ({ top: 0, left: left[offset]! })
+          const distances = left.map((value) => Math.abs(value - goal))
+
+          const result = visualLineCursor(text, { position, orderedText: text }, 0, 'down', goal, true)
+
+          expect(result).toBe(distances.indexOf(Math.min(...distances)))
+        },
+      ),
+    )
+  })
+
   it('lands on a whole character of the adjacent line, clamped to its available columns', () => {
     fc.assert(
       fc.property(
@@ -23,7 +42,13 @@ describe('visual line motion invariants', () => {
             return { top: Math.floor(character / columns) * 20, left: (reversed ? columns - 1 - column : column) * 10 }
           }
           const targetLine = Math.floor(index / columns) + (down ? 1 : -1)
-          const result = visualLineCursor(text, position, boundaries[index]!, down ? 'down' : 'up', desiredColumn * 10)
+          const result = visualLineCursor(
+            text,
+            { position },
+            boundaries[index]!,
+            down ? 'down' : 'up',
+            desiredColumn * 10,
+          )
           if (targetLine < 0 || targetLine * columns >= boundaries.length) expect(result).toBeUndefined()
           else {
             const logicalColumn = reversed ? Math.max(0, columns - 1 - desiredColumn) : desiredColumn
