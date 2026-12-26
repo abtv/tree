@@ -93,6 +93,11 @@ function materialize(rawForest: RawNode[]): Document {
   return { roots: rawForest.map(build) }
 }
 
+function nextId(prefix: string): () => string {
+  let counter = 0
+  return () => `${prefix}-${counter++}`
+}
+
 function allNodes(document: Document): TreeNode[] {
   const nodes: TreeNode[] = []
   const visit = (node: TreeNode): void => {
@@ -286,6 +291,44 @@ describe('document invariants', () => {
         expect(validatePersistedState(state)).toBe(state)
         expect(parsePersistedState(JSON.parse(JSON.stringify(state)))).toEqual(state)
       }),
+    )
+  })
+
+  // A text edit reuses the validation of the document it started from. The payload check that the main process runs
+  // has no such memory, so it must accept every document this produces.
+  it('saves only documents that pass the full check after text edits of a validated document', () => {
+    const edits = fc.array(
+      fc.record({
+        kind: fc.constantFrom('edit' as const, 'remove' as const, 'paste' as const, 'insert' as const),
+        seed: fc.nat(),
+        text: fc.string({ unit: 'binary' }),
+        from: fc.nat({ max: 20 }),
+        to: fc.nat({ max: 20 }),
+      }),
+      { maxLength: 6 },
+    )
+    fc.assert(
+      fc.property(forest, forest, edits, (rawForest, rawTrash, steps) => {
+        const newId = nextId('new')
+        const archived = materialize(rawTrash).roots.map((root) => cloneNodeWithNewIds(root, newId))
+        let document: Document = { ...materialize(rawForest), trash: archived }
+        serializeState(document, locationFor(document, document.roots[0]!))
+
+        for (const { kind, seed, text, from, to } of steps) {
+          const { id } = pick(document, seed)
+          if (kind === 'edit') document = editNodeText(document, id, text)
+          else if (kind === 'remove') document = removeTextRange(document, id, from, to)
+          else if (kind === 'paste') document = pasteText(document, id, from, text)
+          else document = insertSiblingAfter(document, id, newId(), text)
+          const state = serializeState(document, locationFor(document, pick(document, seed)))
+
+          expect(state.document).toBe(document)
+          expect(validatePersistedState(state)).toBe(state)
+          expect(() => assertDocument(document)).not.toThrow()
+          expect(parsePersistedState(JSON.parse(JSON.stringify(state)))).toEqual(state)
+        }
+      }),
+      { numRuns: propertyRuns(100) },
     )
   })
 

@@ -3,9 +3,12 @@ import { historicalNotes, readHistoricalNotes } from '../../e2e/document-formats
 import {
   MAX_DOCUMENT_DEPTH,
   assertDocument,
+  editNodeText,
   hasNewerDocumentVersion,
+  insertSiblingAfter,
   MAX_DOCUMENT_DEPTH_ERROR,
   parsePersistedState,
+  pasteText,
   serializeState,
   validatePersistedState,
 } from './document'
@@ -620,6 +623,65 @@ describe('persisted state validator conformance', () => {
     expect(repeated.location).toEqual(location)
     expect(before).toBeGreaterThan(0)
     expect(reads).toBe(before)
+  })
+
+  // @requirement PRODUCT.md §22.1
+  it('saves text edits of a validated document without checking its other nodes again', () => {
+    const neighbor = { id: 'neighbor', text: 'Neighbor', children: [] }
+    const archived = { id: 'archived', text: 'Archived', children: [] }
+    const disk = {
+      version: 9,
+      document: { roots: [...validState.document.roots, neighbor], trash: [archived] },
+      location: rootLocation,
+      view: { expandedIds: [] },
+    }
+    const { document } = parsePersistedState(JSON.parse(JSON.stringify(disk)))
+    let reads = 0
+    for (const node of [document.roots[1]!, document.trash![0]!]) {
+      const { text } = node
+      Object.defineProperty(node, 'text', {
+        get() {
+          reads += 1
+          return text
+        },
+      })
+    }
+
+    const edited = pasteText(editNodeText(document, 'root', 'Edited'), 'root', 6, ' twice')
+    const saved = serializeState(edited, rootLocation)
+
+    expect(saved.document).toBe(edited)
+    expect(saved.document.roots[0]!.text).toBe('Edited twice')
+    expect(reads).toBe(0)
+  })
+
+  // @requirement PRODUCT.md §16
+  it('still checks a text edit of a document it has not validated', () => {
+    const root = validState.document.roots[0]!
+    const duplicated = editNodeText({ roots: [root, { ...root }] }, 'root', 'Edited')
+
+    expect(() => serializeState(duplicated, rootLocation)).toThrow('Node IDs must be unique.')
+  })
+
+  // @requirement PRODUCT.md §16
+  it('checks a validated document again after a structural edit, also under a later text edit', () => {
+    const document = { ...validState.document, trash: [{ id: 'archived', text: 'Archived', children: [] }] }
+    serializeState(document, rootLocation)
+
+    const inserted = insertSiblingAfter(document, 'root', 'archived')
+    const edited = editNodeText(inserted, 'root', 'Edited')
+
+    expect(() => serializeState(inserted, rootLocation)).toThrow('Node IDs must be unique.')
+    expect(() => serializeState(edited, rootLocation)).toThrow('Node IDs must be unique.')
+  })
+
+  // @requirement PRODUCT.md §16
+  it('rejects an edit that stored something other than text in a validated document', () => {
+    const { document } = parsePersistedState(JSON.parse(JSON.stringify(validState)))
+
+    const edited = editNodeText(document, 'root', undefined as unknown as string)
+
+    expect(() => serializeState(edited, rootLocation)).toThrow('A saved node is invalid.')
   })
 
   it('rejects non-string node fields and non-PNG attachment references independently', () => {

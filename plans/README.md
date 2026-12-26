@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Responsiveness under load](responsiveness-under-load.md) | Awaiting implementation approval | After approval, start A by measuring the first Vim movement during an automatic save. |
+| [Responsiveness under load](responsiveness-under-load.md) | In progress | B, the CPU cost of completing and refining broad Search queries. |
 | [Search and Vim responsiveness follow-up](responsiveness-follow-up.md) | Awaiting owner acceptance | Confirm the result and that no tasks remain from this review. |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.

@@ -22,6 +22,7 @@ import {
 import { locateNode, requireNode, shareIndex } from './document-index'
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { withStruckThrough } from './node-struck-through'
+import { inheritValidationAfterTextEdit } from './validated-documents'
 
 export function createInitialDocument(id: NodeId): Document {
   const document: Document = {
@@ -174,6 +175,7 @@ export function editNodeText(document: Document, nodeId: NodeId, text: string): 
   const next = replaceNode(document, located, contentReplacement(located.node, text, located.node.attachment))
   shareIndex(document, next)
   inheritAttachmentIds(document, next)
+  inheritValidationAfterTextEdit(document, next, text)
   return next
 }
 

@@ -1,10 +1,10 @@
 # Responsiveness under load
 
-Status: Awaiting implementation approval
+Status: In progress
 
-The owner requested this plan for a later Codex session. It covers the complete three-item review after Tree 3.5.2 (`436fa049`, 2026-12-26 UTC). Only recording the plan is authorized. The earlier Search and Vim review has its own acceptance decision. This plan stands alone.
+The plan covers the complete three-item review after Tree 3.5.2 (`436fa049`, 2026-12-26 UTC). On 2026-12-27 the owner approved all three tasks with local commits, use of the Mac and the budget below. Nothing may be pushed. The owner's priority is interface responsiveness and low CPU use. The starting revision is `fc8d1c03`. The earlier Search and Vim review has its own acceptance decision. This plan stands alone.
 
-**Next task.** Once the owner approves the full plan, record the scope and starting revision here, mark A in progress and start with the paired save measurement below. Approval of a named task covers only that task. Reproduce the observations on the current checkout before changing runtime code. The previous measurements guide the investigation. Keep performance budgets in the suite.
+**Next task.** Start B by measuring process CPU per completed broad query at native speed. A used no repair cycles, so two remain for each of B and C. Reproduce the observations on the current checkout before changing runtime code. The previous measurements guide the investigation. Keep performance budgets in the suite.
 
 ## Scope and order
 
@@ -12,8 +12,8 @@ Prioritize correct, stable feedback in Vim Normal mode on a busy Mac. Reduce CPU
 
 | Task | Outcome | Starting point for the full run | Status |
 | --- | --- | --- | --- |
-| A | Explain and reduce a rare delay at the start of an automatic save | Current clean baseline | Planned |
-| B | Spend less CPU completing and refining broad Search queries | After A, with and without a concurrent save | Planned |
+| A | Explain and reduce a rare delay at the start of an automatic save | Current clean baseline | Done |
+| B | Spend less CPU completing and refining broad Search queries | After A, with and without a concurrent save | In progress |
 | C | Keep Vim motion smooth across mixed content and reversals | After B, including the next motion after Search | Planned |
 
 The order isolates costs and ends with a combined check. Reuse A’s input timing for B and C. Each task can also run independently on its own baseline. For each one, first establish the effect, then try the smallest reversible change that addresses the measured cause. Keep only reproducible improvements, with a regression check. If no useful gain survives controls, report the result and retain only justified coverage. A missing measurement or failed check is an outstanding issue.
@@ -23,6 +23,8 @@ The proposed budget covers three working tasks. Full approval would include loca
 Keep behavior, appearance, data, process priorities and compatibility intact. Reserve changes to product rules, saving guarantees, storage format, architecture, process boundaries, dependencies or material resource tradeoffs for the owner. Avoid background warm-up loops and permanent tracing.
 
 ## A. First key during automatic save
+
+**Result.** Confirmed: the synchronous walk caused the delay. A key sent as the idle callback began waited 12–17 ms after a text edit of 100,000 nodes, 3.1–3.4 ms after a selection change and under 0.6 ms with no save. A text edit now carries the validation of the document it started from ([§13.9.3](../docs/architecture/persistence.md#1393-save-payload-encoding-and-validation-reuse)), and the key waits 3.2–4.1 ms. The rest is one encoding slice. Writes, syncs, later encoding and the main process are unchanged. A save after a structural edit still walks the tree and holds the key for 14–21 ms. Skipping walk frames for leaves did not shorten that and was dropped. Removing it would need validation of structural edits or an interruptible walk in the save path, which this review does not include. The new case in `save-responsiveness.spec.ts` fails at 15.4 ms without the change.
 
 **Evidence.** On `efb096a6`, one key waited 15.5 ms near the idle save after a text edit in a 100,000-node document. A deliberately aligned test on that revision gave these median input queue delays in milliseconds. Measure `performance.now() - event.timeStamp` at the start of the renderer's `keydown` capture listener. Each row used six edits and two navigation controls. This small sample measures the cost of overlap. It does not establish how often it happens or explain every pause.
 

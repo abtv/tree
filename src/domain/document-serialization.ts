@@ -15,9 +15,7 @@ import { isValidAttachmentId } from './document-attachments'
 import { isValidAttachmentDimensions } from './attachment-dimensions'
 import { INVALID_ARCHIVE_ERROR, MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { buildNodeIndex, locateNode } from './document-index'
-
-// Documents are immutable. Remember validation, without retaining an ID set for every history snapshot.
-const validatedDocuments = new WeakSet<Document>()
+import { isValidated, markValidated } from './validated-documents'
 
 /** Older readers must recognize large archives as newer files before attempting recovery. */
 const version9ArchiveLimit = 500
@@ -92,9 +90,9 @@ export function serializeState(
   location: Location,
   view: ViewState = EMPTY_PERSISTED_VIEW,
 ): PersistedEditorState {
-  if (!validatedDocuments.has(document)) {
+  if (!isValidated(document)) {
     assertDocumentIds(document)
-    validatedDocuments.add(document)
+    markValidated(document)
   }
   if (!isValidLocation(document, location)) {
     throw new Error('The selected node is not valid for the persisted location.')
@@ -269,7 +267,7 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
   // Domain documents are immutable and already normalized, so one validated in memory is kept, not copied.
   const known = value.document as unknown as Document
   const trash = trashRoots(value.document.trash, value.version)
-  const document = validatedDocuments.has(known) ? known : parseDocument(value.document, trash)
+  const document = isValidated(known) ? known : parseDocument(value.document, trash)
   if (document.roots.length === 0) {
     throw new Error('The saved document must contain at least one root node.')
   }
@@ -282,7 +280,7 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
   if (!isValidLocation(document, location)) {
     throw new Error('The saved document location does not match its tree.')
   }
-  validatedDocuments.add(document)
+  markValidated(document)
   const view = parseView(value, document)
   return {
     version: versionFor(document),
