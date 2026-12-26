@@ -192,7 +192,9 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
       goal.focusToken === (snapshot.status === 'ready' ? snapshot.focus.token : undefined) &&
       goal.nodeId === node.id &&
       goal.text === node.text
-    let preferredLeft = goalMatches ? goal.left : startingGeometry?.position(cursor).left
+    let preferredLeft = goalMatches ? goal.left : undefined
+    if (cursor === 0) preferredLeft ??= startingGeometry?.singleLine?.firstLeft
+    preferredLeft ??= startingGeometry?.position(cursor).left
     navigateVertically({
       store,
       node,

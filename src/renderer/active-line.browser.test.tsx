@@ -15,6 +15,54 @@ function lineTop(editor: Element) {
   return Number.parseFloat(highlight(editor).top)
 }
 
+// @requirement PRODUCT.md §20.8
+// @requirement PRODUCT.md §22.2
+it('keeps one line of context through empty, plain and linked rows without remeasuring each reveal', async () => {
+  await page.viewport(900, 400)
+  const roots = Array.from({ length: 70 }, (_, index) => ({
+    id: String(index),
+    text: ['Brief note', '', 'https://example.com'][index % 3]!,
+    children: [],
+  }))
+  const { container } = await renderApp({ vimEnabled: true, document: { roots } })
+  const first = await editorAt(container, 1)
+  await expect.element(first).toHaveFocus()
+  await document.fonts.ready
+  const viewport = container.querySelector<HTMLElement>('.scroll-viewport')!
+  const context = first.closest('.node-row')!.getBoundingClientRect().height
+  const distances: number[] = []
+  let copies = 0
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node instanceof HTMLElement && node.inert) copies++
+      }
+    }
+  })
+  observer.observe(document.body, { childList: true })
+
+  try {
+    for (const key of ['j', 'k']) {
+      const down = key === 'j'
+      await userEvent.keyboard(key.repeat(down ? 30 : 20))
+      for (let step = 1; step <= 3; step++) {
+        await userEvent.keyboard(key)
+        const active = await editorAt(container, down ? 31 + step : 14 - step)
+        await expect.element(active).toHaveFocus()
+        const area = viewport.getBoundingClientRect()
+        const line = active.getBoundingClientRect()
+        distances.push(down ? area.bottom - line.bottom : line.top - area.top)
+      }
+    }
+  } finally {
+    observer.disconnect()
+  }
+
+  expect.soft(distances).toEqual(Array(6).fill(context))
+  // The first column and the edge distances are known without a hidden copy of the text.
+  expect(copies).toBe(0)
+})
+
 // @requirement PRODUCT.md §2.1
 // @requirement PRODUCT.md §22.2
 it('reuses the focused plain text layout across repeated motions and releases it on focus change', async () => {

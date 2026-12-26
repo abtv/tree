@@ -78,6 +78,7 @@ export function buildLayout(
   heights: ReadonlyMap<string, number>,
   estimate = ROW_HEIGHT_ESTIMATE,
   focusedIndex = -1,
+  mountedIndices: readonly number[] = [],
 ): ListLayout {
   const order = visibleRowOrderKey(rows)
   let estimated = estimatedLayouts.get(order)
@@ -101,10 +102,20 @@ export function buildLayout(
   for (const [key, height] of heights) {
     if (height !== estimate && !estimated.indices.has(key)) missing.add(key)
   }
-  // When typing wraps the focused row, its known position can spare a scan to the end of the list.
-  if (missing.size > 0 && focusedIndex >= 0 && focusedIndex < rows.length) {
-    const key = rowKey(rows[focusedIndex]!)
-    if (missing.delete(key)) estimated.indices.set(key, focusedIndex)
+  // The first wrap can be in an overscan row far from the start of the list. A measurement
+  // may predate a reorder, so take only positions whose current identities are needed.
+  if (missing.size > 0) {
+    const resolve = (index: number): void => {
+      const row = rows[index]
+      if (row === undefined) return
+      const key = rowKey(row)
+      if (missing.delete(key)) estimated.indices.set(key, index)
+    }
+    resolve(focusedIndex)
+    for (const index of mountedIndices) {
+      if (missing.size === 0) break
+      resolve(index)
+    }
   }
   // Retain the scanned prefix for later measurements.
   while (estimated.indexedCount < rows.length && missing.size > 0) {

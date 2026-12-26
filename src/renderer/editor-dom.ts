@@ -71,31 +71,58 @@ interface LineGeometry {
   position: (offset: number) => { top: number; left: number }
   /** Only this exact text has one UTF-16 unit per cell and increasing columns within each line. */
   orderedText?: string | undefined
+  /** A single line can have unordered columns. Its first position is known only for simple text. */
+  singleLine?: { text: string; firstLeft: number | undefined } | undefined
+}
+
+function isSingleLineEditor(element: HTMLElement, bounds: DOMRect, lineHeight: number): boolean {
+  return (
+    bounds.height === lineHeight &&
+    element.classList.contains('node-input') &&
+    element.scrollHeight <= element.clientHeight
+  )
+}
+
+function textareaLines(input: HTMLTextAreaElement): Pick<LineGeometry, 'orderedText' | 'singleLine'> {
+  const style = getComputedStyle(input)
+  const text = input.value
+  // Combining marks, bidi overrides and reordered runs require the full character search.
+  const orderedText = style.direction === 'ltr' && !/[^\t\n -~\u0400-\u045f]/.test(text) ? text : undefined
+  if (!isSingleLineEditor(input, input.getBoundingClientRect(), Number.parseFloat(style.lineHeight))) {
+    return { orderedText }
+  }
+
+  let firstLeft: number | undefined
+  if (
+    orderedText !== undefined &&
+    (style.textAlign === 'start' || style.textAlign === 'left') &&
+    style.textIndent === '0px'
+  ) {
+    // An empty field has no character box, so its measured position is zero.
+    firstLeft = text.length === 0 ? 0 : Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.paddingLeft)
+  }
+  return { orderedText, singleLine: { text, firstLeft } }
 }
 
 /** Measure wrapped text without changing the live selection. Dispose after a vertical command. */
 export function visualTextGeometry(element: HTMLElement): LineGeometry & { dispose: () => void } {
-  const { position, dispose } = measureTextGeometry(element)
-  // In a plain left-to-right editor these cells stay ordered even with variable widths. Other text
-  // can contain combining marks, bidi overrides or runs whose visual order differs from the text.
-  const orderedText =
-    element instanceof HTMLTextAreaElement &&
-    getComputedStyle(element).direction === 'ltr' &&
-    !/[^\t\n -~\u0400-\u045f]/.test(element.value)
-      ? element.value
-      : undefined
+  const lines = element instanceof HTMLTextAreaElement ? textareaLines(element) : undefined
+  // Leaving a single line or entering it at the first column may need no measured positions.
+  let measured = lines?.singleLine === undefined ? measureTextGeometry(element) : undefined
   // The ten steps of J/K probe many of the same offsets. Bound even a line of zero-width glyphs.
-  const positions = new Map<number, ReturnType<typeof position>>()
+  let positions: Map<number, ReturnType<LineGeometry['position']>> | undefined
   return {
-    orderedText,
+    ...lines,
     position: (offset) => {
-      const known = positions.get(offset)
+      const known = positions?.get(offset)
       if (known !== undefined) return known
-      const point = position(offset)
+      measured ??= measureTextGeometry(element)
+      const point = measured.position(offset)
+      positions ??= new Map()
       if (positions.size < 256) positions.set(offset, point)
       return point
     },
-    dispose,
+    dispose: () => measured?.dispose(),
   }
 }
 
@@ -273,7 +300,11 @@ export function caretLineRect(element: HTMLElement, cursor: number): DOMRect {
   // Hidden or not-yet-laid-out inputs have no text line to reveal.
   if (bounds.width === 0 && bounds.height === 0) return bounds
   const style = getComputedStyle(element)
-  const height = Number.parseFloat(style.lineHeight) || bounds.height
+  const lineHeight = Number.parseFloat(style.lineHeight)
+  // A one-line editor is its own line box, just as it is for the active-line highlight.
+  // Measuring a glyph instead shifts the scroll stop when the next line is empty.
+  if (isSingleLineEditor(element, bounds, lineHeight)) return bounds
+  const height = lineHeight || bounds.height
   const text = nodeText(element)
   const geometry = measureTextGeometry(element)
   try {
@@ -381,15 +412,13 @@ export function caretLineIsBetween(
 /** Find a character on the adjacent visual line, or on the entry line of another node. */
 export function visualLineCursor(
   text: string,
-  { position, orderedText }: LineGeometry,
+  { position, orderedText, singleLine }: LineGeometry,
   cursor: number,
   direction: 'up' | 'down',
   preferredLeft: number,
   entering = false,
 ): number | undefined {
   if (text.length === 0) return undefined
-  const last = characterStart(text, text.length - 1)
-  const currentTop = position(cursor).top
   // Find the first character satisfying a monotonic condition, in UTF-16 offsets. Normalize the
   // final result to a grapheme boundary, so emoji are never split by a motion.
   const lowerBound = (predicate: (offset: number) => boolean, low = 0, high = text.length): number => {
@@ -400,19 +429,29 @@ export function visualLineCursor(
     }
     return low
   }
-  let target: number
-  if (entering) target = direction === 'down' ? 0 : last
-  else if (direction === 'down') {
-    target = lowerBound((offset) => position(offset).top > currentTop + 1)
-    if (target === text.length) return undefined
+  let lineStart = 0
+  let lineEnd = text.length
+  if (singleLine?.text === text) {
+    if (!entering) return undefined
+    if (singleLine.firstLeft !== undefined && preferredLeft <= singleLine.firstLeft) return 0
   } else {
-    const lineStart = lowerBound((offset) => position(offset).top >= currentTop - 1)
-    if (lineStart === 0) return undefined
-    target = characterStart(text, lineStart - 1)
+    let target: number
+    if (entering) target = direction === 'down' ? 0 : characterStart(text, text.length - 1)
+    else {
+      const currentTop = position(cursor).top
+      if (direction === 'down') {
+        target = lowerBound((offset) => position(offset).top > currentTop + 1)
+        if (target === text.length) return undefined
+      } else {
+        const start = lowerBound((offset) => position(offset).top >= currentTop - 1)
+        if (start === 0) return undefined
+        target = characterStart(text, start - 1)
+      }
+    }
+    const targetTop = position(target).top
+    lineStart = lowerBound((offset) => position(offset).top >= targetTop - 1)
+    lineEnd = lowerBound((offset) => position(offset).top > targetTop + 1)
   }
-  const targetTop = position(target).top
-  const lineStart = lowerBound((offset) => position(offset).top >= targetTop - 1)
-  const lineEnd = lowerBound((offset) => position(offset).top > targetTop + 1)
   if (orderedText === text && lineStart < lineEnd) {
     // Compare the two neighbors of the goal, preferring the earliest offset on ties.
     if (position(lineStart).left >= preferredLeft) return lineStart

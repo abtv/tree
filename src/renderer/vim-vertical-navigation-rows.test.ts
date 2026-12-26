@@ -89,6 +89,39 @@ describe('Normal-mode vertical motion between rows', () => {
     expect(vim.revealCaret).toHaveBeenCalledOnce()
   })
 
+  // @requirement PRODUCT.md §20.2.9
+  // @requirement PRODUCT.md §22.2
+  it.each([0, 2])('uses the known first column only at the start of a single line (cursor %i)', async (cursor) => {
+    const { f, input, vim } = await treeFixture()
+    const firstLeft = 2 * CELL
+    const position = vi.fn((offset: number) => ({ top: 0, left: firstLeft + offset * CELL }))
+    vi.mocked(visualTextGeometry).mockReturnValueOnce({
+      position,
+      singleLine: { text: roots[0]!.text, firstLeft },
+      dispose: vi.fn(),
+    })
+
+    navigateNormalRows({ store: f.store, input, node: roots[0]!, cursor, direction: 'down', count: 1, vim })
+
+    expect(vim.applyCaretState).toHaveBeenCalledWith('b', { cursor: cursor + 2, imageActive: false }, true)
+    expect(vim.commandState.verticalGoal?.left).toBe(firstLeft + cursor * CELL)
+    expect(position).toHaveBeenCalledTimes(cursor === 0 ? 0 : 1)
+  })
+
+  // @requirement PRODUCT.md §20.2.9
+  it('measures the first character when the first column is unknown', async () => {
+    const { f, input, vim } = await treeFixture()
+    vi.mocked(visualTextGeometry).mockReturnValueOnce({
+      position: () => ({ top: 0, left: 3 * CELL }),
+      dispose: vi.fn(),
+    })
+
+    navigateNormalRows({ store: f.store, input, node: roots[0]!, cursor: 0, direction: 'down', count: 1, vim })
+
+    expect(vim.applyCaretState).toHaveBeenCalledWith('b', { cursor: 3, imageActive: false }, true)
+    expect(vim.commandState.verticalGoal?.left).toBe(3 * CELL)
+  })
+
   // @requirement PRODUCT.md §4.3
   it('reuses the goal column of the previous motion on the same node and focus', async () => {
     const { f, input, vim } = await treeFixture()

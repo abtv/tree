@@ -25,14 +25,18 @@ it('matches cumulative row heights through changed measurements and reordered pr
           if (height !== undefined) heights.set(rows[index]!.key, height)
         })
         const initial = buildLayout(rows, new Map())
+        const mounted = values.flatMap((height, index) => (height === undefined ? [] : [index]))
 
-        for (const projection of [rows, rows.toReversed()]) {
+        for (const projection of [rows, rows.toReversed(), rows.slice(1)]) {
           const expected = computeOffsets(projection.map((row) => heights.get(row.key) ?? ROW_HEIGHT_ESTIMATE))
           const actual = buildLayout(projection, heights)
+          // The last mounted positions may belong to a different order or a longer list.
+          const hinted = buildLayout(projection.slice(), heights, ROW_HEIGHT_ESTIMATE, -1, mounted)
 
           expect([...actual.offsets]).toEqual([...expected.offsets])
           expect(actual.total).toBe(expected.total)
           expect(actual.count).toBe(projection.length)
+          expect(hinted).toEqual(actual)
         }
 
         heights.clear()

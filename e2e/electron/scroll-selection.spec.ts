@@ -289,7 +289,15 @@ for (const appearance of ['light', 'dark'] as const) {
         parseFloat(getComputedStyle(document.querySelector('.tree-app')!, pseudo).height),
       ),
     )
+    const centerOffset = await window.evaluate(() => {
+      const view = document.querySelector('.scroll-viewport')!.getBoundingClientRect()
+      const line = document.activeElement!.getBoundingClientRect()
+      return (line.top + line.bottom - view.top - view.bottom) / 2
+    })
 
+    expect(state.id).toBe('n20')
+    // A distant J centers the display line. With an odd viewport height, one side gets the extra pixel.
+    expect(Math.abs(centerOffset)).toBeLessThanOrEqual(0.5)
     expect(fades[0]).toBeLessThanOrEqual(state.top)
     expect(fades[1]).toBeLessThanOrEqual(state.gap)
 

@@ -64,6 +64,26 @@ describe('visual text geometry', () => {
     }
   })
 
+  // @requirement PRODUCT.md §22.2
+  it('leaves a single line of mixed script without measuring the outgoing glyphs again', () => {
+    const input = document.createElement('textarea')
+    input.className = 'node-input'
+    input.value = 'abc אבג 👩‍💻'
+    input.style.lineHeight = '20px'
+    const bounds = vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 20))
+    const children = document.body.childElementCount
+    const geometry = visualTextGeometry(input)
+
+    try {
+      expect(document.body.childElementCount).toBe(children)
+      expect(visualLineCursor(input.value, geometry, 4, 'down', 24)).toBeUndefined()
+      expect(document.body.childElementCount).toBe(children)
+    } finally {
+      geometry.dispose()
+      bounds.mockRestore()
+    }
+  })
+
   it('measures a textarea through a disposable mirror without changing its selection', () => {
     const input = document.createElement('textarea')
     input.value = 'before 👩‍💻 after'
@@ -169,6 +189,19 @@ describe('visual line cursor', () => {
     expect(visualLineCursor(text, { position }, 0, 'up', 20, true)).toBe(10)
     expect(visualLineCursor(text, { position }, 0, 'down', 20, true)).toBe(2)
     expect(visualLineCursor(text.slice(0, 10), { position }, 6, 'down', 20)).toBe(9)
+  })
+
+  // @requirement PRODUCT.md §22.2
+  it('searches only for the horizontal position when entering a known single line', () => {
+    const line = 'a'.repeat(120)
+    const position = vi.fn((offset: number) => ({ top: 0, left: 6 + offset * 8 }))
+    const geometry = { position, orderedText: line, singleLine: { text: line, firstLeft: 6 } }
+
+    const result = visualLineCursor(line, geometry, 0, 'down', 650, true)
+
+    expect(result).toBe(80)
+    // Two binary searches suffice even when the closest position has tied offsets.
+    expect(position.mock.calls.length).toBeLessThanOrEqual(2 * Math.ceil(Math.log2(line.length)) + 3)
   })
 
   it('keeps the first exact column without measuring the rest of a wide destination line', () => {

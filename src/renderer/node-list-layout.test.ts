@@ -87,6 +87,30 @@ it('places a wrapped focused row without indexing the preceding rows', () => {
 })
 
 // @requirement PRODUCT.md §22.1
+it('places a newly measured neighbor near the end without indexing every row before it', () => {
+  let reads = 0
+  const rows = Array.from({ length: 100_000 }, (_, index) => ({
+    get key() {
+      reads++
+      return String(index)
+    },
+  }))
+  const measured = new Map([
+    ['99950', 50],
+    ['99951', 25],
+    ['99968', 75],
+  ])
+
+  const layout = buildLayout(rows, measured, 25, 99950, [99950, 99951, 99968])
+
+  expect(layout.offsets[99951]).toBe(99951 * 25 + 25)
+  expect(layout.offsets[99968]).toBe(99968 * 25 + 25)
+  expect(layout.offsets[99969]).toBe(99969 * 25 + 75)
+  expect(layout.total).toBe(100_000 * 25 + 75)
+  expect(reads).toBeLessThan(10)
+})
+
+// @requirement PRODUCT.md §22.1
 it('reuses the row index across text edits but applies the current heights and order', () => {
   let reads = 0
   const document = {

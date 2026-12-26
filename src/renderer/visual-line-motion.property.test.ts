@@ -16,8 +16,12 @@ describe('visual line motion invariants', () => {
           const distances = left.map((value) => Math.abs(value - goal))
 
           const result = visualLineCursor(text, { position, orderedText: text }, 0, 'down', goal, true)
+          const measured = { position, orderedText: text, singleLine: { text, firstLeft: left[0] } }
+          const fromBelow = visualLineCursor(text, measured, 0, 'up', goal, true)
 
           expect(result).toBe(distances.indexOf(Math.min(...distances)))
+          expect(fromBelow).toBe(result)
+          expect(visualLineCursor(text, measured, 0, 'down', goal)).toBeUndefined()
         },
       ),
     )
@@ -36,10 +40,11 @@ describe('visual line motion invariants', () => {
           const text = characters.join('')
           const boundaries = characterBoundaries(text).slice(0, -1)
           const index = rawIndex % boundaries.length
+          const coordinate = (column: number) => (reversed ? columns - 1 - column : column) * 10
           const position = (offset: number) => {
             const character = boundaries.findLastIndex((boundary) => boundary <= offset)
             const column = character % columns
-            return { top: Math.floor(character / columns) * 20, left: (reversed ? columns - 1 - column : column) * 10 }
+            return { top: Math.floor(character / columns) * 20, left: coordinate(column) }
           }
           const targetLine = Math.floor(index / columns) + (down ? 1 : -1)
           const result = visualLineCursor(
@@ -58,6 +63,14 @@ describe('visual line motion invariants', () => {
             )
 
             expect(result).toBe(boundaries[expectedIndex])
+          }
+
+          if (boundaries.length <= columns) {
+            const geometry = { position, singleLine: { text, firstLeft: undefined } }
+            const entry = visualLineCursor(text, geometry, 0, down ? 'down' : 'up', desiredColumn * 10, true)
+            const distances = boundaries.map((_, column) => Math.abs(coordinate(column) - desiredColumn * 10))
+
+            expect(entry).toBe(boundaries[distances.indexOf(Math.min(...distances))])
           }
         },
       ),

@@ -168,6 +168,68 @@ describe.each([false, true])('wrapped lines (rich %s)', (rich) => {
 
 // @requirement PRODUCT.md §20.2.9
 it.each([
+  ['abc אבגדהוזחט xyz', 5],
+  ['abc é 👩🏽‍🚀 xyz', 7],
+] as const)('keeps the visual column across single-line notes containing %s', async (line, offset) => {
+  const roots = ['first', 'second'].map((id) => ({ id, text: line, children: [] }))
+  const { container } = await renderApp({ vimEnabled: true, document: { roots } })
+  const first = await editorAt(container, 1)
+  const second = await editorAt(container, 2)
+  await expect.element(first).toHaveFocus()
+  setCaret(first, offset)
+
+  await userEvent.keyboard('j')
+
+  expect(second).toHaveFocus()
+  expect(caretOffset(second)).toBe(offset)
+
+  await userEvent.keyboard('k')
+
+  expect(first).toHaveFocus()
+  expect(caretOffset(first)).toBe(offset)
+})
+
+// @requirement PRODUCT.md §20.2.9
+it('keeps the measured first column through a different inset and a shorter line', async () => {
+  const roots = ['First', 'Some text', 'x', 'More text'].map((text, index) => ({
+    id: String(index),
+    text,
+    children: [],
+  }))
+  const { container } = await renderApp({ vimEnabled: true, document: { roots } })
+  const first = await editorAt(container, 1)
+  const second = await editorAt(container, 2)
+  const short = await editorAt(container, 3)
+  const last = await editorAt(container, 4)
+  for (const editor of [first, second, short, last]) editor.style.fontFamily = 'monospace'
+  first.style.paddingLeft = 'calc(6px + 3ch)'
+  last.style.textIndent = '1ch'
+  await expect.element(first).toHaveFocus()
+  await document.fonts.ready
+
+  await userEvent.keyboard('j')
+
+  expect(second).toHaveFocus()
+  expect(caretOffset(second)).toBe(3)
+
+  await userEvent.keyboard('j')
+
+  expect(short).toHaveFocus()
+  expect(caretOffset(short)).toBe(0)
+
+  await userEvent.keyboard('j')
+
+  expect(last).toHaveFocus()
+  expect(caretOffset(last)).toBe(2)
+
+  await userEvent.keyboard('kk')
+
+  expect(second).toHaveFocus()
+  expect(caretOffset(second)).toBe(3)
+})
+
+// @requirement PRODUCT.md §20.2.9
+it.each([
   ['ab\tЖёлтый текст', 4],
   ['abc אבגדהוזחט xyz', 5],
   ['abc é 👩🏽‍🚀 xyz', 7],

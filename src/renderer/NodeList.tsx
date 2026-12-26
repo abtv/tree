@@ -161,7 +161,10 @@ function WindowedNodeList({
   const [measureRevision, setMeasureRevision] = useState(0)
   const [estimatedHeight, setEstimatedHeight] = useState(noteRowHeight)
   const [measuredHeights, setMeasuredHeights] = useState<ReadonlyMap<string, number>>(EMPTY_HEIGHTS)
-  const [measurementScrollTop, setMeasurementScrollTop] = useState(0)
+  const [measurementWindow, setMeasurementWindow] = useState<{ scrollTop: number; indices: readonly number[] }>({
+    scrollTop: 0,
+    indices: [],
+  })
   const committedStructuralVersion = useRef(structuralVersion)
   const appliedCorrection = useRef<LayoutState['correction']>(undefined)
   const [viewport, setViewport] = useState({ start: 0, end: 0 })
@@ -187,9 +190,11 @@ function WindowedNodeList({
 
   const publishMeasurements = useCallback(() => {
     // External measurement publication is synchronous; layout effects also finish before input.
-    setMeasurementScrollTop(
-      windowIn?.()?.scrollTop ?? listRef.current?.closest('.scroll-viewport')?.scrollTop ?? globalThis.scrollY,
-    )
+    setMeasurementWindow({
+      scrollTop:
+        windowIn?.()?.scrollTop ?? listRef.current?.closest('.scroll-viewport')?.scrollTop ?? globalThis.scrollY,
+      indices: Array.from(observedElementsRef.current.values(), (element) => Number(element.dataset.nodeIndex)),
+    })
     setMeasuredHeights(new Map(heightsRef.current))
     setMeasureRevision((revision) => revision + 1)
   }, [windowIn])
@@ -286,7 +291,9 @@ function WindowedNodeList({
   // window based on the previous (possibly empty) layout and remount still-visible editors.
   const layoutKey = `${structuralVersion}:${measureRevision}:${visibleRows.length}`
   if (layoutState.key !== layoutKey) {
-    const layout = windowed ? buildLayout(visibleRows, measuredHeights, estimatedHeight, focusedIndex) : EMPTY_LAYOUT
+    const layout = windowed
+      ? buildLayout(visibleRows, measuredHeights, estimatedHeight, focusedIndex, measurementWindow.indices)
+      : EMPTY_LAYOUT
     const compatible =
       windowed && layoutState.structuralVersion === structuralVersion && layoutState.layout.count === layout.count
     const pending = layoutState.correction?.delta ?? 0
@@ -302,7 +309,7 @@ function WindowedNodeList({
           ? undefined
           : {
               delta: correction,
-              beforeTop: layoutState.correction?.beforeTop ?? measurementScrollTop,
+              beforeTop: layoutState.correction?.beforeTop ?? measurementWindow.scrollTop,
             },
     })
   }
