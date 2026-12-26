@@ -228,6 +228,34 @@ it('repeats an insertion directly before a hyperlink, which joins its word and i
   expect(link()?.getAttribute('href')).toBe(url)
 })
 
+// @requirement PRODUCT.md §13
+it('ends a hyperlink when a slash before its host is deleted and brings it back when both are typed again', async () => {
+  const url = 'https://example.com'
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'a', text: url, children: [] }] },
+  })
+  const editor = () => editorLabelled(container, 'Node 1')
+  const link = () => editor().querySelector('a')
+  await vi.waitFor(editor)
+  editor().focus()
+  setCaret(editor(), 6)
+
+  await userEvent.keyboard('x')
+  await expect.poll(() => nodeText(editor())).toBe('https:/example.com')
+  await expect.poll(link).toBeNull()
+  await userEvent.keyboard('x')
+  await expect.poll(() => nodeText(editor())).toBe('https:example.com')
+  await expect.poll(link).toBeNull()
+  expect(document.activeElement).toBe(editor())
+
+  await userEvent.keyboard('i//{Escape}')
+
+  await expect.poll(() => nodeText(editor())).toBe(url)
+  await expect.poll(() => link()?.getAttribute('href')).toBe(url)
+  expect(document.activeElement).toBe(editor())
+})
+
 // @requirement PRODUCT.md §20.2.19
 it('preserves an intervening hyperlink and undoes a disjoint dot replay in one step', async () => {
   const url = 'https://a.test'

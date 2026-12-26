@@ -1,7 +1,13 @@
 import type { LinkRange } from './document-types'
 
+/**
+ * The scheme, exactly two slashes and the first character of the host. URL construction alone is more lenient: it
+ * also takes `https:example.com`, `https:/example.com` and backslashes for a complete address.
+ */
+const HTTP_ADDRESS_START = /^https?:\/\/[^/\\]/i
+
 export function isHttpUrl(value: string): boolean {
-  if (/\s/.test(value)) return false
+  if (/\s/.test(value) || !HTTP_ADDRESS_START.test(value)) return false
   try {
     const url = new URL(value)
     // URL construction already rejects HTTP(S) URLs without a host. Removing just
@@ -16,7 +22,7 @@ export function isHttpUrl(value: string): boolean {
 export function* recognizeHttpLinks(text: string): Generator<LinkRange> {
   for (const match of text.matchAll(/\S+/g)) {
     const url = match[0]
-    if (!/^https?:/i.test(url) || !isHttpUrl(url)) continue
+    if (!isHttpUrl(url)) continue
     yield { start: match.index, end: match.index + url.length, url }
   }
 }

@@ -334,8 +334,22 @@ describe('document operations', () => {
   it('recognizes only valid HTTP and HTTPS URLs', () => {
     expect(isHttpUrl('https://example.com')).toBe(true)
     expect(isHttpUrl('http://localhost:8080/path')).toBe(true)
+    expect(isHttpUrl('HTTPS://EXAMPLE.COM')).toBe(true)
     expect(isHttpUrl('example.com')).toBe(false)
     expect(isHttpUrl('javascript:alert(1)')).toBe(false)
+  })
+
+  // @requirement PRODUCT.md §13
+  it.each([
+    'https:example.com',
+    'http:example.com',
+    'https:/example.com',
+    'https:///example.com',
+    'https:\\\\example.com',
+    'https://\\example.com',
+  ])('takes %s, an address without exactly two slashes before its host, for ordinary text', (word) => {
+    expect(isHttpUrl(word)).toBe(false)
+    expect(nodeLinks({ text: `See ${word} now` })).toEqual([])
   })
 
   // @requirement PRODUCT.md §13
