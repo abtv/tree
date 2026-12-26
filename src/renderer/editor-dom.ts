@@ -71,7 +71,7 @@ export function visualTextGeometry(element: HTMLElement): {
   return { position, dispose }
 }
 
-export function copyEditorMetrics(style: CSSStyleDeclaration, mirror: HTMLElement): void {
+function copyEditorMetrics(style: CSSStyleDeclaration, mirror: HTMLElement): void {
   // A computed font shorthand can be empty when the editor disables ligatures.
   // Copy the longhands so the mirror never falls back to the body's text metrics.
   for (const property of [
@@ -100,6 +100,52 @@ export function copyEditorMetrics(style: CSSStyleDeclaration, mirror: HTMLElemen
     mirror.style.setProperty(property, style.getPropertyValue(property))
 }
 
+// Only the active line of a focused multiline textarea keeps a mirror. Other fields
+// (for example a neighbor during vertical motion) use a command-local measurement.
+const activeMirrors = new WeakMap<HTMLTextAreaElement, HTMLDivElement>()
+
+function createTextareaMirror(input: HTMLTextAreaElement): HTMLDivElement {
+  const mirror = input.ownerDocument.createElement('div')
+  mirror.inert = true
+  Object.assign(mirror.style, {
+    position: 'fixed',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+    whiteSpace: 'pre-wrap',
+    left: '0',
+    top: '0',
+  })
+  return mirror
+}
+
+function syncTextareaMirror(input: HTMLTextAreaElement, mirror: HTMLDivElement): void {
+  // Keep live layout, not cached coordinates. Text, width and typography can
+  // all change without a focus change, including between two geometry reads.
+  copyEditorMetrics(getComputedStyle(input), mirror)
+  mirror.style.width = `${input.getBoundingClientRect().width}px`
+  if (mirror.textContent !== input.value) mirror.textContent = input.value
+  if (!mirror.isConnected) input.ownerDocument.body.append(mirror)
+}
+
+export function retainTextareaLayout(input: HTMLTextAreaElement) {
+  const mirror = createTextareaMirror(input)
+  activeMirrors.set(input, mirror)
+  return {
+    characterTop(cursor: number): number {
+      syncTextareaMirror(input, mirror)
+      const text = mirror.firstChild!
+      const range = input.ownerDocument.createRange()
+      range.setStart(text, cursor)
+      range.setEnd(text, cursor + (input.value.codePointAt(cursor)! > 0xffff ? 2 : 1))
+      return range.getBoundingClientRect().top - mirror.getBoundingClientRect().top
+    },
+    dispose(): void {
+      activeMirrors.delete(input)
+      mirror.remove()
+    },
+  }
+}
+
 function measureTextGeometry(element: HTMLElement): {
   position: (offset: number) => { top: number; left: number }
   /** The box of the character that starts at a grapheme offset, relative to the editor's border box. */
@@ -107,20 +153,13 @@ function measureTextGeometry(element: HTMLElement): {
   dispose: () => void
 } {
   let measured = element
+  let temporary: HTMLDivElement | undefined
   if (element instanceof HTMLTextAreaElement) {
-    measured = document.createElement('div')
-    const style = getComputedStyle(element)
-    copyEditorMetrics(style, measured)
-    Object.assign(measured.style, {
-      position: 'fixed',
-      visibility: 'hidden',
-      whiteSpace: 'pre-wrap',
-      width: `${element.getBoundingClientRect().width}px`,
-      left: '0',
-      top: '0',
-    })
-    measured.textContent = element.value
-    document.body.append(measured)
+    const retained = activeMirrors.get(element)
+    const mirror = retained ?? createTextareaMirror(element)
+    if (retained === undefined) temporary = mirror
+    syncTextareaMirror(element, mirror)
+    measured = mirror
   }
   const text = nodeText(element)
   const textNodes: { node: Node; start: number; end: number }[] = []
@@ -158,7 +197,7 @@ function measureTextGeometry(element: HTMLElement): {
     box,
     dispose: () => {
       range.detach()
-      if (measured !== element) measured.remove()
+      temporary?.remove()
     },
   }
 }

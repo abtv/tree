@@ -1,4 +1,4 @@
-import { caretLineRect, copyEditorMetrics, getSelectionEndpoints, hasMultiCharacterSelection } from './editor-dom'
+import { caretLineRect, getSelectionEndpoints, hasMultiCharacterSelection, retainTextareaLayout } from './editor-dom'
 
 /** Paint-only projection of the current caret. Never changes selection, focus or document state. */
 export function createActiveLineHighlight() {
@@ -9,8 +9,15 @@ export function createActiveLineHighlight() {
   let mounted = false
   let readRoot: () => HTMLElement | null = () => null
   let typedCaret: { node: Text; offset: number } | undefined
+  let layout: ReturnType<typeof retainTextareaLayout> | undefined
+
+  const releaseLayout = (): void => {
+    layout?.dispose()
+    layout = undefined
+  }
 
   const clear = (): void => {
+    releaseLayout()
     previous?.removeAttribute('data-active-line')
     previous?.style.removeProperty('--active-line-top')
     previous?.style.removeProperty('--active-line-height')
@@ -19,6 +26,7 @@ export function createActiveLineHighlight() {
 
   const observe = (element: HTMLElement | undefined): void => {
     if (element === observed) return
+    releaseLayout()
     resize?.disconnect()
     observed = element
     if (element !== undefined) resize?.observe(element)
@@ -78,12 +86,23 @@ export function createActiveLineHighlight() {
     let rect: DOMRect | undefined
     if (bounds.height <= height + inset + 1) {
       // A single line needs no caret measurement or textarea mirror, but its row may be taller.
+      releaseLayout()
       rect = bounds
     } else if (input.dataset.readOnlyLine !== undefined) {
       // An Archive row has no caret: it names a character on its selected display line.
       rect = caretLineRect(input, Number(input.dataset.readOnlyLine))
     } else if (input instanceof HTMLTextAreaElement) {
-      rect = textareaCaretRect(input, root.classList.contains('vim-state-normal') && !hasMultiCharacterSelection(input))
+      const normal = root.classList.contains('vim-state-normal') && !hasMultiCharacterSelection(input)
+      const cursor = normal || input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd
+      // The textarea grows to fit its content, including an empty line after a final newline.
+      if (cursor === input.value.length) {
+        releaseLayout()
+        rect = lastLineRect(bounds, style, height)
+      } else {
+        layout ??= retainTextareaLayout(input)
+        const top = bounds.top + layout.characterTop(cursor) - input.scrollTop
+        rect = new DOMRect(bounds.left, top, bounds.width, height)
+      }
     } else {
       const selection = input.ownerDocument.getSelection()
       if (selection !== null && selection.rangeCount > 0 && input.contains(selection.focusNode)) {
@@ -119,9 +138,7 @@ export function createActiveLineHighlight() {
             input.textContent?.endsWith('\n') &&
             getSelectionEndpoints(input).focus === input.textContent.length
           ) {
-            const bottomInset =
-              (Number.parseFloat(style.paddingBottom) || 0) + (Number.parseFloat(style.borderBottomWidth) || 0)
-            rect = new DOMRect(bounds.left, bounds.bottom - bottomInset - height, bounds.width, height)
+            rect = lastLineRect(bounds, style, height)
           }
         }
         range.detach()
@@ -228,31 +245,7 @@ export function createActiveLineHighlight() {
   }
 }
 
-/** A single disposable mirror of the focused textarea, including an empty final insertion line. */
-function textareaCaretRect(input: HTMLTextAreaElement, normal: boolean): DOMRect {
-  const bounds = input.getBoundingClientRect()
-  const style = getComputedStyle(input)
-  const mirror = input.ownerDocument.createElement('div')
-  copyEditorMetrics(style, mirror)
-  Object.assign(mirror.style, {
-    position: 'fixed',
-    visibility: 'hidden',
-    pointerEvents: 'none',
-    whiteSpace: 'pre-wrap',
-    left: `${bounds.left}px`,
-    top: `${bounds.top - input.scrollTop}px`,
-    width: `${bounds.width}px`,
-  })
-  const cursor = normal || input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd
-  const text = input.ownerDocument.createTextNode(input.value + '\u200b')
-  mirror.append(text)
-  const range = input.ownerDocument.createRange()
-  range.setStart(text, cursor)
-  range.setEnd(text, cursor + (input.value.codePointAt(cursor)! > 0xffff ? 2 : 1))
-  input.ownerDocument.body.append(mirror)
-  try {
-    return range.getBoundingClientRect()
-  } finally {
-    mirror.remove()
-  }
+function lastLineRect(bounds: DOMRect, style: CSSStyleDeclaration, height: number): DOMRect {
+  const bottomInset = (Number.parseFloat(style.paddingBottom) || 0) + (Number.parseFloat(style.borderBottomWidth) || 0)
+  return new DOMRect(bounds.left, bounds.bottom - bottomInset - height, bounds.width, height)
 }

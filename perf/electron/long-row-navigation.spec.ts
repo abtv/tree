@@ -1,9 +1,16 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, TestInfo } from '@playwright/test'
 import { expect, launchTree, round, seedDocument, test, wideSeed } from './fixtures'
 import { recordPerfResult } from '../results'
 
+interface MotionProbe {
+  longRowMotion: number[]
+  offsets: number[]
+  longRowListener: (event: KeyboardEvent) => void
+}
+
 async function caretOffset(input: Locator): Promise<number> {
   return input.evaluate((element) => {
+    if (element instanceof HTMLTextAreaElement) return element.selectionStart
     const selection = getSelection()!
     const before = document.createRange()
     before.selectNodeContents(element)
@@ -14,7 +21,20 @@ async function caretOffset(input: Locator): Promise<number> {
 
 // @requirement PRODUCT.md §22.2
 test('vertical Vim motion stays responsive throughout a long row', async ({ userDataDir }, info) => {
-  const words = `https://ab ${'Synthetic pasted content with ordinary words. '.repeat(1200).slice(0, 50_000)}`
+  await measureLongRow(userDataDir, info, 'tree')
+})
+
+// @requirement PRODUCT.md §22.2
+test('vertical Vim motion stays responsive in a long plain row with four-times CPU throttling', async ({
+  userDataDir,
+}, info) => {
+  await measureLongRow(userDataDir, info, 'plain-throttled')
+})
+
+async function measureLongRow(userDataDir: string, info: TestInfo, view: 'tree' | 'plain-throttled'): Promise<void> {
+  const plain = view === 'plain-throttled'
+  const content = 'Synthetic pasted content with ordinary words. '.repeat(1200).slice(0, 50_000)
+  const words = plain ? content : `https://ab ${content}`
   // The only `#` marks the middle, so `f#` reaches it in one motion.
   const text = `${words.slice(0, 25_000)}#${words.slice(25_001)}`
   const seed = wideSeed(100)
@@ -27,8 +47,10 @@ test('vertical Vim motion stays responsive throughout a long row', async ({ user
   seedDocument(userDataDir, seed)
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
-  {
-    const view = 'tree'
+  const session = plain ? await window.context().newCDPSession(window) : undefined
+  // Rebuilding a textarea mirror on every geometry read can consume the entire repeat interval.
+  await session?.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  try {
     const input = window.locator('[data-node-id="c0"] .node-input')
     await input.focus()
     await expect(input).toBeFocused()
@@ -40,15 +62,15 @@ test('vertical Vim motion stays responsive throughout a long row', async ({ user
       if (position === 'end') await window.keyboard.press('$')
       const initial = position === 'start' ? 0 : position === 'middle' ? 25_000 : text.length - 1
       expect(await caretOffset(input)).toBe(initial)
-      await window.evaluate(() => {
-        const probe = globalThis as unknown as {
-          longRowMotion: number[]
-          longRowListener: (event: KeyboardEvent) => void
-        }
+      await input.evaluate((field) => {
+        const probe = globalThis as unknown as MotionProbe
         const samples: number[] = []
         probe.longRowMotion = samples
+        probe.offsets = []
         probe.longRowListener = (event) => {
           if (!['j', 'k'].includes(event.key)) return
+          // A fast no-op would also finish at the original offset after each pair.
+          if (event.target === field && field instanceof HTMLTextAreaElement) probe.offsets.push(field.selectionStart)
           requestAnimationFrame(() => requestAnimationFrame(() => samples.push(performance.now() - event.timeStamp)))
         }
         document.addEventListener('keydown', probe.longRowListener, true)
@@ -64,21 +86,24 @@ test('vertical Vim motion stays responsive throughout a long row', async ({ user
           await new Promise((resolve) => setTimeout(resolve, 16))
         }
       }, position)
-      await window.waitForFunction(
-        () => (globalThis as unknown as { longRowMotion: number[] }).longRowMotion.length === 40,
-      )
-      const samples = await window.evaluate(() => {
-        const { longRowListener, longRowMotion } = globalThis as unknown as {
-          longRowListener: (event: KeyboardEvent) => void
-          longRowMotion: number[]
-        }
+      await window.waitForFunction(() => (globalThis as unknown as MotionProbe).longRowMotion.length === 40)
+      const { samples, offsets } = await window.evaluate(() => {
+        const { longRowListener, longRowMotion, offsets } = globalThis as unknown as MotionProbe
         // Setup keys for the next position are not part of this measurement.
         document.removeEventListener('keydown', longRowListener, true)
-        return longRowMotion.toSorted((a, b) => a - b)
+        return { samples: longRowMotion.toSorted((a, b) => a - b), offsets }
       })
       expect(samples).toHaveLength(40)
 
-      await expect(input).toHaveText(text)
+      if (plain) {
+        await expect(input).toHaveValue(text)
+        expect(offsets).toHaveLength(40)
+        for (let index = 0; index < offsets.length; index += 2) {
+          expect(offsets[index]).toBe(initial)
+          if (position === 'end') expect(offsets[index + 1]).toBeLessThan(initial)
+          else expect(offsets[index + 1]).toBeGreaterThan(initial)
+        }
+      } else await expect(input).toHaveText(text)
       await expect(input).toBeFocused()
       expect(await caretOffset(input)).toBe(initial)
       const metrics = { twoRafP95Ms: round(samples[38]!), twoRafMaxMs: round(samples[39]!) }
@@ -94,5 +119,7 @@ test('vertical Vim motion stays responsive throughout a long row', async ({ user
       expect(metrics.twoRafMaxMs).toBeLessThan(100)
     }
     await window.screenshot({ path: info.outputPath(`long-row-${view}.png`) })
+  } finally {
+    await session?.detach()
   }
-})
+}

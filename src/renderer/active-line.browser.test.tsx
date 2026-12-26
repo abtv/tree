@@ -16,6 +16,90 @@ function lineTop(editor: Element) {
 }
 
 // @requirement PRODUCT.md §2.1
+// @requirement PRODUCT.md §22.2
+it('reuses the focused plain text layout across repeated motions and releases it on focus change', async () => {
+  const text = 'A long wrapped note. '.repeat(500)
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'long', text, children: [] },
+        { id: 'other', text: 'Next', children: [] },
+      ],
+    },
+  })
+  const input = await editorAt(container, 1)
+  const other = await editorAt(container, 2)
+  await expect.element(input).toHaveFocus()
+  await document.fonts.ready
+  const height = Number.parseFloat(getComputedStyle(input).lineHeight)
+  await userEvent.keyboard('j')
+  await expect.poll(() => lineTop(input)).toBe(height)
+  const mirrors = () =>
+    [...document.body.children].filter((element) => !element.contains(container) && element.textContent === text)
+  const [mirror] = mirrors()
+  expect(mirror).toHaveAttribute('inert')
+
+  // Rebuilding a hidden full-text mirror forces Chromium to lay the note out on each read.
+  let copies = 0
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node instanceof HTMLElement && node.textContent?.startsWith(text)) copies++
+      }
+    }
+  })
+  observer.observe(document.body, { childList: true })
+  try {
+    await userEvent.keyboard('jkjkj')
+    await expect.poll(() => lineTop(input)).toBe(2 * height)
+
+    expect(input).toHaveFocus()
+    expect(copies).toBe(0)
+    expect(mirrors()).toEqual([mirror])
+  } finally {
+    observer.disconnect()
+  }
+
+  other.focus()
+
+  await expect.element(other).toHaveFocus()
+  expect(highlight(input).content).toBe('none')
+  expect(mirrors()).toHaveLength(0)
+})
+
+// @requirement PRODUCT.md §2.1
+it('uses current wrapping after editing inside a plain note and resizing without a focus change', async () => {
+  await page.viewport(1100, 600)
+  const prefix = 'a'.repeat(150)
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: { roots: [{ id: 'plain', text: prefix + 'x\nEnd', children: [] }] },
+  })
+  const input = await editorAt(container, 1)
+  await expect.element(input).toHaveFocus()
+  const height = Number.parseFloat(getComputedStyle(input).lineHeight)
+  const penultimate = () => input.getBoundingClientRect().height - 2 * height
+  setCaret(input, prefix.length)
+  await expect.poll(() => lineTop(input)).toBe(penultimate())
+  const before = lineTop(input)
+
+  await userEvent.keyboard('b'.repeat(120))
+
+  expect(input).toHaveValue(prefix + 'b'.repeat(120) + 'x\nEnd')
+  expect(penultimate()).toBeGreaterThan(before)
+  await expect.poll(() => lineTop(input)).toBe(penultimate())
+  const after = lineTop(input)
+
+  await page.viewport(520, 600)
+
+  await expect.poll(penultimate).toBeGreaterThan(after)
+  await expect.poll(() => lineTop(input)).toBe(penultimate())
+  expect(getSelectionRange(input)).toEqual({ start: 270, end: 270 })
+  expect(input).toHaveFocus()
+})
+
+// @requirement PRODUCT.md §2.1
 // @requirement PRODUCT.md §27.6
 it('reserves a line for a blank Archive heading and a focused standard image caption', async () => {
   const bytes = await syntheticImage()
