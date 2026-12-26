@@ -312,6 +312,75 @@ for (const rate of [1, 4]) {
   })
 }
 
+// @requirement PRODUCT.md §20.2.9
+// @requirement PRODUCT.md §22.2
+test('entering a long Vim note stays responsive in a large window at 4x CPU throttling', async ({
+  userDataDir,
+}, info) => {
+  const paragraph =
+    'Review the draft for the next release. Check the notes for details before the meeting. ' +
+    'Пожалуйста, проверьте текст. Обсудим планы на следующую неделю. '
+  const article = paragraph.repeat(Math.ceil(50_000 / paragraph.length)).slice(0, 50_000)
+  const roots = Array.from({ length: 4000 }, (_, i) => ({
+    id: `n${i}`,
+    text: i === 1 ? article : `Review the draft ${i}`,
+    children: [],
+  }))
+  seedDocument(userDataDir, {
+    version: 7,
+    document: { roots },
+    location: { currentParentId: null, selectedNodeId: 'n0' },
+  })
+
+  await inLargeWindow(userDataDir, 4, async ({ window }) => {
+    const first = window.locator('[data-node-id="n0"] .node-input')
+    const long = window.locator('[data-node-id="n1"] .node-input')
+    await expect(first).toBeFocused()
+    await window.keyboard.press('w')
+    const samples = await observeVerticalMotion(window)
+    const count = 9
+
+    // Wait for both frames on each side. A repeat inside the same note would reuse
+    // its focused layout and miss the cost of measuring it on entry.
+    for (let i = 0; i < count; i++) {
+      for (const key of ['j', 'k'] as const) {
+        await window.keyboard.press(key)
+        await window.waitForFunction(({ samples, key, i }) => (samples[key]?.[i]?.feedback ?? 0) > 0, {
+          samples,
+          key,
+          i,
+        })
+        await expect(key === 'j' ? long : first).toBeFocused()
+      }
+    }
+
+    const moves = await samples.jsonValue()
+    await samples.dispose()
+    for (const key of ['j', 'k'] as const) {
+      expect(moves[key]).toHaveLength(count)
+      for (const step of moves[key]!) {
+        expect(step.cursor).toEqual({ id: key === 'j' ? 'n1' : 'n0', start: 7, end: 8 })
+        expect(step.processing).toBeGreaterThan(0)
+      }
+    }
+    await expect(first).toHaveValue(roots[0]!.text)
+    await expect(long).toHaveValue(article)
+    writeFileSync(info.outputPath('entry.json'), JSON.stringify(moves, null, 2))
+    const processingMs = median(moves.j!.map((step) => step.processing))
+    const twoRafMs = median(moves.j!.map((step) => step.feedback))
+    recordPerfResult({
+      kind: 'state',
+      scenario: 'large-window-long-note-entry-4x',
+      samples: count,
+      metrics: { processingMs, twoRafMs },
+    })
+
+    // Across three launches, median handler time was 56–61 ms with three layouts and 32–35 ms with one.
+    expect(processingMs).toBeLessThan(48)
+    expect(twoRafMs).toBeLessThan(75)
+  })
+})
+
 // @requirement PRODUCT.md §20.14.3
 // @requirement PRODUCT.md §22.1
 test('Search publishes a broad query without a long frame in a large window at 4x CPU throttling', async ({

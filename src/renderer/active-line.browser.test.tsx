@@ -63,6 +63,59 @@ it('keeps one line of context through empty, plain and linked rows without remea
   expect(copies).toBe(0)
 })
 
+// @requirement PRODUCT.md §20.2.9
+// @requirement PRODUCT.md §20.8
+// @requirement PRODUCT.md §22.2
+it('lays out a wrapped destination once for movement, reveal and the focused line', async () => {
+  await page.viewport(900, 460)
+  const text = 'Review the notes from our meeting. '.repeat(500)
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'first', text: 'Review the plan', children: [] },
+        { id: 'long', text, children: [] },
+      ],
+    },
+  })
+  const first = await editorAt(container, 1)
+  const long = await editorAt(container, 2)
+  await expect.element(first).toHaveFocus()
+  await document.fonts.ready
+  await userEvent.keyboard('w')
+  const copies: HTMLElement[] = []
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node instanceof HTMLElement && node.inert && node.textContent === text) copies.push(node)
+      }
+    }
+  })
+  observer.observe(document.body, { childList: true })
+
+  try {
+    await userEvent.keyboard('j')
+
+    await expect.element(long).toHaveFocus()
+    expect(getSelectionRange(long)).toEqual({ start: 7, end: 8 })
+    await expect.poll(() => lineTop(long)).toBe(0)
+    expect(copies).toHaveLength(1)
+    expect(copies[0]!.isConnected).toBe(true)
+
+    await userEvent.keyboard('jk')
+    await expect.poll(() => lineTop(long)).toBe(0)
+    expect(getSelectionRange(long)).toEqual({ start: 7, end: 8 })
+    expect(copies).toHaveLength(1)
+
+    await userEvent.keyboard('k')
+    await expect.element(first).toHaveFocus()
+    expect(getSelectionRange(first)).toEqual({ start: 7, end: 8 })
+    expect(copies[0]!.isConnected).toBe(false)
+  } finally {
+    observer.disconnect()
+  }
+})
+
 // @requirement PRODUCT.md §2.1
 // @requirement PRODUCT.md §22.2
 it('reuses the focused plain text layout across repeated motions and releases it on focus change', async () => {

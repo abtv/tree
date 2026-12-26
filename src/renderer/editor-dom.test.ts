@@ -175,6 +175,22 @@ describe('visual text geometry', () => {
     }
   })
 
+  // @requirement PRODUCT.md §22.2
+  it('drops an unclaimed layout after the immediate focus commit', async () => {
+    const input = document.createElement('textarea')
+    input.value = 'First line\nSecond line'
+    input.getBoundingClientRect = () => new DOMRect(0, 0, 200, 40)
+    const geometry = visualTextGeometry(input)
+    const mirror = document.body.lastElementChild!
+
+    geometry.dispose('focus')
+
+    expect(mirror.textContent).toBe(input.value)
+    expect(mirror.isConnected).toBe(true)
+    await Promise.resolve()
+    expect(mirror.isConnected).toBe(false)
+  })
+
   it('measures rich graphemes across spans without creating a textarea mirror', () => {
     const input = document.createElement('div')
     input.innerHTML = 'a<span>👩</span><a>‍💻</a>b'

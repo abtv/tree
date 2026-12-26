@@ -76,6 +76,93 @@ it('keeps a different element that the application focused while the window was 
   expect(document.activeElement).toBe(other)
 })
 
+function scrolledList(outside = false) {
+  const { topLevel, editor, other } = layout()
+  const viewport = document.createElement('div')
+  viewport.className = 'scroll-viewport'
+  viewport.append(topLevel, editor, other)
+  document.body.append(viewport)
+  if (outside) viewport.after(editor)
+  viewport.scrollTop = 900
+  editor.focus()
+  leaveWindow()
+  return { viewport, first: topLevel, editor, other }
+}
+
+it('keeps the original list window when native initial focus tries to scroll to the first mounted control', () => {
+  const { viewport, first, editor } = scrolledList()
+  first.focus()
+  viewport.scrollTop = 500
+
+  viewport.dispatchEvent(new Event('scroll'))
+
+  expect(viewport.scrollTop).toBe(900)
+  returnToWindow()
+  expect(document.activeElement).toBe(editor)
+})
+
+it('restores a native scroll when an outside field regains focus before the scroll event', () => {
+  const { viewport, first, editor } = scrolledList(true)
+  viewport.scrollTop = 500
+
+  returnToWindow(first)
+
+  expect(viewport.scrollTop).toBe(900)
+  expect(document.activeElement).toBe(editor)
+})
+
+it('does not undo subsequent scrolling while the window is inactive', () => {
+  const { viewport, first, editor } = scrolledList()
+  first.focus()
+  viewport.scrollTop = 500
+  viewport.dispatchEvent(new Event('scroll'))
+
+  viewport.scrollTop = 300
+  viewport.dispatchEvent(new Event('scroll'))
+  viewport.prepend(document.createElement('button'))
+  returnToWindow()
+
+  expect(viewport.scrollTop).toBe(300)
+  expect(document.activeElement).toBe(editor)
+})
+
+it('allows an inactive wheel scroll when initial focus did not move the list', () => {
+  const { viewport, first, editor } = scrolledList()
+  first.focus()
+
+  viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -50 }))
+  viewport.scrollTop = 850
+  viewport.dispatchEvent(new Event('scroll'))
+  viewport.prepend(document.createElement('button'))
+  returnToWindow()
+
+  expect(viewport.scrollTop).toBe(850)
+  expect(document.activeElement).toBe(editor)
+})
+
+it('keeps a deliberate focus change and scroll while the window is inactive', () => {
+  const { viewport, other } = scrolledList()
+  other.focus()
+  viewport.scrollTop = 500
+
+  viewport.dispatchEvent(new Event('scroll'))
+  returnToWindow()
+
+  expect(viewport.scrollTop).toBe(500)
+  expect(document.activeElement).toBe(other)
+})
+
+it('stops watching the scrolled list on disposal', () => {
+  const { viewport, first } = scrolledList()
+  stop?.()
+  first.focus()
+  viewport.scrollTop = 500
+
+  viewport.dispatchEvent(new Event('scroll'))
+
+  expect(viewport.scrollTop).toBe(500)
+})
+
 it('returns to the left control within an open modal dialog', () => {
   const { editor } = layout()
   editor.focus()

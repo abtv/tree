@@ -195,6 +195,7 @@ test(
               { id: 'rich', text, children: [] },
             ],
           },
+          ...Array.from({ length: 200 }, (_, i) => ({ id: `task${i}`, text: `Review plans ${i}`, children: [] })),
         ],
       },
       location: { currentParentId: 'branch', selectedNodeId: 'plain' },
@@ -213,10 +214,11 @@ test(
     const plain = node(window, 1)
     const rich = node(window, 2)
     // Unlike another focused window, these deactivations make Chromium focus the first control on return.
-    const leaveAndReturn = async (leave: 'hide' | 'blur'): Promise<void> => {
+    const leaveAndReturn = async (leave: 'hide' | 'blur', whileAway?: () => Promise<void>): Promise<void> => {
       if (leave === 'hide') await app.evaluate(({ app }) => app.hide())
       else await main.evaluate((browserWindow) => browserWindow.blur())
       await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(false)
+      await whileAway?.()
       // Cmd+0 surfaces the window with the same show and focus calls.
       await main.evaluate((browserWindow) => {
         browserWindow.show()
@@ -305,6 +307,57 @@ test(
 
     await expect(window.locator('.command-panel')).toHaveCount(0)
     await expect(rich).toBeFocused()
+
+    // At Top level the initial tab stop is in the list. Native focus can scroll it
+    // into view and mount earlier rows while the application is inactive.
+    await window.getByRole('button', { name: 'Top level', exact: true }).click()
+    await window.keyboard.press('G')
+    const last = window.locator('[data-node-id="task199"] .node-input')
+    await expect(last).toBeFocused()
+    await window.keyboard.press('0')
+    await window.keyboard.press('w')
+    await expect(last).toHaveJSProperty('selectionStart', 7)
+    await expect(last).toBeInViewport({ ratio: 1 })
+    await expect(window.locator('[data-node-id="branch"]')).toHaveCount(0)
+    const viewport = window.locator('.scroll-viewport')
+    const top = await viewport.evaluate((element) => element.scrollTop)
+    expect(top).toBeGreaterThan(0)
+
+    await leaveAndReturn('blur', async () => {
+      // Let native initial focus and the next paint settle before the window becomes key again.
+      await window.evaluate(
+        () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      )
+      expect(await window.evaluate(() => document.hasFocus())).toBe(false)
+      expect(await viewport.evaluate((element) => element.scrollTop)).toBe(top)
+      const selected = window.locator('[data-node-id="task199"]')
+      await window.screenshot({ path: test.info().outputPath('inactive-scrolled-list.png') })
+      expect(await selected.evaluate((row) => getComputedStyle(row, '::after').content)).toBe('""')
+    })
+
+    await expect(last).toBeFocused()
+    await expect(last).toHaveJSProperty('selectionStart', 7)
+    await expect(last).toHaveJSProperty('selectionEnd', 8)
+    expect(await viewport.evaluate((element) => element.scrollTop)).toBe(top)
+
+    await window.keyboard.press('Meta+Shift+p')
+    await command.fill('toggle')
+    const panelTop = await viewport.evaluate((element) => element.scrollTop)
+
+    await leaveAndReturn('hide')
+
+    await expect(command).toBeFocused()
+    await expect(command).toHaveValue('toggle')
+    expect(await viewport.evaluate((element) => element.scrollTop)).toBe(panelTop)
+
+    await window.keyboard.press('Escape')
+    await expect(last).toBeFocused()
+    await window.keyboard.press('k')
+
+    const previous = window.locator('[data-node-id="task198"] .node-input')
+    await expect(previous).toBeFocused()
+    await expect(previous).toHaveJSProperty('selectionStart', 7)
+    await expect(previous).toHaveJSProperty('selectionEnd', 8)
   },
 )
 

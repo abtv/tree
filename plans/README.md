@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Vim motion, Search publication and idle input](interaction-cpu.md) | In progress | I. Check the first Vim movement after a pause and focus return. |
+| [Vim motion, Search publication and idle input](interaction-cpu.md) | Awaiting owner acceptance | Confirm the result and that no tasks remain from this review. |
 | [Search and Vim responsiveness follow-up](responsiveness-follow-up.md) | Awaiting owner acceptance | Confirm the result and that no tasks remain from this review. |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.

@@ -118,7 +118,7 @@ function editorLines(input: HTMLElement): Pick<LineGeometry, 'orderedText' | 'si
 export function visualTextGeometry(
   element: HTMLElement,
   batch?: TextareaMirrorBatch,
-): LineGeometry & { dispose: () => void } {
+): LineGeometry & { dispose: (next?: 'focus') => void } {
   const lines = editorLines(element)
   // Leaving a single line or entering it at the first column may need no measured positions.
   let measured = lines?.singleLine === undefined ? measureTextGeometry(element) : undefined
@@ -135,7 +135,7 @@ export function visualTextGeometry(
       if (positions.size < 256) positions.set(offset, point)
       return point
     },
-    dispose: () => measured?.dispose(),
+    dispose: (next) => measured?.dispose(lines?.singleLine === undefined ? next : undefined),
   }
 }
 
@@ -168,9 +168,21 @@ function copyEditorMetrics(style: CSSStyleDeclaration, mirror: HTMLElement): voi
     mirror.style.setProperty(property, style.getPropertyValue(property))
 }
 
-// Only the active line of a focused multiline textarea keeps a mirror. Other fields
-// (for example a neighbor during vertical motion) use a command-local measurement.
+// The active line owns the only long-lived mirror. A vertical move can also lend the
+// measured destination to the immediate reveal and the focus commit that follows it.
 const activeMirrors = new WeakMap<HTMLTextAreaElement, HTMLDivElement>()
+const pendingMirrors = new WeakMap<HTMLTextAreaElement, HTMLDivElement>()
+
+function offerTextareaMirror(input: HTMLTextAreaElement, mirror: HTMLDivElement): void {
+  pendingMirrors.get(input)?.remove()
+  pendingMirrors.set(input, mirror)
+  // A canceled, superseded or unmounted destination might never receive focus.
+  queueMicrotask(() => {
+    if (pendingMirrors.get(input) !== mirror) return
+    pendingMirrors.delete(input)
+    mirror.remove()
+  })
+}
 
 function createTextareaMirror(input: HTMLTextAreaElement): HTMLDivElement {
   const mirror = input.ownerDocument.createElement('div')
@@ -256,7 +268,8 @@ function insideTextareaLine(input: HTMLTextAreaElement, bounds: DOMRect, cursor:
 }
 
 export function retainTextareaLayout(input: HTMLTextAreaElement) {
-  const mirror = createTextareaMirror(input)
+  const mirror = pendingMirrors.get(input) ?? createTextareaMirror(input)
+  pendingMirrors.delete(input)
   activeMirrors.set(input, mirror)
   let lastLine: number | undefined
   return {
@@ -313,12 +326,12 @@ function measureTextGeometry(
   position: (offset: number) => { top: number; left: number }
   /** The box of the character that starts at a grapheme offset, relative to the editor's border box. */
   box: (offset: number) => CellBox
-  dispose: () => void
+  dispose: (next?: 'focus') => void
 } {
   let measured = element
   let temporary: HTMLDivElement | undefined
   if (element instanceof HTMLTextAreaElement) {
-    const retained = activeMirrors.get(element)
+    const retained = activeMirrors.get(element) ?? pendingMirrors.get(element)
     const prepared = retained === undefined ? batch?.get(element) : undefined
     if (prepared !== undefined && prepared.textContent === element.value) measured = prepared
     else {
@@ -370,10 +383,12 @@ function measureTextGeometry(
       return { top, left }
     },
     box: (offset) => characterBox(characterIndexAtOffset(boundaries, offset)),
-    dispose: () => {
+    dispose: (next) => {
       range.setStart(element.ownerDocument, 0)
       range.collapse(true)
-      temporary?.remove()
+      if (temporary === undefined) return
+      if (next === 'focus' && element instanceof HTMLTextAreaElement) offerTextareaMirror(element, temporary)
+      else temporary.remove()
     },
   }
 }

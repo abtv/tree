@@ -132,12 +132,13 @@ export function navigateVertically({
 
 type MeasureRow = (node: TreeNode) => ReturnType<typeof visualTextGeometry> | undefined
 
-/** Reuse the current row within a motion and release its DOM resources before measuring the next. */
-export function withRowGeometry(measure: MeasureRow, navigate: (geometry: MeasureRow) => void): void {
+/** Release intermediate rows immediately. Only the final focus destination can pass on its layout. */
+export function withRowGeometry(measure: MeasureRow, navigate: (geometry: MeasureRow) => string | void): void {
   let measuredId: string | undefined
   let measuredRow: ReturnType<typeof visualTextGeometry> | undefined
+  let focusId: string | void = undefined
   try {
-    navigate((node) => {
+    focusId = navigate((node) => {
       if (measuredId === node.id) return measuredRow
       measuredRow?.dispose()
       measuredRow = undefined
@@ -146,7 +147,7 @@ export function withRowGeometry(measure: MeasureRow, navigate: (geometry: Measur
       return measuredRow
     })
   } finally {
-    measuredRow?.dispose()
+    measuredRow?.dispose(focusId === measuredId ? 'focus' : undefined)
   }
 }
 
@@ -261,5 +262,6 @@ function navigateMeasuredRows(
         text: requireNode(state.document, destinationId).node.text,
       }
     }
+    if (movedFocus) return destinationId
   })
 }

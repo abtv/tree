@@ -53,6 +53,9 @@ export function createActiveLineHighlight() {
     const input = active instanceof HTMLElement && active.matches('.node-input, .read-only-node') ? active : null
     const row = input?.closest<HTMLElement>('.node-row,.current-parent') ?? null
     if (root === null || input === null || row === null || !root.contains(row)) {
+      // Chromium may temporarily select a button while the window is inactive.
+      // Keep the last measured line until real focus returns or the row goes away.
+      if (previous?.isConnected && root?.contains(previous) && !root.ownerDocument.hasFocus()) return
       observe(undefined)
       clear()
       return

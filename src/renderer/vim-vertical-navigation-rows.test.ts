@@ -201,11 +201,14 @@ describe('Normal-mode vertical motion between rows', () => {
   it('keeps a same-node line motion local to its current focus', async () => {
     const { f, input, vim } = await treeFixture()
     const token = f.snapshot().focus.token
+    const source = fixedGeometry()
+    vi.mocked(visualTextGeometry).mockReturnValueOnce(source)
     vi.mocked(visualLineCursor).mockImplementationOnce(() => 5)
 
     navigateNormalRows({ store: f.store, input, node: roots[0]!, cursor: 2, direction: 'down', count: 1, vim })
 
     expect(f.snapshot().focus.token).toBe(token)
+    expect(source.dispose).toHaveBeenCalledExactlyOnceWith(undefined)
     expect(vim.applyCaretState).toHaveBeenCalledExactlyOnceWith('a', { cursor: 5, imageActive: false })
     expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'a', cursor: 5, left: 2 * CELL })
   })
@@ -488,6 +491,25 @@ describe('Normal-mode vertical motion between rows', () => {
     },
   )
 
+  // @requirement PRODUCT.md §22.2
+  it('offers only the measured final focus destination to the next caret projection', async () => {
+    const { f, input, vim } = await treeFixture()
+    const row = document.createElement('div')
+    row.dataset.nodeId = 'b'
+    const next = boxed(document.createElement('textarea'), 200)
+    next.className = 'node-input'
+    row.append(next)
+    document.body.append(row)
+    const source = fixedGeometry()
+    const destination = fixedGeometry()
+    vi.mocked(visualTextGeometry).mockReturnValueOnce(source).mockReturnValueOnce(destination)
+
+    navigateNormalRows({ store: f.store, input, node: roots[0]!, cursor: 2, direction: 'down', count: 1, vim })
+
+    expect(source.dispose).toHaveBeenCalledExactlyOnceWith()
+    expect(destination.dispose).toHaveBeenCalledExactlyOnceWith('focus')
+  })
+
   it('releases the measured row after the motion, including when it fails', async () => {
     const { f, input, vim } = await treeFixture()
     const disposables: Array<ReturnType<typeof vi.fn>> = []
@@ -516,6 +538,27 @@ describe('Normal-mode vertical motion details', () => {
     document.body.append(input)
     return { f, input }
   }
+
+  // @requirement PRODUCT.md §22.2
+  it('releases the source immediately when moving onto an empty row', async () => {
+    const first = node('a', 'caption')
+    const { f, input } = await pairFixture(first, node('b', ''))
+    const source = fixedGeometry()
+    vi.mocked(visualTextGeometry).mockReturnValueOnce(source)
+
+    navigateNormalRows({
+      store: f.store,
+      input,
+      node: first,
+      cursor: 2,
+      direction: 'down',
+      count: 1,
+      vim: vimFixture(),
+    })
+
+    expect(f.snapshot().location.selectedNodeId).toBe('b')
+    expect(source.dispose).toHaveBeenCalledExactlyOnceWith(undefined)
+  })
 
   // @requirement PRODUCT.md §4.3
   it('skips measuring the next row when leaving an image without layout', async () => {
