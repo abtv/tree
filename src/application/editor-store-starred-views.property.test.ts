@@ -41,6 +41,18 @@ function withStars(document: Document, flags: readonly boolean[]): Document {
   return { roots: document.roots.map(star) }
 }
 
+function assertStarOrder(store: EditorStore): void {
+  const { document } = store.getSnapshot() as ReadyState
+  const expected: string[] = []
+  function collect(node: TreeNode): void {
+    if (node.starred) expected.push(node.id)
+    node.children.forEach(collect)
+  }
+  document.roots.forEach(collect)
+
+  expect(store.initialSearchResults().map(({ id }) => id)).toEqual(expected)
+}
+
 function views(expansion: ExpansionState): Map<NodeId | null, string[]> {
   const result = new Map<NodeId | null, string[]>()
   for (const [ownerId, ids] of expansion.otherViews) result.set(ownerId, [...ids].sort())
@@ -135,12 +147,14 @@ async function checkViews(
 
   expect(store.getSnapshot().status).toBe('ready')
 
+  assertStarOrder(store)
   const dropped = new Set<NodeId>()
   for (const action of commands) {
     const before = store.getSnapshot() as ReadyState
     await applyCommand(store, action, clipboard)
 
     assertViews(store, before, action, dropped)
+    assertStarOrder(store)
   }
 
   const state = store.getSnapshot() as ReadyState
@@ -155,6 +169,7 @@ async function checkViews(
   await restoredStore.initialize()
   const restored = restoredStore.getSnapshot() as ReadyState
 
+  assertStarOrder(restoredStore)
   expect(restored.document).toEqual(state.document)
   expect(persistedView(restored)).toEqual(persistedView(state))
   expect(restoredStore.getVisibleRows().map((row) => row.node.id)).toEqual(

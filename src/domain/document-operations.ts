@@ -557,7 +557,7 @@ export function toggleStarNode(document: Document, nodeId: NodeId): Document {
   if (replacement.starred) delete replacement.starred
   else replacement.starred = true
   const result = replaceNode(document, located, replacement)
-  shareIndex(document, result)
+  shareIndex(document, result, { starsChanged: true })
   inheritAttachmentIds(document, result)
   return result
 }

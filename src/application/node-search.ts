@@ -1,12 +1,12 @@
 import type { Document, TreeNode } from '../domain/document'
 import { mergeSearchMatches, prepareNodeSearch } from '../domain/node-search-query'
 import {
-  completionPath,
   label,
   nodePresentation,
-  pathText,
+  parentPresentation,
   resultText,
   type NodeResult,
+  type ParentPresentation,
   type SearchImageExcerpt,
 } from './node-result'
 import { searchScheduler, type SearchScheduler } from './search-scheduler'
@@ -56,8 +56,6 @@ interface SearchFrame {
   runs?: (ResultRun | undefined)[]
 }
 
-type ParentPresentation = Pick<NodeResult, 'path' | 'parentId' | 'pathStruckMatches'>
-
 function* firstMatch(work: SearchWork<TextMatch>): Generator<undefined, TextMatch | undefined> {
   for (const match of work) {
     if (match !== undefined) return match
@@ -104,13 +102,6 @@ function* imageExcerpt(
   return {
     ...image.excerpt,
     ...(image.node !== node ? { ancestor: label(image.node) } : node.text === '' ? { replacesTitle: true } : {}),
-  }
-}
-
-function parentPresentation(ancestors: readonly TreeNode[]): ParentPresentation {
-  return {
-    path: ancestors.length === 0 ? null : pathText(ancestors),
-    ...completionPath(ancestors),
   }
 }
 

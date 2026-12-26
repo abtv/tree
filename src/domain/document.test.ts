@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   assertDocument,
   attachImage,
@@ -30,6 +30,7 @@ import {
   subtreeHeight,
   isHttpUrl,
   validatePersistedState,
+  visitStarredNodes,
   MAX_DOCUMENT_DEPTH,
   MAX_DOCUMENT_DEPTH_ERROR,
   type Document,
@@ -599,6 +600,53 @@ describe('document operations', () => {
 
     expect(located?.index).toBe(999)
     expect(elementReads).toBe(1)
+  })
+
+  it('keeps the weak subtree cache independent of the number of ordinary leaves', () => {
+    const children = Array.from({ length: 200 }, (_, i) => ({ id: String(i), text: 'Note', children: [] }))
+    const document = { roots: [{ id: 'folder', text: 'Folder', children }] }
+    const leaves = new Set<unknown>(children)
+    const additions = vi.spyOn(WeakSet.prototype, 'add')
+    try {
+      visitStarredNodes(document, () => {
+        throw new Error('No node in this folder is starred')
+      })
+
+      expect(additions.mock.calls.filter(([key]) => leaves.has(key))).toHaveLength(0)
+    } finally {
+      additions.mockRestore()
+    }
+  })
+
+  it('prepares stars on demand and releases the order with the document index', () => {
+    let reads = 0
+    const leaf: TreeNode = {
+      id: 'leaf',
+      text: 'Todo',
+      get starred() {
+        reads++
+        return true as const
+      },
+      children: [],
+    }
+    const source = { roots: [leaf, { id: 'other', text: 'Other', children: [] }] }
+    buildNodeIndex(source)
+    const edited = editNodeText(source, 'other', 'Updated')
+    expect(reads).toBe(0)
+
+    const ids: string[] = []
+    const visit = (node: TreeNode): void => {
+      ids.push(node.id)
+    }
+    visitStarredNodes(edited, visit)
+    visitStarredNodes(edited, visit)
+    expect(reads).toBe(1)
+
+    releaseNodeIndex(edited)
+    visitStarredNodes(edited, visit)
+
+    expect(reads).toBe(2)
+    expect(ids).toEqual(['leaf', 'leaf', 'leaf'])
   })
 
   it('rebuilds a released document index on the next lookup', () => {

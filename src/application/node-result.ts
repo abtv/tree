@@ -32,26 +32,28 @@ export function label(node: TreeNode): string {
   return text || (node.attachment === undefined ? 'Empty node' : 'Image')
 }
 
-/** The path text of these ancestors: their compact labels in order, as Search shows it. */
-export function pathText(ancestors: readonly TreeNode[]): string {
-  return ancestors.map(label).join(PATH_SEPARATOR)
-}
-
 export function resultText(node: TreeNode): string {
   return node.text || label(node)
 }
 
-/** Completion ranges use the same compact labels and separators as search paths. */
-export function completionPath(ancestors: readonly TreeNode[]): Pick<NodeResult, 'parentId' | 'pathStruckMatches'> {
+export type ParentPresentation = Pick<NodeResult, 'path' | 'parentId' | 'pathStruckMatches'>
+
+/** Build the path and its completion ranges from the same compact labels. */
+export function parentPresentation(ancestors: readonly TreeNode[]): ParentPresentation {
+  const parent = ancestors.at(-1)
+  if (parent === undefined) return { path: null }
+
+  let path = ''
   const pathStruckMatches: TextMatch[] = []
-  let offset = 0
   for (const ancestor of ancestors) {
-    const length = label(ancestor).length
-    if (ancestor.struckThrough) pathStruckMatches.push({ start: offset, end: offset + length })
-    offset += length + PATH_SEPARATOR.length
+    if (path) path += PATH_SEPARATOR
+    const start = path.length
+    path += label(ancestor)
+    if (ancestor.struckThrough) pathStruckMatches.push({ start, end: path.length })
   }
   return {
-    ...(ancestors.length > 0 ? { parentId: ancestors[ancestors.length - 1]!.id } : {}),
+    path,
+    parentId: parent.id,
     ...(pathStruckMatches.length > 0 ? { pathStruckMatches } : {}),
   }
 }
@@ -70,8 +72,4 @@ export function nodePresentation(node: TreeNode): Pick<NodeResult, 'struckThroug
           },
         }),
   }
-}
-
-export function completionPresentation(node: TreeNode, ancestors: readonly TreeNode[]): Partial<NodeResult> {
-  return { ...completionPath(ancestors), ...nodePresentation(node) }
 }

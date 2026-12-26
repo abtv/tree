@@ -56,3 +56,26 @@ it('lists 3000 starred nodes among 6000 nodes, half struck through, in document 
   // Sorted grouping measured 9.5 ms on an Apple Silicon Mac (2026-11-23); document order does less work.
   expect(elapsed).toBeLessThan(200)
 })
+
+it('bounds the first empty Search traversal over a large document with sparse stars', () => {
+  const durations: number[] = []
+  for (let run = 0; run < 5; run++) {
+    const roots = Array.from({ length: 100_000 }, (_, i) => ({
+      id: String(i),
+      text: 'Note',
+      children: [],
+      ...(i % 1000 === 0 ? { starred: true as const } : {}),
+    }))
+
+    const start = performance.now()
+    const results = starredNodes({ roots })
+    durations.push(performance.now() - start)
+
+    expect(results).toHaveLength(100)
+    expect(results.at(-1)?.id).toBe('99000')
+  }
+
+  const medianMs = durations.sort((a, b) => a - b)[2]!
+  console.log('PERF first starred entries', { medianMs, durations })
+  expect(medianMs).toBeLessThan(4)
+})

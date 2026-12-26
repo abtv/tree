@@ -7,6 +7,47 @@ interface IndexInfo {
 
 const indexCache = new WeakMap<Document, IndexInfo>()
 
+const starredIds = new WeakMap<Document, readonly NodeId[]>()
+const starless = new WeakSet<TreeNode>()
+
+/**
+ * Visit live stars in preorder. Only the first request scans the tree. Content edits can reuse
+ * the IDs, but must resolve both nodes and ancestors in the new snapshot.
+ */
+export function visitStarredNodes(
+  document: Document,
+  visit: (node: TreeNode, ancestors: readonly TreeNode[]) => void,
+): void {
+  const known = starredIds.get(document)
+  if (known !== undefined) {
+    for (const id of known) {
+      const { node, ancestors } = requireNode(document, id)
+      visit(node, ancestors)
+    }
+    return
+  }
+
+  const ids: NodeId[] = []
+  function collect(nodes: readonly TreeNode[], ancestors: readonly TreeNode[]): void {
+    for (let index = 0; index < nodes.length; index++) {
+      const node = nodes[index]!
+      if (starless.has(node)) continue
+      const before = ids.length
+      if (node.starred) {
+        ids.push(node.id)
+        visit(node, ancestors)
+      }
+      const children = node.children
+      if (children.length === 0) continue
+      collect(children, [...ancestors, node])
+      if (before === ids.length) starless.add(node)
+    }
+  }
+
+  collect(document.roots, [])
+  starredIds.set(document, ids)
+}
+
 function buildIndexInfo(document: Document): IndexInfo {
   const parent = new Map<NodeId, NodeId | null>()
   const siblingIndex = new Map<NodeId, number>()
@@ -41,12 +82,17 @@ export function buildNodeIndex(document: Document): NodeIndex {
   return indexInfoFor(document).parent
 }
 
-export function shareIndex(from: Document, to: Document): void {
+/** Share only across identical topology. A star toggle changes membership but keeps all positions. */
+export function shareIndex(from: Document, to: Document, options?: { starsChanged: boolean }): void {
   indexCache.set(to, indexInfoFor(from))
+  if (options?.starsChanged) return
+  const ids = starredIds.get(from)
+  if (ids !== undefined) starredIds.set(to, ids)
 }
 
 export function releaseNodeIndex(document: Document): void {
   indexCache.delete(document)
+  starredIds.delete(document)
 }
 
 export function locateNode(document: Document, id: NodeId): LocatedNode | undefined {

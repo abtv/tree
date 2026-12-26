@@ -29,7 +29,7 @@ export {
 
 export type { CaseChange, TextEdit } from './document-links'
 
-export { buildNodeIndex, locateNode, releaseNodeIndex, requireNode } from './document-index'
+export { buildNodeIndex, locateNode, releaseNodeIndex, requireNode, visitStarredNodes } from './document-index'
 
 export {
   attachmentSummary,

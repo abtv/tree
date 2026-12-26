@@ -99,6 +99,8 @@ The domain invariant `MAX_DOCUMENT_DEPTH` enforces the product depth limit defin
 
 Lookups use a derived, in-memory parent index rather than a persisted field. `buildNodeIndex` traverses `document.roots` and records each live node's parent ID (`null` for root nodes) and sibling index. Archive has its own index (§13.5.9). `locateNode` walks the parent chain and then descends each level by direct sibling index, so a lookup costs O(depth) once the index exists. Building a missing index takes O(N) for N nodes. The index is memoized in a weak map keyed by the immutable document object, so a document keeps its index across text edits and renders. When the editor replaces a document snapshot, it releases the replaced document's cache entry, so history snapshots retain only the document rather than one full index each; restoring a snapshot rebuilds its index on the next lookup. The index is never part of the document object or the persisted JSON.
 
+`visitStarredNodes` builds a separate ordered list of live star IDs on first use. The depth-first scan records star-free branches in a weak set and skips them on subsequent scans of shared subtrees. Leaves need no per-node cache entry. A text, attachment, strikethrough or Archive-only change shares the prepared IDs in constant time. Resolving each ID against the current parent index then costs O(depth). A star toggle keeps the parent index and drops the order for the new snapshot. Structural changes inherit neither index. `releaseNodeIndex` releases both entries for the outgoing document. Loading the document, editing with Search closed and saving never initiate this scan.
+
 ---
 
 ## 6. Domain Operations
