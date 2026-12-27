@@ -4,6 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
+| [Steady visual feedback](steady-visual-feedback.md) | Awaiting owner acceptance | Confirm the result and that no tasks remain from this review. |
 | [Responsiveness under load](responsiveness-under-load.md) | Awaiting owner acceptance | Confirm the result and that no tasks remain from this review. |
 | [Search and Vim responsiveness follow-up](responsiveness-follow-up.md) | Awaiting owner acceptance | Confirm the result and that no tasks remain from this review. |
 
