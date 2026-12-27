@@ -913,12 +913,27 @@ export function useNodeInputBindings({
           updateSelectedLinks(input)
       }
     }
+    // Chromium can paint the selection of a held press before it reports the change. The press or move
+    // has already extended it when the next frame starts, so the marks fit that frame too.
+    let frame: number | undefined
+    const updateBeforePaint = (event: PointerEvent): void => {
+      if (event.buttons !== 1) return
+      frame ??= requestAnimationFrame(() => {
+        frame = undefined
+        update()
+      })
+    }
     document.addEventListener('selectionchange', update)
     // Blur does not always report a selection change, so refresh the link selection.
     document.addEventListener('focusout', update)
+    document.addEventListener('pointerdown', updateBeforePaint, true)
+    document.addEventListener('pointermove', updateBeforePaint, true)
     return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame)
       document.removeEventListener('selectionchange', update)
       document.removeEventListener('focusout', update)
+      document.removeEventListener('pointerdown', updateBeforePaint, true)
+      document.removeEventListener('pointermove', updateBeforePaint, true)
     }
   }, [])
 

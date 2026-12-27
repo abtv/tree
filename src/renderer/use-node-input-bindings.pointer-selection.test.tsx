@@ -357,6 +357,35 @@ describe('useNodeInputBindings', () => {
     }
   })
 
+  // Chromium can paint a selection that a held press extended before it sends the selection event.
+  it('marks the selection of a held press in the next frame without a selection event', async () => {
+    const f = await fixture()
+    const input = f.input()
+    act(() => f.result.current.setVimMode('insert'))
+    input.focus()
+    const marked = () => input.classList.contains('node-input-text-selected')
+
+    fireEvent.pointerDown(input, { button: 0, buttons: 1, pointerType: 'mouse', pointerId: 1 })
+    input.setSelectionRange(0, 5)
+
+    await vi.waitFor(() => expect(marked()).toBe(true))
+
+    fireEvent.pointerMove(input, { buttons: 1, pointerType: 'mouse', pointerId: 1 })
+    input.setSelectionRange(0, 0)
+
+    await vi.waitFor(() => expect(marked()).toBe(false))
+
+    // A pointer that only passes over the text schedules nothing.
+    const request = vi.spyOn(globalThis, 'requestAnimationFrame')
+    fireEvent.pointerUp(input, { button: 0, pointerType: 'mouse', pointerId: 1 })
+    request.mockClear()
+    fireEvent.pointerMove(input, { buttons: 0, pointerType: 'mouse', pointerId: 1 })
+
+    expect(request).not.toHaveBeenCalled()
+
+    request.mockRestore()
+  })
+
   // @requirement PRODUCT.md §20.2.6
   // The native drag ends at the boundary nearest each pointer, which can leave out a pressed or a
   // released character; the release selects both by the characters under the pointer.
