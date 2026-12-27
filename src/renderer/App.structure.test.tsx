@@ -299,6 +299,67 @@ describe('standard desktop editing', () => {
     expect(screen.getAllByRole('button', { name: 'Inbox' })).toHaveLength(1)
   })
 
+  // @requirement PRODUCT.md §2.1
+  it('keeps the listed destinations until the next search result replaces them', async () => {
+    const f = await createAppHarness({
+      vimEnabled: false,
+      document: { roots: [leaf('moving', 'Folder'), leaf('inbox', 'Inbox'), leaf('ideas', 'Ideas')] },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Folder' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }))
+    const query = screen.getByPlaceholderText('Find a destination')
+    const listed = () =>
+      [...document.querySelectorAll('.outline-destinations button')].slice(1).map(({ textContent }) => textContent)
+    const type = (value: string) => fireEvent.change(query, { target: { value } })
+    const initial = listed()
+
+    expect(initial).toEqual(expect.arrayContaining(['Inbox', 'Ideas']))
+
+    type('In')
+
+    expect(listed()).toEqual(initial)
+
+    // The shown rows answer the previous query, so neither a key nor a click may choose one of them.
+    fireEvent.keyDown(query, { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: 'Ideas' }))
+
+    expect(f.snapshot().document.roots).toHaveLength(3)
+
+    await settleApp()
+
+    expect(listed()).toEqual(['Inbox'])
+
+    type('Ide')
+
+    expect(listed()).toEqual(['Inbox'])
+
+    // Top level works during a search, so the next result must not take the focus from it.
+    const topLevel = screen.getAllByRole('button', { name: 'Top level' }).at(-1)!
+    const list = topLevel.parentElement!
+    topLevel.focus()
+    list.scrollTop = 40
+    await settleApp()
+
+    expect(listed()).toEqual(['Ideas'])
+    expect(topLevel).toHaveFocus()
+    expect(list.scrollTop).toBe(0)
+
+    type('')
+
+    expect(listed()).toEqual(initial)
+
+    // A search after the cleared field starts from the whole list, not from the result before it.
+    type('In')
+
+    expect(listed()).toEqual(initial)
+
+    await settleApp()
+    fireEvent.keyDown(query, { key: 'Enter' })
+    await settleApp()
+
+    expect(f.node('inbox').children.map(({ id }) => id)).toEqual(['moving'])
+  })
+
   it('allows copying and striking the editable heading but protects it from cut and deletion', async () => {
     const f = await createAppHarness({
       vimEnabled: false,

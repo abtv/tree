@@ -277,6 +277,9 @@ test.describe('Standard editing', () => {
     await row('travel').locator('.node-enter-control').click({ button: 'right' })
     await w.getByRole('menuitem', { name: 'Move to…' }).click()
     await w.getByPlaceholder('Find a destination').fill('expenses')
+    // The rows listed before the result stay visible, but they cannot be chosen.
+    await expect(w.locator('.outline-destinations')).toHaveAttribute('aria-busy', 'false')
+    await expect(w.locator('.outline-destinations button')).toHaveText(['Top level', 'Shared expenses'])
     await w.locator('.outline-move').getByText('Shared expenses').click()
     await expect(row('travel').locator('.node-input')).toBeFocused()
     await w.keyboard.press('End')

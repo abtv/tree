@@ -59,7 +59,8 @@
   right: 0;
   transform: none;
 }
-.outline-tools button:is(:hover:not(:active), :focus-visible) .status-tooltip {
+/* The pointer rests on the button that opened a panel. A label must not appear over that panel later. */
+.outline-tools:not(.outline-tools-covered) button:is(:hover:not(:active), :focus-visible) .status-tooltip {
   visibility: visible;
   transition: visibility 0s 500ms;
 }

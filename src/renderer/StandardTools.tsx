@@ -313,7 +313,7 @@ function Tools(
   return (
     <>
       <div
-        className="outline-tools"
+        className={`outline-tools${blocked || panelOpen || panel ? ' outline-tools-covered' : ''}`}
         role="toolbar"
         aria-label="Note tools"
         onPointerDown={(e) => {
@@ -413,6 +413,7 @@ function MovePicker({ store, id, cursor, close }: { store: EditorStore; id: stri
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<{ query: string; rows: readonly NodeResult[] }>()
   const input = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   const moved = useRef(false)
   useLayoutEffect(() => {
     const restore = captureFocusRestoration(document.activeElement, 'native')
@@ -422,10 +423,16 @@ function MovePicker({ store, id, cursor, close }: { store: EditorStore; id: stri
     }
   }, [])
   useEffect(() => (query ? store.searchAll(query, (rows) => setResults({ query, rows })) : undefined), [query, store])
+  // A new list starts at its top. Its buttons stay mounted, so one of them can keep the focus.
+  useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = 0
+  }, [results])
   const state = store.getSnapshot()
   if (state.status !== 'ready') return null
   const notes = state.document
-  const matches = query === '' ? notes.roots : results?.query === query ? results.rows : []
+  // The listed rows stay until the next result replaces them, so the dialog keeps its size between keys.
+  const pending = query !== '' && results?.query !== query
+  const matches = (query === '' ? undefined : results?.rows) ?? notes.roots
   const options: { id: string; text: string }[] = []
   for (const row of matches) {
     const target = locateNode(notes, row.id)
@@ -445,19 +452,22 @@ function MovePicker({ store, id, cursor, close }: { store: EditorStore; id: stri
         placeholder="Find a destination"
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
-          if (event.key === 'Enter' && query && options[0]) {
+          if (event.key === 'Enter' && query && !pending && options[0]) {
             event.preventDefault()
             move(options[0].id)
           }
         }}
         ref={input}
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          setQuery(e.target.value)
+          if (e.target.value === '') setResults(undefined)
+        }}
       />
-      <div className="outline-destinations">
+      <div ref={list} className="outline-destinations" aria-busy={pending}>
         <button onClick={() => move(null)}>Top level</button>
         {options.map((row) => (
-          <button key={row.id} onClick={() => move(row.id)}>
+          <button key={row.id} onClick={() => !pending && move(row.id)}>
             <span>{row.text || 'Untitled'}</span>
           </button>
         ))}

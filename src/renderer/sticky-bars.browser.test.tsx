@@ -211,6 +211,31 @@ it('scrolls Tree shortcuts by keyboard and returns to the selected text', async 
 })
 
 // @requirement PRODUCT.md §2.1
+// The label appears after a delay, so it must not arrive over a panel that its button has opened since.
+it.each([
+  ['Command panel (⇧⌘P)', '.action-palette'],
+  ['Tree shortcuts', '.outline-help'],
+])('shows no late label for %s over the panel it opened', async (name, panel) => {
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: { roots: [{ id: 'note', text: 'A note', children: [] }] },
+  })
+  const tool = await vi.waitFor(() => button(container, name))
+  const label = tool.querySelector('.status-tooltip')!
+
+  await userEvent.hover(tool)
+
+  await expect.poll(() => getComputedStyle(label).visibility).toBe('visible')
+
+  await userEvent.click(tool)
+  await expect.poll(() => document.querySelector(panel)).not.toBeNull()
+
+  // A label on its way is a running transition.
+  expect(tool.matches(':hover')).toBe(true)
+  expect(label.getAnimations()).toHaveLength(0)
+  expect(getComputedStyle(label).visibility).toBe('hidden')
+})
+
 it('centers Move to independently of the row menu and scrolls only its destinations', async () => {
   await page.viewport(320, 320)
   const { container } = await renderApp({

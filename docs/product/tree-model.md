@@ -53,7 +53,7 @@ In standard desktop editing, focused or hovered rows show a left drag grip (§11
 
 Actions create or duplicate nodes (§5.1), indent or outdent like Tab or Shift+Tab, move branches, toggle stars or strikethrough, cut, copy or paste branches (§27.6), or delete them (§8.1). Star preserves the editor selection even on another row.
 
-**Move to…** always opens centered above the status bar. It offers Top level and searchable notes, excluding the branch and its descendants. Only destinations scroll. Moving appends the branch to the chosen list and selects it. Cancel or Escape preserves the editor and selection.
+**Move to…** always opens centered above the status bar. It offers Top level and searchable notes outside the branch. Only destinations scroll. A running search keeps the old notes, inert. Moving appends the branch to the chosen list and selects it. Cancel or Escape preserves the editor and selection.
 
 Node text is always edited inline. A node must not have a persistent input border or card-like container.
 
