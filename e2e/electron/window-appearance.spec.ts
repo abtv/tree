@@ -134,6 +134,61 @@ for (const appearance of ['dark', 'light'] as const) {
   )
 }
 
+// The scheme and the choice reach the renderer in separate messages, so a frame can be painted between them.
+// @requirement PRODUCT.md §20.5
+test(
+  'shows no Light frame when Gray or White replaces Dark',
+  {
+    tag: '@render',
+  },
+  async ({ userDataDir }) => {
+    const { app, window } = await launchTree(userDataDir, { appearance: 'dark' })
+    // Follow Electron's nativeTheme instead of the light scheme that Playwright emulates by default.
+    await window.emulateMedia({ colorScheme: null })
+    const cdp = await window.context().newCDPSession(window)
+    const frames: string[] = []
+    cdp.on('Page.screencastFrame', (event: { data: string; sessionId: number }) => {
+      frames.push(event.data)
+      void cdp.send('Page.screencastFrameAck', { sessionId: event.sessionId }).catch(() => undefined)
+    })
+    // The right side of the title strip has no glyphs or controls. Sample the green channel.
+    const readTones = (data: string[]) =>
+      app.evaluate(
+        ({ nativeImage }, images) =>
+          images.map((frame) => {
+            const image = nativeImage.createFromBuffer(Buffer.from(frame, 'base64'))
+            const { width } = image.getSize()
+            return image.toBitmap()[(12 * width + width - 20) * 4 + 1]
+          }),
+        data,
+      )
+    const choose = async (value: 'dark' | 'gray' | 'white', tone: number) => {
+      await window.evaluate((next) => globalThis.window.treeApi.setAppearance(next), value)
+      await expect.poll(() => readTones(frames.slice(-1))).toEqual([tone])
+    }
+    try {
+      await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
+      for (const [value, tone] of [
+        ['gray', 221],
+        ['white', 255],
+      ] as const) {
+        await choose('dark', 63)
+        const before = frames.length - 1
+
+        await choose(value, tone)
+
+        expect([...new Set(await readTones(frames.slice(before)))]).toEqual([63, tone])
+        // The frame between the two messages still has the dark scheme. Its text must be the final one too.
+        await window.emulateMedia({ colorScheme: 'dark' })
+        await expect(window.locator('.node-row').first()).toHaveCSS('color', 'rgb(61, 43, 90)')
+        await window.emulateMedia({ colorScheme: null })
+      }
+    } finally {
+      await cdp.detach()
+    }
+  },
+)
+
 // Two renderer reloads in one launch: the first holds the bundled font request, the second fails it.
 // @requirement PRODUCT.md §20.5
 test(

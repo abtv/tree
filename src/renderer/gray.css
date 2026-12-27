@@ -64,6 +64,16 @@
   --color-disclosure-arrow: #827b8c;
   --highlight-background: color-mix(in srgb, var(--color-text) 16%, var(--color-background));
   --highlight-foreground: var(--color-text);
+
+  /* No depth coloring, also while the scheme is still dark: a change of appearance can paint a frame in between. */
+  --color-level-0: var(--color-text);
+  --color-level-1: var(--color-text);
+  --color-level-2: var(--color-text);
+  --color-level-3: var(--color-text);
+  --color-level-4: var(--color-text);
+  --color-level-5: var(--color-text);
+  --color-level-6: var(--color-text);
+  --color-level-7: var(--color-text);
 }
 
 :root:is([data-appearance='gray'], [data-appearance='white']) .command-row-selected {

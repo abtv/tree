@@ -119,9 +119,13 @@ function currentAppearance(): AppearancePreference {
 function setAppearance(value: AppearancePreference): void {
   appearanceStore?.save(value)
   selectedAppearance = value
+  // The renderer can paint between this message and the scheme change. Gray and White cover either scheme with their
+  // own surface, so they go first: a Light frame would otherwise flash between Dark and them.
+  const coversScheme = value === 'gray' || value === 'white'
+  if (coversScheme) rendererState.send(ipcEvents.appearanceChanged, value)
   nativeTheme.themeSource = appearanceThemeSource(value)
   mainWindow?.setBackgroundColor(windowBackgroundColor(nativeTheme.shouldUseDarkColors, value))
-  rendererState.send(ipcEvents.appearanceChanged, value)
+  if (!coversScheme) rendererState.send(ipcEvents.appearanceChanged, value)
   rebuildApplicationMenu()
 }
 

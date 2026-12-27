@@ -1415,6 +1415,28 @@ describe('desktop entry wiring', () => {
     expect(f.state().appearance).toBe('system')
   })
 
+  // @requirement PRODUCT.md §20.5
+  it.each([
+    ['gray', 'dark'],
+    ['white', 'dark'],
+    ['dark', 'dark'],
+    ['light', 'light'],
+    ['system', 'system'],
+  ] as const)('tells the renderer about %s while the scheme is %s', async (value, scheme) => {
+    const f = await setup()
+    f.ipc.setAppearance('dark')
+    const send = vi.mocked(f.window.webContents.send)
+    send.mockClear()
+    const sent: unknown[] = []
+    send.mockImplementation((channel, ...values) => {
+      if (channel === ipcEvents.appearanceChanged) sent.push([...values, f.electron.nativeTheme.themeSource])
+    })
+
+    f.ipc.setAppearance(value)
+
+    expect(sent).toEqual([[value, scheme]])
+  })
+
   it('reports a renderer load failure, quits without a save and prevents window recreation', async () => {
     const failure = new Error('renderer missing')
     mocks.loadURL.mockRejectedValueOnce(failure)

@@ -88,7 +88,7 @@ Text selections use the current appearance's highlight colors. Selected hyperlin
 
 Save-error and inline image-error messages remain legible against the document surface in every appearance. Dark uses a lighter muted red for these messages. Light, Gray, and White use darker error colors.
 
-The application must not show unintended flashes of a contrasting background during startup, renderer loading or reloading, closing, or system appearance changes. In dark appearance, even a brief white or light-background flash is a visual defect. This applies to the whole application window, including the native surface before the renderer paints and while it is torn down. The native window background matches the document surface from window creation through closing, including after a system appearance change.
+The application must not show unintended flashes of a contrasting background during startup, renderer loading or reloading, closing, or a change of appearance by the system or by choice. In dark appearance, even a brief white or light-background flash is a visual defect. This applies to the whole application window, including the native surface before the renderer paints and while it is torn down. The native window background matches the document surface from window creation through closing, including after a system appearance change.
 
 Tree first shows a new desktop window with the restored editor or, if loading or rendering fails, the error screen. Neither a blank window nor the loading message appears first. Activating Tree again during startup waits for the same window. Reloading an open window keeps its current visibility.
 
