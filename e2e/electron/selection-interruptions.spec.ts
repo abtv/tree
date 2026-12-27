@@ -179,6 +179,7 @@ test(
 
 // @requirement PRODUCT.md §9
 // @requirement PRODUCT.md §20.2.20
+// @requirement PRODUCT.md §20.14.7
 test(
   'returns Normal-mode focus after the application is hidden or the window is blurred',
   { tag: ['@native-focus', '@input'] },
@@ -218,7 +219,14 @@ test(
       if (leave === 'hide') await app.evaluate(({ app }) => app.hide())
       else await main.evaluate((browserWindow) => browserWindow.blur())
       await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(false)
-      await whileAway?.()
+      if (whileAway) {
+        // Observe the inactive window after Chromium has applied initial focus and painted.
+        await window.evaluate(
+          () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+        )
+        expect(await window.evaluate(() => document.hasFocus())).toBe(false)
+        await whileAway()
+      }
       // Cmd+0 surfaces the window with the same show and focus calls.
       await main.evaluate((browserWindow) => {
         browserWindow.show()
@@ -324,11 +332,6 @@ test(
     expect(top).toBeGreaterThan(0)
 
     await leaveAndReturn('blur', async () => {
-      // Let native initial focus and the next paint settle before the window becomes key again.
-      await window.evaluate(
-        () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
-      )
-      expect(await window.evaluate(() => document.hasFocus())).toBe(false)
       expect(await viewport.evaluate((element) => element.scrollTop)).toBe(top)
       const selected = window.locator('[data-node-id="task199"]')
       await window.screenshot({ path: test.info().outputPath('inactive-scrolled-list.png') })
@@ -349,6 +352,36 @@ test(
     await expect(command).toBeFocused()
     await expect(command).toHaveValue('toggle')
     expect(await viewport.evaluate((element) => element.scrollTop)).toBe(panelTop)
+
+    await window.keyboard.press('Escape')
+    await expect(last).toBeFocused()
+
+    // At Top level Search itself can be the first tab stop. Chromium can then
+    // select the entire query without changing the focused element.
+    await window.keyboard.press('Meta+f')
+    const prefix = 'Review long-term plans for the next meeting. '.repeat(4)
+    await query.fill(prefix + 'plant')
+    await window.keyboard.press('Meta+ArrowLeft')
+    await window.keyboard.press('Meta+ArrowRight')
+    await window.keyboard.press('Shift+ArrowLeft')
+    const left = await query.evaluate((field) => field.scrollLeft)
+    expect(left).toBeGreaterThan(0)
+    await expect(query).toHaveJSProperty('selectionStart', prefix.length + 4)
+
+    await leaveAndReturn('blur', async () => {
+      expect(await query.evaluate((field) => field.scrollLeft)).toBe(left)
+      await expect(query).toHaveJSProperty('selectionStart', prefix.length + 4)
+
+      // Hiding an already inactive window can apply initial focus a second time on show.
+      await app.evaluate(({ app }) => app.hide())
+      await expect.poll(() => app.evaluate(({ app }) => app.isHidden())).toBe(true)
+    })
+
+    await expect(query).toBeFocused()
+    expect(await query.evaluate((field) => field.scrollLeft)).toBe(left)
+    await expect(query).toHaveJSProperty('selectionDirection', 'backward')
+    await window.keyboard.press('s')
+    await expect(query).toHaveValue(prefix + 'plans')
 
     await window.keyboard.press('Escape')
     await expect(last).toBeFocused()

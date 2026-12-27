@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { getSelectionEndpoints, setSelectionRange } from './editor-dom'
 import { installWindowFocusReturn, isInitialFocusTarget } from './window-focus-return'
 
@@ -8,6 +8,7 @@ let stop: (() => void) | undefined
 afterEach(() => {
   stop?.()
   stop = undefined
+  vi.restoreAllMocks()
   document.body.replaceChildren()
 })
 
@@ -64,6 +65,129 @@ it('does not refocus an element that kept focus', () => {
 
   expect(document.activeElement).toBe(editor)
   expect(focusEvents).toBe(0)
+})
+
+function searchInput(): HTMLInputElement {
+  const input = document.createElement('input')
+  input.type = 'search'
+  input.value = 'diagram'
+  document.body.append(input)
+  stop = installWindowFocusReturn(window)
+  input.focus()
+  return input
+}
+
+it.each([
+  [0, 0, 'none'],
+  [4, 4, 'none'],
+  [7, 7, 'none'],
+  [1, 5, 'forward'],
+  [4, 7, 'backward'],
+  [0, 7, 'backward'],
+] as const)('keeps the initial field selection while inactive (%i to %i, %s)', (start, end, direction) => {
+  const input = searchInput()
+  input.setSelectionRange(start, end, direction)
+  leaveWindow()
+
+  input.select()
+  input.dispatchEvent(new Event('select'))
+
+  expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([start, end, direction])
+
+  // Hiding the already inactive application applies initial focus again on show.
+  input.select()
+  returnToWindow()
+
+  expect(document.activeElement).toBe(input)
+  expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([start, end, direction])
+})
+
+it('does not rewrite an already restored full selection on its own select event', () => {
+  const input = searchInput()
+  input.setSelectionRange(0, 7, 'backward')
+  leaveWindow()
+  input.select()
+  const write = vi.spyOn(input, 'setSelectionRange')
+
+  input.dispatchEvent(new Event('select'))
+  input.dispatchEvent(new Event('select'))
+  returnToWindow()
+
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(input.selectionDirection).toBe('backward')
+})
+
+it('restores a caret when the window returns before the native select event', () => {
+  const input = searchInput()
+  input.setSelectionRange(4, 4)
+  leaveWindow()
+  input.select()
+
+  returnToWindow()
+
+  expect([input.selectionStart, input.selectionEnd]).toEqual([4, 4])
+  input.select()
+  input.dispatchEvent(new Event('select'))
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 7])
+})
+
+it('keeps a new field selection or a changed value while inactive', () => {
+  const input = searchInput()
+  input.setSelectionRange(4, 4)
+  leaveWindow()
+  input.setSelectionRange(1, 3)
+
+  returnToWindow()
+
+  expect([input.selectionStart, input.selectionEnd]).toEqual([1, 3])
+
+  leaveWindow()
+  input.value = 'another'
+  input.select()
+  returnToWindow()
+
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 7])
+})
+
+it('restores focus without overwriting a new selection when a different control gets initial focus', () => {
+  const button = document.createElement('button')
+  document.body.append(button)
+  const input = searchInput()
+  input.setSelectionRange(4, 4)
+  leaveWindow()
+  input.setSelectionRange(2, 5)
+
+  returnToWindow(button)
+
+  expect(document.activeElement).toBe(input)
+  expect([input.selectionStart, input.selectionEnd]).toEqual([2, 5])
+})
+
+it('stops watching an input when disposed while inactive', () => {
+  const input = searchInput()
+  input.setSelectionRange(1, 1)
+  leaveWindow()
+  stop?.()
+
+  input.select()
+  input.dispatchEvent(new Event('select'))
+  returnToWindow()
+
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 7])
+})
+
+it('keeps the visible portion of a field when Chromium resets it before window blur', () => {
+  const input = searchInput()
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+  input.scrollLeft = 180
+  input.dispatchEvent(new FocusEvent('blur'))
+  input.scrollLeft = 0
+
+  leaveWindow()
+
+  expect(input.scrollLeft).toBe(180)
+  returnToWindow()
+  expect(input.scrollLeft).toBe(180)
 })
 
 it('keeps a different element that the application focused while the window was inactive', () => {

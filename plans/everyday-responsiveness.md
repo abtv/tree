@@ -9,10 +9,12 @@ Use synthetic documents of 500–2,000 notes, up to 256 characters per note, up 
 | Task | Evidence required | Status |
 | --- | --- | --- |
 | A. Images and Search | Compare first visits, repeats, interrupted thumbnail loads, selection, preview and scroll stability. Verify any improvement with images of different sizes. | Delivered |
-| B. Window return and visual continuity | Compare the first action after a pause, hide or focus change with a warm action. Check the selected line, focus, scrolling and subsequent input. | Ready |
+| B. Window return and visual continuity | Compare the first action after a pause, hide or focus change with a warm action. Check the selected line, focus, scrolling and subsequent input. | Delivered |
 | C. Saving and input | Check overlap after a structural change at the requested scale. Verify the resulting text and position on disk. | Ready |
 
-**Next task.** B. Measure the first action on window return, including the image transitions from A. Recheck interactions together if fixes overlap.
+**Next task.** C. Measure the next input during a save, including a new sibling. Check the saved text, order and location after reopening.
+
+**B.** Preserve the caret, selection direction and visible part of a query on window return. At Top level Chromium could select the entire Search query and replace it with the next key. It also scrolled long fields back to the beginning. Keep the correction in [window focus restoration](../docs/architecture/command-panel.md#722-focus-capture-and-restoration). Pauses and ordinary switches preserved the editor position. Restoring from the Dock delayed input through the native transition even with a shorter activation path. Keep the existing activation sequence, which also handles a minimized and hidden window.
 
 **A.** Keep the selected image and its highlight together from the first frame. A confirmed Search visit into another branch starts a newly mounted leaf's picture before its siblings. Headings already lead their children. Leave retained images alone, even after an error. The measured gain was clearest with several large images under constrained CPU. Ordinary small branches showed no consistent speed change. Deferring offscreen images hurt jumps to the end of a branch, so keep their current loading policy. Retain the existing cache budgets. See [active line](../docs/architecture/list-rendering.md#821-active-line-highlight) and [result navigation](../docs/architecture/search.md#1333-popup-session-and-result-list).
 

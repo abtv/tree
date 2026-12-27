@@ -1,6 +1,13 @@
 import { captureFocusRestoration } from './editor-dom'
 import { SCROLL_VIEWPORT_CLASS } from './scroll-viewport'
 
+interface InactiveInput {
+  field: HTMLInputElement
+  value: string
+  fullSelectionDirection: HTMLInputElement['selectionDirection']
+  restore: () => void
+}
+
 /**
  * Keep keyboard focus where it was when the window was left.
  *
@@ -15,6 +22,40 @@ import { SCROLL_VIEWPORT_CLASS } from './scroll-viewport'
 export function installWindowFocusReturn(target: Window = window): () => void {
   const document = target.document
   let left: { element: Element | null; restore: () => void; initial?: Element } | undefined
+
+  // Chromium scrolls a long query to its start between the field and window
+  // blur events. Only a window departure leaves the field active in the DOM.
+  let scrolledInput: { field: HTMLInputElement; left: number } | undefined
+  const rememberInputScroll = (event: FocusEvent): void => {
+    const field = event.target
+    if (field instanceof HTMLInputElement && field === document.activeElement && !document.hasFocus()) {
+      scrolledInput = { field, left: field.scrollLeft }
+    }
+  }
+
+  // Initial focus can select all of a field that was already focused (Search
+  // at Top level). Correct it before the inactive selection is painted.
+  let input: InactiveInput | undefined
+  const stopInputWatch = (): void => {
+    input?.field.removeEventListener('select', restoreInputSelection)
+    input = undefined
+  }
+  const restoreInputSelection = (): void => {
+    if (!input) return
+    const { field, value, fullSelectionDirection, restore } = input
+    if (
+      field === document.activeElement &&
+      field.value === value &&
+      field.selectionStart === 0 &&
+      field.selectionEnd === value.length &&
+      field.selectionDirection !== fullSelectionDirection &&
+      isInitialFocusTarget(document, field)
+    ) {
+      // Hiding an inactive window can repeat initial focus. Ignore the select
+      // event from restoring an originally full range, including its direction.
+      restore()
+    }
+  }
 
   // Chromium can scroll the first mounted button into view while the window is
   // inactive. Stop that jump before the list mounts earlier rows and the button
@@ -43,12 +84,24 @@ export function installWindowFocusReturn(target: Window = window): () => void {
     }
   }
 
-  // Element focus events do not bubble, so these non-capturing listeners see only the window's own.
+  // The non-capturing window listeners see only the window's own events.
   const blur = (): void => {
     const element = document.activeElement
-    // Editor scope restores node-input selections only: setting a document selection inside a
-    // contenteditable could move focus away from a departure control such as a dialog button.
+    // Restoring a document selection inside a contenteditable could steal focus from a dialog button.
     left = { element, restore: captureFocusRestoration(element, 'editor') }
+    stopInputWatch()
+    if (scrolledInput?.field === element && scrolledInput.left) scrolledInput.field.scrollLeft = scrolledInput.left
+    scrolledInput = undefined
+    if (element instanceof HTMLInputElement && element.value && element.selectionStart !== null) {
+      const { value, selectionStart, selectionEnd, selectionDirection } = element
+      input = {
+        field: element,
+        value,
+        fullSelectionDirection: selectionStart === 0 && selectionEnd === value.length ? selectionDirection : null,
+        restore: captureFocusRestoration(element, 'native-with-input'),
+      }
+      element.addEventListener('select', restoreInputSelection)
+    }
     stopScrollWatch()
     // Focus can be in the command panel, a sibling of the list.
     const viewport = document.querySelector<HTMLElement>(`.${SCROLL_VIEWPORT_CLASS}:not([inert])`)
@@ -61,8 +114,10 @@ export function installWindowFocusReturn(target: Window = window): () => void {
 
   const focus = (): void => {
     if (left === undefined) return
-    // A quick return can precede the native scroll event.
+    // A quick return can precede the native scroll or select event.
     settleScroll()
+    restoreInputSelection()
+    stopInputWatch()
     const { element, restore, initial } = left
     left = undefined
     const current = document.activeElement
@@ -75,10 +130,13 @@ export function installWindowFocusReturn(target: Window = window): () => void {
     restore()
   }
 
+  document.addEventListener('blur', rememberInputScroll, true)
   target.addEventListener('blur', blur)
   target.addEventListener('focus', focus)
   return () => {
     stopScrollWatch()
+    stopInputWatch()
+    document.removeEventListener('blur', rememberInputScroll, true)
     target.removeEventListener('blur', blur)
     target.removeEventListener('focus', focus)
   }
