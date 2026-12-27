@@ -169,11 +169,10 @@ export function createActiveLineHighlight() {
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const key = event.key
-    if (key.startsWith('Arrow') || isNativeCtrlCaretKey(event)) {
-      clearTypedCaret()
-      // Chromium moves the caret after this event and can paint it before it reports the new selection.
-      schedule()
-    } else if (key === 'Home' || key === 'End' || key === 'PageUp' || key === 'PageDown') clearTypedCaret()
+    const movesNativeCaret = key.startsWith('Arrow') || isNativeCtrlCaretKey(event)
+    if (movesNativeCaret || key === 'Home' || key === 'End' || key === 'PageUp' || key === 'PageDown') clearTypedCaret()
+    // Chromium can paint a caret moved by this key, natively or by a Vim motion, before it reports the new selection.
+    if (movesNativeCaret || hasVimMotions(readRoot())) schedule()
   }
 
   const onPointerDown = (event: PointerEvent): void => {
@@ -182,8 +181,11 @@ export function createActiveLineHighlight() {
       event.button === 0 &&
       target instanceof Element &&
       target.closest('.node-input') === target.ownerDocument.activeElement
-    )
+    ) {
       clearTypedCaret()
+      // The press moves the caret within its editor, which changes no focus. Chromium reports it as late as for a key.
+      schedule()
+    }
   }
 
   const onInput = (event: Event): void => {
@@ -251,6 +253,10 @@ export function createActiveLineHighlight() {
   function updateEvent(): void {
     update()
   }
+}
+
+function hasVimMotions(root: HTMLElement | null): boolean {
+  return root !== null && (root.classList.contains('vim-state-normal') || root.classList.contains('vim-state-visual'))
 }
 
 function lastLineRect(bounds: DOMRect, style: CSSStyleDeclaration, height: number): DOMRect {

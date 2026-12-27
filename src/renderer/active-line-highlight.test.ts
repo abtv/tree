@@ -160,10 +160,13 @@ it('coalesces pending layout work and removes listeners, observers and decoratio
 
 // @requirement PRODUCT.md §2.1
 it.each([
-  ['an arrow key', { key: 'ArrowLeft' }],
-  ['Ctrl+N', { key: 'n', ctrlKey: true }],
-])('measures the line again before the frame that paints the caret moved by %s', (_, init) => {
-  const { row, input } = fixture()
+  ['an arrow key', 'insert', { key: 'ArrowLeft' }],
+  ['Ctrl+N', 'insert', { key: 'n', ctrlKey: true }],
+  ['a Vim motion', 'normal', { key: '$' }],
+  ['a Visual motion', 'visual', { key: 'j' }],
+])('measures the line again before the frame that paints the caret moved by %s', (_, mode, init) => {
+  const { root, row, input } = fixture()
+  root.className = `tree-app vim-state-${mode}`
   expect(row.style.getPropertyValue('--active-line-top')).toBe('20px')
 
   input.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true }))
@@ -174,9 +177,24 @@ it.each([
   expect(row.style.getPropertyValue('--active-line-top')).toBe('40px')
 })
 
+// @requirement PRODUCT.md §2.1
+it('measures the line again before the frame that paints a caret placed by a primary press', () => {
+  const { row, input } = fixture()
+
+  input.dispatchEvent(new MouseEvent('pointerdown', { button: 2, bubbles: true }))
+  expect(requestAnimationFrame).not.toHaveBeenCalled()
+
+  input.dispatchEvent(new MouseEvent('pointerdown', { button: 0, bubbles: true }))
+  rangeRects = [rect(142)]
+  frameCallback!(0)
+
+  expect(row.style.getPropertyValue('--active-line-top')).toBe('40px')
+})
+
 // On macOS the last four keys scroll and leave the caret in place.
-it.each(['Shift', 'a', 'Home', 'End', 'PageUp', 'PageDown'])('requests no frame for %s', (key) => {
-  const { input } = fixture()
+it.each(['Shift', 'a', 'Home', 'End', 'PageUp', 'PageDown'])('requests no frame for %s in Insert', (key) => {
+  const { root, input } = fixture()
+  root.className = 'tree-app vim-state-insert'
 
   input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
 
