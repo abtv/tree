@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { cdp, page, userEvent } from 'vitest/browser'
 import { getSelectionRange, setCaret } from './editor-dom'
 import { editorAt, renderApp } from './test/browser-harness'
 import { syntheticImage } from './test/synthetic-image'
@@ -591,6 +591,21 @@ it.each([
   await expect.poll(() => lineTop(editor)).toBe(0)
 })
 
+// Each key carries the editing command macOS binds to it, so the cases mean the same on every platform.
+const CARET_KEYS = {
+  'Ctrl+N': { modifiers: 2, key: 'n', code: 'KeyN', keyCode: 78, command: 'moveDown' },
+  'Ctrl+P': { modifiers: 2, key: 'p', code: 'KeyP', keyCode: 80, command: 'moveUp' },
+  'Cmd+Right': { modifiers: 4, key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, command: 'moveToRightEndOfLine' },
+} as const
+
+/** A key press whose default action is the caret command of macOS, unless the page prevents the key. */
+async function pressCaretKey(name: keyof typeof CARET_KEYS) {
+  const { keyCode, command, ...key } = CARET_KEYS[name]
+  const event = { ...key, windowsVirtualKeyCode: keyCode }
+  await cdp().send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...event, commands: [command] })
+  await cdp().send('Input.dispatchKeyEvent', { type: 'keyUp', ...event })
+}
+
 // One position at a soft wrap belongs to two lines. The expected lines are the ones that paint the caret in Electron.
 // @requirement PRODUCT.md §2.1
 it.each([
@@ -620,17 +635,18 @@ it.each([
 
   await click(1, 0)
   for (const [keys, top] of [
-    ['{Control>}n{/Control}', 20],
-    ['{Control>}n{/Control}', 40],
-    ['{Control>}p{/Control}', 20],
+    ['Ctrl+N', 20],
+    ['Ctrl+N', 40],
+    ['Ctrl+P', 20],
     ['{ArrowLeft}', 0],
     ['{ArrowRight}', 20],
-    ['{Meta>}{ArrowRight}{/Meta}', 20],
+    ['Cmd+Right', 20],
     ['{Shift}', 20],
     ['{ArrowRight}', 40],
     ['{ArrowLeft}', 40],
   ] as const) {
-    await userEvent.keyboard(keys)
+    if (keys in CARET_KEYS) await pressCaretKey(keys as keyof typeof CARET_KEYS)
+    else await userEvent.keyboard(keys)
     await expectLine(keys, top)
   }
 
