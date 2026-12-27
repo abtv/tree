@@ -1,6 +1,6 @@
 # Everyday responsiveness
 
-Status: In progress
+Status: Awaiting owner acceptance
 
 On 2026-12-27 the owner authorized Codex to investigate all three topics in the preceding responsiveness review and fix problems supported by evidence. Use two hours from 14:30 UTC, up to one additional hour if needed, including any repair and validation cycles. Start at `123274fc`. Commit locally only. The owner is away from the Mac. No publishing, change of process priority, new dependencies or changes to product, data, architecture or compatibility commitments. The owner delegated the focus and order of experiments. Favor correct, stable feedback in ordinary use and retain a change only when its benefit justifies its cost. Respect [product priorities](../docs/product/overview.md) and [§22](../docs/product/non-functional.md).
 
@@ -10,9 +10,11 @@ Use synthetic documents of 500–2,000 notes, up to 256 characters per note, up 
 | --- | --- | --- |
 | A. Images and Search | Compare first visits, repeats, interrupted thumbnail loads, selection, preview and scroll stability. Verify any improvement with images of different sizes. | Delivered |
 | B. Window return and visual continuity | Compare the first action after a pause, hide or focus change with a warm action. Check the selected line, focus, scrolling and subsequent input. | Delivered |
-| C. Saving and input | Check overlap after a structural change at the requested scale. Verify the resulting text and position on disk. | Ready |
+| C. Saving and input | Check overlap after a structural change at the requested scale. Verify the resulting text and position on disk. | Delivered |
 
-**Next task.** C. Measure the next input during a save, including a new sibling. Check the saved text, order and location after reopening.
+**Next task.** Owner acceptance of `4422e297` and `c0c7d8ee` together. In Vim Normal mode, open a Search result with just an image in another branch. Check that the highlight meets the outline as soon as the picture appears. At Top level, select the last letter of a long Search query, switch away and return, then type one letter. Only the selected letter should change. Confirm acceptance and whether any task remains.
+
+**C.** Keep the existing [save scheduling](../docs/architecture/save-scheduling.md). Even after creating a sibling, the next key could act while saving continued. At the requested scale, neither idle saving nor the word threshold caused a sustained input delay in these trials, including with CPU competition. Selection, scroll position, order, text and image references survived saving and reopening. A different disk or workload can still cause delays.
 
 **B.** Preserve the caret, selection direction and visible part of a query on window return. At Top level Chromium could select the entire Search query and replace it with the next key. It also scrolled long fields back to the beginning. Keep the correction in [window focus restoration](../docs/architecture/command-panel.md#722-focus-capture-and-restoration). Pauses and ordinary switches preserved the editor position. Restoring from the Dock delayed input through the native transition even with a shorter activation path. Keep the existing activation sequence, which also handles a minimized and hidden window.
 
@@ -26,4 +28,6 @@ Follow [validation by risk](../docs/DEVELOPMENT.md#risk-based-validation), [revi
 
 ## Owner involvement
 
-Three working tasks. No pre-commit owner action expected. An input handling change would require a physical keyboard check in `npm run dev` and a rendering-scale change would require a Retina check. Neither is planned. Visible Electron, native focus and the shortcut tests worked at the start. Reserve a final acceptance round for the owner to inspect the reported transitions and confirm whether any task remains. Retire the record separately after acceptance. No implementation beyond the time limit without further authorization.
+Three working tasks require final owner acceptance. The changes preserve keyboard handling and rendering scale. Visible Electron, native focus and the shortcut tests passed. Physical keyboard and display latency remain unmeasured. No implementation beyond the time limit without further authorization.
+
+The initial two hours covered all three tasks. Review corrections within that time excluded retained leaf rows and shared headings from priority loading, and handled repeated initial focus during one absence. No repair is pending. Preserve the remaining optional hour for any in-scope follow-up and closure. Waiting for the owner does not consume it. After acceptance, verify the accepted runtime changes, remove this plan and its index entry and run the Minimal Risk documentation checks.

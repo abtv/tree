@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Everyday responsiveness](everyday-responsiveness.md) | In progress | C. Check typing and navigation during a save |
+| [Everyday responsiveness](everyday-responsiveness.md) | Awaiting owner acceptance | Inspect image opening and the next Search edit on return |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
 
