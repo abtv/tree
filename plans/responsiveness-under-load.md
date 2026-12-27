@@ -1,10 +1,10 @@
 # Responsiveness under load
 
-Status: In progress
+Status: Awaiting owner acceptance
 
 The plan covers the complete three-item review after Tree 3.5.2 (`436fa049`, 2026-12-26 UTC). On 2026-12-27 the owner approved all three tasks with local commits, use of the Mac and the budget below. Nothing may be pushed. The owner's priority is interface responsiveness and low CPU use. The starting revision is `fc8d1c03`. The earlier Search and Vim review has its own acceptance decision. This plan stands alone.
 
-**Next task.** Start C by comparing the same held-key route over mixed and plain rows. A and B used no repair cycles, so two remain for C. The combined check also runs the application mutation shard: the two files changed in B score 89.5% on their own, below the 93% gate that applies to a shard. Reproduce the observations on the current checkout before changing runtime code. The previous measurements guide the investigation. Keep performance budgets in the suite.
+**Next task.** Owner acceptance. All three tasks and the combined check are done, and no task used a repair cycle. The steps below stay as the record of the approach: reproduce the observations on the current checkout before changing runtime code. The previous measurements guide the investigation. Keep performance budgets in the suite.
 
 ## Scope and order
 
@@ -14,7 +14,7 @@ Prioritize correct, stable feedback in Vim Normal mode on a busy Mac. Reduce CPU
 | --- | --- | --- | --- |
 | A | Explain and reduce a rare delay at the start of an automatic save | Current clean baseline | Done |
 | B | Spend less CPU completing and refining broad Search queries | After A, with and without a concurrent save | Done |
-| C | Keep Vim motion smooth across mixed content and reversals | After B, including the next motion after Search | In progress |
+| C | Keep Vim motion smooth across mixed content and reversals | After B, including the next motion after Search | Done, no slowdown found |
 
 The order isolates costs and ends with a combined check. Reuse A’s input timing for B and C. Each task can also run independently on its own baseline. For each one, first establish the effect, then try the smallest reversible change that addresses the measured cause. Keep only reproducible improvements, with a regression check. If no useful gain survives controls, report the result and retain only justified coverage. A missing measurement or failed check is an outstanding issue.
 
@@ -62,6 +62,10 @@ Use `document-serialization.test.ts`, `document.property.test.ts`, `persistence-
 Cover affected cases in `node-search-ranking.test.ts`, its property suite, `node-search.performance.test.ts`, `global-search-session.test.ts`, `global-search.spec.ts` and `image-search.spec.ts`. **High Risk** for scale-sensitive matching or shared state. Run the large-window, node-search and affected image or save performance cases.
 
 ## C. Vim motion through mixed rows
+
+**Result.** The suspected slowdown is not confirmed, so the application is unchanged. At native speed held `j` and `k` cost 7.5–8.3 ms of process CPU per key on plain rows and 8.0–8.6 ms on mixed ones. `J`, `K` and 4× slowdown show no larger gap. Held keys, an immediate reversal, `J` and `K`, a narrow window after a resize and the first motion after Search all followed the route of single steps. Every painted frame showed one highlight, on the focused row and in view, and the page turned around only once, also before the images had loaded. `mixed-row-motion.spec.ts` keeps these checks, and `observeVerticalMotion` now records rich text and images too. Manual scrolling during a pending reveal was not repeated here. `viewport-reveal.test.ts` covers it.
+
+**Combined check.** The same spec edits a note among 100,000, refines a query during the save, leaves Search and moves through mixed rows. The final row and text survive reopening. Two runs each took 811–828 ms of process CPU per round at `fc8d1c03` and 770–796 ms now. The share of each step was not measured. The application mutation shard scores 95.99%, above its 93% gate, with `node-search.ts` at 92.87%.
 
 **Evidence.** In 3.5.2, repeated `j` and `k` on short plain rows used about 7.6–7.7 ms of combined process CPU per key. The large-window test starts these keys at column zero. Its nonzero-column case uses `J` and `K`. The 50,000-character plain text entry case is a separate stress test. A slowdown when alternating real row types remains unconfirmed.
 

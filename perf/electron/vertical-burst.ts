@@ -42,7 +42,8 @@ interface MotionSample {
   delay: number
   processing: number
   feedback: number
-  cursor?: { id: string | null; start: number; end: number }
+  /** The caret after the key. `image` marks an active image, whose row keeps no text caret. */
+  cursor?: { id: string | null; start: number; end: number; image?: true }
 }
 
 export function observeVerticalMotion(window: Page) {
@@ -71,14 +72,22 @@ export function observeVerticalMotion(window: Page) {
       const { sample, time } = marker
       sample.processing = performance.now() - time
 
-      // Several keys can arrive between frames. Record each textarea endpoint after its handler.
+      // Several keys can arrive between frames. Record each endpoint after its handler.
       const input = document.activeElement
-      if (input instanceof HTMLTextAreaElement) {
-        sample.cursor = {
-          id: input.closest('.node-row')?.getAttribute('data-node-id') ?? null,
-          start: input.selectionStart,
-          end: input.selectionEnd,
-        }
+      if (!(input instanceof HTMLElement) || !input.classList.contains('node-input')) return
+      const id = input.closest('.node-row')?.getAttribute('data-node-id') ?? null
+      if (input.classList.contains('node-input-image-caret')) sample.cursor = { id, start: 0, end: 0, image: true }
+      else if (input instanceof HTMLTextAreaElement)
+        sample.cursor = { id, start: input.selectionStart, end: input.selectionEnd }
+      else {
+        const selection = getSelection()!
+        if (selection.rangeCount === 0 || !input.contains(selection.anchorNode)) return
+        const range = selection.getRangeAt(0)
+        const before = document.createRange()
+        before.selectNodeContents(input)
+        before.setEnd(range.startContainer, range.startOffset)
+        const start = before.toString().length
+        sample.cursor = { id, start, end: start + range.toString().length }
       }
     })
     return samples
