@@ -158,6 +158,31 @@ it('coalesces pending layout work and removes listeners, observers and decoratio
   expect(disconnected).toBe(2)
 })
 
+// @requirement PRODUCT.md §2.1
+it.each([
+  ['an arrow key', { key: 'ArrowLeft' }],
+  ['Ctrl+N', { key: 'n', ctrlKey: true }],
+])('measures the line again before the frame that paints the caret moved by %s', (_, init) => {
+  const { row, input } = fixture()
+  expect(row.style.getPropertyValue('--active-line-top')).toBe('20px')
+
+  input.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true }))
+  // The browser moves the caret after the key event, and no selection event has arrived yet.
+  rangeRects = [rect(142)]
+  frameCallback!(0)
+
+  expect(row.style.getPropertyValue('--active-line-top')).toBe('40px')
+})
+
+// On macOS the last four keys scroll and leave the caret in place.
+it.each(['Shift', 'a', 'Home', 'End', 'PageUp', 'PageDown'])('requests no frame for %s', (key) => {
+  const { input } = fixture()
+
+  input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+
+  expect(requestAnimationFrame).not.toHaveBeenCalled()
+})
+
 it('keeps a text-height band when multiline text becomes single-line and clears missing geometry', () => {
   const { row, input, owner } = fixture()
   vi.mocked(input.getBoundingClientRect).mockReturnValue(rect(100, 20))

@@ -521,6 +521,34 @@ it('highlights the empty final insertion line in plain and decorated editors', a
   }
 })
 
+// Chromium gives no rectangle for a caret after the last child of a rich editor.
+// @requirement PRODUCT.md §2.1
+it.each([
+  ['text', `https://example.com/first ${'river '.repeat(40)}end`],
+  ['a link', `${'river '.repeat(40)}https://example.com/last`],
+])('keeps the active line on the end of a wrapped note that ends with %s', async (_, text) => {
+  await page.viewport(640, 466)
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'rich', text, children: [] }] },
+  })
+  const editor = await editorAt(container, 1)
+  await expect.element(editor).toHaveFocus()
+  expect(editor.isContentEditable).toBe(true)
+  const lastLine = editor.getBoundingClientRect().height - 20
+  expect(lastLine).toBeGreaterThanOrEqual(20)
+
+  await userEvent.keyboard('A')
+
+  expect(getSelectionRange(editor)).toEqual({ start: text.length, end: text.length })
+  await expect.poll(() => lineTop(editor)).toBe(lastLine)
+
+  await userEvent.keyboard('{Meta>}a{/Meta}')
+
+  expect(getSelectionRange(editor)).toEqual({ start: 0, end: text.length })
+  await expect.poll(() => lineTop(editor)).toBe(lastLine)
+})
+
 // @requirement PRODUCT.md §2.1
 it('moves the active line to the newly wrapped rich-text caret before another keystroke', async () => {
   await page.viewport(1000, 746)

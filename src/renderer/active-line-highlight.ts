@@ -1,4 +1,5 @@
 import { caretLineRect, getSelectionEndpoints, hasMultiCharacterSelection, retainTextareaLayout } from './editor-dom'
+import { isNativeCtrlCaretKey } from './shortcut-profile'
 
 /** Paint-only projection of the current caret. Never changes selection, focus or document state. */
 export function createActiveLineHighlight() {
@@ -140,12 +141,8 @@ export function createActiveLineHighlight() {
             const next = range.getClientRects()[0]
             if (next !== undefined && next.top > rect.top && next.left < rect.left) rect = next
           }
-          // Chromium exposes no range rectangle after a rich editor's trailing BR.
-          if (
-            rect === undefined &&
-            input.textContent?.endsWith('\n') &&
-            getSelectionEndpoints(input).focus === input.textContent.length
-          ) {
+          // Chromium exposes no range rectangle after the last child of a rich editor, a trailing BR among them.
+          if (rect === undefined && getSelectionEndpoints(input).focus === input.textContent?.length) {
             rect = lastLineRect(bounds, style, height)
           }
         }
@@ -172,8 +169,11 @@ export function createActiveLineHighlight() {
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const key = event.key
-    if (key.startsWith('Arrow') || key === 'Home' || key === 'End' || key === 'PageUp' || key === 'PageDown')
+    if (key.startsWith('Arrow') || isNativeCtrlCaretKey(event)) {
       clearTypedCaret()
+      // Chromium moves the caret after this event and can paint it before it reports the new selection.
+      schedule()
+    } else if (key === 'Home' || key === 'End' || key === 'PageUp' || key === 'PageDown') clearTypedCaret()
   }
 
   const onPointerDown = (event: PointerEvent): void => {
