@@ -789,6 +789,29 @@ describe('editor DOM adapters', () => {
     expect(element.classList.contains('node-input-text-selected')).toBe(false)
   })
 
+  // @requirement PRODUCT.md §20.5
+  it.each([
+    ['a Normal block', (element: HTMLElement) => setNormalCaret(element, 2)],
+    ['a caret', (element: HTMLElement) => setCaret(element, 2)],
+    ['a shorter selection', (element: HTMLElement) => setSelectionRange(element, 0, 3)],
+  ])('marks a link that a written selection covers and clears the mark for %s at once', (_, write) => {
+    const element = document.createElement('div')
+    element.tabIndex = 0
+    element.innerHTML = 'a<a href="https://example.test">link</a>z'
+    document.body.append(element)
+    element.focus()
+    const link = element.querySelector('a')!
+
+    // No selection event is dispatched: the mark must fit the first frame that paints the text.
+    setSelectionRange(element, 0, 6)
+
+    expect(link.classList.contains('link-selected')).toBe(true)
+
+    write(element)
+
+    expect(link.classList.contains('link-selected')).toBe(false)
+  })
+
   it('marks fully selected links and clears the mark when selection collapses', () => {
     const element = document.createElement('div')
     element.innerHTML = 'a<a href="https://example.test">link</a>z'

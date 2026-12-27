@@ -986,6 +986,12 @@ export function setCaret(element: HTMLElement, position: number): void {
   range.collapse(true)
   selection.removeAllRanges()
   selection.addRange(range)
+  markWrittenLinks(element)
+}
+
+/** Chromium can paint a written selection before it sends the event that otherwise updates the link marks. */
+function markWrittenLinks(element: HTMLElement): void {
+  if (element.ownerDocument.activeElement === element) updateSelectedLinks(element)
 }
 
 /** The DOM boundary of a UTF-16 text offset in a rich editor: the start of the text node holding it. */
@@ -1056,6 +1062,7 @@ function setRichRange(element: HTMLElement, anchor: number, focus: number, norma
   // One write: a native drag that is still extending must never see a collapsed caret in between,
   // because Chromium then turns the drag into a caret move.
   selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset)
+  markWrittenLinks(element)
 }
 
 export function isCollapsedSelection(): boolean {
