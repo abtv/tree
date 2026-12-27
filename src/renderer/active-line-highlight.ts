@@ -19,6 +19,7 @@ export function createActiveLineHighlight() {
   let observed: HTMLElement | undefined
   let frame: number | undefined
   let resize: ResizeObserver | undefined
+  let imageChanges: MutationObserver | undefined
   let mounted = false
   let readRoot: () => HTMLElement | null = () => null
   let readVisualEnd: (input: HTMLElement) => number | undefined = () => undefined
@@ -46,12 +47,19 @@ export function createActiveLineHighlight() {
     clearPaint()
   }
 
-  const observe = (element: HTMLElement | undefined): void => {
+  const observe = (element: HTMLElement | undefined, imageRow?: HTMLElement): void => {
     if (element === observed) return
     releaseLayout()
     resize?.disconnect()
+    imageChanges?.disconnect()
     observed = element
     if (element !== undefined) resize?.observe(element)
+    // AttachmentImage replaces the placeholder independently of App. Waiting for a resize
+    // would paint the new outline with the old band for one frame.
+    if (imageRow !== undefined) {
+      imageChanges ??= new MutationObserver(updateEvent)
+      imageChanges.observe(imageRow, { childList: true })
+    }
   }
 
   const paint = (row: HTMLElement, top: number, height: number): void => {
@@ -81,7 +89,7 @@ export function createActiveLineHighlight() {
 
     if (row.querySelector('.node-input-image-caret')) {
       const image = row.querySelector<HTMLElement>('.attachment-image,.attachment-placeholder')
-      observe(image ?? row)
+      observe(image ?? row, row)
       if (image === null) return clear()
       const bounds = image.getBoundingClientRect()
       if (bounds.height <= 0) return clear()
@@ -270,6 +278,8 @@ export function createActiveLineHighlight() {
         globalThis.removeEventListener('resize', schedule)
         resize?.disconnect()
         resize = undefined
+        imageChanges?.disconnect()
+        imageChanges = undefined
         observed = undefined
         measured = undefined
         expected = undefined

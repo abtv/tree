@@ -1,0 +1,27 @@
+# Everyday responsiveness
+
+Status: In progress
+
+On 2026-12-27 the owner authorized Codex to investigate all three topics in the preceding responsiveness review and fix problems supported by evidence. Use two hours from 14:30 UTC, up to one additional hour if needed, including any repair and validation cycles. Start at `123274fc`. Commit locally only. The owner is away from the Mac. No publishing, change of process priority, new dependencies or changes to product, data, architecture or compatibility commitments. The owner delegated the focus and order of experiments. Favor correct, stable feedback in ordinary use and retain a change only when its benefit justifies its cost. Respect [product priorities](../docs/product/overview.md) and [§22](../docs/product/non-functional.md).
+
+Use synthetic documents of 500–2,000 notes, up to 256 characters per note, up to 20 siblings, four or five levels and 20–200 different pictures, mostly near the smaller end of 400×400 to 1920×1200. Test visible Electron at normal speed, with renderer slowdown and separately with bounded CPU competition. Distinguish input delay, correct feedback, later work and process CPU. Check frames for flashes and movement, including the next action. Compare cold and repeated use. Apply the [performance skill](../.agents/skills/improve-perceived-performance/SKILL.md).
+
+| Task | Evidence required | Status |
+| --- | --- | --- |
+| A. Images and Search | Compare first visits, repeats, interrupted thumbnail loads, selection, preview and scroll stability. Verify any improvement with images of different sizes. | Delivered |
+| B. Window return and visual continuity | Compare the first action after a pause, hide or focus change with a warm action. Check the selected line, focus, scrolling and subsequent input. | Ready |
+| C. Saving and input | Check overlap after a structural change at the requested scale. Verify the resulting text and position on disk. | Ready |
+
+**Next task.** B. Measure the first action on window return, including the image transitions from A. Recheck interactions together if fixes overlap.
+
+**A.** Keep the selected image and its highlight together from the first frame. A confirmed Search visit into another branch starts a newly mounted leaf's picture before its siblings. Headings already lead their children. Leave retained images alone, even after an error. The measured gain was clearest with several large images under constrained CPU. Ordinary small branches showed no consistent speed change. Deferring offscreen images hurt jumps to the end of a branch, so keep their current loading policy. Retain the existing cache budgets. See [active line](../docs/architecture/list-rendering.md#821-active-line-highlight) and [result navigation](../docs/architecture/search.md#1333-popup-session-and-result-list).
+
+- A. [Images](../docs/product/images.md), [Search](../docs/product/search.md) and [image cache](../docs/architecture/attachments-and-clipboard.md). Trace `src/renderer/AttachmentPreview.tsx`, `GlobalSearchPopup.tsx`, `NodeList.tsx` and the two caches in `src/infrastructure/renderer/`. Keep original preview quality, bounded storage and the reserved box. Start with `perf/electron/search-image-excerpts.spec.ts` and `mixed-row-motion.spec.ts`. Check the image and Search tests including `e2e/electron/image-search.spec.ts` and `leave-layout-stability.spec.ts`. High Risk for attachment changes.
+- B. [Window focus](../docs/product/application.md), [interaction](../docs/product/interaction.md) and [list rendering](../docs/architecture/list-rendering.md). Check `src/renderer/window-focus-return.ts`, `active-line-highlight.ts` and `viewport-reveal.ts` against real focus changes, including wrapped links, Vim and standard editing, Search and a scrolled outline. Use `e2e/electron/selection-interruptions.spec.ts` and `shortcut.spec.ts` with the system configuration. High Risk for native boundaries. Moderate for contained paint changes.
+- C. [Saving](../docs/product/persistence.md) and [scheduling](../docs/architecture/save-scheduling.md). Start with `perf/electron/idle-save-input.ts` and `save-responsiveness.spec.ts`. Compare text, selection and new siblings. Inspect `src/domain/document-serialization.ts` and `src/application/editor-save-scheduler.ts` only for a confirmed delay. High Risk for persistence. Preserve validation, durability and ordering.
+
+Follow [validation by risk](../docs/DEVELOPMENT.md#risk-based-validation), [review](../docs/AGENT_WORKFLOW.md#13-completion-criteria) and the actual cost of retained changes. For High Risk run `npm run check`, `npm run test:e2e`, `npm run test:e2e -- --config=config/testing/playwright.system.config.ts` and `npm run audit`. Select the relevant timing and visible performance guards. Check regression sensitivity before retaining a fix. For tests alone use Low Risk and run the affected tests. For findings alone use Minimal Risk documentation checks.
+
+## Owner involvement
+
+Three working tasks. No pre-commit owner action expected. An input handling change would require a physical keyboard check in `npm run dev` and a rendering-scale change would require a Retina check. Neither is planned. Visible Electron, native focus and the shortcut tests worked at the start. Reserve a final acceptance round for the owner to inspect the reported transitions and confirm whether any task remains. Retire the record separately after acceptance. No implementation beyond the time limit without further authorization.

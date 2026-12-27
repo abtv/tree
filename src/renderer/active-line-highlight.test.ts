@@ -253,7 +253,8 @@ it('keeps a text-height band when multiline text becomes single-line and clears 
   expect(row.style.getPropertyValue('--active-line-height')).toBe('')
 })
 
-it('follows a delayed image, its outer frame and resize without retaining the image band on text', () => {
+// @requirement PRODUCT.md §2.1
+it('follows a delayed image, its outer frame and resize without retaining the image band on text', async () => {
   const { row, input, owner } = fixture()
   input.classList.add('node-input-image-caret')
 
@@ -265,8 +266,9 @@ it('follows a delayed image, its outer frame and resize without retaining the im
   const placeholder = document.createElement('span')
   placeholder.className = 'attachment-placeholder'
   vi.spyOn(placeholder, 'getBoundingClientRect').mockReturnValue(rect(136, 24))
+
   row.append(placeholder)
-  owner.update()
+  await Promise.resolve()
 
   expect(row.style.getPropertyValue('--active-line-top')).toBe('36px')
   expect(row.style.getPropertyValue('--active-line-height')).toBe('24px')
@@ -281,8 +283,10 @@ it('follows a delayed image, its outer frame and resize without retaining the im
   const imageBounds = vi.spyOn(image, 'getBoundingClientRect').mockReturnValue(rect(136, 80))
   const buttonBounds = vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(rect(136, 80))
   button.append(image)
+
+  // The image can finish loading without an App render. Its first frame must already include the outline.
   placeholder.replaceWith(button)
-  owner.update()
+  await Promise.resolve()
 
   expect(row.style.getPropertyValue('--active-line-top')).toBe('32px')
   expect(row.style.getPropertyValue('--active-line-height')).toBe('88px')
@@ -296,12 +300,28 @@ it('follows a delayed image, its outer frame and resize without retaining the im
 
   expect(row.style.getPropertyValue('--active-line-height')).toBe('128px')
 
+  button.replaceWith(document.createElement('p'))
+  await Promise.resolve()
+
+  expect(row).not.toHaveAttribute('data-active-line')
+
+  row.append(button)
+  await Promise.resolve()
+
+  expect(row.style.getPropertyValue('--active-line-height')).toBe('128px')
+
   input.classList.remove('node-input-image-caret')
   owner.update()
 
   expect(row.style.getPropertyValue('--active-line-top')).toBe('20px')
   expect(row.style.getPropertyValue('--active-line-height')).toBe('20px')
   expect(observed.at(-1)).toBe(input)
+
+  vi.mocked(input.getBoundingClientRect).mockClear()
+  button.remove()
+  await Promise.resolve()
+
+  expect(input.getBoundingClientRect).not.toHaveBeenCalled()
 })
 
 it('projects a rich editor insertion point after the trailing BR without inserting DOM markers', () => {

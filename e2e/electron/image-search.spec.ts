@@ -245,17 +245,19 @@ test.describe('image thumbnails in Search', () => {
 
   // @requirement PRODUCT.md §20.14.2
   test(
-    'reads only nearby image results on the first query',
+    'reads only nearby thumbnails and starts the chosen original before its siblings',
     { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       const images = Array.from({ length: 48 }, (_, index) => ({
         id: `result-${index}`,
-        text: `Picture ${index}`,
+        text: index === 0 ? 'Cover' : `Picture ${index}`,
         attachment: { id: `image-${index}`, mimeType: 'image/png', width: 320, height: 240, searchText: 'release' },
         children: [],
       }))
+      // The shortest title ranks first in Search, but it is the last row in the branch.
+      const children = [...images.slice(1), images[0]!]
       seedDocument(userDataDir, {
-        document: { roots: [{ id: 'branch', text: 'Pictures', children: images }] },
+        document: { roots: [{ id: 'branch', text: 'Pictures', children }] },
         location: { currentParentId: null, selectedNodeId: 'branch' },
       })
       mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
@@ -292,8 +294,11 @@ test.describe('image thumbnails in Search', () => {
       await window.keyboard.press('Meta+f')
       await popup.getByRole('searchbox').fill('release')
       await expect(thumbnail).toBeVisible()
+      await expect(popup.locator('span.search-thumbnail')).toHaveCount(0)
 
-      expect((await readIds()).filter((id) => id === 'image-0')).toHaveLength(1)
+      const thumbnails = await readIds()
+      expect(thumbnails.filter((id) => id === 'image-0')).toHaveLength(1)
+      await expect(popup.getByRole('option', { selected: true })).toContainText('Cover')
 
       await window.keyboard.press('Enter')
 
@@ -301,6 +306,10 @@ test.describe('image thumbnails in Search', () => {
         'naturalWidth',
         320,
       )
+      const originals = (await readIds()).slice(thumbnails.length)
+      expect(originals[0]).toBe('image-0')
+      expect(originals).toContain('image-1')
+      expect(originals.filter((id) => id === 'image-0')).toHaveLength(1)
     },
   )
 

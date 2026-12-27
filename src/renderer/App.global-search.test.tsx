@@ -88,6 +88,100 @@ it.each([false, true])('places the caret on the first match of the opened result
   expect((document.activeElement as HTMLTextAreaElement).selectionStart).toBe(2)
 })
 
+// @requirement PRODUCT.md §17.1
+// @requirement PRODUCT.md §20.14.7
+it('shares the chosen image request on a branch change and leaves failed images in the same view alone', async () => {
+  const read = vi.spyOn(window.treeApi, 'readAttachment').mockRejectedValue(new Error('Read failed'))
+  const children = ['first', 'second'].map((id) => ({
+    id,
+    text: `Picture ${id}`,
+    children: [],
+    attachment: { id, mimeType: 'image/png' as const, width: 400, height: 400 },
+  }))
+  const f = await createAppHarness({
+    vimEnabled: false,
+    document: { roots: [{ id: 'folder', text: 'Folder', children }] },
+  })
+  const search = await openSearch(f)
+  await search.query('Picture')
+  expect(read).toHaveBeenCalledTimes(2)
+  read.mockClear()
+
+  fireEvent.click(screen.getByRole('option', { name: /Picture second/ }))
+  await settleApp()
+
+  expect(read.mock.calls).toEqual([['second'], ['first']])
+  expect(ready(f).location).toEqual({ currentParentId: 'folder', selectedNodeId: 'second' })
+  expect(screen.getAllByText('Image could not be loaded.')).toHaveLength(2)
+
+  const sameBranch = await openSearch(f)
+  await sameBranch.query('Picture')
+  read.mockClear()
+
+  await f.press(sameBranch.input, 'Enter')
+
+  expect(ready(f).location.selectedNodeId).toBe('first')
+  expect(read).not.toHaveBeenCalled()
+})
+
+// @requirement PRODUCT.md §17.1
+// @requirement PRODUCT.md §20.14.7
+it('does not restart a failed image when Search keeps its row from an expanded branch', async () => {
+  const read = vi.spyOn(window.treeApi, 'readAttachment').mockRejectedValue(new Error('Read failed'))
+  const image = {
+    id: 'leaf',
+    text: 'Picture',
+    children: [],
+    attachment: { id: 'picture', mimeType: 'image/png' as const, width: 400, height: 400 },
+  }
+  const f = await createAppHarness({
+    vimEnabled: false,
+    document: { roots: [{ id: 'folder', text: 'Folder', children: [image] }] },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Expand node 1' }))
+  await settleApp()
+  const error = screen.getByText('Image could not be loaded.')
+  const search = await openSearch(f)
+  await search.query('Picture')
+  expect(read).toHaveBeenCalledTimes(2)
+  read.mockClear()
+
+  await f.press(search.input, 'Enter')
+
+  expect(ready(f).location).toEqual({ currentParentId: 'folder', selectedNodeId: 'leaf' })
+  expect(screen.getByText('Image could not be loaded.')).toBe(error)
+  expect(read).not.toHaveBeenCalled()
+})
+
+// @requirement PRODUCT.md §17.1
+// @requirement PRODUCT.md §20.14.7
+it('does not restart a failed image shared by the old and new headings', async () => {
+  const read = vi.spyOn(window.treeApi, 'readAttachment').mockRejectedValue(new Error('Read failed'))
+  const roots = ['Original', 'Duplicate'].map((id) => ({
+    id,
+    text: id,
+    children: [{ id: `${id}-child`, text: 'Note', children: [] }],
+    attachment: { id: 'shared', mimeType: 'image/png' as const, width: 400, height: 400 },
+  }))
+  const f = await createAppHarness({
+    vimEnabled: false,
+    document: { roots },
+    location: { currentParentId: 'Original', selectedNodeId: 'Original-child' },
+  })
+  await settleApp()
+  const error = screen.getByText('Image could not be loaded.')
+  const search = await openSearch(f)
+  await search.query('Duplicate')
+  expect(read).toHaveBeenCalledTimes(2)
+  read.mockClear()
+
+  await f.press(search.input, 'Enter')
+
+  expect(ready(f).location).toEqual({ currentParentId: 'Duplicate', selectedNodeId: 'Duplicate' })
+  expect(screen.getByText('Image could not be loaded.')).toBe(error)
+  expect(read).not.toHaveBeenCalled()
+})
+
 // @requirement PRODUCT.md §20.14
 // @requirement PRODUCT.md §20.14.3
 it('combines literal terms through ancestors and highlights them in each result path and title', async () => {

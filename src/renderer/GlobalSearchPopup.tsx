@@ -344,7 +344,26 @@ export function GlobalSearchPopup({
     const active = document.activeElement
     const caret = active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined
     // The store decides where the result opens. A result records the live caret of the place being left.
+    const before = store.getSnapshot()
     store.openSearchResult(target.id, caret ?? openingCaret.current, target.firstMatch)
+
+    const hit = items?.[index ?? selected]
+    if (hit?.id !== target.id || hit.attachment === undefined) return
+    const after = store.getSnapshot()
+    if (
+      before.status !== 'ready' ||
+      after.status !== 'ready' ||
+      before.location.currentParentId === after.location.currentParentId ||
+      after.location.selectedNodeId !== target.id
+    )
+      return
+
+    // A heading already loads before its children. An expanded leaf can keep its row and its load error.
+    if (after.location.currentParentId === target.id) return
+    if (document.querySelector(`.node-row[data-node-id="${CSS.escape(target.id)}"]`)) return
+
+    // Start the chosen image ahead of the new rows. Its row shares this request and reports failures.
+    void attachmentImages?.get(hit.attachment.id).catch(() => undefined)
   }
 
   useEffect(

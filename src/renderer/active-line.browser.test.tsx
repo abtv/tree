@@ -234,6 +234,48 @@ it('uses current wrapping after editing inside a plain note and resizing without
 })
 
 // @requirement PRODUCT.md §2.1
+it('extends the active line to the outline in the first frame of a delayed image', async () => {
+  const bytes = await syntheticImage()
+  let release!: (value: Uint8Array) => void
+  const pending = new Promise<Uint8Array>((resolve) => {
+    release = resolve
+  })
+  vi.stubGlobal('treeApi', { ...window.treeApi, readAttachment: () => pending })
+  const attachment = { id: 'late-picture', mimeType: 'image/png' as const, width: 200, height: 150 }
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'picture', text: '', children: [], attachment },
+        { id: 'neighbor', text: 'Next note', children: [] },
+      ],
+    },
+  })
+  const editor = await editorAt(container, 1)
+  const neighbor = await editorAt(container, 2)
+  const row = editor.closest('.node-row')!
+  const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+  const band = () => [lineTop(editor), Number.parseFloat(highlight(editor).height)]
+  await expect.element(editor).toHaveFocus()
+  // Finish the initial layout before the image arrives independently of the editor.
+  await nextFrame()
+  await nextFrame()
+  expect(band()).toEqual([0, 150])
+  const before = neighbor.getBoundingClientRect().top
+
+  release(bytes)
+  do {
+    await nextFrame()
+  } while (row.isConnected && row.querySelector('.attachment-placeholder'))
+
+  expect(row.querySelector('.attachment-image-caret')).not.toBeNull()
+  expect(band()).toEqual([-4, 158])
+  expect(neighbor.getBoundingClientRect().top).toBe(before)
+  expect(highlight(neighbor).content).toBe('none')
+  expect(editor).toHaveFocus()
+})
+
+// @requirement PRODUCT.md §2.1
 // @requirement PRODUCT.md §27.6
 it('reserves a line for a blank Archive heading and a focused standard image caption', async () => {
   const bytes = await syntheticImage()
