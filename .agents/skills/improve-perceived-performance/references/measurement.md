@@ -24,6 +24,14 @@ Start with lightweight observations. Capture a targeted trace only when it can d
 
 One or two `requestAnimationFrame` callbacks measure scheduling. They cannot prove when correct pixels appeared. Judge intervals against the actual display rate. A final screenshot or average frame rate can hide a jump. Follow the first correct frame through delayed effects, saves, font and image loading, row remounts and subsequent input.
 
+## Find wrong frames
+
+Tests that check the settled state miss a frame that is wrong only briefly. To find one, record the painted frames around an action and compare each with the frame before the action and the settled frame after it. Content that matches neither is a lead. Confirm it by eye, because a normal intermediate state looks the same to the comparison.
+
+Capture one action at a time. A typed word or a chain of commands paints a correct result for each step, and those results look like flicker when only the first and last frames are compared. Capture bursts separately. First run the probe on a known defect or a deliberate change to prove that it detects one.
+
+Prefer surfaces and states that no capture has covered yet over repeats of clean ones. Vary wrapping, links, selection direction, pointer and keyboard entry, theme and window width.
+
 ## Compare candidates
 
-Change one causal factor at a time. Interleave baseline and candidate runs or reverse their order when drift matters. Keep heavy captures separate and check probe overhead. Report absolute differences, variation and outliers. A diagnostic that disables behavior can isolate cost but cannot be the shipped fix. Recheck anomalous cases and compare the combined result against the original baseline.
+Change one causal factor at a time. Interleave baseline and candidate runs or reverse their order when drift matters. Keep heavy captures separate and check probe overhead. Report absolute differences, variation and outliers. Repeat a small gain in a later separate set of runs before reporting it, because two runs on each side can differ by chance. A diagnostic that disables behavior can isolate cost but cannot be the shipped fix. Recheck anomalous cases and compare the combined result against the original baseline.
