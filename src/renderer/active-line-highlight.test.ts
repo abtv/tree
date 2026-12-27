@@ -177,6 +177,30 @@ it.each([
   expect(row.style.getPropertyValue('--active-line-top')).toBe('40px')
 })
 
+// A command writes the native selection forward and a drag can leave it backward, whichever end is active.
+// @requirement PRODUCT.md §2.1
+it.each([
+  ['first', 'forward', 1, '0px'],
+  ['last', 'forward', 6, '40px'],
+  ['first', 'backward', 1, '0px'],
+  ['last', 'backward', 6, '40px'],
+] as const)('marks the line of the %s Visual character in a %s native selection', (_, direction, end, top) => {
+  const { root, row, input, owner } = fixture()
+  root.className = 'tree-app vim-state-visual'
+  const text = input.firstChild!
+  const [anchor, focus] = direction === 'forward' ? [1, 7] : [7, 1]
+  document.getSelection()!.setBaseAndExtent(text, anchor, text, focus)
+  rangeRects = [rect(102), rect(122), rect(142)]
+  dispose!()
+
+  dispose = owner.mount(
+    () => root,
+    () => end,
+  )
+
+  expect(row.style.getPropertyValue('--active-line-top')).toBe(top)
+})
+
 // @requirement PRODUCT.md §2.1
 it('measures the line again before the frame that paints a caret placed by a primary press', () => {
   const { row, input } = fixture()
@@ -304,7 +328,8 @@ it('projects a rich editor insertion point after the trailing BR without inserti
   expect(document.getSelection()!.focusOffset).toBe(2)
 })
 
-it('uses the downstream wrap line for an inserted rich-text caret without changing its selection', () => {
+// @requirement PRODUCT.md §2.1
+it('puts a rich-text caret at a wrap on the lower line unless a press or a line key left it on the upper one', () => {
   const { root, row, input, owner } = fixture()
   root.className = 'tree-app vim-state-insert'
   const text = input.firstChild!
@@ -318,25 +343,50 @@ it('uses the downstream wrap line for an inserted rich-text caret without changi
     },
   })
 
-  input.dispatchEvent(new InputEvent('input', { inputType: 'insertText' }))
-  owner.update()
+  const topAfter = (event: Event): string => {
+    input.dispatchEvent(event)
+    owner.update()
+    return row.style.getPropertyValue('--active-line-top')
+  }
+  const key = (init: KeyboardEventInit) => new KeyboardEvent('keydown', { ...init, bubbles: true })
+  const press = (clientY: number, button = 0) => new MouseEvent('pointerdown', { button, clientY, bubbles: true })
 
-  expect(row.style.getPropertyValue('--active-line-top')).toBe('20px')
+  expect(topAfter(new InputEvent('input', { inputType: 'insertText' }))).toBe('20px')
   expect(selection.focusNode).toBe(text)
   expect(selection.focusOffset).toBe(before)
 
-  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }))
+  expect(topAfter(press(110))).toBe('0px')
+  expect(topAfter(press(130, 2))).toBe('0px')
+  expect(topAfter(key({ key: 'Shift' }))).toBe('0px')
+  expect(topAfter(key({ key: 'ArrowLeft' }))).toBe('20px')
+  // `Cmd+Right` from the lower line would end on that line, so it cannot mean the upper one.
+  expect(topAfter(key({ key: 'ArrowRight', metaKey: true }))).toBe('20px')
+  expect(topAfter(key({ key: 'p', ctrlKey: true }))).toBe('0px')
+  expect(topAfter(key({ key: 'ArrowRight', metaKey: true }))).toBe('0px')
+  expect(topAfter(key({ key: 'ArrowLeft', metaKey: true }))).toBe('20px')
+  expect(topAfter(press(110))).toBe('0px')
+  expect(topAfter(new InputEvent('input', { inputType: 'insertText', data: ' ' }))).toBe('20px')
+})
+
+it('follows line keys that repeat before the next measurement', () => {
+  const { root, row, input, owner } = fixture()
+  root.className = 'tree-app vim-state-insert'
+  document.getSelection()!.collapse(input.firstChild!, 3)
+  let upper = 102
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    configurable: true,
+    value(this: Range) {
+      return this.collapsed ? [new DOMRect(291, upper, 0, 16)] : [new DOMRect(100, upper + 20, 9, 16)]
+    },
+  })
+  input.dispatchEvent(new MouseEvent('pointerdown', { button: 0, clientY: 110, bubbles: true }))
   owner.update()
-
-  expect(row.style.getPropertyValue('--active-line-top')).toBe('20px')
-
-  input.dispatchEvent(new MouseEvent('pointerdown', { button: 2, bubbles: true }))
-  owner.update()
-
-  expect(row.style.getPropertyValue('--active-line-top')).toBe('20px')
-
-  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
-  owner.update()
-
   expect(row.style.getPropertyValue('--active-line-top')).toBe('0px')
+
+  for (let step = 0; step < 2; step++)
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true }))
+  upper = 142
+  owner.update()
+
+  expect(row.style.getPropertyValue('--active-line-top')).toBe('40px')
 })

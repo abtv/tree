@@ -1,5 +1,17 @@
-import { caretLineRect, getSelectionEndpoints, hasMultiCharacterSelection, retainTextareaLayout } from './editor-dom'
+import {
+  caretLineRect,
+  caretWriteCount,
+  getSelectionEndpoints,
+  getSelectionRange,
+  hasMultiCharacterSelection,
+  retainTextareaLayout,
+} from './editor-dom'
 import { isNativeCtrlCaretKey } from './shortcut-profile'
+
+interface CaretLine {
+  input: HTMLElement
+  line: number
+}
 
 /** Paint-only projection of the current caret. Never changes selection, focus or document state. */
 export function createActiveLineHighlight() {
@@ -9,7 +21,12 @@ export function createActiveLineHighlight() {
   let resize: ResizeObserver | undefined
   let mounted = false
   let readRoot: () => HTMLElement | null = () => null
-  let typedCaret: { node: Text; offset: number } | undefined
+  let readVisualEnd: (input: HTMLElement) => number | undefined = () => undefined
+  let measured: CaretLine | undefined
+  // At a soft wrap one position belongs to two lines, and no selection API tells which one paints the caret.
+  // Chromium paints it at the start of the lower line unless a press or a line key put it on the upper one.
+  // A caret that the application writes later ends that: `writes` is the write count at the press or key.
+  let expected: { input: HTMLElement; line: number | 'upper'; writes: number | undefined } | undefined
   let layout: ReturnType<typeof retainTextareaLayout> | undefined
 
   const releaseLayout = (): void => {
@@ -92,6 +109,9 @@ export function createActiveLineHighlight() {
     )
     if (!Number.isFinite(height) || bounds.height <= 0) return clear()
 
+    const lineAt = (top: number): number => Math.max(0, Math.round((top - bounds.top) / height))
+    const written = expected?.writes !== undefined && expected.writes !== caretWriteCount()
+    const expectedLine = expected?.input === input && !written ? expected.line : undefined
     let rect: DOMRect | undefined
     if (bounds.height <= height + inset + 1) {
       // A single line needs no caret measurement or textarea mirror, but its row may be taller.
@@ -102,14 +122,29 @@ export function createActiveLineHighlight() {
       rect = caretLineRect(input, Number(input.dataset.readOnlyLine))
     } else if (input instanceof HTMLTextAreaElement) {
       const normal = root.classList.contains('vim-state-normal') && !hasMultiCharacterSelection(input)
-      const cursor = normal || input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd
+      const visualEnd = readVisualEnd(input)
+      const cursor =
+        visualEnd ?? (normal || input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd)
+      const last = input.value.length - 1
       // The textarea grows to fit its content, including an empty line after a final newline.
-      if (cursor === input.value.length) {
+      // The last character needs no measurement either, unless it is that newline.
+      if (cursor > last || (visualEnd === last && input.value[last] !== '\n')) {
         releaseLayout()
         rect = lastLineRect(bounds, style, height)
       } else {
         layout ??= retainTextareaLayout(input)
-        const top = bounds.top + layout.highlightTop(cursor, bounds, height) - input.scrollTop
+        const origin = bounds.top - input.scrollTop
+        let top = origin + layout.highlightTop(cursor, bounds, height)
+        const upper = lineAt(top) - 1
+        if (
+          (expectedLine === 'upper' || expectedLine === upper) &&
+          !normal &&
+          input.selectionStart === input.selectionEnd &&
+          input.value[cursor - 1] !== '\n'
+        ) {
+          const before = origin + layout.highlightTop(cursor - 1, bounds, height)
+          if (lineAt(before) === upper) top = before
+        }
         rect = new DOMRect(bounds.left, top, bounds.width, height)
       }
     } else {
@@ -119,27 +154,18 @@ export function createActiveLineHighlight() {
         const rects = range.getClientRects()
         // The Normal block is one selected character; other selections follow their active end.
         if (root.classList.contains('vim-state-normal') && !hasMultiCharacterSelection(input)) rect = rects[0]
-        else if (root.classList.contains('vim-state-visual'))
-          rect = rects[selection.direction === 'backward' ? 0 : rects.length - 1]
-        else {
+        else if (root.classList.contains('vim-state-visual')) {
+          const visualEnd = readVisualEnd(input)
+          const atStart =
+            visualEnd === undefined ? selection.direction === 'backward' : visualEnd === getSelectionRange(input).start
+          rect = rects[atStart ? 0 : rects.length - 1]
+        } else {
           range.collapse(selection.direction === 'backward')
           rect = range.getClientRects()[0]
-          const point = typedCaret
-          if (
-            rect !== undefined &&
-            point !== undefined &&
-            selection.isCollapsed &&
-            selection.focusNode === point.node &&
-            selection.focusOffset === point.offset &&
-            bounds.right - (Number.parseFloat(style.paddingRight) || 0) - rect.right <= height &&
-            /\S/u.test(point.node.data.charAt(point.offset - 1)) &&
-            /\S/u.test(point.node.data.charAt(point.offset))
-          ) {
-            // At an unbroken soft wrap Chromium's collapsed range can report the end of
-            // the previous line even though a newly typed caret paints on the next line.
-            range.setEnd(point.node, point.offset + 1)
-            const next = range.getClientRects()[0]
-            if (next !== undefined && next.top > rect.top && next.left < rect.left) rect = next
+          if (rect !== undefined && selection.isCollapsed && lineAt(rect.top) !== expectedLine) {
+            // The collapsed range reports the upper line of a wrap. The next character is on the lower one.
+            const next = nextCharacterRect(input, range)
+            if (next !== undefined && lineAt(next.top) > lineAt(rect.top)) rect = next
           }
           // Chromium exposes no range rectangle after the last child of a rich editor, a trailing BR among them.
           if (rect === undefined && getSelectionEndpoints(input).focus === input.textContent?.length) {
@@ -150,7 +176,8 @@ export function createActiveLineHighlight() {
       }
     }
     if (rect === undefined || rect.height === 0) return clear()
-    const line = Math.max(0, Math.round((rect.top - bounds.top) / height))
+    const line = lineAt(rect.top)
+    measured = { input, line }
     const top = bounds.top - row.getBoundingClientRect().top + line * height
     paint(row, top, height)
   }
@@ -159,92 +186,93 @@ export function createActiveLineHighlight() {
     if (!mounted || frame !== undefined) return
     frame = requestAnimationFrame(() => {
       frame = undefined
+      // The focus that a press moves writes a caret before the press places its own.
+      if (expected !== undefined) expected.writes ??= caretWriteCount()
       update()
     })
   }
 
-  const clearTypedCaret = (): void => {
-    typedCaret = undefined
-  }
-
   const onKeyDown = (event: KeyboardEvent): void => {
-    const key = event.key
-    const movesNativeCaret = key.startsWith('Arrow') || isNativeCtrlCaretKey(event)
-    if (movesNativeCaret || key === 'Home' || key === 'End' || key === 'PageUp' || key === 'PageDown') clearTypedCaret()
+    const movesNativeCaret = event.key.startsWith('Arrow') || isNativeCtrlCaretKey(event)
+    // On macOS Home, End, PageUp and PageDown leave the caret in place.
+    if (!movesNativeCaret && !hasVimMotions(readRoot())) return
+    const steps = movesNativeCaret ? lineKeySteps(event) : undefined
+    // Keys can repeat before the next measurement. The line that the last one led to then stands in for it.
+    const from = measured ?? expected
+    expected =
+      steps === undefined || from?.input !== event.target || typeof from.line !== 'number'
+        ? undefined
+        : { input: from.input, line: from.line + steps, writes: caretWriteCount() }
+    measured = undefined
     // Chromium can paint a caret moved by this key, natively or by a Vim motion, before it reports the new selection.
-    if (movesNativeCaret || hasVimMotions(readRoot())) schedule()
+    schedule()
   }
 
   const onPointerDown = (event: PointerEvent): void => {
     const target = event.target
-    if (
-      event.button === 0 &&
-      target instanceof Element &&
-      target.closest('.node-input') === target.ownerDocument.activeElement
-    ) {
-      clearTypedCaret()
-      // The press moves the caret within its editor, which changes no focus. Chromium reports it as late as for a key.
-      schedule()
-    }
-  }
-
-  const onInput = (event: Event): void => {
-    clearTypedCaret()
-    const input = event.target
-    if (
-      event instanceof InputEvent &&
-      event.inputType === 'insertText' &&
-      !event.isComposing &&
-      input instanceof HTMLElement &&
-      !(input instanceof HTMLTextAreaElement) &&
-      input.matches('.node-input')
-    ) {
-      const selection = input.ownerDocument.getSelection()
-      if (selection?.isCollapsed && selection.focusNode instanceof Text && input.contains(selection.focusNode))
-        typedCaret = { node: selection.focusNode, offset: selection.focusOffset }
-    }
+    const input = event.button === 0 && target instanceof Element ? target.closest<HTMLElement>('.node-input') : null
+    if (input === null) return
+    const height = Number.parseFloat(getComputedStyle(input).lineHeight)
+    const line = Math.floor((event.clientY - input.getBoundingClientRect().top) / height)
+    expected = { input, line, writes: undefined }
+    // A press in the focused editor changes no focus. Chromium reports its caret as late as for a key.
     schedule()
   }
 
-  const onFocus = (): void => {
-    clearTypedCaret()
-    update()
+  const onFocusOut = (event: FocusEvent): void => {
+    const input = event.target
+    // A text area that regains the focus paints its caret as a written one. A deactivated window keeps it as it was.
+    if (input instanceof HTMLTextAreaElement && input === expected?.input && input.ownerDocument.hasFocus())
+      expected = undefined
+    schedule()
+  }
+
+  const onInput = (event: Event): void => {
+    const input = event.target
+    // A text area keeps the caret after a space typed at a wrap on the line that the space ends.
+    const upper = input instanceof HTMLTextAreaElement && event instanceof InputEvent && event.data === ' '
+    expected = upper ? { input, line: 'upper', writes: caretWriteCount() } : undefined
+    schedule()
   }
 
   return {
     update,
-    mount(root: () => HTMLElement | null): () => void {
+    /** `visualEnd` reads the character at the active end of the Vim Visual range that an editor shows. */
+    mount(root: () => HTMLElement | null, visualEnd: typeof readVisualEnd = () => undefined): () => void {
       mounted = true
       readRoot = root
+      readVisualEnd = visualEnd
       resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(schedule)
       observed = undefined
       const document = readRoot()?.ownerDocument ?? globalThis.document
       document.addEventListener('selectionchange', updateEvent)
-      document.addEventListener('focusin', onFocus)
+      document.addEventListener('focusin', updateEvent)
       document.addEventListener('input', onInput, true)
       document.addEventListener('keydown', onKeyDown, true)
       document.addEventListener('pointerdown', onPointerDown, true)
-      document.addEventListener('focusout', clearTypedCaret, true)
-      for (const type of ['focusout', 'pointerup', 'scroll']) document.addEventListener(type, schedule, true)
+      document.addEventListener('focusout', onFocusOut, true)
+      for (const type of ['pointerup', 'scroll']) document.addEventListener(type, schedule, true)
       globalThis.addEventListener('resize', schedule)
       update()
       return () => {
         mounted = false
         readRoot = () => null
+        readVisualEnd = () => undefined
         if (frame !== undefined) cancelAnimationFrame(frame)
         frame = undefined
         document.removeEventListener('selectionchange', updateEvent)
-        document.removeEventListener('focusin', onFocus)
+        document.removeEventListener('focusin', updateEvent)
         document.removeEventListener('input', onInput, true)
         document.removeEventListener('keydown', onKeyDown, true)
         document.removeEventListener('pointerdown', onPointerDown, true)
-        document.removeEventListener('focusout', clearTypedCaret, true)
-        for (const type of ['focusout', 'pointerup', 'scroll']) document.removeEventListener(type, schedule, true)
+        document.removeEventListener('focusout', onFocusOut, true)
+        for (const type of ['pointerup', 'scroll']) document.removeEventListener(type, schedule, true)
         globalThis.removeEventListener('resize', schedule)
         resize?.disconnect()
         resize = undefined
         observed = undefined
-        clearTypedCaret()
+        measured = undefined
+        expected = undefined
         clear()
       }
     },
@@ -257,6 +285,31 @@ export function createActiveLineHighlight() {
 
 function hasVimMotions(root: HTMLElement | null): boolean {
   return root !== null && (root.classList.contains('vim-state-normal') || root.classList.contains('vim-state-visual'))
+}
+
+/** The lines that a key moves the caret by when it can leave it at the end of a wrapped line. */
+function lineKeySteps(event: KeyboardEvent): number | undefined {
+  if (event.key === 'ArrowRight') return event.metaKey ? 0 : undefined
+  const key = event.ctrlKey ? event.key.toLowerCase() : undefined
+  return key === 'n' ? 1 : key === 'p' ? -1 : undefined
+}
+
+/** The box of the character after a collapsed range, which can be in the next text node, as before a link. */
+function nextCharacterRect(input: HTMLElement, caret: Range): DOMRect | undefined {
+  let node: Node | null = caret.startContainer
+  let offset = caret.startOffset
+  if (!(node instanceof Text)) return undefined
+  if (offset === node.length) {
+    const walker = input.ownerDocument.createTreeWalker(input, NodeFilter.SHOW_TEXT)
+    walker.currentNode = node
+    node = walker.nextNode()
+    offset = 0
+    if (!(node instanceof Text) || node.length === 0) return undefined
+  }
+  caret.setStart(node, offset)
+  caret.setEnd(node, offset + (node.data.codePointAt(offset)! > 0xffff ? 2 : 1))
+  // A character at a wrap can also report an empty box at the end of the line before it.
+  return [...caret.getClientRects()].at(-1)
 }
 
 function lastLineRect(bounds: DOMRect, style: CSSStyleDeclaration, height: number): DOMRect {

@@ -550,6 +550,168 @@ it.each([
 })
 
 // @requirement PRODUCT.md §2.1
+// @requirement PRODUCT.md §20.2.20
+it.each([
+  ['plain', 'river stone meadow garden '.repeat(16).trim()],
+  ['linked', `https://example.com/first ${'river stone meadow garden '.repeat(16).trim()}`],
+])('keeps the active line on the active end of a character Visual range in a %s note', async (_, text) => {
+  await page.viewport(640, 466)
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'long', text, children: [] }] },
+  })
+  const editor = await editorAt(container, 1)
+  await expect.element(editor).toHaveFocus()
+  await document.fonts.ready
+  const lastLine = editor.getBoundingClientRect().height - 20
+  expect(lastLine).toBeGreaterThanOrEqual(80)
+
+  await userEvent.keyboard('jjjv')
+  await expect.poll(() => lineTop(editor)).toBe(60)
+
+  // The range runs backward, and `o` exchanges its ends without changing the native selection.
+  for (const [key, top] of [
+    ['k', 40],
+    ['k', 20],
+    ['o', 60],
+    ['o', 20],
+    ['$', lastLine],
+  ] as const) {
+    await userEvent.keyboard(key)
+    await expect.poll(() => lineTop(editor), { message: key }).toBe(top)
+  }
+
+  await userEvent.keyboard('{Escape}0v')
+  await expect.poll(() => lineTop(editor)).toBe(0)
+  await userEvent.keyboard('j')
+  await expect.poll(() => lineTop(editor)).toBe(20)
+
+  // The space at a soft wrap belongs to the line it ends.
+  await userEvent.keyboard('h')
+  await expect.poll(() => lineTop(editor)).toBe(0)
+})
+
+// One position at a soft wrap belongs to two lines. The expected lines are the ones that paint the caret in Electron.
+// @requirement PRODUCT.md §2.1
+it.each([
+  ['a plain note', 'river stone meadow garden '.repeat(16).trim(), 20],
+  ['a note with a link', `https://example.com/first ${'river stone meadow garden '.repeat(16).trim()}`, 40],
+  [
+    'a note that wraps before a link',
+    `${'river stone meadow garden '.repeat(3)}https://example.com/a-link-too-long-for-that-line ${'river stone meadow garden '.repeat(10).trim()}`,
+    40,
+  ],
+])('keeps the active line on the painted caret at the wraps of %s', async (_, text, lineAfterTypedSpace) => {
+  await page.viewport(640, 466)
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: { roots: [{ id: 'long', text, children: [] }] },
+  })
+  const editor = await editorAt(container, 1)
+  await expect.element(editor).toHaveFocus()
+  await document.fonts.ready
+  const bounds = editor.getBoundingClientRect()
+  expect(bounds.height).toBeGreaterThanOrEqual(100)
+  const click = (x: number, line: number) =>
+    userEvent.pointer({ coords: { x: bounds.left + x, y: bounds.top + (line + 0.5) * 20 }, keys: '[MouseLeft]' })
+  const expectLine = async (label: string, top: number) =>
+    expect.poll(() => lineTop(editor), { message: label }).toBe(top)
+  const caret = () => getSelectionRange(editor).start
+
+  await click(1, 0)
+  for (const [keys, top] of [
+    ['{Control>}n{/Control}', 20],
+    ['{Control>}n{/Control}', 40],
+    ['{Control>}p{/Control}', 20],
+    ['{ArrowLeft}', 0],
+    ['{ArrowRight}', 20],
+    ['{Meta>}{ArrowRight}{/Meta}', 20],
+    ['{Shift}', 20],
+    ['{ArrowRight}', 40],
+    ['{ArrowLeft}', 40],
+  ] as const) {
+    await userEvent.keyboard(keys)
+    await expectLine(keys, top)
+  }
+
+  const wrap = caret()
+  await click(bounds.width - 1, 1)
+  expect(caret()).toBe(wrap)
+  await expectLine('a click past the end of the line', 20)
+
+  await click(1, 2)
+  expect(caret()).toBe(wrap)
+  await expectLine('a click at the start of the next line', 40)
+
+  await userEvent.keyboard(' ')
+  expect(caret()).toBe(wrap + 1)
+  await expectLine('a typed space', lineAfterTypedSpace)
+})
+
+// Chromium paints a caret that the application writes at a wrap on the lower line, whatever chose the line before.
+// @requirement PRODUCT.md §2.1
+it.each([
+  ['plain', 'river stone meadow garden '.repeat(16).trim()],
+  ['linked', `https://example.com/first ${'river stone meadow garden '.repeat(16).trim()}`],
+])('moves the active line to a caret that the application writes at a wrap of a %s note', async (_, text) => {
+  await page.viewport(640, 466)
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: {
+      roots: [
+        { id: 'long', text, children: [] },
+        { id: 'other', text: 'Another note', children: [] },
+      ],
+    },
+    location: { currentParentId: null, selectedNodeId: 'other' },
+  })
+  const editor = await editorAt(container, 1)
+  const other = await editorAt(container, 2)
+  await expect.element(other).toHaveFocus()
+  await document.fonts.ready
+  const bounds = editor.getBoundingClientRect()
+  const press = (x: number, line: number, keys = '[MouseLeft]') =>
+    userEvent.pointer({ coords: { x: bounds.left + x, y: bounds.top + (line + 0.5) * 20 }, keys })
+  const expectLine = async (label: string, top: number) =>
+    expect.poll(() => lineTop(editor), { message: label }).toBe(top)
+  const caret = () => getSelectionRange(editor).start
+
+  // The focus pass writes a caret before this press places its own.
+  await press(bounds.width - 1, 1)
+  await expect.element(editor).toHaveFocus()
+  const wrap = caret()
+  await expectLine('a first click past the end of a line', 20)
+
+  await userEvent.keyboard('{Meta>}f{/Meta}')
+  await expect.poll(() => document.activeElement).not.toBe(editor)
+  await userEvent.keyboard('{Escape}')
+  await expect.element(editor).toHaveFocus()
+  expect(caret()).toBe(wrap)
+  await expectLine('a return from Search', 40)
+
+  // A dialog can return the focus without writing a caret. Only a text area then paints it on the lower line.
+  await press(bounds.width - 1, 1)
+  await expectLine('a click past the end of the line', 20)
+  editor.blur()
+  editor.focus()
+  expect(caret()).toBe(wrap)
+  await expectLine('a return of the focus', editor instanceof HTMLTextAreaElement ? 40 : 20)
+
+  await press(1, 2)
+  await userEvent.keyboard('foo ')
+  expect(caret()).toBe(wrap + 4)
+  await userEvent.keyboard('{Meta>}z{/Meta}')
+  await expect.poll(caret).toBe(wrap)
+  await expectLine('an undo', 40)
+
+  await press(300, 1)
+  await expectLine('a click inside a line', 20)
+  await press(1, 2, '[MouseRight]')
+  await expect.poll(caret).toBe(wrap)
+  await expectLine('a context menu press', 40)
+})
+
+// @requirement PRODUCT.md §2.1
 it('moves the active line to the newly wrapped rich-text caret before another keystroke', async () => {
   await page.viewport(1000, 746)
   const { container } = await renderApp({

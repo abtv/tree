@@ -286,7 +286,7 @@ export function App({
   useInertCloseShortcut(shortcuts)
   const activeLineRoot = useRef<HTMLElement | null>(null)
   const blankPress = useMemo(() => createBlankPressFocus(), [])
-  const refreshActiveLine = useActiveLineHighlight(activeLineRoot)
+  const refreshActiveLine = useActiveLineHighlight(activeLineRoot, vimTextCommandState)
   useEffect(() => window.treeApi.onSearchMenuCommand(() => openGlobalSearch.current?.()), [])
   useLayoutEffect(() => {
     const apply = (): void => {

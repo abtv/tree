@@ -10,6 +10,7 @@ import {
   setVisualRange,
   takeNodeVisualKey,
   takeVimCharacter,
+  visualActiveEnd,
   visualTextRange,
   type VimCommandState,
 } from './vim-command-state'
@@ -147,6 +148,21 @@ describe('Visual range', () => {
 
   it('covers nothing without a Visual range', () => {
     expect(visualTextRange(createVimCommandState(), 'abc')).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §20.2.20
+  it.each([
+    { name: 'a forward range', anchor: 1, focus: 3, selection: { start: 1, end: 4 }, end: 3 },
+    { name: 'a backward range', anchor: 3, focus: 1, selection: { start: 1, end: 4 }, end: 1 },
+    { name: 'a held press with another start', anchor: 3, focus: 1, selection: { start: 0, end: 4 }, end: undefined },
+    { name: 'a held press with another end', anchor: 1, focus: 3, selection: { start: 1, end: 5 }, end: undefined },
+  ])('names the active end only while the native selection shows it: $name', ({ anchor, focus, selection, end }) => {
+    const state = createVimCommandState()
+    expect(visualActiveEnd(state, 'abcdef', selection)).toBeUndefined()
+
+    setVisualRange(state, 'a', anchor, focus)
+
+    expect(visualActiveEnd(state, 'abcdef', selection)).toBe(end)
   })
 })
 

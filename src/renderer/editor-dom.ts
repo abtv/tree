@@ -962,7 +962,18 @@ export function updateSelectedLinks(element: HTMLElement): void {
   }
 }
 
+let caretWrites = 0
+
+/**
+ * Counts the carets and selections that the application wrote. At a soft wrap Chromium paints a written
+ * caret on the lower line, so a line that a press or a key had chosen before the write no longer holds.
+ */
+export function caretWriteCount(): number {
+  return caretWrites
+}
+
 export function setCaret(element: HTMLElement, position: number): void {
+  caretWrites += 1
   if (element instanceof HTMLTextAreaElement) {
     const clamped = Math.min(Math.max(position, 0), element.value.length)
     element.setSelectionRange(clamped, clamped)
@@ -1014,6 +1025,7 @@ export function hasAttachmentCharacter(element: HTMLElement): boolean {
 }
 
 export function setSelectionRange(element: HTMLElement, anchor: number, focus: number): void {
+  caretWrites += 1
   if (element instanceof HTMLTextAreaElement)
     element.setSelectionRange(Math.min(anchor, focus), Math.max(anchor, focus), anchor > focus ? 'backward' : 'forward')
   else setRichRange(element, anchor, focus, false)

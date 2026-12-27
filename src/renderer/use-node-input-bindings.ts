@@ -830,8 +830,7 @@ export function useNodeInputBindings({
           // A press that moved focus here owns the selection; its release draws the block.
           if (!normalCaretIsDrawn(input, target) && !heldPress.current.ownsSelection(input))
             setNormalCaret(input, cursor)
-        } else if (input instanceof HTMLTextAreaElement) input.setSelectionRange(focus.cursor, focus.cursor)
-        else setCaret(input, focus.cursor)
+        } else setCaret(input, focus.cursor)
         caretPlaced = true
       }
       applyFocus(true)

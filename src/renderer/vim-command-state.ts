@@ -129,6 +129,21 @@ export function visualTextRange(state: VimCommandState, text: string): { start: 
   return { start: first, end: last >= text.length ? text.length : moveCharacterOffset(text, last, 1) }
 }
 
+/**
+ * The character at the active end of the live Visual range, while the native selection shows that
+ * range. Visual commands write the native selection forward, so its direction does not tell the end.
+ * Undefined while a held press selects other text.
+ */
+export function visualActiveEnd(
+  state: VimCommandState,
+  text: string,
+  selection: { start: number; end: number },
+): number | undefined {
+  const range = visualTextRange(state, text)
+  if (range === undefined || range.start !== selection.start || range.end !== selection.end) return undefined
+  return state.visualFocus
+}
+
 /** The character-wise Visual range only exists as a whole, so clear its node and both ends together. */
 export function clearVisualRange(state: VimCommandState): void {
   state.visualNodeId = undefined
