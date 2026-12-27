@@ -15,6 +15,7 @@ import {
   getSelectionRange,
   hasAttachmentCharacter,
   isCollapsedSelection,
+  markSelectedText,
   selectedLinkRange,
   setCaret,
   setNormalCaret,
@@ -893,9 +894,7 @@ export function useNodeInputBindings({
     }
 
     // React can replace a class without emitting selectionchange.
-    if (active instanceof HTMLElement && active.classList.contains('node-input')) {
-      active.classList.toggle('node-input-text-selected', hasMultiCharacterSelection(active))
-    }
+    if (active instanceof HTMLElement && active.classList.contains('node-input')) markSelectedText(active)
     completion.reconcile()
   })
 
@@ -904,9 +903,7 @@ export function useNodeInputBindings({
       const active = document.activeElement
       let links: { range: Range | undefined; hasHighlights: boolean } | undefined
       for (const input of inputs.current.values()) {
-        if (input === active) {
-          input.classList.toggle('node-input-text-selected', hasMultiCharacterSelection(input))
-        }
+        if (input === active) markSelectedText(input)
         if (input instanceof HTMLTextAreaElement) continue
         // Only rich fields share the document selection. It can span several editors.
         links ??= {

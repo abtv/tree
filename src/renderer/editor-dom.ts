@@ -1014,11 +1014,16 @@ export function hasAttachmentCharacter(element: HTMLElement): boolean {
 }
 
 export function setSelectionRange(element: HTMLElement, anchor: number, focus: number): void {
-  if (element instanceof HTMLTextAreaElement) {
+  if (element instanceof HTMLTextAreaElement)
     element.setSelectionRange(Math.min(anchor, focus), Math.max(anchor, focus), anchor > focus ? 'backward' : 'forward')
-    return
-  }
-  setRichRange(element, anchor, focus, false)
+  else setRichRange(element, anchor, focus, false)
+  // Chromium can paint this selection before it sends the `selectionchange` event that otherwise updates the mark.
+  if (element.ownerDocument.activeElement === element) markSelectedText(element)
+}
+
+/** Marks an editor whose selection is wider than the Normal block caret. The mark selects its paint rules. */
+export function markSelectedText(input: HTMLElement): void {
+  input.classList.toggle('node-input-text-selected', hasMultiCharacterSelection(input))
 }
 
 function setRichRange(element: HTMLElement, anchor: number, focus: number, normalBlock: boolean): void {

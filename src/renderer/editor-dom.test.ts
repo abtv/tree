@@ -16,6 +16,7 @@ import {
   selectAll,
   setCaret,
   setNormalCaret,
+  setSelectionRange,
   textAreaOffsetAtPoint,
   updateSelectedLinks,
   visualLineCursor,
@@ -755,6 +756,37 @@ describe('editor DOM adapters', () => {
     expect(() => collapseSelectionToAnchor(element)).not.toThrow()
 
     getSelection.mockRestore()
+  })
+
+  // @requirement PRODUCT.md §20.5
+  it.each(['textarea', 'div'])('marks a written selection wider than one character in a %s at once', (tag) => {
+    const element = document.createElement(tag)
+    element.tabIndex = 0
+    if (element instanceof HTMLTextAreaElement) element.value = 'plan'
+    else element.textContent = 'plan'
+    document.body.append(element)
+    element.focus()
+
+    setSelectionRange(element, 0, 1)
+
+    expect(element.classList.contains('node-input-text-selected')).toBe(false)
+
+    // No selection event is dispatched: the mark must be in place for the first frame that paints the text.
+    setSelectionRange(element, 0, 3)
+
+    expect(element.classList.contains('node-input-text-selected')).toBe(true)
+
+    setSelectionRange(element, 2, 3)
+
+    expect(element.classList.contains('node-input-text-selected')).toBe(false)
+
+    const other = document.createElement('button')
+    document.body.append(other)
+    other.focus()
+    setSelectionRange(element, 0, 3)
+
+    expect(other).toBe(document.activeElement)
+    expect(element.classList.contains('node-input-text-selected')).toBe(false)
   })
 
   it('marks fully selected links and clears the mark when selection collapses', () => {
