@@ -24,7 +24,7 @@ The same outline, focused on “Plan the first meetup”: the node text and expa
 
 <img src="https://abtv.github.io/tree/tree-search.png" width="860" alt="Tree Search in the dark appearance, listing the notes that match book with the matches highlighted.">
 
-Press `Cmd+F`, or `/` in Vim Normal mode, to search all live notes, including collapsed subtrees. Type to filter the results, choose one with the arrow keys and press `Enter` to open it with the caret on the first match. `Escape` closes Search and returns to where you were. In Archive, Search covers the deleted branches instead.
+Press `Cmd+F`, or `/` in Vim Normal mode, to search all live notes, including collapsed subtrees. Type to filter the results, choose one with the arrow keys and press `Enter` to open it. If the note's text matches, the caret moves to the first match. In Archive, Search covers deleted branches and selects the line containing the first text match. `Escape` closes Search and returns to where you were.
 
 <img src="https://abtv.github.io/tree/tree-commands.png" width="860" alt="Tree command panel in the dark appearance, showing application commands and their keyboard shortcuts.">
 
@@ -38,7 +38,7 @@ The command panel keeps application commands and their shortcuts within reach. P
 * **Image attachments.** Paste images into nodes and open them in a larger preview.
 * **Local storage.** Documents and images stay on your machine, with automatic saving. Tree can automatically recover from retained document versions.
 * **[Archive](docs/product/workspace.md#276-archive).** Open Archive to find deleted branches and their images. Adding new entries keeps all older ones. In Vim, use `dd` to cut a branch from Archive and `p` to put it back in your notes.
-* **Notes export and import.** Export live notes and their images to a ZIP archive, or import an archive, including one exported by the former browser version. The ZIP excludes content kept only in Archive. Import replaces the current notes after confirmation. For large exports, check the [size limits](docs/product/desktop-data.md#242-archive-format). Tree can create a ZIP that fits the limit but exceeds it when unpacked. Tree cannot import that ZIP.
+* **Notes export and import.** Export live notes and their images to a ZIP archive, or import an archive, including one exported by the former browser version. The ZIP excludes content kept only in Archive. Before sharing a ZIP from an older document, [check for Agenda text](docs/product/desktop-data.md#243-export) that Tree no longer displays. Import replaces the current notes after confirmation. For large exports, check the [size limits](docs/product/desktop-data.md#242-archive-format). Tree can create a ZIP that fits the limit but exceeds it when unpacked. Tree cannot import that ZIP.
 * **Appearances.** Choose Light, Dark, Gray, or White, or follow the system appearance.
 
 Tree has no cloud document service and sends no telemetry. The updater downloads application updates without sending your notes. Opening an external link can contact another service at your request. See the [Security Policy](docs/SECURITY.md#network-egress-and-content-disclosure).

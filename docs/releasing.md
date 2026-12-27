@@ -1,10 +1,11 @@
 # macOS releases
 
-After successful checks of a version commit on `main`, `Release new app version` builds Tree
+After successful checks of an eligible version on `main`, `Release new app version` builds Tree
 for Apple Silicon, uploads a verified DMG, update ZIP and metadata to a temporary
 draft GitHub Release, and automatically publishes it after checking the uploaded
 asset digests against the original signer outputs. The owner selects releases by
-explicitly increasing the version; ordinary commits do not release a new desktop version.
+increasing the version. If the first push fails before tag reservation, a later
+push can release that version without another version change.
 
 ## Create a release
 
@@ -44,10 +45,13 @@ The release concurrency group serializes tag reservation and publication;
 the desktop group also serializes draft reservations and uploads.
 Arbitrary external tag pushes and manual draft publication are outside that lock.
 
-After a failed build, select **Re-run failed jobs** in `Release new app version`. It reuses only
-the same tag/SHA and its own draft; no deletion or version increment is
-needed while the original source remains current main. Once main advances, recovery
-requires a new version; retry never substitutes the latest source for the tagged commit.
+After a release failure, check whether GitHub created the tag. A failed job can leave
+the tag in place even if no draft exists. The tag reserves the version for that
+commit. While the commit remains the head of `main` and the version is eligible,
+select **Re-run failed jobs** in `Release new app version`. The retry reuses the
+tag and its own draft if present. Once `main` advances past the tagged commit,
+releasing the new commit requires a new version.
+
 Dispatch verification rejects stale source main and changed validation attempts;
 a newer reserved version also prevents uploading the older one. Published releases and
 complete uploaded artifact sets are skipped during candidate planning. Unknown drafts or partial/unknown assets
@@ -68,9 +72,11 @@ before automatic publication remain for the owner's manual disposition.
 Draft reservation generates notes from Conventional Commits between the previous
 published macOS version (identified by its versioned DMG asset) and the exact
 validated source SHA. Drafts and tags without a published desktop release do not
-advance this baseline. The highest lower semantic version is used; a missing or
-non-ancestor baseline fails reservation before any write. The reservation checkout
-includes full history and tags. The first release uses all history through its SHA.
+advance this baseline. The highest lower semantic version is used. If its tag is
+missing or its commit is not an ancestor of the checked commit, note generation
+fails before the draft is created. The release gate has already reserved the new
+version tag. The reservation checkout includes full history and tags. The first
+release uses all history through its SHA.
 
 New `feat`, `fix` and `perf` commits carry one single-line `Release-Note` field in
 their body. The agent writes and reviews it as part of the change, without a separate

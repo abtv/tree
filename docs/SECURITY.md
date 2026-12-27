@@ -85,9 +85,11 @@ signed nested code with existing hardened-runtime policy, not an independent san
   any leading byte-order mark; entry-name validation rejects names with that prefix,
   and JSON parsing rejects a prefixed `document.json`.
 * **Exported archives.** Export omits deleted branches and images used only by them
-  ([PRODUCT §27.6](product/workspace.md#276-archive)) and uploads nothing. The
-  archive is unencrypted: anyone who can read that file can read the notes, and
-  copying it to a synchronized folder sends it to that service.
+  ([PRODUCT §27.6](product/workspace.md#276-archive)) and uploads nothing.
+  Exports of older documents can include [Agenda text](product/desktop-data.md#243-export)
+  that Tree no longer displays. Check `document.json` before sharing the ZIP.
+  The archive is unencrypted. Anyone who can read the ZIP can read the notes.
+  Copying it to a synchronized folder sends it to that service.
 * **Untrusted content.** Rendering escapes node text and link attributes;
   the domain makes a hyperlink only of a word that is a valid HTTP(S) URL, and that
   word is its destination. Paste never reads

@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-24
 
+Commit `6b8653c0` clarified where the removed command ends. In `guu`, for example, `gu` does nothing and the final `u` is a new command. See [Product §20.2.27](../product/vim.md#20227-unsupported-keys-composition-and-selection-offsets).
+
 ## Context
 
 A defect in `ge` from an attached image raised the question of whether the command is worth repairing. The Product Owner does not use it. They then reviewed every command behind the `g` prefix and on 2026-12-24 decided to keep only those they use. Each removed command had its own rules in node editors and in Archive, with operators, Visual modes, dot repeat and the read-only message. This continues [ADR 0051](0051-remove-replace-mode-gv-and-counts.md).

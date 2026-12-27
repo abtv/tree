@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-25
 
+In the implementation completed by commit `b581c305`, case commands pass text to `caseEdits`. They use the same hyperlink recognizer as `nodeLinks` and scan the text separately. See [Architecture §5](../architecture/domain-model.md#5-domain-model).
+
 ## Context
 
 A node stored its hyperlinks as ranges of offsets into its text, each with a copy of the address. A range was valid only while the text it covered equalled that address, so it repeated what the text already said. Every path that changes text had to restate the offsets: native input through a comparison of the old and new strings, commands with one known range, disjoint edits ([ADR 0013](0013-position-based-multi-edit-text-changes.md)), paste with and without clipboard markup, split, join, the case commands and dot repeat. The answer depended on the path. The same text could hold a hyperlink in one node and none in another, and each new command needed its own range handling; the dot repeat of `o` lost its hyperlink that way.

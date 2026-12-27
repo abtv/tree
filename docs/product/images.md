@@ -55,20 +55,24 @@ image is limited to 25 MiB and the pixel limits of §17. Native work times out a
 each distinct image in live notes, including images with completed results. It is
 available on the platforms above. It uses the same sequential queue,
 does not duplicate pending image requests, and creates no children or Undo steps.
-Existing hidden text stays usable until recognition succeeds; failures retain it.
+Existing attachment search text stays usable until recognition succeeds. Failures retain it.
 The command does nothing while saving is locked or shutdown recognition is suspended.
 Queue storage contains image identities, not image bytes, and grows linearly with the
 number of unique images. Results use the ordinary metadata save policy.
 
-Hidden text is saved with the attachment and survives restart and archive round trips.
-Deleting or replacing the image removes its hidden text from search immediately. Late
-results follow the cancellation rules above. Completed text follows the image through
-Undo/Redo without adding an invisible undo step or clearing redo. Hidden text is derived
-data: older Tree versions may discard it when re-saving the document.
+Tree saves attachment search text with the attachment. It survives restart and
+travels with live notes through export and import (§24.3–24.4). Removing or
+replacing an image removes its search text from that node immediately. Deleting a
+branch moves it to Archive, where Search can still find the node by its attachment
+search text (§20.14, §27.6).
+
+Late results follow the cancellation rules above. Completed text follows the image
+through Undo/Redo without adding an invisible undo step or clearing redo. Older Tree
+versions may discard this derived text when saving the document again.
 
 An image without a completed hidden recognition result has a yellow border (orange in
 Gray and White) and the tooltip `Image text recognition is not complete`. This includes queued work, errors,
-timeouts, interrupted work after restart, older images, and platforms without OCR.
+timeouts, interrupted work after restart, older images, and platforms without text recognition.
 A successful empty result counts as completed and removes the border. No automatic
 retry occurs. The border does not change image geometry or replace the image-caret
 indicator, and appears on every image, including the current-parent image.

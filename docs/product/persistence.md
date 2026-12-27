@@ -93,7 +93,9 @@ The following state must be persisted:
 * each node's remembered inline expansion (§2.4);
 * the scroll position, as where the selected node's row sits in the window.
 
-When the application opens the Tree view at launch, it scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks, or another place is shown. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the location bar at the top), so the selected node is always visible at launch.
+At launch, Tree restores the selected row's distance from the top of the window. If the row fits in the visible content area below the location bar, Tree keeps the whole row visible, as close to its saved position as possible. A row scrolled off-screen returns at the nearest edge. If the row is taller than the content area, Tree aligns its top with the top of that area.
+
+Tree keeps the row in place while rows and images finish laying out, until the user scrolls, types or clicks, or another place is shown.
 
 Scrolling by the user is a pending change like a selection change, but it does not reset an idle timer that is already running, so continuous scrolling cannot postpone the idle save of an earlier change. If attachment cleanup is waiting for a retry, scrolling still starts the idle save. Every save, including the quit flush, records the position shown at that moment.
 

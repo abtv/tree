@@ -22,6 +22,8 @@ Archives written by the former browser version of Tree have the same format and 
 
 Export includes the live notes and the images they reference. It excludes unreferenced images and images used only by deleted subtrees (§27.6). Export never changes the stored notes.
 
+**Before sharing a ZIP**, check `document.json` for `document.agendaDays` if the notes came from a version with Agenda. Until the next ordinary save (§16.1.3), the ZIP can contain Agenda text that Tree no longer displays. Export omits images used only by Agenda. Opening a document without making changes does not rewrite it ([ADR 0040](../decisions/0040-remove-agenda.md#consequences)).
+
 Export runs in the background, and editing remains available. Changes made after the export started are not part of the archive.
 
 While it runs, an activity in the bottom status bar shows `Exporting Notes…`, then `Exporting Notes… 3 of 120 images`, with a **Cancel** button. Cancel stops the export immediately, closes the activity and produces no file.
