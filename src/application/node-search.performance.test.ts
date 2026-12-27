@@ -49,6 +49,27 @@ it('slices a 10000-node result set and a 250000-character nonmatch', () => {
   }
 })
 
+it.each(['needle', 'needle plan'])('matches many short notes per generator step for "%s"', (query) => {
+  const count = 10_000
+  const roots = Array.from({ length: count }, (_, i) => ({ id: String(i), text: 'needle plan', children: [] }))
+  const work = searchNodes({ roots }, query)
+  let steps = 0
+  let units = 0
+
+  let step = work.next()
+  while (!step.done) {
+    steps++
+    if (typeof step.value === 'number') units += step.value
+    step = work.next()
+  }
+
+  expect(step.value).toHaveLength(count)
+  // One step per checkpoint took more CPU than matching: 40,000 steps for one term.
+  expect(steps).toBeLessThan(count / 5)
+  // The scheduler bounds a slice by these units, so every note has to count.
+  expect(units).toBeGreaterThan(count)
+})
+
 /** Runs a search slice by slice and reports the result count and the duration of the slowest slice in ms. */
 function slowestSlice(document: Document, query: string): { count: number; longest: number } {
   const callbacks: (() => void)[] = []

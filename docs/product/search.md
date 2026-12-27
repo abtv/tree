@@ -74,7 +74,7 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 * Smart case applies independently to each term: a term without uppercase letters ignores case; a term containing an uppercase letter requires that case.
 * Terms also match recognized image text (§15.1), including ancestor context. Results can show a short excerpt from the image text (§20.14.2). An image match never highlights unrelated visible text.
 
-Query preparation and matching retain only the current terms, result list and ancestor traversal state, without earlier query snapshots or a persistent full-text index. A bounded table of character-pair case-equivalence results may outlive a query; it holds neither document text nor queries. Ancestor term matches are accumulated during traversal, rather than rescanning all ancestor text for each descendant. Query input causes no document/history writes or syncs.
+Query preparation and matching retain only the current terms, result list and ancestor traversal state, without earlier query snapshots or a persistent full-text index. A bounded table of character-pair case-equivalence results and a fixed table of character classes may outlive a query; they hold neither document text nor queries. Ancestor term matches are accumulated during traversal, rather than rescanning all ancestor text for each descendant. Query input causes no document/history writes or syncs.
 
 #### 20.14.5 Initial Results
 

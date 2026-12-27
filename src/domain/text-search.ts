@@ -103,6 +103,30 @@ export function* prepareSearch(
   return { characters, codes, fallback, sensitive, ...(shortLiteral && { shortLiteral }) }
 }
 
+/** Whether `nextOccurrence` can scan the text: both inputs are short enough for one uninterrupted native call. */
+export function scansNatively(text: string, pattern: SearchPattern): boolean {
+  return pattern.shortLiteral !== undefined && text.length <= nativeTextLimit
+}
+
+/**
+ * The start of the first occurrence at or after `from`, or -1. Overlapping occurrences count when the caller resumes
+ * inside the previous one. The caller checks `scansNatively` first. Unlike `searchText` this allocates nothing, which
+ * is what a scan of a whole document of short notes spends most of its time on.
+ */
+export function nextOccurrence(text: string, pattern: SearchPattern, from: number): number {
+  const literal = pattern.shortLiteral!
+  literal.lastIndex = from
+  // A match has as many code points as the query, but not always as many UTF-16 units: ß also matches U+1DF95.
+  return literal.test(text) ? codePointsBefore(text, literal.lastIndex, pattern.codes.length) : -1
+}
+
+/** The end of the occurrence that `nextOccurrence` found at `start`. */
+export function occurrenceEnd(text: string, pattern: SearchPattern, start: number): number {
+  let end = start
+  for (let count = pattern.codes.length; count > 0; count--) end += text.codePointAt(end)! > 0xffff ? 2 : 1
+  return end
+}
+
 /** The UTF-16 offset `count` code points before `end`, pairing surrogates as forward iteration does. */
 function codePointsBefore(text: string, end: number, count: number): number {
   let start = end

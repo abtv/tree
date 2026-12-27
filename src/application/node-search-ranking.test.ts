@@ -23,8 +23,11 @@ it('ranks a single term in one scan per note and keeps the earliest match for op
     node('early', 'ana plan'),
     node('full', '  aNa\n'),
     node('absent', 'no fruit'),
+    // Beyond the native text limit, so the streaming matcher scans it.
+    node('long', `xana ${'.'.repeat(600)}`),
   ]
-  const scans = vi.spyOn(textSearch, 'searchText')
+  const nativeScans = vi.spyOn(textSearch, 'nextOccurrence')
+  const streamingScans = vi.spyOn(textSearch, 'searchText')
   try {
     const work = searchNodes({ roots }, '  ana\t')
     let step = work.next()
@@ -35,10 +38,15 @@ it('ranks a single term in one scan per note and keeps the earliest match for op
       ['early', 0],
       ['later', 4],
       ['inside', 1],
+      ['long', 1],
     ])
-    expect(scans.mock.calls.map(([text]) => text)).toEqual(roots.map((node) => node.text))
+    // A native scan resumes after an occurrence inside a word. It never starts over.
+    const started = nativeScans.mock.calls.filter(([, , from]) => from === 0).map(([text]) => text)
+    expect(started).toEqual(roots.slice(0, -1).map((node) => node.text))
+    expect(streamingScans.mock.calls.map(([text]) => text)).toEqual([roots.at(-1)!.text])
   } finally {
-    scans.mockRestore()
+    nativeScans.mockRestore()
+    streamingScans.mockRestore()
   }
 })
 
@@ -246,6 +254,101 @@ it('yields while ranking a long text whose matches all lie inside a word', () =>
   // A slice matches at most 65,536 characters (ARCHITECTURE.md §4.2.1), so one scan of this text needs a second slice.
   expect(slices).toBeGreaterThanOrEqual(2)
   expect(publish).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: 'dense' })])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('puts a long note that is the whole phrase before a shorter one that only contains it', () => {
+  const [first, second] = ['x'.repeat(300), 'y'.repeat(300)]
+  const roots = [node('contains', `${first} ${second}!`), node('whole', ` ${first} \n\t  ${second} `)]
+
+  expect(ids(roots, `${first} ${second}`)).toEqual(['whole', 'contains'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('orders the phrase levels of notes too long for native scans', () => {
+  // Better levels get longer texts, so the length alone would reverse the order.
+  const filler = (length: number) => '.'.repeat(600 + length)
+  const roots = [
+    node('inside a word', `xplan ready ${filler(0)}`),
+    node('words apart', `xplan, ready, plan ${filler(10)}`),
+    node('phrase at the end', `${filler(50)} plan ready`),
+    node('phrase at the start', `plan ready ${filler(40)}`),
+  ]
+
+  expect(ids(roots, 'plan ready')).toEqual(['phrase at the start', 'phrase at the end', 'words apart', 'inside a word'])
+})
+
+// @requirement PRODUCT.md §20.14.2
+it('gives a result only the fields that apply to its note', () => {
+  const plain = node('plain', 'plan')
+  const nested = node('nested', 'plan B', [], { starred: true, struckThrough: true })
+  const work = searchNodes({ roots: [plain, node('team', 'Team', [nested], { struckThrough: true })] }, 'plan')
+  let step = work.next()
+  while (!step.done) step = work.next()
+
+  expect(step.value).toStrictEqual([
+    {
+      id: 'nested',
+      text: 'plan B',
+      path: 'Team',
+      parentId: 'team',
+      pathStruckMatches: [{ start: 0, end: 4 }],
+      struckThrough: true,
+      starred: true,
+      firstMatch: 0,
+    },
+    { id: 'plain', text: 'plan', path: null, firstMatch: 0 },
+  ])
+})
+
+// @requirement PRODUCT.md §22.1
+it.each([
+  { length: 'short', prefix: 'term', scan: 'nextOccurrence' },
+  // Beyond the native query limit the streaming matcher takes over, and it finishes this note without a checkpoint.
+  { length: 'long', prefix: 'term'.repeat(9), scan: 'searchText' },
+] as const)('stays interruptible while a note is matched against thousands of $length pasted terms', (example) => {
+  const query = Array.from({ length: 3000 }, (_, index) => `${example.prefix}${index}`).join(' ')
+  const scans = vi.spyOn(textSearch, example.scan)
+  try {
+    const work = searchNodes({ roots: [node('note', 'plan')] }, query)
+    let mostScansPerStep = 0
+    for (let step = work.next(); !step.done; step = work.next()) {
+      mostScansPerStep = Math.max(mostScansPerStep, scans.mock.calls.length)
+      scans.mockClear()
+    }
+
+    expect(mostScansPerStep).toBeGreaterThan(0)
+    expect(mostScansPerStep).toBeLessThanOrEqual(64)
+  } finally {
+    scans.mockRestore()
+  }
+})
+
+// @requirement PRODUCT.md §22.1
+it.each([
+  // 511 occurrences inside a word, all in one note short enough for native scans.
+  { work: 'dense matches', text: `x${'a'.repeat(511)}`, query: 'a', leastSlices: 100 },
+  { work: 'characters without a match', text: 'b'.repeat(512), query: 'a', leastSlices: 2 },
+  // Both terms, the phrase and the first term again: four scans of each note.
+  { work: 'repeated scans', text: `xplan ${'.'.repeat(480)} ready`, query: 'plan ready', leastSlices: 9 },
+])('ends slices by the $work of short notes, not by their number', ({ text, query, leastSlices }) => {
+  const callbacks: (() => void)[] = []
+  const publish = vi.fn()
+  runGlobalSearch({ roots: Array.from({ length: 2000 }, (_, index) => node(String(index), text)) }, query, publish, {
+    schedule: (callback) => {
+      callbacks.push(callback)
+      return () => undefined
+    },
+  })
+  let slices = 0
+
+  while (callbacks.length > 0) {
+    callbacks.shift()!()
+    slices++
+  }
+
+  expect(publish).toHaveBeenCalledOnce()
+  expect(slices).toBeGreaterThanOrEqual(leastSlices)
 })
 
 // @requirement PRODUCT.md §20.14.3

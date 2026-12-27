@@ -4,7 +4,7 @@ Status: In progress
 
 The plan covers the complete three-item review after Tree 3.5.2 (`436fa049`, 2026-12-26 UTC). On 2026-12-27 the owner approved all three tasks with local commits, use of the Mac and the budget below. Nothing may be pushed. The owner's priority is interface responsiveness and low CPU use. The starting revision is `fc8d1c03`. The earlier Search and Vim review has its own acceptance decision. This plan stands alone.
 
-**Next task.** Start B by measuring process CPU per completed broad query at native speed. A used no repair cycles, so two remain for each of B and C. Reproduce the observations on the current checkout before changing runtime code. The previous measurements guide the investigation. Keep performance budgets in the suite.
+**Next task.** Start C by comparing the same held-key route over mixed and plain rows. A and B used no repair cycles, so two remain for C. The combined check also runs the application mutation shard: the two files changed in B score 89.5% on their own, below the 93% gate that applies to a shard. Reproduce the observations on the current checkout before changing runtime code. The previous measurements guide the investigation. Keep performance budgets in the suite.
 
 ## Scope and order
 
@@ -13,8 +13,8 @@ Prioritize correct, stable feedback in Vim Normal mode on a busy Mac. Reduce CPU
 | Task | Outcome | Starting point for the full run | Status |
 | --- | --- | --- | --- |
 | A | Explain and reduce a rare delay at the start of an automatic save | Current clean baseline | Done |
-| B | Spend less CPU completing and refining broad Search queries | After A, with and without a concurrent save | In progress |
-| C | Keep Vim motion smooth across mixed content and reversals | After B, including the next motion after Search | Planned |
+| B | Spend less CPU completing and refining broad Search queries | After A, with and without a concurrent save | Done |
+| C | Keep Vim motion smooth across mixed content and reversals | After B, including the next motion after Search | In progress |
 
 The order isolates costs and ends with a combined check. Reuse A’s input timing for B and C. Each task can also run independently on its own baseline. For each one, first establish the effect, then try the smallest reversible change that addresses the measured cause. Keep only reproducible improvements, with a regression check. If no useful gain survives controls, report the result and retain only justified coverage. A missing measurement or failed check is an outstanding issue.
 
@@ -46,6 +46,8 @@ Keep behavior, appearance, data, process priorities and compatibility intact. Re
 Use `document-serialization.test.ts`, `document.property.test.ts`, `persistence-coordinator.test.ts`, `encode-json.test.ts` and `src/electron/main/ipc-handlers.test.ts`. Check `persistence-reliability.spec.ts`, `persistence-lock.spec.ts` and `shutdown-failures.spec.ts` in Electron. Observe real save requests only through the test-owned `__treeIpc` registry. Keep deterministic functional checks on `fireIdleSave`. Reserve real waiting for the timing investigation. **High Risk** for persistence changes. Run the save responsiveness and state performance specs.
 
 ## B. CPU cost of completing and refining Search
+
+**Result.** Resuming nested generators at every checkpoint cost more than matching short notes. Notes and terms within the native limits are now matched by plain calls, and the traversal counts work units to keep slices bounded ([§13.3.2](../docs/architecture/search.md#1332-document-matcher-and-highlights)). Four runs each at 100,000 nodes and native speed, before and after: process CPU for `e` 96–99 and 65–68 ms, for `e` → `ed` → `edi` → Backspace 175–179 and 135–145 ms. At 4× slowdown the complete list took 359–373 and 163–175 ms, with the publication gap unchanged within noise (25–31 and 29–32 ms). Misses, two terms, parent groups and Cyrillic improved too. Escape and `j` during the scan and the ranking waited under 2 ms. Retained memory grows by one 64 KiB table. About 36 ms per query remains outside matching: input, layout estimates and painting. `search-cpu.spec.ts` guards the result and failed in all four runs on the previous code.
 
 **Evidence.** `1b78e8c5` combined the single-term scan and ranking decision. `efb096a6` made large sorts interruptible. In the 3.5.2 release check, a query matching all 100,000 nodes took a median 363 ms to complete at 4× slowdown over three launches. The gap around publishing results was 30.5 ms. Neither number measures CPU time or the delay in accepting a key.
 

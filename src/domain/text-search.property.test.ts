@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import fc from 'fast-check'
-import { prepareSearch, searchText } from './text-search'
+import { nextOccurrence, occurrenceEnd, prepareSearch, scansNatively, searchText } from './text-search'
 
 function pattern(query: string, nativeShortText = false) {
   const work = prepareSearch(query, { nativeShortText })
@@ -31,6 +31,8 @@ it('agrees with Unicode regular-expression matching across scripts, case folds, 
   const characters = [
     ...['a', 'A', 's', 'S', 'ſ', 'k', 'K', 'K', 'ß', 'ẞ', 'к', 'К', 'ё', 'Ё', 'σ', 'ς', 'Σ'],
     ...['\u{10400}', '\u{10428}', '😀', '́', ' ', '.'],
+    // A case variant of ß in newer Unicode data, with twice its UTF-16 length.
+    '\u{1df95}',
     // Lone surrogates, which adjacent draws can also join into a pair.
     ...['\ud83d', '\ude00'],
   ]
@@ -64,6 +66,18 @@ it('agrees with Unicode regular-expression matching across scripts, case folds, 
           every,
         )
       }
+
+      const prepared = pattern(query, true)
+      expect(scansNatively(source, prepared)).toBe(query.length > 0)
+      const found: { start: number; end: number }[] = []
+      let from = 0
+      while (query.length > 0) {
+        const start = nextOccurrence(source, prepared, from)
+        if (start < 0) break
+        found.push({ start, end: occurrenceEnd(source, prepared, start) })
+        from = start + (source.codePointAt(start)! > 0xffff ? 2 : 1)
+      }
+      expect(found).toEqual(every)
     }),
   )
 })
@@ -110,6 +124,9 @@ it('uses bounded native work only when both the query and row fit the native lim
   const atTextLimit = 'a'.repeat(512)
   const beyondTextLimit = 'a'.repeat(513)
 
+  expect(scansNatively(atTextLimit, atQueryLimit)).toBe(true)
+  expect(scansNatively(beyondTextLimit, atQueryLimit)).toBe(false)
+  expect(scansNatively(atTextLimit, beyondQueryLimit)).toBe(false)
   expect([...searchText(atTextLimit, atQueryLimit)]).toEqual([undefined])
   expect([...searchText(beyondTextLimit, atQueryLimit)]).toHaveLength(64)
   expect([...searchText(atTextLimit, beyondQueryLimit)]).toHaveLength(64)

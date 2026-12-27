@@ -10,7 +10,16 @@ import {
   type SearchImageExcerpt,
 } from './node-result'
 import { searchScheduler, type SearchScheduler } from './search-scheduler'
-import { prepareSearch, searchText, type SearchPattern, type SearchWork, type TextMatch } from '../domain/text-search'
+import {
+  nextOccurrence,
+  occurrenceEnd,
+  prepareSearch,
+  scansNatively,
+  searchText,
+  type SearchPattern,
+  type SearchWork,
+  type TextMatch,
+} from '../domain/text-search'
 
 interface ImageEvidence {
   readonly node: TreeNode
@@ -109,12 +118,34 @@ const wordCharacter = /[\p{L}\p{N}\p{M}]/u
 const lowercaseLetter = /\p{Ll}/u
 const uppercaseLetter = /\p{Lu}/u
 
-function codePointBefore(text: string, offset: number): string {
+const separatorKind = 1
+const uppercaseKind = 2
+const lowercaseKind = 3
+const otherWordKind = 4
+
+// The kind of each character met so far, 0 while unknown. A broad query asks for it at almost every match, and the
+// Unicode expressions took longer than the match itself. The table is 64 KiB and holds no document text.
+const characterKinds = new Uint8Array(0x10000)
+
+function characterKind(code: number): number {
+  const known = code < characterKinds.length ? characterKinds[code]! : 0
+  if (known !== 0) return known
+  const character = String.fromCodePoint(code)
+  const kind = lowercaseLetter.test(character)
+    ? lowercaseKind
+    : uppercaseLetter.test(character)
+      ? uppercaseKind
+      : wordCharacter.test(character)
+        ? otherWordKind
+        : separatorKind
+  if (code < characterKinds.length) characterKinds[code] = kind
+  return kind
+}
+
+function codePointBefore(text: string, offset: number): number {
   const low = text.charCodeAt(offset - 1)
-  const high = offset > 1 ? text.charCodeAt(offset - 2) : 0
-  return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff
-    ? text.slice(offset - 2, offset)
-    : text.charAt(offset - 1)
+  const high = low >= 0xdc00 && low <= 0xdfff && offset > 1 ? text.charCodeAt(offset - 2) : 0
+  return high >= 0xd800 && high <= 0xdbff ? text.codePointAt(offset - 2)! : low
 }
 
 /**
@@ -124,20 +155,52 @@ function codePointBefore(text: string, offset: number): string {
 function startsWord(text: string, offset: number): boolean {
   if (offset === 0) return true
   const before = codePointBefore(text, offset)
-  if (!wordCharacter.test(before)) return true
-  return lowercaseLetter.test(before) && uppercaseLetter.test(String.fromCodePoint(text.codePointAt(offset)!))
+  const kind = characterKind(before)
+  if (kind !== lowercaseKind) return kind === separatorKind
+  return characterKind(text.codePointAt(offset)!) === uppercaseKind
 }
 
 /**
  * The ranking scans visit every occurrence: one at a word start may begin inside an earlier one, as `0.0` does in
- * `10.0.0.1`. They yield after each occurrence that does not settle the level, so dense matches inside words cannot
- * fill a slice.
+ * `10.0.0.1`. In long texts they yield after each occurrence that does not settle the level, and in short ones they
+ * count it, so dense matches inside words cannot fill a slice.
  */
 const everyOccurrence = { overlapping: true }
 
+/**
+ * Work units of the traversal that one yielded number carries. Resuming the generator for every node and occurrence
+ * cost more than matching them. The scheduler counts the units, so a slice stays as bounded as with single steps.
+ */
+const unitsPerStep = 64
+
+/** The units of one native scan. It covers up to 512 characters without a checkpoint. */
+function scanUnits(text: string): number {
+  return 1 + (text.length >> 6)
+}
+
+/** The occurrence after the one at `start`, which may begin inside it. */
+function followingOccurrence(text: string, term: SearchPattern, start: number): number {
+  return nextOccurrence(text, term, start + (text.codePointAt(start)! > 0xffff ? 2 : 1))
+}
+
+/** Units done since the last yield. Native scans add to it, because a dense text can hold hundreds of occurrences. */
+interface SearchEffort {
+  units: number
+}
+
+/** The first occurrence at or after `start` that begins a word, or -1. `start` is an occurrence or -1. */
+function wordStartFrom(text: string, term: SearchPattern, start: number, effort: SearchEffort): number {
+  let at = start
+  while (at >= 0 && !startsWord(text, at)) {
+    effort.units++
+    at = followingOccurrence(text, term, at)
+  }
+  return at
+}
+
 // A single term contains no spaces. Folding whitespace cannot affect a match or its
 // word boundary. Keep the first offset for opening even if a later overlap ranks better.
-function* singleTermMatch(
+function* longTextMatch(
   text: string,
   term: SearchPattern,
 ): Generator<undefined, { start: number; level: MatchLevel } | undefined> {
@@ -170,7 +233,7 @@ function* hasWordStartMatch(text: string, term: SearchPattern): Generator<undefi
 function* phraseLevel(text: string, phrase: SearchPattern): Generator<undefined, MatchLevel | undefined> {
   // Matching compares code points one to one, and a code point takes at least one UTF-16 unit.
   if (text.length < phrase.codes.length) return undefined
-  const normalized = text.trim().replace(/\s+/gu, ' ')
+  const normalized = foldWhitespace(text)
   for (const match of searchText(normalized, phrase, everyOccurrence)) {
     if (match !== undefined) {
       if (match.start === 0 && match.end === normalized.length) return 1
@@ -179,6 +242,37 @@ function* phraseLevel(text: string, phrase: SearchPattern): Generator<undefined,
     yield undefined
   }
   return undefined
+}
+
+/** Whitespace runs as one space and no whitespace at the ends. Most notes already read so and are not copied. */
+function foldWhitespace(text: string): string {
+  const trimmed = text.trim()
+  return /\s\s|[^\S ]/u.test(trimmed) ? trimmed.replace(/\s+/gu, ' ') : trimmed
+}
+
+/** `matchLevel` for a text and a phrase that native scans cover; then they cover each of its shorter terms too. */
+function shortTextLevel(
+  text: string,
+  terms: readonly SearchPattern[],
+  phrase: SearchPattern,
+  visibleTerms: number,
+  insideWordTerms: readonly number[] | undefined,
+  effort: SearchEffort,
+): MatchLevel {
+  if (visibleTerms < terms.length) return 5
+  if (text.length >= phrase.codes.length) {
+    const normalized = foldWhitespace(text)
+    effort.units += scanUnits(normalized)
+    const first = nextOccurrence(normalized, phrase, 0)
+    if (first === 0 && occurrenceEnd(normalized, phrase, 0) === normalized.length) return 1
+    if (wordStartFrom(normalized, phrase, first, effort) >= 0) return 2
+  }
+  for (const index of insideWordTerms ?? []) {
+    const term = terms[index]!
+    effort.units += scanUnits(text)
+    if (wordStartFrom(text, term, nextOccurrence(text, term, 0), effort) < 0) return 4
+  }
+  return 3
 }
 
 /** `insideWordTerms` lists the terms whose first match in the own text starts inside a word. */
@@ -198,11 +292,29 @@ function* matchLevel(
   return 3
 }
 
-// A scan step counts toward the scheduler's budget. A whole ranking batch ends a slice.
-export function* searchNodes(document: Document, query: string): Generator<undefined | 'pause', readonly NodeResult[]> {
+/** A broad query builds one of these per note. Assigning the few fields present costs less than spreading them. */
+function searchResult(
+  node: TreeNode,
+  { path, parentId, pathStruckMatches }: ParentPresentation,
+  imageExcerpt: SearchImageExcerpt | undefined,
+  firstMatch: number | undefined,
+): NodeResult {
+  const result: { -readonly [Key in keyof NodeResult]: NodeResult[Key] } = { id: node.id, text: resultText(node), path }
+  if (parentId !== undefined) result.parentId = parentId
+  if (pathStruckMatches !== undefined) result.pathStruckMatches = pathStruckMatches
+  if (node.struckThrough || node.starred || node.attachment) Object.assign(result, nodePresentation(node))
+  if (imageExcerpt !== undefined) result.imageExcerpt = imageExcerpt
+  if (firstMatch !== undefined) result.firstMatch = firstMatch
+  return result
+}
+
+/** Work done since the previous step: one unit, a number of units, or a whole ranking batch, which ends a slice. */
+type SearchStep = undefined | number | 'pause'
+
+export function* searchNodes(document: Document, query: string): Generator<SearchStep, readonly NodeResult[]> {
   const terms = yield* prepareNodeSearch(query)
   if (terms.length === 0) return []
-  const normalized = query.trim().replace(/\s+/gu, ' ')
+  const normalized = foldWhitespace(query)
   const phrase = normalized.includes(' ') ? yield* prepareSearch(normalized, { nativeShortText: true }) : undefined
   const counts = terms.map(() => 0)
   const imageMatches = new Map<number, ImageEvidence[]>()
@@ -211,6 +323,7 @@ export function* searchNodes(document: Document, query: string): Generator<undef
   const ancestors: TreeNode[] = []
   const stack: SearchFrame[] = [{ nodes: document.roots, index: 0, inherited: [] }]
   let parent: { frame: SearchFrame; presentation: ParentPresentation } | undefined
+  const effort: SearchEffort = { units: 0 }
   function* removeImageMatches(indices: readonly number[]): Generator<undefined> {
     for (const index of indices) {
       yield undefined
@@ -220,6 +333,7 @@ export function* searchNodes(document: Document, query: string): Generator<undef
     }
   }
   while (stack.length > 0) {
+    effort.units++
     const frame = stack[stack.length - 1]!
     const node = frame.nodes[frame.index++]
     if (node === undefined) {
@@ -228,11 +342,11 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       if (frame.inheritedImages !== undefined) yield* removeImageMatches(frame.inheritedImages)
       for (const index of frame.inherited) {
         if (--counts[index]! === 0) covered--
-        yield undefined
+        effort.units++
       }
       continue
     }
-    yield undefined
+    const { text } = node
     const own: number[] = []
     let ownImages: number[] | undefined
     let ownImage: ImageEvidence | undefined
@@ -243,15 +357,33 @@ export function* searchNodes(document: Document, query: string): Generator<undef
     let insideWordTerms: number[] | undefined
     const recognizedText = node.attachment?.searchText
     for (let index = 0; index < terms.length; index++) {
-      yield undefined
+      // Checked per term, not per note: a pasted query can hold thousands, so one note alone may need several steps.
+      if (effort.units >= unitsPerStep) {
+        yield effort.units
+        effort.units = 0
+      }
       const term = terms[index]!
-      const visible =
-        phrase === undefined ? yield* singleTermMatch(node.text, term) : yield* firstMatch(searchText(node.text, term))
-      if (visible !== undefined) {
-        if (firstVisible === undefined || visible.start < firstVisible) firstVisible = visible.start
+      const native = scansNatively(text, term)
+      // A long term may finish a very short text before its first checkpoint, so it counts here too.
+      effort.units += native ? scanUnits(text) : 1
+      let start = -1
+      if (native) {
+        start = nextOccurrence(text, term, 0)
+        if (start >= 0 && phrase === undefined) {
+          const word = wordStartFrom(text, term, start, effort)
+          singleLevel = word < 0 ? 4 : occurrenceEnd(text, term, word) - word === text.trim().length ? 1 : 2
+        }
+      } else if (phrase === undefined) {
+        const match = yield* longTextMatch(text, term)
+        if (match !== undefined) {
+          start = match.start
+          singleLevel = match.level
+        }
+      } else start = (yield* firstMatch(searchText(text, term)))?.start ?? -1
+      if (start >= 0) {
+        if (firstVisible === undefined || start < firstVisible) firstVisible = start
         visibleTerms++
-        if ('level' in visible) singleLevel = visible.level
-        else if (!startsWord(node.text, visible.start)) (insideWordTerms ??= []).push(index)
+        if (phrase !== undefined && !startsWord(text, start)) (insideWordTerms ??= []).push(index)
       } else {
         if (!recognizedText) continue
         const range = yield* firstMatch(searchText(recognizedText, term))
@@ -280,19 +412,17 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       // Consecutive hits under the same parent share the path.
       // Keep one projection, without retaining paths for unrelated branches or other queries.
       if (parent?.frame !== frame) parent = { frame, presentation: parentPresentation(ancestors) }
-      const level =
-        phrase === undefined ? singleLevel : yield* matchLevel(node.text, terms, phrase, visibleTerms, insideWordTerms)
-      const excerpt = image === undefined ? undefined : yield* imageExcerpt(image, node, terms)
-      const result: NodeResult = {
-        id: node.id,
-        text: resultText(node),
-        ...parent.presentation,
-        ...nodePresentation(node),
-        ...(excerpt === undefined ? {} : { imageExcerpt: excerpt }),
-        ...(firstVisible === undefined ? {} : { firstMatch: firstVisible }),
+      let level = singleLevel
+      if (phrase !== undefined) {
+        level = scansNatively(text, phrase)
+          ? shortTextLevel(text, terms, phrase, visibleTerms, insideWordTerms, effort)
+          : yield* matchLevel(text, terms, phrase, visibleTerms, insideWordTerms)
       }
+      const excerpt = image === undefined ? undefined : yield* imageExcerpt(image, node, terms)
+      const result = searchResult(node, parent.presentation, excerpt, firstVisible)
+      effort.units++
       const section = (node.starred ? 0 : 2) + (level < firstWeakLevel ? 0 : 1)
-      addToRun(frame, sections[section]!, section, { level, length: node.text.trim().length, result })
+      addToRun(frame, sections[section]!, section, { level, length: text.trim().length, result })
     }
     if (node.children.length > 0) {
       ancestors.push(node)
@@ -306,7 +436,7 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       if (ownImages !== undefined) yield* removeImageMatches(ownImages)
       for (const index of own) {
         if (--counts[index]! === 0) covered--
-        yield undefined
+        effort.units++
       }
     }
   }
@@ -327,6 +457,7 @@ function addToRun(frame: SearchFrame, runs: ResultRun[], section: number, ranked
   run.members.push(ranked)
 }
 
+const unitsPerSlice = 8192
 const nativeSortLimit = 1024
 const rankingBatch = 8192
 
@@ -385,7 +516,8 @@ export function runGlobalSearch(
   let work: ReturnType<typeof searchNodes> | undefined = searchNodes(document, query)
   let cancel: (() => void) | undefined
   const run = (): void => {
-    for (let step = 0; step < 8192 && work !== undefined; step++) {
+    let units = 0
+    while (units < unitsPerSlice && work !== undefined) {
       const result = work.next()
       if (result.done) {
         work = undefined
@@ -393,6 +525,7 @@ export function runGlobalSearch(
         return
       }
       if (result.value === 'pause') break
+      units += result.value ?? 1
     }
     if (work !== undefined) cancel = scheduler.schedule(run)
   }
