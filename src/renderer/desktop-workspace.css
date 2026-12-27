@@ -42,7 +42,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root[data-desktop] {
+  :root[data-desktop]:not(:where([data-appearance='gray'], [data-appearance='white'])) {
     --workspace-star: var(--color-level-1);
     --workspace-panel: color-mix(in srgb, var(--color-background), white 3%);
     --workspace-match: #84662e;

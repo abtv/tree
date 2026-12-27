@@ -1451,8 +1451,9 @@ body.node-drag-invalid * {
 
   /* Dark palette adapted from the Zenburn Emacs port, zenburn-emacs
      (https://github.com/bbatsov/zenburn-emacs). Tree text uses document depth so
-     focusing a parent preserves each node's color (docs/PRODUCT.md §20.5). */
-  :root {
+     focusing a parent preserves each node's color (docs/PRODUCT.md §20.5).
+     Gray and White use the light scheme. They keep their palette in a frame painted before it applies. */
+  :root:not(:where([data-appearance='gray'], [data-appearance='white'])) {
     --color-panel-backdrop: rgb(0 0 0 / 22%);
     --color-search-selection-background: #242424;
     --color-search-selection-border: #989888;
